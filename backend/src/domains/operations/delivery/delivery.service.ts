@@ -391,7 +391,7 @@ export class DeliveryService {
         );
       }
       if (invitation.expiresAt <= now) {
-        await tx.driverInvitation.updateMany({
+        const expired = await tx.driverInvitation.updateMany({
           where: {
             id: invitation.id,
             status: DriverInvitationStatus.PENDING,
@@ -399,6 +399,11 @@ export class DeliveryService {
           },
           data: { status: DriverInvitationStatus.EXPIRED },
         });
+        if (expired.count !== 1) {
+          throw new BadRequestException(
+            this.i18n.t('delivery.invitation.no_longer_available')
+          );
+        }
         return { expired: true as const };
       }
 
