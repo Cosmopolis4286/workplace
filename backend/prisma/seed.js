@@ -4,6 +4,7 @@ const Redis = require('ioredis')
 const veLocationsData = require('./data/ve-locations.json')
 const { USER_CATEGORIES, SERVICE_CATEGORIES, JOB_CATEGORIES } = require('./data/catalog-categories.js')
 const { DEMO_PASSWORDS } = require('./data/demo-passwords.js')
+const { seedDemoData } = require('./seed-demo-data.js')
 
 const prisma = new PrismaClient()
 
@@ -119,6 +120,28 @@ const DEMO_USERS = [
     categoryName: 'Reparación y Oficios Técnicos',
     subcategoryName: 'Máquinas de Coser',
     country: 'Venezuela', state: 'Táchira', municipality: 'San Cristóbal', city: 'San Cristóbal', parish: 'La Concordia',
+  },
+  {
+    // Bodega del piloto de Casacoima: fiado con abonos, envío por zonas y
+    // precios en $ con su equivalente en Bs.
+    role: Role.PROFESIONAL,
+    profileType: ProfileType.BUSINESS,
+    email: 'bodega@demo.com',
+    password: DEMO_PASSWORDS['bodega@demo.com'],
+    firstName: 'Rosa',
+    lastName: 'Medina',
+    commerceName: 'Bodega El Triunfo',
+    categoryName: 'Comercio',
+    subcategoryName: 'Retail',
+    country: 'Venezuela', state: 'Delta Amacuro', municipality: 'Casacoima', city: 'Sierra Imataca',
+  },
+  {
+    role: Role.NORMAL,
+    email: 'cliente@demo.com',
+    password: DEMO_PASSWORDS['cliente@demo.com'],
+    firstName: 'Luis',
+    lastName: 'Rodríguez',
+    country: 'Venezuela', state: 'Delta Amacuro', municipality: 'Casacoima', city: 'Sierra Imataca',
   },
   {
     role: Role.NORMAL,
@@ -1437,6 +1460,9 @@ async function main() {
   await seedVeLocations()
   await seedDemoSubscriptions()
   await seedPlatformFees()
+  // Después de planes y suscripciones: productos, pedidos, servicios, etc.
+  // para probar la app completa (solo seed demo, nunca --production).
+  await seedDemoData(prisma)
 }
 
 // Sin esta suscripción, los usuarios COMMERCE/FREELANCER demo caen al plan
