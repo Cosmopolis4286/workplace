@@ -5,6 +5,11 @@ module.exports = {
     "./frontend/**/*.{vue,js,ts}", // Todas las carpetas dentro de frontend
     "./frontend/app.vue",
     "./frontend/error.vue",
+    // Rutas relativas a este archivo: el build corre dentro de frontend/, donde
+    // "./frontend/**" no encuentra nada, y el módulo de Nuxt no escanea config/.
+    // Sin esto no se generaban las clases que solo están en config/ (ej. los
+    // colores de rol: el avatar de un usuario Normal salía en blanco).
+    require("path").join(__dirname, "config/**/*.{js,ts}"),
   ],
 
   safelist: [
