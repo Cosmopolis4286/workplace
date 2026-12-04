@@ -136,7 +136,10 @@
             <div class="min-w-0">
               <p class="text-sm font-semibold text-gray-900 truncate">{{ u.firstName }} {{ u.lastName }}</p>
               <p class="text-xs text-gray-400 truncate">{{ u.email }}</p>
-              <button class="text-xs text-blue-600 hover:underline" @click.stop="navigateTo(`/users/${u.id}`)">Ver ficha</button>
+              <span class="flex items-center gap-3 mt-0.5">
+                <NuxtLink :to="`/users/${u.id}`" class="text-xs text-blue-600 hover:underline" @click.stop>Ver ficha</NuxtLink>
+                <button class="text-xs text-indigo-600 hover:underline" @click.stop="openPermissions(u)">Permisos</button>
+              </span>
             </div>
           </div>
         </td>
@@ -203,6 +206,15 @@
       :categories="categories"
       :creatable-roles="creatableRoles"
       @submit="save"
+      @open-permissions="editing && openPermissions(editing)"
+      @open-profile="editing && navigateTo(`/users/${editing.id}`)"
+    />
+
+    <UserPermissionsModal
+      v-if="permissionsTarget"
+      :user="permissionsTarget"
+      :is-open="showPermissions"
+      @close="closePermissions"
     />
 
     <AccountStatusModal v-model="showStatusModal" :user="statusTarget" @done="onStatusChanged" />
@@ -235,6 +247,7 @@ import UserFormModal from '~/components/modals/UserFormModal.vue'
 import { ROLE_LABELS, ROLE_BADGE_CLASSES, ROLE_AVATAR_COLORS, profileKindOf, type Role } from '~/config/roles.config'
 import { useUsers, emptyUserForm, type AccountStatusResult, type UserItem, type UserCategory, type UsersStats } from '~/composables/users/useUsers'
 import AccountStatusModal from '~/components/admin/users/AccountStatusModal.vue'
+import UserPermissionsModal from '~/components/permissions/UserPermissionsModal.vue'
 import { useConfirm } from '~/composables/ui/useConfirm'
 import { getApiErrorMessage } from '~/composables/core/useApiErrors'
 
@@ -374,6 +387,20 @@ async function save() {
     invalidateModules(); await load()
   } catch (e: any) { formError.value = getApiErrorMessage(e, 'No se pudo guardar el usuario') }
   finally { saving.value = false }
+}
+
+// Permisos de un usuario sin salir del listado. Si se abre desde el modal
+// de edición, ese modal se cierra para no apilar dos.
+const showPermissions = ref(false)
+const permissionsTarget = ref<UserItem | null>(null)
+function openPermissions(u: UserItem) {
+  showModal.value = false
+  permissionsTarget.value = u
+  showPermissions.value = true
+}
+function closePermissions() {
+  showPermissions.value = false
+  permissionsTarget.value = null
 }
 
 // Suspender pide motivo; reactivar, confirmación. El estado se toma de la
