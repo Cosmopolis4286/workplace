@@ -16,6 +16,7 @@
     "no_longer_available": "Esta invitación ya no está disponible",
     "expired": "Esta invitación expiró. Solicita una nueva.",
     "already_linked": "Tu cuenta ya está vinculada como repartidor",
-    "user_not_found": "Usuario no encontrado"
+    "user_not_found": "Usuario no encontrado",
+    "email_mismatch": "Esta invitación es para otro correo o tu correo aún no está verificado. Entra con la cuenta del correo invitado y verifícalo desde el enlace que te enviamos."
   }
 }

@@ -428,7 +428,7 @@ export class DeliveryService {
           invitation.email.trim().toLowerCase()
       ) {
         throw new ForbiddenException(
-          'La invitación solo puede aceptarse desde una cuenta con el correo invitado verificado'
+          this.i18n.t('delivery.invitation.email_mismatch')
         );
       }
 
@@ -479,9 +479,7 @@ export class DeliveryService {
     });
 
     if (result.expired) {
-      throw new BadRequestException(
-        this.i18n.t('delivery.invitation.expired')
-      );
+      throw new BadRequestException(this.i18n.t('delivery.invitation.expired'));
     }
 
     this.notifications

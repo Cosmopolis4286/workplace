@@ -16,6 +16,7 @@
     "no_longer_available": "This invitation is no longer available",
     "expired": "This invitation expired. Request a new one.",
     "already_linked": "Your account is already linked as a driver",
-    "user_not_found": "User not found"
+    "user_not_found": "User not found",
+    "email_mismatch": "This invitation is for a different email, or your email is not verified yet. Sign in with the invited email's account and verify it using the link we sent you."
   }
 }
