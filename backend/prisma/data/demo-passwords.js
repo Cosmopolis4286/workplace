@@ -16,6 +16,8 @@ const DEMO_PASSWORDS = {
   'comidarapida@demo.com': process.env.DEMO_PWD_COMIDARAPIDA || 'C0m1d4R4p!d4#26',
   'costura@demo.com': process.env.DEMO_PWD_COSTURA || 'C0stur4T3c!#2026',
   'normal@demo.com': process.env.DEMO_PWD_NORMAL || 'N0rm4lUs3r!#2026',
+  'bodega@demo.com': process.env.DEMO_PWD_BODEGA || 'B0d3g4Tr!unf0#26',
+  'cliente@demo.com': process.env.DEMO_PWD_CLIENTE || 'Cl!3nt3Casa#2026',
 }
 
 module.exports = { DEMO_PASSWORDS }

@@ -99,7 +99,7 @@ model User {
   trialUsedAt DateTime?
 
   commerce                Commerce?
-  businessMemberships    BusinessMembership[]
+  businessMemberships     BusinessMembership[]
   profileSettings         ProfileSettings?
   freelancerSettings      FreelancerSettings?
   refreshTokens           RefreshToken[]
@@ -679,7 +679,11 @@ model Category {
   updatedAt     DateTime      @updatedAt
 
   @@unique([name, commerceId])
-  @@unique([name, isGlobal]) // Solo una categoría global con el mismo nombre
+  // "Solo una categoría global con el mismo nombre" es un índice único parcial
+  // (WHERE "isGlobal" = true) creado en la migración
+  // 20261204120000_category_global_name_partial_unique: Prisma no expresa
+  // índices parciales. Antes era @@unique([name, isGlobal]), que también
+  // impedía que dos comercios tuvieran cada uno su categoría "Bebidas".
   @@index([commerceId])
   @@map("categories")
 }
@@ -1797,15 +1801,15 @@ model Branch {
 // usuarios; no concede acceso hasta que los módulos consulten el resolver
 // de membresías y apliquen el scope de comercio.
 model BusinessMembership {
-  id         String                  @id @default(uuid())
+  id         String                   @id @default(uuid())
   commerceId String
-  commerce   Commerce                @relation(fields: [commerceId], references: [id], onDelete: Cascade)
+  commerce   Commerce                 @relation(fields: [commerceId], references: [id], onDelete: Cascade)
   userId     String
-  user       User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
-  role       BusinessMembershipRole  @default(STAFF)
+  user       User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role       BusinessMembershipRole   @default(STAFF)
   status     BusinessMembershipStatus @default(ACTIVE)
-  createdAt  DateTime                @default(now())
-  updatedAt  DateTime                @updatedAt
+  createdAt  DateTime                 @default(now())
+  updatedAt  DateTime                 @updatedAt
 
   @@unique([commerceId, userId])
   @@index([userId, status])
