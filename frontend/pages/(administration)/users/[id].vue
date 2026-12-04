@@ -3,6 +3,14 @@
     <PageHeader title="Ficha del usuario" description="Identidad, perfiles, verificación y actividad administrativa" :icon="UserCircleIcon" :breadcrumb="[{ label: 'Usuarios', to: '/users' }, { label: 'Ficha' }]">
       <template #actions>
         <button
+          v-if="overview?.user"
+          type="button"
+          class="px-4 py-2 rounded-xl text-sm font-medium border border-indigo-200 text-indigo-700 hover:bg-indigo-50"
+          @click="showPermissions = true"
+        >
+          Permisos
+        </button>
+        <button
           v-if="overview?.user && canManage(overview.user)"
           type="button"
           :class="overview.user.isActive ? 'px-4 py-2 rounded-xl text-sm font-medium border border-red-200 text-red-600 hover:bg-red-50' : 'px-4 py-2 rounded-xl text-sm font-medium bg-green-600 text-white hover:bg-green-700'"
@@ -31,7 +39,7 @@
           <p v-if="overview.user.suspensionNote" class="mt-1 text-xs text-red-700">Nota interna: {{ overview.user.suspensionNote }}</p>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-sm">
-          <div><p class="text-gray-400">Rol de acceso</p><p class="font-semibold">{{ overview.user.role }}</p></div>
+          <div><p class="text-gray-400">Rol de acceso</p><p class="font-semibold">{{ ROLE_LABELS[overview.user.role] ?? overview.user.role }}</p></div>
           <div><p class="text-gray-400">2FA</p><p class="font-semibold">{{ overview.user.twoFactorEnabled ? 'Activado' : 'Desactivado' }}</p></div>
           <div><p class="text-gray-400">Teléfono</p><p class="font-semibold">{{ overview.user.phone || '—' }}</p></div>
           <div><p class="text-gray-400">Registro</p><p class="font-semibold">{{ formatDate(overview.user.createdAt) }}</p></div>
@@ -45,8 +53,8 @@
         <div><h3 class="font-semibold text-gray-900">Perfiles funcionales</h3><p class="text-xs text-gray-500">Separados del rol RBAC de la cuenta</p></div>
         <div v-if="overview.user.profiles?.length" class="divide-y divide-gray-100">
           <div v-for="profile in overview.user.profiles || []" :key="profile.id" class="py-3 flex flex-wrap items-center justify-between gap-2">
-            <div><p class="font-medium text-sm">{{ profile.type }} <span v-if="profile.subtype" class="text-gray-500">· {{ profile.subtype }}</span></p><p class="text-xs text-gray-400">{{ profile.category?.name || 'Sin categoría' }} · {{ profile.subcategory?.name || 'Sin subcategoría' }}</p><p v-if="profile.rejectionReason" class="text-xs text-red-600 mt-1">Motivo: {{ profile.rejectionReason }}</p></div>
-            <span class="badge" :class="profile.status === 'ACTIVE' ? 'bg-green-100 text-green-700' : profile.status === 'PENDING' ? 'bg-amber-100 text-amber-700' : 'bg-gray-100 text-gray-600'">{{ profile.status }}</span>
+            <div><p class="font-medium text-sm">{{ profileLabel(profile) }}</p><p class="text-xs text-gray-400">{{ profile.category?.name || 'Sin categoría' }} · {{ profile.subcategory?.name || 'Sin subcategoría' }}</p><p v-if="profile.rejectionReason" class="text-xs text-red-600 mt-1">Motivo: {{ profile.rejectionReason }}</p></div>
+            <span class="badge" :class="profile.status === 'ACTIVE' ? 'bg-green-100 text-green-700' : profile.status === 'PENDING' ? 'bg-amber-100 text-amber-700' : 'bg-gray-100 text-gray-600'">{{ PROFILE_STATUS_LABELS[profile.status] ?? profile.status }}</span>
           </div>
         </div>
         <p v-else class="text-sm text-gray-400">No hay perfiles funcionales de negocio registrados.</p>
@@ -73,6 +81,13 @@
     </template>
     <div v-else class="card p-6 text-sm text-amber-700">La API no devolvió una ficha válida. Comprueba el identificador del usuario e inténtalo de nuevo.</div>
     <AccountStatusModal v-model="showStatusModal" :user="overview?.user ?? null" @done="load" />
+    <UserPermissionsModal
+      v-if="overview?.user"
+      :user="overview.user"
+      :is-open="showPermissions"
+      :show-profile-link="false"
+      @close="showPermissions = false"
+    />
   </div>
 </template>
 <script setup lang="ts">
@@ -82,6 +97,8 @@ import PageHeader from '~/components/ui/PageHeader.vue'
 import { useUsers, type AccountSuspensionReason, type UserAdminOverview } from '~/composables/users/useUsers'
 import { useRoleHierarchy } from '~/composables/users/useRoleHierarchy'
 import AccountStatusModal from '~/components/admin/users/AccountStatusModal.vue'
+import UserPermissionsModal from '~/components/permissions/UserPermissionsModal.vue'
+import { ROLE_LABELS, PROFILE_KIND_LABELS } from '~/config/roles.config'
 import { getApiErrorMessage } from '~/composables/core/useApiErrors'
 definePageMeta({ middleware: 'auth' })
 const route = useRoute()
@@ -92,6 +109,18 @@ const error = ref<string | null>(null)
 let loadSequence = 0
 const { canManage } = useRoleHierarchy()
 const showStatusModal = ref(false)
+const showPermissions = ref(false)
+const PROFILE_STATUS_LABELS: Record<string, string> = {
+  ACTIVE: 'Activo', PENDING: 'Pendiente', REJECTED: 'Rechazado', SUSPENDED: 'Suspendido', INACTIVE: 'Inactivo',
+}
+// Mismos nombres que el listado: Comercio, Freelancer, Trabajador autónomo.
+function profileLabel(profile: { type: string; subtype?: string | null }) {
+  if (profile.type === 'BUSINESS') return PROFILE_KIND_LABELS.BUSINESS.label
+  if (profile.type === 'PROFESSIONAL') {
+    return profile.subtype === 'SERVICE_PROVIDER' ? PROFILE_KIND_LABELS.SERVICE_PROVIDER.label : PROFILE_KIND_LABELS.FREELANCER.label
+  }
+  return profile.subtype ? `${profile.type} · ${profile.subtype}` : profile.type
+}
 const SUSPENSION_LABELS: Record<AccountSuspensionReason, string> = {
   FRAUD: 'Sospecha de fraude',
   ABUSE: 'Abuso o trato inadecuado a otros usuarios',
