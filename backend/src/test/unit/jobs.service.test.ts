@@ -165,6 +165,7 @@ describe('JobsService', () => {
 
       const result = await service.createApplication(APPLICANT_ID, {
         jobId: JOB_ID,
+        phone: '04141234567',
       });
 
       expect(result.id).toBe(APPLICATION_ID);
@@ -183,7 +184,10 @@ describe('JobsService', () => {
       );
 
       await expect(
-        service.createApplication(APPLICANT_ID, { jobId: JOB_ID })
+        service.createApplication(APPLICANT_ID, {
+          jobId: JOB_ID,
+          email: 'ana@correo.com',
+        })
       ).rejects.toBeInstanceOf(ConflictException);
       expect(
         mockNotificationsService.notifyNewJobApplication
@@ -490,6 +494,55 @@ describe('JobsService', () => {
         })
       );
       expect(call.take).toBe(48);
+    });
+  });
+
+  describe('postulaciones: contacto y avisos', () => {
+    it('exige al menos un teléfono o correo para poder responderle', async () => {
+      mockPrismaService.job.findUnique.mockResolvedValue(baseJob());
+      await expect(
+        service.createApplication(APPLICANT_ID, {
+          jobId: JOB_ID,
+          phone: '  ',
+        } as any)
+      ).rejects.toThrow('teléfono o un correo');
+      expect(mockPrismaService.jobApplication.create).not.toHaveBeenCalled();
+    });
+
+    it('el empleador no recibe el teléfono ni el correo de la cuenta del candidato', async () => {
+      mockPrismaService.job.findUnique.mockResolvedValue(baseJob());
+      mockPrismaService.jobApplication.findMany = jest
+        .fn()
+        .mockResolvedValue([]);
+      await service.getJobApplications(JOB_ID, EMPLOYER_ID);
+      const select =
+        mockPrismaService.jobApplication.findMany.mock.calls[0][0].include
+          .applicant.select;
+      expect(select).not.toHaveProperty('email');
+      expect(select).not.toHaveProperty('phone');
+    });
+
+    it('repetir el mismo estado no cambia nada ni vuelve a avisar', async () => {
+      mockPrismaService.jobApplication.findUnique.mockResolvedValue({
+        id: APPLICATION_ID,
+        applicantId: APPLICANT_ID,
+        status: 'ACCEPTED',
+        job: {
+          id: JOB_ID,
+          title: 'Diseñador gráfico',
+          employerId: EMPLOYER_ID,
+          employer: { firstName: 'Carlos', lastName: 'Gómez' },
+        },
+      });
+      await service.updateApplicationStatus(
+        APPLICATION_ID,
+        EMPLOYER_ID,
+        'ACCEPTED' as any
+      );
+      expect(mockPrismaService.jobApplication.update).not.toHaveBeenCalled();
+      expect(
+        mockNotificationsService.notifyJobApplicationStatusChanged
+      ).not.toHaveBeenCalled();
     });
   });
 });

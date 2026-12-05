@@ -71,6 +71,7 @@ export class ProfilesService {
       where: { username },
       select: {
         id: true,
+        isActive: true,
         username: true,
         firstName: true,
         lastName: true,
@@ -100,7 +101,8 @@ export class ProfilesService {
       },
     });
 
-    if (!user || !(await this.hasSocialProfile(user))) {
+    // Una cuenta suspendida o dada de baja no tiene perfil público.
+    if (!user || !user.isActive || !(await this.hasSocialProfile(user))) {
       throw new NotFoundException('Perfil no encontrado');
     }
 

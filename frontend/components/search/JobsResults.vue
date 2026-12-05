@@ -29,6 +29,16 @@
       </div>
     </div>
 
+    <div v-if="canViewApplications" class="flex justify-end mb-3">
+      <button
+        type="button"
+        class="text-xs font-bold text-emerald-700 border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 rounded-xl px-3 py-2 transition-colors"
+        @click="$emit('open-my-applications')"
+      >
+        Mis postulaciones
+      </button>
+    </div>
+
     <TagChips endpoint="/jobs/catalog/tags" :model-value="activeTag" accent="emerald" @update:model-value="$emit('tag-click', $event)" />
 
     <div v-if="locationTierLabel" class="flex items-center gap-1.5 text-xs font-medium text-emerald-600 bg-emerald-50 border border-emerald-100 rounded-xl px-3 py-2 mb-4">
@@ -178,6 +188,8 @@ defineProps<{
   jobs: Job[]
   searchInput: string
   isOwnJob: (job: Job) => boolean
+  // Sesión iniciada: se ofrece ver las postulaciones propias.
+  canViewApplications?: boolean
 }>()
 
 defineEmits<{
@@ -192,6 +204,7 @@ defineEmits<{
   'edit-job': [job: Job]
   'delete-job': [job: Job]
   'open-filters': []
+  'open-my-applications': []
 }>()
 
 const { getAssetUrl } = useAssetUrl()

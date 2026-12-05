@@ -89,10 +89,17 @@
         </div>
 
         <!-- Postulantes -->
-        <p class="text-xs text-gray-500 flex items-center gap-1">
+        <button
+          type="button"
+          class="text-xs flex items-center gap-1 font-medium text-emerald-700 hover:underline disabled:text-gray-400 disabled:no-underline"
+          :disabled="job._count.applications === 0"
+          :title="job._count.applications === 0 ? 'Todavía nadie se ha postulado' : 'Ver postulantes'"
+          @click="$emit('applications', job)"
+        >
           <UserGroupIcon class="h-3.5 w-3.5" />
           {{ job._count.applications }} postulante{{ job._count.applications !== 1 ? 's' : '' }}
-        </p>
+          <span v-if="job._count.applications > 0">· Ver</span>
+        </button>
 
         <!-- Actions -->
         <div class="flex items-center justify-between pt-2 border-t border-gray-100">
@@ -150,5 +157,6 @@ defineEmits<{
   edit: [job: JobWithApplicationCount]
   delete: [job: JobWithApplicationCount]
   'toggle-status': [job: JobWithApplicationCount]
+  applications: [job: JobWithApplicationCount]
 }>()
 </script>

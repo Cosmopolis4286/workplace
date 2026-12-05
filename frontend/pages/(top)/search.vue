@@ -195,6 +195,8 @@
           :jobs="jJobs"
           :search-input="searchInput"
           :is-own-job="isOwnJob"
+          :can-view-applications="!!user"
+          @open-my-applications="showMyApplications = true"
           @apply-sort="jApplySort"
           @reset-filters="jResetFilters"
           @tag-click="tag => onTagClick('empleos', tag)"
@@ -243,7 +245,15 @@
         @report="reportingService = selectedService"
       />
 
-      <JobDetailModal :job="selectedJob" @close="selectedJob = null" />
+      <JobDetailModal
+        :job="selectedJob"
+        :is-own="selectedJob ? isOwnJob(selectedJob) : false"
+        :application="selectedJob ? applicationFor(selectedJob.id) : undefined"
+        @close="selectedJob = null"
+        @apply="startApplying"
+      />
+      <JobApplyModal v-model="showApplyModal" :job="applyingJob" @applied="onApplied" />
+      <MyApplicationsModal v-model="showMyApplications" />
 
       <!-- Modal pedido individual -->
       <CatalogOrderModal v-model="showOrderModal" :product="orderProduct" @success="onOrderSuccess" />
@@ -355,6 +365,8 @@ import JobsResults from '~/components/search/JobsResults.vue'
 import ProductDetailModal from '~/components/search/ProductDetailModal.vue'
 import ServiceDetailModal from '~/components/search/ServiceDetailModal.vue'
 import JobDetailModal from '~/components/search/JobDetailModal.vue'
+import JobApplyModal from '~/components/jobs/JobApplyModal.vue'
+import MyApplicationsModal from '~/components/jobs/MyApplicationsModal.vue'
 import ReportProblemModal from '~/components/modals/ReportProblemModal.vue'
 
 definePageMeta({ layout: 'default' })
@@ -725,6 +737,36 @@ function isOwnService(srv: CatalogService): boolean {
   const u = user.value
   if (!u) return false
   return u.id === srv.user.id
+}
+
+// ─── Postularse a un empleo ───────────────────────────────────────────────────
+const { applicationFor, fetchMyApplications } = useJobApplications()
+const toast = useToast()
+const showApplyModal = ref(false)
+const showMyApplications = ref(false)
+const applyingJob = ref<Job | null>(null)
+
+// Con sesión se sabe a qué empleos ya se postuló, para no ofrecerlo de nuevo.
+watch(
+  () => [activeTab.value, user.value?.id] as const,
+  ([tab, userId]) => {
+    if (tab === 'empleos' && userId) fetchMyApplications().catch(() => {})
+  },
+  { immediate: true },
+)
+
+function startApplying(job: Job) {
+  if (!user.value) {
+    // Sin sesión: se pide entrar y se vuelve a esta búsqueda.
+    navigateTo(`/login?redirect=${encodeURIComponent(route.fullPath)}`)
+    return
+  }
+  applyingJob.value = job
+  showApplyModal.value = true
+}
+
+function onApplied() {
+  toast.success('Postulación enviada. Te avisamos cuando el empleador la revise.')
 }
 
 function isOwnJob(job: Job): boolean {

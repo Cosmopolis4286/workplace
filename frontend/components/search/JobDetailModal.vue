@@ -68,6 +68,23 @@
               <span v-for="tag in job.tags" :key="tag" class="text-xs px-2.5 py-1 bg-gray-50 text-gray-500 rounded-full font-medium border border-gray-100">{{ tag }}</span>
             </div>
 
+            <!-- Postularse -->
+            <div class="mb-3">
+              <p v-if="isOwn" class="text-center text-xs text-gray-400 py-2">Este empleo es tuyo. Mira a los postulantes en «Empleos».</p>
+              <div v-else-if="application" class="flex items-center justify-between gap-2 rounded-xl bg-emerald-50 border border-emerald-100 px-3 py-2.5">
+                <span class="text-sm font-semibold text-emerald-800">Ya te postulaste</span>
+                <span class="px-2.5 py-1 rounded-full text-xs font-semibold" :class="APPLICATION_STATUS_CLASSES[application.status]">{{ APPLICATION_STATUS_LABELS[application.status] }}</span>
+              </div>
+              <button
+                v-else
+                type="button"
+                class="w-full py-3 rounded-xl bg-emerald-600 text-white text-sm font-bold hover:bg-emerald-700 transition-colors"
+                @click="$emit('apply', job)"
+              >
+                Postularme
+              </button>
+            </div>
+
             <div class="flex items-center gap-2 pt-3 border-t border-gray-100">
               <NuxtLink v-if="job.employer.username" :to="`/p/${job.employer.username}`"
                 class="flex-shrink-0 text-xs font-semibold text-emerald-600 py-2.5 px-4 rounded-xl border border-emerald-200 hover:bg-emerald-50 transition-colors">
@@ -87,13 +104,23 @@
 <script setup lang="ts">
 import { useAssetUrl } from '~/composables/core/useAssetUrl'
 import type { Job } from '~/composables/jobs/useJobs'
+import {
+  APPLICATION_STATUS_CLASSES,
+  APPLICATION_STATUS_LABELS,
+  type MyJobApplication,
+} from '~/composables/jobs/useJobApplications'
 
 defineProps<{
   job: Job | null
+  // Es un empleo del usuario que mira: no se postula a lo propio.
+  isOwn?: boolean
+  // Su postulación a este empleo, si ya se postuló.
+  application?: MyJobApplication
 }>()
 
 defineEmits<{
   close: []
+  apply: [job: Job]
 }>()
 
 const { getAssetUrl } = useAssetUrl()

@@ -151,19 +151,33 @@ export const useJobs = () => {
     }
   }
 
+  // El backend responde { data: empleo } y sin el conteo de postulantes ni la
+  // categoría que pinta la tarjeta: se aplica con valores seguros y se
+  // recarga la lista para quedar con lo que hay en el servidor.
+  function withCardDefaults(job: JobWithApplicationCount, previous?: JobWithApplicationCount): JobWithApplicationCount {
+    return {
+      ...previous,
+      ...job,
+      tags: job.tags ?? previous?.tags ?? [],
+      _count: job._count ?? previous?._count ?? { applications: 0 },
+    }
+  }
+
   async function createJob(data: CreateJobData) {
-    const res = await post<JobWithApplicationCount>('/jobs', data)
-    myJobs.value.unshift(res)
+    const res = unwrapData(await post<{ data: JobWithApplicationCount }>('/jobs', data))
+    myJobs.value.unshift(withCardDefaults(res))
     fetchMyJobsStats()
+    fetchMyJobs()
     return res
   }
 
   async function updateJob(id: string, data: Partial<CreateJobData> & { status?: Job['status'] }) {
-    const res = await patch<JobWithApplicationCount>(`/jobs/${id}`, data)
+    const res = unwrapData(await patch<{ data: JobWithApplicationCount }>(`/jobs/${id}`, data))
     const idx = myJobs.value.findIndex(j => j.id === id)
     const statusChanged = idx !== -1 && myJobs.value[idx].status !== res.status
-    if (idx !== -1) myJobs.value[idx] = res
+    if (idx !== -1) myJobs.value[idx] = withCardDefaults(res, myJobs.value[idx])
     if (statusChanged) fetchMyJobsStats()
+    fetchMyJobs()
     return res
   }
 

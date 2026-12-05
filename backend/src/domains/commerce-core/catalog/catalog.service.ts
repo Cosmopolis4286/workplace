@@ -129,6 +129,15 @@ function attachProductRating<
   };
 }
 
+// Un producto es público solo si está disponible, en venta y la cuenta dueña
+// del comercio está activa: al suspender una cuenta su tienda deja de verse y
+// de recibir pedidos (y vuelve al reactivarla).
+const PUBLIC_PRODUCT_FILTER = {
+  status: ProductStatus.AVAILABLE,
+  forSale: true,
+  commerce: { user: { isActive: true } },
+} as const;
+
 @Injectable()
 export class CatalogService {
   private readonly logger = new Logger(CatalogService.name);
@@ -145,7 +154,7 @@ export class CatalogService {
     const categories = await this.prisma.category.findMany({
       where: {
         products: {
-          some: { status: ProductStatus.AVAILABLE, forSale: true },
+          some: PUBLIC_PRODUCT_FILTER,
         },
       },
       select: {
@@ -155,7 +164,7 @@ export class CatalogService {
         _count: {
           select: {
             products: {
-              where: { status: ProductStatus.AVAILABLE, forSale: true },
+              where: PUBLIC_PRODUCT_FILTER,
             },
           },
         },
@@ -181,7 +190,7 @@ export class CatalogService {
     limit = 20
   ): Promise<{ tag: string; count: number }[]> {
     const products = await this.prisma.product.findMany({
-      where: { status: ProductStatus.AVAILABLE, forSale: true },
+      where: PUBLIC_PRODUCT_FILTER,
       select: { tags: true },
     });
     const counts = new Map<string, number>();
@@ -199,8 +208,9 @@ export class CatalogService {
   async getCommerces() {
     const commerces = await this.prisma.commerce.findMany({
       where: {
+        user: { isActive: true },
         products: {
-          some: { status: ProductStatus.AVAILABLE, forSale: true },
+          some: PUBLIC_PRODUCT_FILTER,
         },
       },
       select: {
@@ -210,7 +220,7 @@ export class CatalogService {
         _count: {
           select: {
             products: {
-              where: { status: ProductStatus.AVAILABLE, forSale: true },
+              where: PUBLIC_PRODUCT_FILTER,
             },
           },
         },
@@ -270,6 +280,7 @@ export class CatalogService {
         // perfil BUSINESS puro. null si nunca activó perfil profesional.
         user: {
           select: {
+            isActive: true,
             avatar: true,
             coverImage: true,
             username: true,
@@ -279,7 +290,7 @@ export class CatalogService {
         _count: {
           select: {
             products: {
-              where: { status: ProductStatus.AVAILABLE, forSale: true },
+              where: PUBLIC_PRODUCT_FILTER,
             },
           },
         },
@@ -291,6 +302,7 @@ export class CatalogService {
     // ese slug existe pero está oculta.
     if (
       !commerce ||
+      !commerce.user.isActive ||
       (!commerce.isPublic && commerce.userId !== currentUserId)
     ) {
       throw new NotFoundException('Tienda no encontrada');
@@ -341,10 +353,7 @@ export class CatalogService {
     } = dto;
     const skip = (page - 1) * limit;
 
-    const where: Record<string, unknown> = {
-      status: ProductStatus.AVAILABLE,
-      forSale: true,
-    };
+    const where: Record<string, unknown> = { ...PUBLIC_PRODUCT_FILTER };
 
     if (search) {
       where.OR = [
@@ -603,7 +612,7 @@ export class CatalogService {
 
   async getProduct(id: string) {
     const product = await this.prisma.product.findFirst({
-      where: { id, status: ProductStatus.AVAILABLE, forSale: true },
+      where: { id, ...PUBLIC_PRODUCT_FILTER },
       select: {
         id: true,
         name: true,
@@ -691,7 +700,9 @@ export class CatalogService {
         forSale: true,
         isBundle: true,
         commerceId: true,
-        commerce: { select: { name: true } },
+        commerce: {
+          select: { name: true, user: { select: { isActive: true } } },
+        },
         bundleItems: { select: { componentProductId: true, quantity: true } },
       },
     });
@@ -720,7 +731,8 @@ export class CatalogService {
       if (
         !product ||
         !product.forSale ||
-        product.status !== ProductStatus.AVAILABLE
+        product.status !== ProductStatus.AVAILABLE ||
+        !product.commerce.user.isActive
       ) {
         throw new NotFoundException('Producto no disponible');
       }

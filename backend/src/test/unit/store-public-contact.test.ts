@@ -16,6 +16,7 @@ function store(overrides: Partial<any> = {}) {
     socialLinks: { whatsapp: '0414', instagram: 'pan' },
     showPublicContact: true,
     user: {
+      isActive: true,
       avatar: null,
       coverImage: null,
       username: null,

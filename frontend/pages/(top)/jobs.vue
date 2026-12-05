@@ -54,7 +54,10 @@
       @edit="openEdit"
       @delete="confirmDelete"
       @toggle-status="confirmToggleStatus"
+      @applications="openApplicants"
     />
+
+    <JobApplicationsModal v-model="showApplicants" :job="applicantsJob" />
 
     <JobFormModal
       :show="showModal"
@@ -81,6 +84,7 @@ import JobsStatsCards from '~/components/jobs/JobsStatsCards.vue'
 import JobsFiltersBar from '~/components/jobs/JobsFiltersBar.vue'
 import JobsGrid from '~/components/jobs/JobsGrid.vue'
 import JobFormModal, { type JobFormData } from '~/components/jobs/JobFormModal.vue'
+import JobApplicationsModal from '~/components/jobs/JobApplicationsModal.vue'
 import { useJobs, type JobWithApplicationCount, type CreateJobData } from '~/composables/jobs/useJobs'
 import { useKyc } from '~/composables/kyc/useKyc'
 import { useConfirm } from '~/composables/ui/useConfirm'
@@ -138,6 +142,13 @@ const JOB_MODALITY_LABELS: Record<JobWithApplicationCount['modality'], string> =
 const search = ref('')
 const filterStatus = ref('')
 const showModal = ref(false)
+// Postulantes de un empleo: aceptar o descartar avisa al candidato.
+const showApplicants = ref(false)
+const applicantsJob = ref<JobWithApplicationCount | null>(null)
+function openApplicants(job: JobWithApplicationCount) {
+  applicantsJob.value = job
+  showApplicants.value = true
+}
 const editing = ref<JobWithApplicationCount | null>(null)
 const saving = ref(false)
 const formError = ref<string | null>(null)
