@@ -29,6 +29,11 @@ describe('NotificationsService', () => {
     user: {
       findUnique: jest.fn(),
     },
+    profileSettings: {
+      findUnique: jest.fn().mockResolvedValue(null),
+      upsert: jest.fn(),
+    },
+    deviceToken: { count: jest.fn().mockResolvedValue(0) },
   };
 
   const mockPushService = {

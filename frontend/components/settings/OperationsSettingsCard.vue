@@ -4,10 +4,11 @@
       <div class="p-3 bg-gradient-to-br from-orange-500 to-orange-600 rounded-xl shadow-lg mr-3">
         <ClockIcon class="h-6 w-6 text-white" />
       </div>
-      <h3 class="text-xl font-bold text-gray-900">Operaciones</h3>
+      <h3 class="text-xl font-bold text-gray-900">{{ showTimes ? 'Operaciones y envío' : 'Envío y retiro' }}</h3>
     </div>
     <div class="space-y-5">
-      <div class="grid grid-cols-2 gap-4">
+      <!-- Tiempos de cocina: solo comida; un comercio de víveres no los usa. -->
+      <div v-if="showTimes" class="grid grid-cols-2 gap-4">
         <div>
           <label class="block text-sm font-semibold text-gray-700 mb-2">Tiempo Prep. (min)</label>
           <input v-model.number="form.avgPrepTime" type="number" min="1" class="input-field">
@@ -29,10 +30,16 @@
           Ej.: El Triunfo, Sierra Imataca, San Félix / Puerto Ordaz. Ajusta el costo cuando cambie el combustible.
           Sin zonas, el envío se acuerda por el chat.
         </p>
-        <div v-for="(zone, i) in form.deliveryZones" :key="i" class="flex gap-2 mb-2">
-          <input v-model="zone.name" type="text" maxlength="60" placeholder="Nombre de la zona" class="input-field flex-1">
-          <input v-model.number="zone.fee" type="number" min="0" step="0.01" placeholder="Costo" class="input-field w-28">
-          <button type="button" class="px-3 text-gray-400 hover:text-red-500" aria-label="Quitar zona" @click="form.deliveryZones.splice(i, 1)">✕</button>
+        <!-- El ancho va en el contenedor: .input-field fuerza w-full y, con
+             el ancho en el propio input, el nombre quedaba aplastado. -->
+        <div v-for="(zone, i) in form.deliveryZones" :key="i" class="flex items-center gap-2 mb-2">
+          <div class="min-w-0 flex-1">
+            <input v-model="zone.name" type="text" maxlength="60" placeholder="Nombre de la zona" :aria-label="`Zona ${i + 1}: nombre`" class="input-field">
+          </div>
+          <div class="w-28 flex-shrink-0">
+            <input v-model.number="zone.fee" type="number" min="0" step="0.01" placeholder="Costo" :aria-label="`Zona ${i + 1}: costo`" class="input-field">
+          </div>
+          <button type="button" class="flex-shrink-0 px-2 text-gray-400 hover:text-red-500" aria-label="Quitar zona" @click="form.deliveryZones.splice(i, 1)">✕</button>
         </div>
       </div>
       <div class="grid grid-cols-2 gap-4">
@@ -49,8 +56,10 @@
       <div class="p-4 bg-orange-50 rounded-xl border border-orange-100">
         <p class="text-xs font-semibold text-orange-700 mb-2">Resumen de operaciones</p>
         <div class="grid grid-cols-2 gap-2 text-xs text-orange-600">
-          <span>Prep promedio: <strong>{{ form.avgPrepTime }} min</strong></span>
-          <span>Entrega promedio: <strong>{{ form.avgDeliveryTime }} min</strong></span>
+          <template v-if="showTimes">
+            <span>Prep promedio: <strong>{{ form.avgPrepTime }} min</strong></span>
+            <span>Entrega promedio: <strong>{{ form.avgDeliveryTime }} min</strong></span>
+          </template>
           <span>Zonas: <strong>{{ form.deliveryZones.filter(z => z.name.trim()).length }}</strong></span>
           <span>Retiro en el local: <strong>{{ form.pickupEnabled ? 'sí' : 'no' }}</strong></span>
         </div>
@@ -63,7 +72,7 @@
           </svg>
           Guardando...
         </span>
-        <span v-else>Guardar Configuración de Operaciones</span>
+        <span v-else>{{ showTimes ? 'Guardar Configuración de Operaciones' : 'Guardar envío y retiro' }}</span>
       </button>
     </div>
   </div>
@@ -74,10 +83,12 @@ import { ref, watch } from 'vue'
 import { ClockIcon } from '@heroicons/vue/24/outline'
 import type { CommerceSettings } from '~/composables/commerce/useSettings'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   settings: CommerceSettings | null
   saving: boolean
-}>()
+  // Tiempos de preparación/entrega: solo tienen sentido en comida.
+  showTimes?: boolean
+}>(), { showTimes: true })
 
 const emit = defineEmits<{
   save: [form: {

@@ -640,12 +640,23 @@ export const NAVIGATION_TREE: NavSectionDef[] = [
         order: 0,
         condition: { permission: null },
       },
+      // Configuración es de TODA cuenta: avisos, Telegram, seguridad (2FA) y
+      // datos del dispositivo. Las secciones de negocio de la página siguen
+      // gateadas en el backend por permiso y capacidad (PATCH /settings/*).
+      {
+        id: 'settings',
+        to: '/settings',
+        label: 'Configuración',
+        icon: 'ops_group',
+        order: 1,
+        condition: { permission: null },
+      },
       {
         id: 'verification',
         to: '/verification',
         label: 'Verificación de Identidad',
         icon: 'kyc',
-        order: 1,
+        order: 2,
         condition: { permission: null },
       },
       {
@@ -653,7 +664,7 @@ export const NAVIGATION_TREE: NavSectionDef[] = [
         to: '/report-issue',
         label: 'Reportar un Problema',
         icon: 'report_issue',
-        order: 2,
+        order: 3,
         condition: { permission: null },
       },
     ],
@@ -674,14 +685,6 @@ export const NAVIGATION_TREE: NavSectionDef[] = [
           permission: null,
           requiresAnyCapability: ['HAS_COMMERCE', 'HAS_PROFESSIONAL_PROFILE'],
         },
-      },
-      {
-        id: 'settings',
-        to: '/settings',
-        label: 'Configuración',
-        icon: 'ops_group',
-        order: 0,
-        condition: { permission: 'settings:view' },
       },
       {
         id: 'modules',

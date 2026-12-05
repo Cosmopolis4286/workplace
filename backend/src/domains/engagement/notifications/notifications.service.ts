@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../prisma/prisma.service';
-import { NotificationType } from '@prisma/client';
+import { NotificationType, Prisma } from '@prisma/client';
 import { CreateNotificationDto } from './dto/create-notification.dto';
 import { RegisterDeviceTokenDto } from './dto/register-device-token.dto';
 import { NotificationsGateway } from './notifications.gateway';
@@ -11,6 +11,40 @@ import { TelegramService } from '../telegram/telegram.service';
 // Notificaciones que además se mandan por email: las que exigen una acción
 // de la otra parte (sin push real, la app cerrada no se entera).
 type NotifyOptions = { email?: boolean };
+
+export type NotificationChannel = 'push' | 'email' | 'telegram';
+export type NotificationPreferences = {
+  channels: Record<NotificationChannel, boolean>;
+  muted: NotificationType[];
+};
+
+// SYSTEM trae avisos de la cuenta (suspensión, seguridad): no se silencia.
+const UNMUTABLE: NotificationType[] = [NotificationType.SYSTEM];
+
+/** Normaliza lo guardado en ProfileSettings.notificationPrefs. */
+export function normalizeNotificationPrefs(
+  raw: Prisma.JsonValue | null | undefined
+): NotificationPreferences {
+  const obj =
+    raw && typeof raw === 'object' && !Array.isArray(raw)
+      ? (raw as Record<string, any>)
+      : {};
+  const ch =
+    obj.channels && typeof obj.channels === 'object' ? obj.channels : {};
+  const valid = new Set(Object.values(NotificationType));
+  return {
+    channels: {
+      push: ch.push !== false,
+      email: ch.email !== false,
+      telegram: ch.telegram !== false,
+    },
+    muted: Array.isArray(obj.muted)
+      ? [...new Set(obj.muted as NotificationType[])].filter(
+          (t) => valid.has(t) && !UNMUTABLE.includes(t)
+        )
+      : [],
+  };
+}
 
 @Injectable()
 export class NotificationsService {
@@ -46,10 +80,16 @@ export class NotificationsService {
       select: { userId: true },
     });
     if (commerce) {
-      await this.sendPush(commerce.userId, notification);
+      const prefs = await this.getPreferences(commerce.userId);
+      if (this.allows(prefs, 'push', dto.type)) {
+        await this.sendPush(commerce.userId, notification);
+      }
       // Pedidos nuevos también por Telegram, si el dueño lo vinculó: con mala
       // señal o la app cerrada, el push puede no llegar.
-      if (dto.type === NotificationType.ORDER) {
+      if (
+        dto.type === NotificationType.ORDER &&
+        this.allows(prefs, 'telegram', dto.type)
+      ) {
         this.sendTelegramCopy(commerce.userId, dto);
       }
     }
@@ -75,14 +115,84 @@ export class NotificationsService {
       },
     });
     this.gateway.broadcastToUser(userId, notification);
-    await this.sendPush(userId, notification);
+    // La bandeja siempre guarda el aviso; push, correo y Telegram respetan
+    // las preferencias del usuario.
+    const prefs = await this.getPreferences(userId);
+    if (this.allows(prefs, 'push', dto.type)) {
+      await this.sendPush(userId, notification);
+    }
     if (options.email) {
       // Sin await: el SMTP no debe frenar la operación que notifica.
-      this.sendEmailCopy(userId, dto).catch(() => {});
+      if (this.allows(prefs, 'email', dto.type)) {
+        this.sendEmailCopy(userId, dto).catch(() => {});
+      }
       // Mismos avisos (los que piden acción) por Telegram, si está vinculado.
-      this.sendTelegramCopy(userId, dto);
+      if (this.allows(prefs, 'telegram', dto.type)) {
+        this.sendTelegramCopy(userId, dto);
+      }
     }
     return notification;
+  }
+
+  // ── Preferencias de avisos ────────────────────────────────────────────────
+  async getPreferences(userId: string): Promise<NotificationPreferences> {
+    const settings = await this.prisma.profileSettings.findUnique({
+      where: { userId },
+      select: { notificationPrefs: true },
+    });
+    return normalizeNotificationPrefs(settings?.notificationPrefs);
+  }
+
+  private allows(
+    prefs: NotificationPreferences,
+    channel: NotificationChannel,
+    type?: NotificationType
+  ) {
+    if (!prefs.channels[channel]) return false;
+    return !type || !prefs.muted.includes(type);
+  }
+
+  /** Preferencias + estado de cada canal, para la pantalla de ajustes. */
+  async getPreferencesView(userId: string) {
+    const [prefs, user, devices] = await Promise.all([
+      this.getPreferences(userId),
+      this.prisma.user.findUnique({
+        where: { id: userId },
+        select: { telegramChatId: true, emailVerified: true },
+      }),
+      this.prisma.deviceToken.count({ where: { userId } }),
+    ]);
+    return {
+      ...prefs,
+      status: {
+        // Sin bot configurado en el servidor Telegram no es una opción.
+        telegramAvailable: Boolean(this.telegram.getBotUsername()),
+        telegramLinked: Boolean(user?.telegramChatId),
+        emailVerified: Boolean(user?.emailVerified),
+        pushDevices: devices,
+      },
+      unmutable: UNMUTABLE,
+    };
+  }
+
+  async updatePreferences(
+    userId: string,
+    dto: {
+      channels?: Partial<Record<NotificationChannel, boolean>>;
+      muted?: NotificationType[];
+    }
+  ) {
+    const current = await this.getPreferences(userId);
+    const next = normalizeNotificationPrefs({
+      channels: { ...current.channels, ...(dto.channels ?? {}) },
+      muted: dto.muted ?? current.muted,
+    } as unknown as Prisma.JsonValue);
+    await this.prisma.profileSettings.upsert({
+      where: { userId },
+      create: { userId, notificationPrefs: next },
+      update: { notificationPrefs: next },
+    });
+    return this.getPreferencesView(userId);
   }
 
   private sendTelegramCopy(userId: string, dto: CreateNotificationDto) {
