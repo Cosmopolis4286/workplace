@@ -546,6 +546,13 @@ export class JobsService {
       throw new ForbiddenException('No puedes aplicar a tu propio empleo');
     if (job.status !== 'ACTIVE')
       throw new ForbiddenException('Este empleo no está activo');
+    // El empleador no ve el contacto de la cuenta: solo el que el candidato
+    // decide compartir al postularse. Sin ninguno no podría responderle.
+    if (!dto.phone?.trim() && !dto.email?.trim()) {
+      throw new BadRequestException(
+        'Indica un teléfono o un correo para que el empleador pueda contactarte'
+      );
+    }
 
     let application: JobApplication;
     try {
@@ -631,8 +638,6 @@ export class JobsService {
             lastName: true,
             username: true,
             avatar: true,
-            email: true,
-            phone: true,
           },
         },
       },
@@ -663,6 +668,10 @@ export class JobsService {
         'No tienes permiso para actualizar esta aplicación'
       );
     }
+
+    // Mismo estado: no hay nada que cambiar ni que avisar al candidato (antes
+    // aceptar dos veces le mandaba el aviso dos veces).
+    if (application.status === status) return application;
 
     const updated = await this.prisma.jobApplication.update({
       where: { id: applicationId },

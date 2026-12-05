@@ -7,6 +7,7 @@ describe('Visibilidad de la tienda desde el perfil público', () => {
   function publicUser(isPublic: boolean) {
     return {
       id: 'owner-1',
+      isActive: true,
       username: 'ana',
       firstName: 'Ana',
       lastName: 'Pérez',
@@ -80,5 +81,15 @@ describe('Visibilidad de la tienda desde el perfil público', () => {
     const profile = await service.getPublicProfile('ana');
 
     expect(profile.commerce?.slug).toBe('tienda-ana');
+  });
+
+  it('una cuenta suspendida no tiene perfil público', async () => {
+    prisma.user.findUnique.mockResolvedValue({
+      ...publicUser(true),
+      isActive: false,
+    });
+    await expect(service.getPublicProfile('ana')).rejects.toThrow(
+      'Perfil no encontrado'
+    );
   });
 });

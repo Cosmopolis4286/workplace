@@ -55,7 +55,7 @@ describe('CatalogService', () => {
       forSale: true,
       isBundle: false,
       commerceId: COMMERCE_ID,
-      commerce: { name: 'Pastelería Ana' },
+      commerce: { name: 'Pastelería Ana', user: { isActive: true } },
       bundleItems: [],
       minStock: 5,
       stock: 100,
@@ -168,6 +168,19 @@ describe('CatalogService', () => {
       await expect(
         service.createOrder(baseDto() as any, REQUESTER_ID)
       ).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it('no se puede pedir a un comercio cuya cuenta está suspendida', async () => {
+      mockPrismaService.product.findMany.mockResolvedValue([
+        baseProduct({
+          commerce: { name: 'Pastelería Ana', user: { isActive: false } },
+        }),
+      ]);
+
+      await expect(
+        service.createOrder(baseDto() as any, REQUESTER_ID)
+      ).rejects.toBeInstanceOf(NotFoundException);
+      expect(mockPrismaService.catalogOrder.create).not.toHaveBeenCalled();
     });
 
     it('lanza NotFoundException si el producto no está AVAILABLE', async () => {
@@ -849,7 +862,12 @@ describe('CatalogService', () => {
         isPublic: true,
         description: null,
         socialLinks: null,
-        user: { username: 'ana', avatar: null, coverImage: null },
+        user: {
+          isActive: true,
+          username: 'ana',
+          avatar: null,
+          coverImage: null,
+        },
         settings: null,
         _count: { products: 3 },
         ...overrides,
@@ -901,6 +919,7 @@ describe('CatalogService', () => {
       mockPrismaService.commerce.findUnique.mockResolvedValue(
         baseCommerce({
           user: {
+            isActive: true,
             username: 'ana',
             avatar: null,
             coverImage: null,
@@ -925,6 +944,53 @@ describe('CatalogService', () => {
         avatar: null,
         coverImage: null,
       });
+    });
+  });
+
+  describe('cuentas suspendidas no aparecen en el catálogo público', () => {
+    const OWNER_ACTIVE = { commerce: { user: { isActive: true } } };
+
+    it('los productos listados son solo los de cuentas activas', async () => {
+      mockPrismaService.product.findMany.mockResolvedValue([]);
+      mockPrismaService.product.count = jest.fn().mockResolvedValue(0);
+      await service.getProducts({ page: 1, limit: 10 } as any);
+      const where = mockPrismaService.product.findMany.mock.calls[0][0].where;
+      expect(where).toEqual(expect.objectContaining(OWNER_ACTIVE));
+    });
+
+    it('el detalle de un producto de una cuenta suspendida da no encontrado', async () => {
+      mockPrismaService.product.findFirst = jest.fn().mockResolvedValue(null);
+      await service.getProduct('product-1').catch(() => undefined);
+      expect(mockPrismaService.product.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining(OWNER_ACTIVE),
+        })
+      );
+    });
+
+    it('la tienda pública de una cuenta suspendida no existe para nadie', async () => {
+      mockPrismaService.commerce.findUnique.mockResolvedValue({
+        id: COMMERCE_ID,
+        userId: 'owner-1',
+        name: 'Pastelería Ana',
+        isPublic: true,
+        settings: null,
+        _count: { products: 3 },
+        user: { isActive: false, username: 'ana' },
+      });
+      await expect(
+        service.getStoreBySlug('mi-tienda', 'owner-1')
+      ).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it('el listado de comercios solo incluye cuentas activas', async () => {
+      mockPrismaService.commerce.findMany = jest.fn().mockResolvedValue([]);
+      await service.getCommerces();
+      expect(mockPrismaService.commerce.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ user: { isActive: true } }),
+        })
+      );
     });
   });
 });
