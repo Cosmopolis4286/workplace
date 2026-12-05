@@ -4,6 +4,7 @@ import {
   NotFoundException,
   ForbiddenException,
   ConflictException,
+  BadRequestException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
@@ -25,6 +26,12 @@ import {
 } from '../../money/plans/plan-limits.facade';
 import { NotificationsService } from '../../engagement/notifications/notifications.service';
 import { CategoryScopeService } from '../../../common/category-scope/category-scope.service';
+import {
+  CreateApplicationDto,
+  CreateJobCategoryDto,
+  CreateJobDto,
+  UpdateJobDto,
+} from './dto/job.dto';
 
 export interface JobWithEmployer extends Job {
   employer: {
@@ -50,37 +57,6 @@ export interface JobWithEmployer extends Job {
   };
 }
 
-export interface CreateJobDto {
-  title: string;
-  description: string;
-  requirements?: string[];
-  benefits?: string[];
-  salaryMin?: number;
-  salaryMax?: number;
-  salaryCurrency?: string;
-  location?: string;
-  type?: JobType;
-  modality?: JobModality;
-  experienceLevel?: string;
-  tags?: string[];
-  categoryId?: string;
-  expiresAt?: string;
-}
-
-export interface CreateJobCategoryDto {
-  name: string;
-  color?: string;
-  icon?: string;
-  description?: string;
-  // Rubros (UserCategory.id) a los que aplica — ver CategoryScopeService.
-  // Vacío/omitido = visible para cualquier rubro.
-  userCategoryIds?: string[];
-}
-
-export interface UpdateJobDto extends Partial<CreateJobDto> {
-  status?: JobStatus;
-}
-
 export interface JobFilters {
   search?: string;
   categoryId?: string;
@@ -99,11 +75,50 @@ export interface JobQuery extends JobFilters {
   sort?: 'relevance' | 'newest' | 'salary_asc' | 'salary_desc';
 }
 
-export interface CreateApplicationDto {
-  jobId: string;
-  coverLetter?: string;
-  phone?: string;
-  email?: string;
+// Solo estos campos entran a la base desde el cuerpo de la petición. Aunque
+// el DTO ya filtra, nunca se copia el objeto entero: `employerId`, `commerceId`,
+// `id` o `createdAt` no pueden venir del cliente.
+type JobFields = Partial<
+  Pick<
+    Prisma.JobUncheckedCreateInput,
+    | 'title'
+    | 'description'
+    | 'requirements'
+    | 'benefits'
+    | 'salaryMin'
+    | 'salaryMax'
+    | 'salaryCurrency'
+    | 'location'
+    | 'type'
+    | 'modality'
+    | 'experienceLevel'
+    | 'tags'
+    | 'categoryId'
+    | 'expiresAt'
+  >
+>;
+
+function pickJobFields(dto: Partial<CreateJobDto>): JobFields {
+  const data: JobFields = {};
+  if (dto.title !== undefined) data.title = dto.title;
+  if (dto.description !== undefined) data.description = dto.description;
+  if (dto.requirements !== undefined) data.requirements = dto.requirements;
+  if (dto.benefits !== undefined) data.benefits = dto.benefits;
+  if (dto.salaryMin !== undefined) data.salaryMin = dto.salaryMin;
+  if (dto.salaryMax !== undefined) data.salaryMax = dto.salaryMax;
+  if (dto.salaryCurrency !== undefined) {
+    data.salaryCurrency = dto.salaryCurrency;
+  }
+  if (dto.location !== undefined) data.location = dto.location;
+  if (dto.type !== undefined) data.type = dto.type;
+  if (dto.modality !== undefined) data.modality = dto.modality;
+  if (dto.experienceLevel !== undefined) {
+    data.experienceLevel = dto.experienceLevel;
+  }
+  if (dto.tags !== undefined) data.tags = normalizeTags(dto.tags) ?? [];
+  if (dto.categoryId !== undefined) data.categoryId = dto.categoryId;
+  if (dto.expiresAt !== undefined) data.expiresAt = new Date(dto.expiresAt);
+  return data;
 }
 
 @Injectable()
@@ -203,17 +218,24 @@ export class JobsService {
   // ─── Jobs CRUD ──────────────────────────────────────────────────────────────
 
   async createJob(userId: string, dto: CreateJobDto): Promise<Job> {
+    this.assertSalaryRange(dto.salaryMin, dto.salaryMax);
     await this.planLimits.assertJobLimit(userId);
     return this.prisma.job.create({
       data: {
-        ...dto,
+        title: dto.title,
+        description: dto.description,
+        ...pickJobFields(dto),
         employerId: userId,
-        requirements: dto.requirements || [],
-        benefits: dto.benefits || [],
-        tags: normalizeTags(dto.tags) || [],
-        expiresAt: dto.expiresAt ? new Date(dto.expiresAt) : null,
       },
     });
+  }
+
+  private assertSalaryRange(min?: number, max?: number) {
+    if (min !== undefined && max !== undefined && max < min) {
+      throw new BadRequestException(
+        'El sueldo máximo no puede ser menor que el mínimo'
+      );
+    }
   }
 
   async updateJob(
@@ -226,12 +248,15 @@ export class JobsService {
     if (job.employerId !== userId)
       throw new ForbiddenException('No tienes permiso para editar este empleo');
 
+    this.assertSalaryRange(
+      dto.salaryMin ?? (job.salaryMin ? Number(job.salaryMin) : undefined),
+      dto.salaryMax ?? (job.salaryMax ? Number(job.salaryMax) : undefined)
+    );
     return this.prisma.job.update({
       where: { id: jobId },
       data: {
-        ...dto,
-        tags: normalizeTags(dto.tags),
-        expiresAt: dto.expiresAt ? new Date(dto.expiresAt) : undefined,
+        ...pickJobFields(dto),
+        ...(dto.status !== undefined ? { status: dto.status } : {}),
       },
     });
   }
@@ -286,16 +311,17 @@ export class JobsService {
       categoryId,
       type,
       modality,
-      status = 'ACTIVE',
       sort = 'relevance',
       country,
       state,
       city,
     } = query;
     const page = Number(query.page) || 1;
-    const limit = Number(query.limit) || 16;
+    const limit = Math.min(48, Math.max(1, Number(query.limit) || 16));
 
-    const where: any = { status };
+    // Público: solo ofertas activas de cuentas activas. El `status` que llegue
+    // en la consulta se ignora (antes cualquiera listaba pausados y cerrados).
+    const where: any = { status: 'ACTIVE', employer: { isActive: true } };
 
     if (search) {
       where.OR = [
@@ -415,8 +441,10 @@ export class JobsService {
   }
 
   async getJobById(jobId: string): Promise<JobWithEmployer | null> {
-    const job = await this.prisma.job.findUnique({
-      where: { id: jobId },
+    // Público: solo las ofertas activas (los borradores, pausados y cerrados
+    // los ve únicamente su dueño desde "mis empleos").
+    const job = await this.prisma.job.findFirst({
+      where: { id: jobId, status: 'ACTIVE', employer: { isActive: true } },
       include: {
         employer: {
           select: {
@@ -507,8 +535,13 @@ export class JobsService {
     userId: string,
     dto: CreateApplicationDto
   ): Promise<JobApplication> {
-    const job = await this.prisma.job.findUnique({ where: { id: dto.jobId } });
-    if (!job) throw new NotFoundException('Empleo no encontrado');
+    const job = await this.prisma.job.findUnique({
+      where: { id: dto.jobId },
+      include: { employer: { select: { isActive: true } } },
+    });
+    if (!job || !job.employer.isActive) {
+      throw new NotFoundException('Empleo no encontrado');
+    }
     if (job.employerId === userId)
       throw new ForbiddenException('No puedes aplicar a tu propio empleo');
     if (job.status !== 'ACTIVE')

@@ -7,6 +7,12 @@ import {
   ConflictException,
   Logger,
 } from '@nestjs/common';
+import {
+  caracasDateTime,
+  caracasYmd,
+  caracasYmdOf,
+  isTodayOrFutureInCaracas,
+} from '../../../common/utils/caracas-date.util';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { ServiceStatus, ServiceEventType, Prisma, Role } from '@prisma/client';
 import { features } from '../../../common/config/features';
@@ -236,7 +242,11 @@ export class ServicesService {
   async getCatalogProviders(page = 1, limit = 24) {
     limit = Math.min(48, Math.max(1, limit));
     const skip = (page - 1) * limit;
-    const where = { services: { some: { status: ServiceStatus.ACTIVE } } };
+    // Una cuenta suspendida o dada de baja no aparece en el catálogo.
+    const where = {
+      isActive: true,
+      services: { some: { status: ServiceStatus.ACTIVE } },
+    };
     const [users, total] = await Promise.all([
       this.prisma.user.findMany({
         where,
@@ -279,7 +289,12 @@ export class ServicesService {
     const limit = Math.min(48, Math.max(1, parseInt(dto.limit ?? '16')));
     const skip = (page - 1) * limit;
 
-    const where: Prisma.ServiceWhereInput = { status: ServiceStatus.ACTIVE };
+    // Solo servicios de cuentas activas: al suspender una cuenta, sus
+    // servicios dejan de verse y de recibir solicitudes (y vuelven al reactivar).
+    const where: Prisma.ServiceWhereInput = {
+      status: ServiceStatus.ACTIVE,
+      user: { isActive: true },
+    };
 
     if (dto.search) {
       where.OR = [
@@ -389,7 +404,7 @@ export class ServicesService {
 
   async getCatalogServiceById(id: string) {
     const s = await this.prisma.service.findFirst({
-      where: { id, status: ServiceStatus.ACTIVE },
+      where: { id, status: ServiceStatus.ACTIVE, user: { isActive: true } },
       select: SERVICE_SELECT,
     });
     if (!s) throw new NotFoundException('Servicio no encontrado');
@@ -722,9 +737,14 @@ export class ServicesService {
         userId: true,
         status: true,
         modalities: true,
+        user: { select: { isActive: true } },
       },
     });
-    if (!service || service.status !== ServiceStatus.ACTIVE) {
+    if (
+      !service ||
+      service.status !== ServiceStatus.ACTIVE ||
+      !service.user.isActive
+    ) {
       throw new NotFoundException(
         'El servicio no existe o ya no está disponible'
       );
@@ -774,7 +794,7 @@ export class ServicesService {
           requesterId,
           modality: dto.modality ?? 'ANY',
           preferredDate: dto.preferredDate
-            ? new Date(dto.preferredDate)
+            ? caracasDateTime(dto.preferredDate)
             : undefined,
           preferredTime: dto.preferredTime,
           address: dto.address,
@@ -1089,7 +1109,15 @@ export class ServicesService {
         }
 
         const service = inquiry.service;
-        if (!service || service.status !== ServiceStatus.ACTIVE) {
+        const provider = await tx.user.findUnique({
+          where: { id: inquiry.providerId },
+          select: { isActive: true },
+        });
+        if (
+          !service ||
+          service.status !== ServiceStatus.ACTIVE ||
+          !provider?.isActive
+        ) {
           throw new ConflictException('El servicio ya no está disponible');
         }
         if (
@@ -1141,26 +1169,26 @@ export class ServicesService {
             'Debes confirmar un teléfono válido para contratar'
           );
         }
-        const requestedDate = dto.preferredDate
-          ? new Date(dto.preferredDate)
-          : inquiry.preferredDate;
-        if (!requestedDate || Number.isNaN(requestedDate.getTime())) {
+        // Fecha y hora en horario de Caracas (el servidor corre en UTC).
+        const requestedDay = dto.preferredDate
+          ? dto.preferredDate
+          : inquiry.preferredDate
+            ? caracasYmd(inquiry.preferredDate)
+            : null;
+        if (!requestedDay || !caracasYmdOf(requestedDay)) {
           throw new BadRequestException(
             'Debes indicar una fecha preferida para contratar'
           );
         }
-        if (
-          requestedDate.getTime() <
-          new Date(new Date().setHours(0, 0, 0, 0)).getTime()
-        ) {
+        if (!isTodayOrFutureInCaracas(requestedDay)) {
           throw new BadRequestException(
             'La fecha preferida no puede estar en el pasado'
           );
         }
-        if (inquiry.preferredTime) {
-          const [hours, minutes] = inquiry.preferredTime.split(':').map(Number);
-          requestedDate.setHours(hours, minutes, 0, 0);
-        }
+        const requestedDate = caracasDateTime(
+          requestedDay,
+          inquiry.preferredTime
+        );
 
         const claimed = await tx.serviceInquiry.updateMany({
           where: {
@@ -1257,10 +1285,14 @@ export class ServicesService {
         price: true,
         priceUnit: true,
         modalities: true,
-        user: { select: { firstName: true, lastName: true } },
+        user: { select: { firstName: true, lastName: true, isActive: true } },
       },
     });
-    if (!service || service.status !== ServiceStatus.ACTIVE) {
+    if (
+      !service ||
+      service.status !== ServiceStatus.ACTIVE ||
+      !service.user.isActive
+    ) {
       throw new NotFoundException(
         'El servicio no existe o ya no está disponible'
       );
@@ -1325,11 +1357,8 @@ export class ServicesService {
 
     await this.planLimits.assertServiceRequestLimit(providerId);
 
-    const preferredDate = new Date(dto.preferredDate);
-    if (dto.preferredTime) {
-      const [hours, minutes] = dto.preferredTime.split(':').map(Number);
-      preferredDate.setHours(hours, minutes, 0, 0);
-    }
+    // Hora de Caracas: el servidor corre en UTC (ver caracas-date.util).
+    const preferredDate = caracasDateTime(dto.preferredDate, dto.preferredTime);
 
     const request = await this.prisma.serviceRequest.create({
       data: {
@@ -1645,6 +1674,40 @@ export class ServicesService {
     }
   }
 
+  /**
+   * El precio de la solicitud es la base de la comisión y lo que el cliente
+   * acepta pagar, así que el prestador no lo cambia a voluntad:
+   * - antes de aceptar (PENDING/SEEN) puede cotizar libremente;
+   * - ya aceptada (CONTACTED) puede fijar el precio acordado UNA vez;
+   * - después, o con garantía retenida, solo cambia por una propuesta de
+   *   aumento que el cliente apruebe (proposePriceChange).
+   * Nunca puede quedar en cero ni cambiarse en una solicitud cerrada.
+   */
+  private assertDirectPriceChangeAllowed(
+    req: { status: string; escrowStatus: string; priceQuotedAt?: Date | null },
+    resultingStatus: string,
+    newPrice: number
+  ) {
+    if (!(newPrice > 0)) {
+      throw new BadRequestException('El precio debe ser mayor a cero');
+    }
+    const beforeAcceptance = ['PENDING', 'SEEN'].includes(req.status);
+    const firstAgreedQuote =
+      req.status === 'CONTACTED' &&
+      !req.priceQuotedAt &&
+      resultingStatus === 'CONTACTED';
+    if (req.escrowStatus !== 'NONE') {
+      throw new ForbiddenException(
+        'Ya hay una garantía retenida por este precio. Para subirlo, envía una propuesta de aumento que el cliente deba aprobar.'
+      );
+    }
+    if (!beforeAcceptance && !firstAgreedQuote) {
+      throw new ForbiddenException(
+        'El precio ya quedó acordado. Para subirlo, envía una propuesta de aumento que el cliente deba aprobar.'
+      );
+    }
+  }
+
   async updateServiceRequest(
     id: string,
     userId: string,
@@ -1738,22 +1801,44 @@ export class ServicesService {
       update.providerNotes = data.providerNotes;
     if (data.priceUnit !== undefined) update.priceUnit = data.priceUnit;
 
+    // Reenviar el mismo precio (el editor lo manda siempre, aunque solo se
+    // cambie la nota) no es un cambio y no pasa por la regla del precio.
+    const priceChanged =
+      data.price !== undefined &&
+      !(req.price != null && toNumber(req.price) === data.price);
     if (data.price !== undefined) {
-      const feeConfig = await this.platformFees.resolveFeeConfig(
-        'SERVICE_REQUEST',
-        req.providerId
-      );
-      if (feeConfig?.payer === 'CLIENT') {
-        const { feeAmount } = this.platformFees.calculateFee(
-          data.price,
-          feeConfig
+      if (priceChanged) {
+        this.assertDirectPriceChangeAllowed(
+          req,
+          update.status ?? req.status,
+          data.price
         );
-        update.price = data.price + feeAmount;
-        update.platformFeeRate = feeConfig.rate;
-        update.platformFeeAmount = feeAmount;
-        update.platformFeePayer = 'CLIENT';
+        const feeConfig = await this.platformFees.resolveFeeConfig(
+          'SERVICE_REQUEST',
+          req.providerId
+        );
+        if (feeConfig?.payer === 'CLIENT') {
+          const { feeAmount } = this.platformFees.calculateFee(
+            data.price,
+            feeConfig
+          );
+          update.price = data.price + feeAmount;
+          update.platformFeeRate = feeConfig.rate;
+          update.platformFeeAmount = feeAmount;
+          update.platformFeePayer = 'CLIENT';
+        } else {
+          update.price = data.price;
+        }
       } else {
-        update.price = data.price;
+        // Mismo precio: se conserva tal cual (ya incluye la comisión si la
+        // paga el cliente; recalcularla la sumaría otra vez).
+        update.price = toNumber(req.price);
+      }
+
+      // Aceptada la solicitud, este es el precio acordado: desde aquí solo
+      // cambia por una propuesta que apruebe el cliente.
+      if (priceChanged && (update.status ?? req.status) === 'CONTACTED') {
+        update.priceQuotedAt = new Date();
       }
 
       // Retención de garantía: solo si el proveedor ofrece este servicio con
@@ -1833,6 +1918,17 @@ export class ServicesService {
       where: { id },
       data: update,
     });
+
+    if (priceChanged && update.price !== undefined) {
+      await this.prisma.serviceRequestPriceHistory.create({
+        data: {
+          serviceRequestId: id,
+          previousPrice: req.price ?? null,
+          newPrice: update.price,
+          changedBy: userId,
+        },
+      });
+    }
 
     const etaChanged =
       (data.estimatedStartAt !== undefined &&
@@ -2570,7 +2666,9 @@ export class ServicesService {
   }
 
   async disputeServiceRequest(id: string, userId: string, reason: string) {
-    const trimmed = reason?.trim() ?? '';
+    // El cuerpo llega sin DTO: si no es texto, es un error de validación (400),
+    // no un fallo del servidor.
+    const trimmed = typeof reason === 'string' ? reason.trim() : '';
     if (trimmed.length < 10) {
       throw new BadRequestException(
         'Explica el problema (mínimo 10 caracteres) para que soporte pueda revisarlo'
@@ -3238,19 +3336,20 @@ export class ServicesService {
     // Para usuarios autenticados: deduplicar por viewerId
     // Para anónimos: deduplicar por sessionId (guardado en campo viewerId con prefijo "s:")
     const dedupeKey = viewerId ?? (sessionId ? `s:${sessionId}` : null);
-    if (dedupeKey) {
-      const windowStart = new Date(Date.now() - 60 * 60 * 1000); // 1 hora
-      const recent = await this.prisma.serviceEvent.findFirst({
-        where: {
-          serviceId,
-          type,
-          viewerId: dedupeKey,
-          createdAt: { gte: windowStart },
-        },
-        select: { id: true },
-      });
-      if (recent) return; // ya registrado en esta ventana
-    }
+    // Sin usuario ni sesión no hay forma de no contar dos veces: no se registra
+    // (antes cada llamada anónima sumaba un evento).
+    if (!dedupeKey) return;
+    const windowStart = new Date(Date.now() - 60 * 60 * 1000); // 1 hora
+    const recent = await this.prisma.serviceEvent.findFirst({
+      where: {
+        serviceId,
+        type,
+        viewerId: dedupeKey,
+        createdAt: { gte: windowStart },
+      },
+      select: { id: true },
+    });
+    if (recent) return; // ya registrado en esta ventana
 
     await this.prisma.serviceEvent.create({
       data: { serviceId, type, viewerId: dedupeKey ?? null },

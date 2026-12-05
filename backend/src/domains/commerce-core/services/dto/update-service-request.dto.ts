@@ -2,9 +2,9 @@ import {
   IsDateString,
   IsEnum,
   IsNumber,
+  IsPositive,
   IsOptional,
   IsString,
-  Min,
   MaxLength,
 } from 'class-validator';
 import { ServiceRequestStatus } from '@prisma/client';
@@ -22,8 +22,8 @@ export class UpdateServiceRequestDto {
   providerNotes?: string;
 
   @IsOptional()
-  @IsNumber()
-  @Min(0)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @IsPositive({ message: 'El precio debe ser mayor a cero' })
   price?: number;
 
   @IsOptional()

@@ -8,14 +8,17 @@ import {
   Param,
   Query,
   UseGuards,
+  NotFoundException,
 } from '@nestjs/common';
+import { JobsService, type JobQuery } from './jobs.service';
 import {
-  JobsService,
-  type CreateJobDto,
-  type UpdateJobDto,
-  type JobQuery,
-  type CreateJobCategoryDto,
-} from './jobs.service';
+  CreateApplicationDto,
+  CreateJobCategoryDto,
+  CreateJobDto,
+  UpdateApplicationStatusDto,
+  UpdateJobCategoryDto,
+  UpdateJobDto,
+} from './dto/job.dto';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
 import { RequireKycOperation } from '../../../common/decorators/require-kyc-operation.decorator';
 import { PermissionsGuard } from '../../../common/guards/permissions.guard';
@@ -31,7 +34,6 @@ import { Roles } from '../../../common/decorators/roles.decorator';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { RateLimit } from '../../../common/guards/rate-limit.guard';
 import { Role } from '@prisma/client';
-import type { JobApplicationStatus } from '@prisma/client';
 
 @Controller('jobs')
 export class JobsController {
@@ -73,7 +75,7 @@ export class JobsController {
   @Roles(Role.SUPERADMIN, Role.ADMIN)
   async updateCategory(
     @Param('id') id: string,
-    @Body() dto: Partial<CreateJobCategoryDto>
+    @Body() dto: UpdateJobCategoryDto
   ) {
     return { data: await this.jobsService.updateCategory(id, dto) };
   }
@@ -108,7 +110,7 @@ export class JobsController {
   @Get(':id')
   async getJob(@Param('id') id: string) {
     const job = await this.jobsService.getJobById(id);
-    if (!job) return { error: 'Empleo no encontrado' };
+    if (!job) throw new NotFoundException('Empleo no encontrado');
     return { data: job };
   }
 
@@ -194,13 +196,7 @@ export class JobsController {
   })
   @Post('applications')
   async createApplication(
-    @Body()
-    dto: {
-      jobId: string;
-      coverLetter?: string;
-      phone?: string;
-      email?: string;
-    },
+    @Body() dto: CreateApplicationDto,
     @CurrentUser() user: { id: string }
   ) {
     return { data: await this.jobsService.createApplication(user.id, dto) };
@@ -228,14 +224,14 @@ export class JobsController {
   @Patch('applications/:id/status')
   async updateApplicationStatus(
     @Param('id') applicationId: string,
-    @Body('status') status: JobApplicationStatus,
+    @Body() body: UpdateApplicationStatusDto,
     @CurrentUser() user: { id: string }
   ) {
     return {
       data: await this.jobsService.updateApplicationStatus(
         applicationId,
         user.id,
-        status
+        body.status
       ),
     };
   }

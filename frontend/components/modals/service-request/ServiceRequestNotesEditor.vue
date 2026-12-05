@@ -46,14 +46,18 @@
           class="w-full text-sm border border-gray-200 rounded-lg p-3 focus:outline-none focus:ring-2 focus:ring-red-500 resize-none"
         />
         <div class="grid grid-cols-2 gap-2 mt-3">
-          <div>
+          <div v-if="!priceEditable" class="col-span-2 text-xs text-gray-500 bg-gray-50 border border-gray-100 rounded-lg px-3 py-2">
+            El precio acordado ya no se puede cambiar aquí. Si hace falta subirlo, envía una propuesta de aumento: el cliente debe aprobarla.
+          </div>
+          <div v-if="priceEditable">
             <label class="block text-[11px] font-semibold text-gray-500 uppercase tracking-wide mb-1">Precio acordado</label>
             <div class="relative">
               <span class="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-gray-400">$</span>
               <input
                 v-model.number="priceInput"
                 type="number"
-                min="0"
+                min="0.01"
+                step="0.01"
                 placeholder="0"
                 class="w-full pl-7 pr-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500"
               />
@@ -68,7 +72,7 @@
               Sugerido: ${{ formatPrice(suggestedPrice) }} (prom. {{ suggestedPriceBasedOn }} trato{{ suggestedPriceBasedOn === 1 ? '' : 's' }})
             </button>
           </div>
-          <div>
+          <div v-if="priceEditable">
             <label class="block text-[11px] font-semibold text-gray-500 uppercase tracking-wide mb-1">Unidad (opcional)</label>
             <input
               v-model="priceUnitInput"
@@ -95,16 +99,18 @@ import { DocumentTextIcon, PencilIcon, SparklesIcon } from '@heroicons/vue/24/ou
 import { useApi } from '~/composables/core/useApi'
 import { getApiErrorMessage } from '~/composables/core/useApiErrors'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   requestId: string
   isProvider: boolean
   providerNotes?: string
   price?: number
   priceUnit?: string
+  // false cuando el precio ya quedó acordado (solo cambia por propuesta).
+  priceEditable?: boolean
   suggestedPrice?: number | null
   suggestedPriceBasedOn?: number
   formatPrice: (p: number) => string
-}>()
+}>(), { priceEditable: true })
 
 const emit = defineEmits<{
   updated: [providerNotes: string, backendResponse: Record<string, unknown>]
@@ -136,8 +142,14 @@ async function save() {
   try {
     const { patch } = useApi()
     const body: Record<string, unknown> = { providerNotes: notesInput.value }
-    if (priceInput.value !== null && !Number.isNaN(priceInput.value)) body.price = priceInput.value
-    if (priceUnitInput.value.trim()) body.priceUnit = priceUnitInput.value.trim()
+    // Solo se envía el precio si es editable y cambió: reenviar el actual
+    // no cambia nada, pero tampoco hay por qué mandarlo.
+    if (props.priceEditable) {
+      if (priceInput.value !== null && !Number.isNaN(priceInput.value) && priceInput.value !== props.price) {
+        body.price = priceInput.value
+      }
+      if (priceUnitInput.value.trim()) body.priceUnit = priceUnitInput.value.trim()
+    }
     const updated = await patch<Record<string, unknown>>(`/services/requests/${props.requestId}`, body)
     emit('updated', notesInput.value, updated)
     editing.value = false

@@ -278,6 +278,7 @@
                 :provider-notes="req.providerNotes"
                 :price="req.price"
                 :price-unit="req.priceUnit"
+                :price-editable="priceEditable"
                 :suggested-price="req.suggestedPrice"
                 :suggested-price-based-on="req.suggestedPriceBasedOn"
                 :format-price="formatPrice"
@@ -530,6 +531,7 @@ import EscrowFundingModal from '~/components/payments/EscrowFundingModal.vue'
 import MediaLightbox, { type MediaEntry } from '~/components/modals/service-request/MediaLightbox.vue'
 import ServiceRequestTimeline from '~/components/modals/service-request/ServiceRequestTimeline.vue'
 import ServiceRequestChat from '~/components/modals/service-request/ServiceRequestChat.vue'
+import { useDateFormat } from '~/composables/core/useDateFormat'
 import ServiceRequestNotesEditor from '~/components/modals/service-request/ServiceRequestNotesEditor.vue'
 import ServiceRequestPriceProposal from '~/components/modals/service-request/ServiceRequestPriceProposal.vue'
 import ServiceRequestItemsList from '~/components/modals/service-request/ServiceRequestItemsList.vue'
@@ -568,6 +570,7 @@ interface ServiceRequest {
   description?: string
   price?: number
   priceUnit?: string
+  priceQuotedAt?: string | null
   providerNotes?: string
   status: ServiceRequestStatus
   createdAt: string
@@ -693,6 +696,15 @@ watch(() => props.show, (visible) => { if (!visible) actionError.value = null })
 onBeforeUnmount(revokeMediaBlobUrls)
 
 // Propuestas de precio: se cargan al abrir el modal (la sección misma consulta bajo demanda)
+// Mismas reglas que el backend: cotiza libre antes de aceptar; aceptada, el
+// precio se fija una vez; después solo cambia por propuesta del cliente.
+const priceEditable = computed(() => {
+  const r = props.req
+  if ((r.escrowStatus ?? 'NONE') !== 'NONE') return false
+  if (['PENDING', 'SEEN'].includes(r.status)) return true
+  return r.status === 'CONTACTED' && !r.priceQuotedAt
+})
+const { formatPreferredDate } = useDateFormat()
 const priceProposalRef = ref<InstanceType<typeof ServiceRequestPriceProposal> | null>(null)
 watch(() => props.show, (visible) => {
   if (visible) priceProposalRef.value?.loadProposals()
@@ -1008,13 +1020,9 @@ async function cancelRequest() {
   }
 }
 
+// Fecha preferida del cliente: siempre en hora de Caracas.
 function formatDate(d: string) {
-  const date = new Date(d)
-  const datePart = date.toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric' })
-  const hasTime = date.getHours() !== 0 || date.getMinutes() !== 0
-  if (!hasTime) return datePart
-  const timePart = date.toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' })
-  return `${datePart} · ${timePart}`
+  return formatPreferredDate(d)
 }
 function formatDateTime(d: string) {
   return new Date(d).toLocaleString('es-CO', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
