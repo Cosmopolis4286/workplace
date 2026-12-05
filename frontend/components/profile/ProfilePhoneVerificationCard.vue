@@ -1,5 +1,7 @@
 <template>
-  <div class="card-premium p-6">
+  <!-- Sin proveedor de SMS (hoy el caso normal) la tarjeta no aporta nada: se
+       oculta en vez de mostrar "no está disponible". -->
+  <div v-if="!unavailable" class="card-premium p-6">
     <div class="flex items-center mb-4">
       <div class="p-3 bg-gradient-to-br from-emerald-500 to-emerald-600 rounded-xl shadow-lg mr-3">
         <DevicePhoneMobileIcon class="h-6 w-6 text-white" />
@@ -65,7 +67,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { CheckBadgeIcon, DevicePhoneMobileIcon } from '@heroicons/vue/24/outline'
 import { useApi } from '~/composables/core/useApi'
 import { getApiErrorMessage } from '~/composables/core/useApiErrors'
@@ -81,6 +83,7 @@ const { get, post } = useApi()
 
 const status = ref<PhoneStatus | null>(null)
 const loading = ref(true)
+const unavailable = computed(() => !loading.value && (!status.value || (!status.value.available && !status.value.verified)))
 const busy = ref(false)
 const step = ref<'phone' | 'code'>('phone')
 const phone = ref('')

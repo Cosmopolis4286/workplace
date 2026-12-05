@@ -2,80 +2,72 @@
   <div>
     <PageHeader
       title="Configuración"
-      description="Personaliza tu experiencia y gestiona las opciones del sistema"
+      description="Tus avisos, tu seguridad y, si vendes, tu negocio"
       :icon="CogIcon"
     />
 
-    <!-- ════════════════════════════════════════════════════════════════════
-         VISTA SUPERADMIN / ADMIN / NORMAL — preferencias de usuario (sin backend)
-         ════════════════════════════════════════════════════════════════════ -->
-    <template v-if="!isCommerce">
-      <!-- Toast -->
-      <Teleport to="body">
-        <Transition name="toast">
-          <div
-            v-if="userToast"
-            class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 px-5 py-3 bg-gray-900 text-white text-sm font-medium rounded-2xl shadow-2xl"
-          >
-            <CheckCircleIcon class="h-4 w-4 text-green-400 flex-shrink-0" />
-            {{ userToast }}
-          </div>
-        </Transition>
-      </Teleport>
+    <SectionTabs v-model="activeTab" :tabs="tabs" label="Secciones de configuración" />
 
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <UserPreferencesCard @saved="showUserToast" />
-        <UserNotificationsCard />
-        <UserPrivacyCard />
-        <TelegramAlertsCard />
-        <LocationPreferenceCard @saved="showUserToast" />
-        <LocalDataCard @cleared="showUserToast" />
-        <AboutCard :email="user?.email" :role-label="roleLabel" />
+    <!-- Error de guardado: queda fijo (y descartable) hasta que se resuelva. -->
+    <div
+      v-if="error"
+      class="mb-6 p-4 bg-red-50 border border-red-200 rounded-xl flex items-center gap-3 text-red-700"
+      role="alert"
+    >
+      <ExclamationTriangleIcon class="h-5 w-5 flex-shrink-0" />
+      <span class="text-sm font-medium">{{ error }}</span>
+      <button class="ml-auto text-red-400 hover:text-red-600" aria-label="Cerrar aviso" @click="error = null">
+        <XMarkIcon class="h-4 w-4" />
+      </button>
+    </div>
+
+    <!-- ═══ Cuenta y avisos: toda cuenta ═══════════════════════════════════ -->
+    <section v-show="activeTab === 'cuenta'" role="tabpanel" aria-labelledby="tab-cuenta" class="space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+        <NotificationPreferencesCard :is-seller="isSeller" />
+
+        <div id="telegram" class="scroll-mt-24">
+          <TelegramAlertsCard />
+        </div>
+
+        <!-- Avisos del negocio (pedidos, stock bajo, reseñas): se guardan en
+             los settings del comercio / profesional. -->
+        <BusinessNotificationsCard
+          v-if="isSeller && !loading"
+          :commerce-settings="commerceSettings"
+          :freelancer-settings="freelancerSettings"
+          :show-commerce="hasCommerce"
+          :show-freelancer="showFreelancerNotifications"
+          @save="saveNotificationSettings"
+        />
       </div>
-    </template>
 
-    <!-- ════════════════════════════════════════════════════════════════════
-         VISTA PROFESIONAL (Comercio / Freelancer) — configuración del negocio (backend)
-         ════════════════════════════════════════════════════════════════════ -->
-    <template v-else>
-      <!-- Loading skeleton -->
-      <div v-if="loading" class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <!-- Seguridad: 2FA (todos los roles) y bloqueo de la app (app nativa). -->
+      <div id="two-factor" class="scroll-mt-24 space-y-3">
+        <p
+          v-if="route.query.activar === '2fa' && !user?.twoFactorEnabled"
+          class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800"
+        >
+          Para usar el panel de administración la plataforma exige la verificación en dos pasos. Actívala aquí y vuelve a
+          entrar.
+        </p>
+        <TwoFactorSettings />
+      </div>
+      <AppLockCard @toggled="showToast" />
+    </section>
+
+    <!-- ═══ Mi negocio: quien vende ═══════════════════════════════════════ -->
+    <section v-if="isSeller && seen.has('negocio')" v-show="activeTab === 'negocio'" role="tabpanel" aria-labelledby="tab-negocio">
+      <div v-if="loading" class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
         <div v-for="i in 4" :key="i" class="card-premium p-6 animate-pulse">
           <div class="h-6 bg-gray-200 rounded-lg w-1/2 mb-6" />
           <div class="space-y-4">
             <div class="h-10 bg-gray-200 rounded-xl" />
             <div class="h-10 bg-gray-200 rounded-xl" />
-            <div class="h-10 bg-gray-200 rounded-xl" />
           </div>
         </div>
       </div>
-
-      <!-- Error banner -->
-      <div
-        v-if="error"
-        class="mb-6 p-4 bg-red-50 border border-red-200 rounded-xl flex items-center gap-3 text-red-700"
-      >
-        <ExclamationTriangleIcon class="h-5 w-5 flex-shrink-0" />
-        <span class="text-sm font-medium">{{ error }}</span>
-        <button class="ml-auto text-red-400 hover:text-red-600" @click="error = null">
-          <XMarkIcon class="h-4 w-4" />
-        </button>
-      </div>
-
-      <!-- Success banner -->
-      <Transition name="fade">
-        <div
-          v-if="successMsg"
-          class="mb-6 p-4 bg-green-50 border border-green-200 rounded-xl flex items-center gap-3 text-green-700"
-        >
-          <CheckCircleIcon class="h-5 w-5 flex-shrink-0" />
-          <span class="text-sm font-medium">{{ successMsg }}</span>
-        </div>
-      </Transition>
-
-      <div v-if="!loading" class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <!-- Información y URL de la tienda: quien tiene un Commerce (BUSINESS,
-             o profesional que vende producto) -->
+      <div v-else class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
         <CommerceInfoCard
           v-if="hasCommerce && commerce"
           :commerce="commerce"
@@ -103,8 +95,6 @@
           @save="saveFreelancerSlug"
         />
 
-        <!-- Bio + redes del perfil público (/pro/:slug) — mismo criterio que
-             showProfessionalSlug: HAS_PROFESSIONAL_PROFILE, no accountType. -->
         <FreelancerProfileCard
           v-if="showProfessionalSlug"
           :settings="freelancerSettings"
@@ -112,105 +102,96 @@
           @save="saveFreelancerProfile"
         />
 
-        <!-- Secciones por capacidad, no por accountType: un híbrido con
-             Commerce y perfil profesional ve las de pedidos Y las de
-             solicitudes (el backend guarda el form en ambos settings). -->
-        <BusinessNotificationsCard
-          :commerce-settings="commerceSettings"
-          :freelancer-settings="freelancerSettings"
-          :show-commerce="hasCommerce"
-          :show-freelancer="showFreelancerNotifications"
-          @save="saveNotificationSettings"
-        />
-
-        <!-- Configuración de Pagos / Operaciones — solo categoría "Comida" -->
-        <PaymentSettingsCard
-          v-if="isComidaCategory"
-          :settings="settings"
-          :saving="saving === 'payment'"
-          @save="savePaymentSettings"
-        />
-
-        <!-- Operaciones y Price Guard: gateadas por hasCommerce (como ya hace
-             el backend — PATCH /settings/operations y /settings/price-guard
-             exigen @RequireCapability('HAS_COMMERCE'), no accountType). Un
-             profesional con Commerce ("opción 2") también debe verlas — antes
-             el !isFreelancer se lo ocultaba aunque ya pudiera guardarlas.
-             SettingsService.resolveStrategy también decide por HAS_COMMERCE,
-             así que para este caso `settings` ya es CommerceSettings. Si
-             todavía no existe, llega null: los componentes usan sus defaults
-             y el CommerceSettings se crea al guardar (getOrCreateSettings). -->
-        <OperationsSettingsCard
-          v-if="isComidaCategory && hasCommerce"
-          :settings="commerceSettings"
-          :saving="saving === 'operations'"
-          @save="saveOperationSettings"
-        />
-
-        <PriceGuardSettingsCard
-          v-if="hasCommerce"
-          :settings="commerceSettings"
-          :saving="saving === 'priceGuard'"
-          @save="savePriceGuardSettings"
-        />
-
-        <!-- Carga sus propios datos (/alert-rules, exige HAS_COMMERCE) -->
-        <AlertRulesSettingsCard v-if="hasCommerce" />
-
         <LocationSettingsCard
           :latitude="locationOwner?.latitude"
           :longitude="locationOwner?.longitude"
           :saving="saving === 'location'"
           @save="saveLocation"
         />
+      </div>
+    </section>
 
+    <!-- ═══ Ventas y cobros: quien vende ══════════════════════════════════ -->
+    <section v-if="isSeller && seen.has('ventas')" v-show="activeTab === 'ventas'" role="tabpanel" aria-labelledby="tab-ventas">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
         <!-- Cuentas donde sus clientes le pagan directo (pago móvil,
              transferencia, Zelle): todo vendedor, con o sin Commerce. -->
-        <SellerPaymentAccountsCard v-if="isSeller" @saved="showUserToast" />
+        <SellerPaymentAccountsCard @saved="showToast" />
 
-        <!-- Financiamiento (Cashea / Krece) — /bnpl/settings exige HAS_COMMERCE;
-             antes se montaba para todos (admins y freelancers recibían 403) -->
+        <template v-if="!loading && hasCommerce">
+          <!-- Moneda, impuesto y métodos de pago: todo comercio. La propina
+               sugerida solo se pide en comida. -->
+          <PaymentSettingsCard
+            :settings="settings"
+            :saving="saving === 'payment'"
+            :show-tip="isComidaCategory"
+            @save="savePaymentSettings"
+          />
+
+          <!-- Zonas de envío, envío gratis y retiro: todo comercio (una
+               bodega también reparte). Los tiempos de cocina, solo comida. -->
+          <OperationsSettingsCard
+            :settings="commerceSettings"
+            :saving="saving === 'operations'"
+            :show-times="isComidaCategory"
+            @save="saveOperationSettings"
+          />
+        </template>
+
+        <!-- Financiamiento (Cashea / Krece) — /bnpl/settings exige HAS_COMMERCE -->
         <BnplSettingsSection v-if="hasCommerce && bnplEnabled" />
       </div>
-    </template>
+    </section>
 
-    <!-- ════════════════════════════════════════════════════════════════════
-         SEGURIDAD — 2FA, disponible para todos los roles
-         ════════════════════════════════════════════════════════════════════ -->
-    <div id="two-factor" class="mt-6 space-y-3">
-      <p
-        v-if="route.query.activar === '2fa' && !user?.twoFactorEnabled"
-        class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800"
-      >
-        Para usar el panel de administración la plataforma exige la verificación en dos pasos. Actívala aquí y vuelve a
-        entrar.
+    <!-- ═══ Protección del negocio: comercio ══════════════════════════════ -->
+    <section v-if="hasCommerce && seen.has('proteccion')" v-show="activeTab === 'proteccion'" role="tabpanel" aria-labelledby="tab-proteccion">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+        <PriceGuardSettingsCard
+          v-if="!loading"
+          :settings="commerceSettings"
+          :saving="saving === 'priceGuard'"
+          @save="savePriceGuardSettings"
+        />
+        <!-- Carga sus propios datos (/alert-rules, exige HAS_COMMERCE) -->
+        <AlertRulesSettingsCard />
+      </div>
+    </section>
+
+    <!-- ═══ Este dispositivo: preferencias locales ════════════════════════ -->
+    <section v-if="seen.has('dispositivo')" v-show="activeTab === 'dispositivo'" role="tabpanel" aria-labelledby="tab-dispositivo">
+      <p class="mb-4 text-sm text-gray-500">
+        Estas opciones se guardan en este dispositivo y no cambian tu cuenta.
       </p>
-      <TwoFactorSettings />
-    </div>
-
-    <!-- ════════════════════════════════════════════════════════════════════
-         APP LOCK — disponible para todos los roles en app nativa
-         ════════════════════════════════════════════════════════════════════ -->
-    <AppLockCard @toggled="showUserToast" />
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+        <UserPreferencesCard @saved="showToast" />
+        <LocationPreferenceCard @saved="showToast" />
+        <LocalDataCard @cleared="showToast" />
+        <AboutCard :email="user?.email" :role-label="roleLabel" />
+      </div>
+    </section>
   </div>
 </template>
 
 <script setup lang="ts">
 definePageMeta({ middleware: 'auth' })
 
-import { ref, computed, onMounted, nextTick } from 'vue'
+import { ref, reactive, computed, watch, onMounted, nextTick } from 'vue'
 import {
   CogIcon,
   ExclamationTriangleIcon,
   XMarkIcon,
-  CheckCircleIcon,
+  BellAlertIcon,
+  BuildingStorefrontIcon,
+  BanknotesIcon,
+  ShieldCheckIcon,
+  DevicePhoneMobileIcon,
 } from '@heroicons/vue/24/outline'
 import PageHeader from '~/components/ui/PageHeader.vue'
+import SectionTabs, { type SectionTab } from '~/components/ui/SectionTabs.vue'
 import TwoFactorSettings from '~/components/settings/TwoFactorSettings.vue'
 import BnplSettingsSection from '~/components/settings/BnplSettingsSection.vue'
+import NotificationPreferencesCard from '~/components/settings/NotificationPreferencesCard.vue'
 import UserPreferencesCard from '~/components/settings/UserPreferencesCard.vue'
-import UserNotificationsCard from '~/components/settings/UserNotificationsCard.vue'
-import UserPrivacyCard from '~/components/settings/UserPrivacyCard.vue'
 import TelegramAlertsCard from '~/components/settings/TelegramAlertsCard.vue'
 import LocationPreferenceCard from '~/components/settings/LocationPreferenceCard.vue'
 import LocalDataCard from '~/components/settings/LocalDataCard.vue'
@@ -231,57 +212,84 @@ import { useAuth } from '~/composables/auth/useAuth'
 import { usePermissions } from '~/composables/users/usePermissions'
 import { useProfileContext } from '~/composables/users/useProfileContext'
 import { useFeatures } from '~/composables/core/useFeatures'
+import { useToast } from '~/composables/ui/useToast'
 
-// Misma fuente que aplica el backend (GET /features).
+const toast = useToast()
 const { features: platformFeatures } = useFeatures()
 const bnplEnabled = computed(() => platformFeatures.value.bnpl)
 
 const { user } = useAuth()
 const route = useRoute()
-// Llega aquí desde useApi cuando el panel exige 2FA: baja hasta la tarjeta.
-onMounted(() => {
-  if (route.query.activar === '2fa') {
-    nextTick(() => document.getElementById('two-factor')?.scrollIntoView({ behavior: 'smooth' }))
-  }
-})
+const router = useRouter()
 const { userCategory } = usePermissions()
 const role = computed(() => user.value?.role ?? 'NORMAL')
 const { hasCapability } = useProfileContext()
-// Vista de negocio (configuración de backend): cualquier PROFESIONAL. El
-// nombre histórico `isCommerce` se conserva solo para el v-if de la vista;
-// lo que opera sobre un Commerce real se decide con `hasCommerce`.
-const isCommerce = computed(() => role.value === 'PROFESIONAL')
+
+// La configuración de negocio se carga para cualquier PROFESIONAL (el backend
+// decide qué le devuelve según sus capacidades); el resto de cuentas solo
+// tiene la parte personal.
+const isProfesional = computed(() => role.value === 'PROFESIONAL')
 // HAS_COMMERCE — mismo hecho que exige el backend (CapabilityGuard) en
-// /settings/commerce, /settings/price-guard, /alert-rules... Un profesional
-// que vende producto ("opción 2") también lo tiene; antes estas tarjetas
-// se mostraban a cualquier PROFESIONAL y terminaban en 403.
+// /settings/commerce, /settings/price-guard, /alert-rules…
 const hasCommerce = computed(() => hasCapability('HAS_COMMERCE'))
-// URL /pro/:slug y bio/redes: quien tiene perfil profesional, con o sin
-// Commerce — es lo único que exige el backend (PATCH /settings/freelancer/*
-// con @RequireCapability('HAS_PROFESSIONAL_PROFILE')). Antes también pedía
-// accountType === 'FREELANCER', y un híbrido con perfil BUSINESS no veía su
-// URL /pro/:slug aunque tuviera FreelancerSettings.
+// URL /pro/:slug y bio/redes: perfil profesional, con o sin Commerce.
 const showProfessionalSlug = computed(() => hasCapability('HAS_PROFESSIONAL_PROFILE'))
-// Vende algo (productos o servicios): puede recibir pagos directos.
-const isSeller = computed(() => hasCommerce.value || hasCapability('HAS_PROFESSIONAL_PROFILE'))
+// Vende algo (productos o servicios): ve las secciones de negocio.
+const isSeller = computed(() => isProfesional.value && (hasCommerce.value || hasCapability('HAS_PROFESSIONAL_PROFILE')))
 // Sin Commerce los settings son siempre FreelancerSettings; con Commerce,
-// solo si además tiene perfil profesional (híbrido) — mismo criterio que
-// SettingsService.getSettings/updateNotificationSettings.
+// solo si además tiene perfil profesional (híbrido).
 const showFreelancerNotifications = computed(() => !hasCommerce.value || hasCapability('HAS_PROFESSIONAL_PROFILE'))
-// Solo usuarios de categoría "Comida" pueden ver Operaciones y Configuración de Pagos
+// Tiempos de cocina y propina: solo comida.
 const isComidaCategory = computed(() => userCategory.value === 'Comida')
-const roleLabel = computed(() => {
-  const labels: Record<string, string> = {
-    SUPERADMIN: 'Super Administrador',
-    ADMIN: 'Administrador',
-    PROFESIONAL: 'Profesional',
-    NORMAL: 'Usuario',
+const roleLabel = computed(() => ({
+  SUPERADMIN: 'Super Administrador',
+  ADMIN: 'Administrador',
+  PROFESIONAL: 'Profesional',
+  NORMAL: 'Usuario',
+} as Record<string, string>)[role.value] ?? role.value)
+
+// ─── Pestañas ────────────────────────────────────────────────────────────────
+type TabId = 'cuenta' | 'negocio' | 'ventas' | 'proteccion' | 'dispositivo'
+
+const tabs = computed<SectionTab[]>(() => {
+  const list: (SectionTab & { id: TabId })[] = [
+    { id: 'cuenta', label: 'Cuenta y avisos', icon: BellAlertIcon },
+  ]
+  if (isSeller.value) {
+    list.push({ id: 'negocio', label: 'Mi negocio', icon: BuildingStorefrontIcon })
+    list.push({ id: 'ventas', label: 'Ventas y cobros', icon: BanknotesIcon })
   }
-  return labels[role.value] ?? role.value
+  if (hasCommerce.value) list.push({ id: 'proteccion', label: 'Protección', icon: ShieldCheckIcon })
+  list.push({ id: 'dispositivo', label: 'Este dispositivo', icon: DevicePhoneMobileIcon })
+  return list
 })
 
-// ─── COMMERCE settings (backend) ─────────────────────────────────────────────
+const validTab = (id: unknown): id is TabId => tabs.value.some(t => t.id === id)
+const requested = Array.isArray(route.query.seccion) ? route.query.seccion[0] : route.query.seccion
+// ?activar=2fa (lo manda useApi cuando el panel exige 2FA) abre Cuenta y baja a la tarjeta.
+const activeTab = ref<TabId>(validTab(requested) ? requested : 'cuenta')
 
+// Cada sección se monta al visitarla por primera vez y queda montada: el mapa
+// de ubicación (Leaflet) no se crea dentro de un contenedor oculto, y lo que se
+// estaba escribiendo no se pierde al cambiar de pestaña.
+const seen = reactive(new Set<TabId>([activeTab.value]))
+
+// La URL refleja la pestaña: se puede compartir y el botón atrás funciona.
+watch(activeTab, (id) => {
+  seen.add(id)
+  router.replace({ query: { ...route.query, seccion: id === 'cuenta' ? undefined : id } })
+})
+// Si el rol cambia y la pestaña ya no existe, vuelve a la primera.
+watch(tabs, () => { if (!validTab(activeTab.value)) activeTab.value = 'cuenta' })
+
+onMounted(() => {
+  if (route.query.activar === '2fa') {
+    activeTab.value = 'cuenta'
+    nextTick(() => document.getElementById('two-factor')?.scrollIntoView({ behavior: 'smooth' }))
+  }
+})
+
+// ─── Datos de negocio (backend) ──────────────────────────────────────────────
 const {
   commerce,
   settings,
@@ -304,27 +312,13 @@ const {
   saveLocation: saveLocationApi,
 } = useSettings()
 
-// `settings` tiene la forma que decidió SettingsService.resolveStrategy —
-// por hasCommerce (HAS_COMMERCE), no por accountType (ver comentario en
-// settings.service.ts: "un PROFESSIONAL con Commerce resolvía
-// accountType=FREELANCER y caía en FreelancerSettingsStrategy, su GET
-// /settings nunca incluía CommerceSettings"). Un PROFESIONAL con Commerce
-// ("opción 2") recibe CommerceSettings real en `settings`, no
-// FreelancerSettingsData.
+// `settings` tiene la forma que decide el backend por hasCommerce: con Commerce
+// es CommerceSettings; sin él, FreelancerSettingsData.
 const commerceSettings = computed(() => (hasCommerce.value ? (settings.value as CommerceSettings | null) : null))
-// Para un freelancer puro, `settings` ya es FreelancerSettingsData. Para un
-// híbrido (Commerce + perfil profesional a la vez), el backend lo manda
-// aparte como `freelancerSettings` (ver FullSettings.freelancerSettings) —
-// StoreSlugCard (rama profesional)/BusinessNotificationsCard/
-// FreelancerProfileCard usan esta misma fuente en ambos casos.
 const freelancerSettings = computed(() =>
   hasCommerce.value ? hybridFreelancerSettings.value : (settings.value as FreelancerSettingsData | null)
 )
-
-// Ubicación base para MatchingService — PATCH /settings/location resuelve
-// por resolveStrategy (hasCommerce), igual que el resto de settings
-// compartidos: un híbrido con Commerce guarda su ubicación ahí, no en su
-// FreelancerSettings (aunque también tenga uno).
+// Ubicación base para el matching: la del Commerce si lo hay, si no la del perfil.
 const locationOwner = computed(() => (hasCommerce.value ? commerce.value : freelancerSettings.value))
 
 async function saveCommerceInfo(form: CommerceInfoForm) { await saveCommerceInfoApi(form) }
@@ -337,34 +331,13 @@ async function saveOperationSettings(form: Record<string, unknown>) { await save
 async function savePriceGuardSettings(form: { targetMarginPct: number; minMarginPct: number }) { await savePriceGuardSettingsApi(form) }
 async function saveNotificationSettings(form: Record<string, boolean>) { await saveNotificationSettingsApi(form) }
 
-// ─── Toast (preferencias locales / app lock) ──────────────────────────────────
-
-const userToast = ref<string | null>(null)
-let toastTimer: ReturnType<typeof setTimeout> | null = null
-
-function showUserToast(msg: string) {
-  if (toastTimer) clearTimeout(toastTimer)
-  userToast.value = msg
-  toastTimer = setTimeout(() => { userToast.value = null }, 2800)
-}
-
-// ─── Init ─────────────────────────────────────────────────────────────────────
+// ─── Avisos de guardado ──────────────────────────────────────────────────────
+// Toast en vez de un banner arriba: el guardado casi siempre ocurre al fondo de
+// una tarjeta larga y el mensaje quedaba fuera de pantalla.
+function showToast(msg: string) { toast.success(msg) }
+watch(successMsg, (msg) => { if (msg) toast.success(msg) })
 
 onMounted(async () => {
-  if (isCommerce.value) {
-    await loadSettings()
-  }
+  if (isProfesional.value) await loadSettings()
 })
 </script>
-
-<style scoped>
-.fade-enter-active,
-.fade-leave-active { transition: opacity 0.3s ease; }
-.fade-enter-from,
-.fade-leave-to { opacity: 0; }
-
-.toast-enter-active,
-.toast-leave-active { transition: all 0.3s ease; }
-.toast-enter-from,
-.toast-leave-to { opacity: 0; transform: translateX(-50%) translateY(1rem); }
-</style>

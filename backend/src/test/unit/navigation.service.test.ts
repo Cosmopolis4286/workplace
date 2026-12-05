@@ -92,6 +92,17 @@ describe('NavigationService', () => {
     expect(await hasMyStore(NONE)).toBe(false);
   });
 
+  it('Configuración la ve toda cuenta (aun sin permisos ni perfiles) y su ruta no exige permiso', async () => {
+    for (const role of [Role.NORMAL, Role.PROFESIONAL, Role.ADMIN]) {
+      const result = await service.buildNavigationForUser({ id: 'u1', role });
+      const mine = result.sections.find((s) => s.id === 'my-account');
+      expect(mine?.items.map((i) => i.id)).toContain('settings');
+    }
+    // Sin esto el middleware del frontend devolvería al dashboard a un cliente
+    // que entra a /settings (pasaba cuando exigía 'settings:view').
+    expect(service.getRouteMaps().routePermissions['/settings']).toBeNull();
+  });
+
   it('excludes sections with no visible items for a restricted role', async () => {
     // NORMAL sin permisos de rol ni overrides: la mayoría de secciones
     // (empresa, ventas, operaciones) deberían quedar vacías y no aparecer.

@@ -70,7 +70,7 @@ function clearFavorites() {
 
 function clearCache() {
   if (!process.client) return
-  const keep = ['auth_user', 'auth_access_token', 'auth_refresh_token', 'user_preferences', 'user_notifications', 'user_privacy', 'app_lock_enabled']
+  const keep = ['auth_user', 'auth_access_token', 'auth_refresh_token', 'user_preferences', 'app_lock_enabled']
   Object.keys(localStorage).forEach(k => { if (!keep.includes(k)) localStorage.removeItem(k) })
   emit('cleared', 'Caché limpiado')
 }

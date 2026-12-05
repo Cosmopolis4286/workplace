@@ -13,6 +13,7 @@ import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { NotificationsService } from './notifications.service';
 import { RegisterDeviceTokenDto } from './dto/register-device-token.dto';
+import { UpdateNotificationPreferencesDto } from './dto/update-notification-preferences.dto';
 
 function notifScope(user: any) {
   return user?.commerce?.id
@@ -31,6 +32,21 @@ export class NotificationsController {
     @Query() query: { unread?: string; page?: string; limit?: string }
   ) {
     return this.notificationsService.findAll(notifScope(user), query);
+  }
+
+  // Cómo recibir avisos fuera de la app (push, correo, Telegram). Rutas fijas
+  // antes de ':id'.
+  @Get('preferences')
+  getPreferences(@CurrentUser() user: any) {
+    return this.notificationsService.getPreferencesView(user.id);
+  }
+
+  @Patch('preferences')
+  updatePreferences(
+    @CurrentUser() user: any,
+    @Body() dto: UpdateNotificationPreferencesDto
+  ) {
+    return this.notificationsService.updatePreferences(user.id, dto);
   }
 
   @Get('unread-count')
