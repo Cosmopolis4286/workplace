@@ -10,10 +10,9 @@
       <div>
         <label class="block text-sm font-semibold text-gray-700 mb-2">Moneda</label>
         <select v-model="form.currency" class="input-field">
-          <option v-for="rate in activeRates" :key="rate.code" :value="rate.code">
-            {{ rate.code }} — {{ rate.name }}
+          <option v-for="c in currencyOptions" :key="c.code" :value="c.code">
+            {{ c.code }} — {{ c.name }}
           </option>
-          <option v-if="activeRates.length === 0" disabled value="">Cargando monedas...</option>
         </select>
       </div>
       <div class="grid grid-cols-2 gap-4">
@@ -21,7 +20,7 @@
           <label class="block text-sm font-semibold text-gray-700 mb-2">Impuesto (%)</label>
           <input v-model.number="form.tax" type="number" min="0" max="100" step="0.01" class="input-field">
         </div>
-        <div>
+        <div v-if="showTip">
           <label class="block text-sm font-semibold text-gray-700 mb-2">Propina Sugerida (%)</label>
           <input v-model.number="form.suggestedTip" type="number" min="0" max="100" step="0.01" class="input-field">
         </div>
@@ -62,21 +61,36 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch, onMounted } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { CurrencyDollarIcon, CheckIcon } from '@heroicons/vue/24/outline'
 import { useExchangeRates } from '~/composables/wallets/useExchangeRates'
 import type { CommerceSettings, FreelancerSettingsData } from '~/composables/commerce/useSettings'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   settings: CommerceSettings | FreelancerSettingsData | null
   saving: boolean
-}>()
+  // La propina sugerida solo aplica a comida.
+  showTip?: boolean
+}>(), { showTip: true })
 
 defineEmits<{
   save: [form: { currency: string; tax: number; suggestedTip: number; paymentMethods: string[] }]
 }>()
 
 const { activeRates, fetchRates } = useExchangeRates()
+
+// USD siempre es elegible: es la moneda base y puede no figurar entre las
+// tasas activas (entonces el desplegable salía en blanco). Si el comercio
+// tiene guardada otra, también se conserva.
+const currencyOptions = computed(() => {
+  const list = activeRates.value.map(r => ({ code: r.code, name: r.name }))
+  const ensure = (code: string, name: string) => {
+    if (code && !list.some(c => c.code === code)) list.unshift({ code, name })
+  }
+  ensure('USD', 'Dólar estadounidense')
+  ensure(form.value.currency, form.value.currency)
+  return list
+})
 
 const paymentMethodOptions = [
   { id: 'cash', name: 'Efectivo' },

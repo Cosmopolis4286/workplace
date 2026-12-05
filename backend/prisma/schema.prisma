@@ -167,6 +167,11 @@ model ProfileSettings {
   quickAccessIds          String[] @default([])
   dashboardQuickActionIds String[] @default([])
 
+  // Cómo quiere recibir avisos fuera de la app: { push, email, telegram }
+  // (true por defecto) y tipos silenciados (NotificationType[]). La bandeja
+  // dentro de la app siempre los guarda; SYSTEM no se puede silenciar.
+  notificationPrefs Json @default("{}")
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
