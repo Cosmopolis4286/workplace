@@ -133,7 +133,7 @@ const { user } = useAuth()
 const { get, patch } = useApi()
 const { defaultRate, formatConversion, fetchRates } = useExchangeRates()
 const { getAssetUrl } = useAssetUrl()
-const { formatDate: fmtDate, formatDateTime: fmtDateTime, timeAgo: fmtTimeAgo } = useDateFormat()
+const { formatPreferredDate, formatDateTime: fmtDateTime, timeAgo: fmtTimeAgo } = useDateFormat()
 
 const isNormal = computed(() => user.value?.role === 'NORMAL')
 const viewMode = ref<'requests' | 'inquiries'>(route.query.view === 'inquiries' ? 'inquiries' : 'requests')
@@ -308,7 +308,7 @@ function switchView(v: 'provider' | 'client') {
 }
 
 function formatDate(date: string) {
-  return fmtDate(date)
+  return formatPreferredDate(date)
 }
 
 function formatDateTime(date: string) {

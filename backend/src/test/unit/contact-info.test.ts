@@ -4,6 +4,9 @@ import {
   detectContactInfo,
   redactContacts,
 } from '../../common/utils/contact-redaction.util';
+import { CreateServiceDto } from '../../domains/commerce-core/services/dto/create-service.dto';
+import { UpdateServiceDto } from '../../domains/commerce-core/services/dto/update-service.dto';
+import { ConfirmNeedDto } from '../../domains/platform/ai-orchestrator/dto/confirm-need.dto';
 import { CreateMessageDto } from '../../domains/commerce-core/services/messages/dto/create-message.dto';
 import { withClientContactForViewer } from '../../domains/commerce-core/services/services.service';
 
@@ -88,6 +91,67 @@ describe('Datos de contacto fuera de la plataforma', () => {
         clientPhone: '04141234567',
         contactHidden: false,
       });
+    });
+  });
+
+  describe('publicación de servicios: nombre y etiquetas son públicos', () => {
+    const base = { name: 'Plomería a domicilio', price: 20, categoryId: 'c1' };
+    const check = async (cls: any, body: object) =>
+      validate(plainToInstance(cls, body) as object, {
+        whitelist: true,
+        forbidNonWhitelisted: true,
+      });
+    const failsOn = (
+      errors: Awaited<ReturnType<typeof check>>,
+      field: string
+    ) => errors.some((e) => e.property === field);
+
+    it('rechaza un teléfono, correo o enlace en el nombre', async () => {
+      for (const name of [
+        'Plomero 0414-1234567',
+        'Electricista llama 04141234567',
+        'Pintura wa.me/584141234567',
+        'Técnico juan@gmail.com',
+      ]) {
+        expect(
+          failsOn(await check(CreateServiceDto, { ...base, name }), 'name')
+        ).toBe(true);
+      }
+    });
+
+    it('rechaza contactos escondidos en las etiquetas', async () => {
+      const errors = await check(CreateServiceDto, {
+        ...base,
+        tags: ['plomería', '04141234567', 'whatsapp'],
+      });
+      expect(failsOn(errors, 'tags')).toBe(true);
+    });
+
+    it('también al editar un servicio', async () => {
+      const errors = await check(UpdateServiceDto, {
+        name: 'Llámame 0414 123 45 67',
+      });
+      expect(failsOn(errors, 'name')).toBe(true);
+    });
+
+    it('deja pasar nombres y etiquetas normales, con números', async () => {
+      const errors = await check(CreateServiceDto, {
+        ...base,
+        name: 'Plomería 24 horas, hasta 3 baños',
+        tags: ['plomería', 'urgencias 24/7', 'Bs 150000'],
+      });
+      expect(failsOn(errors, 'name')).toBe(false);
+      expect(failsOn(errors, 'tags')).toBe(false);
+    });
+
+    it('la necesidad confirmada por la IA tampoco lleva contactos', async () => {
+      const errors = await check(ConfirmNeedDto, {
+        searchId: '3f8e7d2a-1b4c-4d6e-9f0a-1234567890ab',
+        serviceId: '3f8e7d2a-1b4c-4d6e-9f0a-1234567890ac',
+        preferredDate: '2099-01-01',
+        description: 'Se me dañó la llave, escríbeme al 04141234567',
+      });
+      expect(failsOn(errors, 'description')).toBe(true);
     });
   });
 });

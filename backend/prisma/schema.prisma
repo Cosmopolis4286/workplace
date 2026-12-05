@@ -2613,6 +2613,10 @@ model ServiceRequest {
   clientEmail           String?
   description           String?
   price                 Decimal?                            @db.Decimal(20, 2)
+  // Cuándo el prestador fijó el precio acordado estando aceptada la solicitud
+  // (CONTACTED). Desde ahí el precio solo cambia por una propuesta que el
+  // cliente aprueba: el precio es la base de la comisión.
+  priceQuotedAt         DateTime?
   priceUnit             String?
   platformFeeRate       Decimal?                            @db.Decimal(20, 8)
   platformFeeAmount     Decimal?                            @db.Decimal(20, 2)
@@ -2640,6 +2644,7 @@ model ServiceRequest {
   items                 ServiceRequestItem[]
   statusHistory         ServiceRequestStatusHistory[]
   etaHistory            ServiceRequestEtaHistory[]
+  priceHistory          ServiceRequestPriceHistory[]
   messages              ServiceRequestMessage[]
   priceChangeProposals  ServiceRequestPriceChangeProposal[]
   leadAcceptance        ServiceLeadAcceptance?
@@ -2716,6 +2721,21 @@ model ServiceRequestEtaHistory {
 
   @@index([serviceRequestId, createdAt(sort: Desc)])
   @@map("service_request_eta_history")
+}
+
+// Cada cambio directo del precio por el prestador (antes de que el trato se
+// cierre). Los aumentos aprobados por el cliente quedan en las propuestas.
+model ServiceRequestPriceHistory {
+  id               String         @id @default(uuid())
+  serviceRequestId String
+  serviceRequest   ServiceRequest @relation(fields: [serviceRequestId], references: [id], onDelete: Cascade)
+  previousPrice    Decimal?       @db.Decimal(20, 2)
+  newPrice         Decimal        @db.Decimal(20, 2)
+  changedBy        String?
+  createdAt        DateTime       @default(now())
+
+  @@index([serviceRequestId, createdAt(sort: Desc)])
+  @@map("service_request_price_history")
 }
 
 enum ServiceRequestProposalStatus {

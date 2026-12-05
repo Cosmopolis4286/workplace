@@ -105,6 +105,9 @@ describe('ServicesService — service request status transitions', () => {
       serviceRequestEtaHistory: {
         create: jest.fn().mockResolvedValue({}),
       },
+      serviceRequestPriceHistory: {
+        create: jest.fn().mockResolvedValue({}),
+      },
       escrowDispute: {
         findUnique: jest.fn(),
         findFirst: jest.fn(),
@@ -263,6 +266,7 @@ describe('ServicesService — service request status transitions', () => {
             firstName: 'Cliente',
             lastName: 'Uno',
             email: 'cliente@example.com',
+            isActive: true,
           }),
         },
       };
@@ -343,6 +347,7 @@ describe('ServicesService — service request status transitions', () => {
             firstName: 'C',
             lastName: 'U',
             email: 'c@example.com',
+            isActive: true,
           }),
         },
       };
@@ -388,13 +393,102 @@ describe('ServicesService — service request status transitions', () => {
     });
   });
 
+  describe('trackEvent (métricas públicas)', () => {
+    beforeEach(() => {
+      mockPrismaService.service.findUnique.mockResolvedValue({
+        id: 'service-1',
+        userId: 'provider-1',
+      });
+      mockPrismaService.serviceEvent = {
+        findFirst: jest.fn().mockResolvedValue(null),
+        create: jest.fn().mockResolvedValue({}),
+      };
+    });
+
+    it('un anónimo sin sesión no suma eventos (no hay cómo deduplicar)', async () => {
+      await service.trackEvent('service-1', 'VIEW' as any);
+      expect(mockPrismaService.serviceEvent.create).not.toHaveBeenCalled();
+    });
+
+    it('con sesión suma uno por hora; el dueño no suma', async () => {
+      await service.trackEvent('service-1', 'VIEW' as any, undefined, 'sess-1');
+      expect(mockPrismaService.serviceEvent.create).toHaveBeenCalledWith({
+        data: { serviceId: 'service-1', type: 'VIEW', viewerId: 's:sess-1' },
+      });
+      mockPrismaService.serviceEvent.create.mockClear();
+
+      mockPrismaService.serviceEvent.findFirst.mockResolvedValue({ id: 'e1' });
+      await service.trackEvent('service-1', 'VIEW' as any, undefined, 'sess-1');
+      expect(mockPrismaService.serviceEvent.create).not.toHaveBeenCalled();
+
+      await service.trackEvent('service-1', 'VIEW' as any, 'provider-1');
+      expect(mockPrismaService.serviceEvent.create).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('disputa con motivo que no es texto', () => {
+    it('responde 400, no un error de servidor', async () => {
+      await expect(
+        service.disputeServiceRequest('req-1', 'client-1', { x: 1 } as any)
+      ).rejects.toThrow('mínimo 10 caracteres');
+    });
+  });
+
   describe('consultas preliminares y datos canónicos', () => {
+    describe('cuenta del prestador suspendida', () => {
+      const suspended = {
+        id: 'service-1',
+        userId: 'provider-1',
+        status: 'ACTIVE',
+        modalities: ['REMOTE'],
+        user: { firstName: 'P', lastName: 'U', isActive: false },
+      };
+
+      it('no recibe consultas', async () => {
+        mockPrismaService.service.findUnique.mockResolvedValue(suspended);
+        await expect(
+          service.createServiceInquiry(
+            { serviceId: 'service-1', modality: 'REMOTE' } as any,
+            'client-1'
+          )
+        ).rejects.toThrow('ya no está disponible');
+        expect(mockPrismaService.serviceInquiry.create).not.toHaveBeenCalled();
+      });
+
+      it('no recibe solicitudes', async () => {
+        mockPrismaService.service.findUnique.mockResolvedValue(suspended);
+        await expect(
+          service.createServiceRequest(
+            {
+              serviceId: 'service-1',
+              preferredDate: '2026-12-20',
+              clientPhone: '+584121234567',
+            } as any,
+            'client-1'
+          )
+        ).rejects.toThrow('ya no está disponible');
+        expect(mockPrismaService.serviceRequest.create).not.toHaveBeenCalled();
+      });
+
+      it('el catálogo público solo lista servicios de cuentas activas', async () => {
+        mockPrismaService.service.findMany = jest.fn().mockResolvedValue([]);
+        mockPrismaService.service.count = jest.fn().mockResolvedValue(0);
+        await service.getCatalogServices({} as any);
+        expect(mockPrismaService.service.findMany).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: expect.objectContaining({ user: { isActive: true } }),
+          })
+        );
+      });
+    });
+
     it('crea consulta y oculta el teléfono al prestador', async () => {
       mockPrismaService.service.findUnique.mockResolvedValue({
         id: 'service-1',
         userId: 'provider-1',
         status: 'ACTIVE',
         modalities: ['REMOTE'],
+        user: { isActive: true },
       });
 
       mockPrismaService.serviceInquiry.create.mockResolvedValueOnce({
@@ -612,6 +706,7 @@ describe('ServicesService — service request status transitions', () => {
         userId: 'provider-1',
         status: 'ACTIVE',
         modalities: ['REMOTE'],
+        user: { isActive: true },
       });
       mockPrismaService.serviceInquiry.create.mockRejectedValue({
         code: 'P2002',
@@ -658,6 +753,7 @@ describe('ServicesService — service request status transitions', () => {
         userId: 'provider-1',
         status: 'ACTIVE',
         modalities: ['REMOTE'],
+        user: { isActive: true },
       });
 
       await expect(
@@ -685,7 +781,7 @@ describe('ServicesService — service request status transitions', () => {
         price: 125,
         priceUnit: 'USD',
         modalities: ['REMOTE'],
-        user: { firstName: 'Proveedor', lastName: 'Real' },
+        user: { firstName: 'Proveedor', lastName: 'Real', isActive: true },
       });
       mockPrismaService.user.findUnique.mockResolvedValue({
         firstName: 'Cliente',
@@ -725,6 +821,127 @@ describe('ServicesService — service request status transitions', () => {
   });
 
   describe('updateServiceRequest', () => {
+    describe('precio: el prestador no lo cambia a voluntad', () => {
+      const edit = (price: number) =>
+        service.updateServiceRequest('req-1', 'provider-1', { price });
+      const request = (overrides: Partial<any> = {}) =>
+        baseRequest({
+          price: 100,
+          escrowStatus: 'NONE',
+          priceQuotedAt: null,
+          ...overrides,
+        });
+
+      it('antes de aceptar cotiza libremente y queda en el historial', async () => {
+        mockPrismaService.serviceRequest.findUnique.mockResolvedValue(
+          request({ status: 'SEEN' })
+        );
+        await edit(80);
+        const data =
+          mockPrismaService.serviceRequest.update.mock.calls[0][0].data;
+        expect(data.price).toBe(80);
+        expect(data.priceQuotedAt).toBeUndefined();
+        expect(
+          mockPrismaService.serviceRequestPriceHistory.create
+        ).toHaveBeenCalledWith({
+          data: expect.objectContaining({
+            serviceRequestId: 'req-1',
+            previousPrice: 100,
+            newPrice: 80,
+            changedBy: 'provider-1',
+          }),
+        });
+      });
+
+      it('aceptada, fija el precio acordado una vez y se marca', async () => {
+        mockPrismaService.serviceRequest.findUnique.mockResolvedValue(
+          request({ status: 'CONTACTED' })
+        );
+        await edit(120);
+        expect(
+          mockPrismaService.serviceRequest.update.mock.calls[0][0].data
+            .priceQuotedAt
+        ).toEqual(expect.any(Date));
+      });
+
+      it('aceptar y cotizar en la misma llamada también la marca', async () => {
+        mockPrismaService.serviceRequest.findUnique.mockResolvedValue(
+          request({ status: 'SEEN' })
+        );
+        await service.updateServiceRequest('req-1', 'provider-1', {
+          status: 'CONTACTED',
+          price: 90,
+        });
+        expect(
+          mockPrismaService.serviceRequest.update.mock.calls[0][0].data
+            .priceQuotedAt
+        ).toEqual(expect.any(Date));
+      });
+
+      it.each(['CONTACTED', 'IN_PROGRESS', 'COMPLETION_PENDING', 'CLOSED'])(
+        'ya acordado (%s) no se puede cambiar: ni bajarlo ni subirlo',
+        async (status) => {
+          mockPrismaService.serviceRequest.findUnique.mockResolvedValue(
+            request({
+              status,
+              priceQuotedAt: new Date(),
+            })
+          );
+          await expect(edit(0.01)).rejects.toThrow('ya quedó acordado');
+          await expect(edit(500)).rejects.toThrow(ForbiddenException);
+          expect(
+            mockPrismaService.serviceRequest.update
+          ).not.toHaveBeenCalled();
+          expect(
+            mockPrismaService.serviceRequestPriceHistory.create
+          ).not.toHaveBeenCalled();
+        }
+      );
+
+      it('una solicitud avanzada sin marca (IN_PROGRESS) tampoco se puede tocar', async () => {
+        mockPrismaService.serviceRequest.findUnique.mockResolvedValue(
+          request({ status: 'IN_PROGRESS' })
+        );
+        await expect(edit(1)).rejects.toThrow(ForbiddenException);
+      });
+
+      it('reenviar el mismo precio al editar solo la nota no es un cambio', async () => {
+        mockPrismaService.serviceRequest.findUnique.mockResolvedValue(
+          request({
+            status: 'IN_PROGRESS',
+            priceQuotedAt: new Date(),
+            price: 100,
+          })
+        );
+        await service.updateServiceRequest('req-1', 'provider-1', {
+          price: 100,
+          providerNotes: 'Llevar herramientas',
+        });
+        const data =
+          mockPrismaService.serviceRequest.update.mock.calls[0][0].data;
+        expect(data.providerNotes).toBe('Llevar herramientas');
+        expect(data.price).toBe(100);
+        expect(
+          mockPrismaService.serviceRequestPriceHistory.create
+        ).not.toHaveBeenCalled();
+      });
+
+      it('con garantía retenida solo cambia por propuesta del cliente', async () => {
+        mockPrismaService.serviceRequest.findUnique.mockResolvedValue(
+          request({ status: 'SEEN', escrowStatus: 'HELD' })
+        );
+        await expect(edit(50)).rejects.toThrow('garantía retenida');
+      });
+
+      it('nunca queda en cero', async () => {
+        mockPrismaService.serviceRequest.findUnique.mockResolvedValue(
+          request({ status: 'SEEN' })
+        );
+        await expect(edit(0)).rejects.toThrow('mayor a cero');
+        await expect(edit(-5)).rejects.toThrow('mayor a cero');
+      });
+    });
+
     it('rejects the provider closing directly from PENDING (fee leak closed)', async () => {
       mockPrismaService.serviceRequest.findUnique.mockResolvedValue(
         baseRequest({ status: 'PENDING' })

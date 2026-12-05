@@ -10,6 +10,21 @@ export function useDateFormat() {
     return toDate(value).toLocaleDateString(LOCALE, { day: 'numeric', month: 'short', year: 'numeric' })
   }
 
+  /**
+   * Fecha (y hora, si se pidió una) de una cita o solicitud, siempre en hora
+   * de Caracas, sin importar el reloj del dispositivo. El servidor la guarda
+   * como la medianoche de Caracas cuando no hay hora.
+   */
+  function formatPreferredDate(value: Date | string): string {
+    const date = toDate(value)
+    const tz = 'America/Caracas'
+    const datePart = date.toLocaleDateString(LOCALE, { day: 'numeric', month: 'short', year: 'numeric', timeZone: tz })
+    const clock = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: tz }).format(date)
+    if (clock === '00:00') return datePart
+    const timePart = date.toLocaleTimeString(LOCALE, { hour: 'numeric', minute: '2-digit', timeZone: tz })
+    return `${datePart} · ${timePart}`
+  }
+
   /** "5 de agosto de 2026" */
   function formatDateLong(value: Date | string): string {
     return toDate(value).toLocaleDateString(LOCALE, { day: 'numeric', month: 'long', year: 'numeric' })
@@ -68,5 +83,6 @@ export function useDateFormat() {
     formatMonthYear,
     timeAgo,
     formatNumber,
+    formatPreferredDate,
   }
 }

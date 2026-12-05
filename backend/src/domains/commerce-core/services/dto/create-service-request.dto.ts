@@ -17,16 +17,16 @@ import {
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { CreateServiceRequestItemDto } from './create-service-request-item.dto';
+import { isTodayOrFutureInCaracas } from '../../../../common/utils/caracas-date.util';
 import { NoContactInfo } from '../../../../common/validators/no-contact-info.validator';
 
 @ValidatorConstraint({ name: 'isFutureDate' })
 export class IsFutureDateConstraint implements ValidatorConstraintInterface {
   validate(value: string) {
     if (!value) return false;
-    const date = new Date(value);
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    return date >= today;
+    // "Hoy" según el calendario de Caracas, no el del servidor (UTC): de
+    // 8 p. m. a medianoche en Venezuela ya es "mañana" para el servidor.
+    return isTodayOrFutureInCaracas(value);
   }
   defaultMessage() {
     return 'La fecha preferida no puede ser en el pasado';

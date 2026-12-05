@@ -18,6 +18,7 @@ import { NoContactInfo } from '../../../../common/validators/no-contact-info.val
 export class CreateServiceDto {
   @IsString()
   @MaxLength(120)
+  @NoContactInfo()
   name: string;
 
   @IsOptional()
@@ -63,6 +64,7 @@ export class CreateServiceDto {
   @ArrayMaxSize(15)
   @IsString({ each: true })
   @MaxLength(30, { each: true })
+  @NoContactInfo({ each: true })
   tags?: string[];
 
   // Valores de ServiceModality activas — se validan contra el catálogo en

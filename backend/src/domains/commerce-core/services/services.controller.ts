@@ -22,7 +22,7 @@ import { FilesInterceptor, FileInterceptor } from '@nestjs/platform-express';
 import { diskStorage } from 'multer';
 import { extname, join, basename } from 'path';
 import { existsSync, mkdirSync } from 'fs';
-import { ProfileType, Role, ServiceEventType } from '@prisma/client';
+import { ProfileType, Role } from '@prisma/client';
 import { ServicesService } from './services.service';
 import { CreateServiceDto } from './dto/create-service.dto';
 import { UpdateServiceDto } from './dto/update-service.dto';
@@ -38,6 +38,7 @@ import { UpdateServiceRequestDto } from './dto/update-service-request.dto';
 import { AcceptLeadFeeDto } from './dto/accept-lead-fee.dto';
 import { CreatePriceChangeProposalDto } from './dto/create-price-change-proposal.dto';
 import { RejectPriceChangeProposalDto } from './dto/reject-price-change-proposal.dto';
+import { TrackServiceEventDto } from './dto/track-service-event.dto';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
 import { RateLimit } from '../../../common/guards/rate-limit.guard';
 import { KycApprovedGuard } from '../../../common/guards/kyc-approved.guard';
@@ -303,18 +304,21 @@ export class ServicesController {
     return this.servicesService.getOpportunities(city);
   }
 
+  // Público (sin sesión) y de solo conteo: con límite por IP y cuerpo
+  // validado, para que nadie infle las métricas de un servicio ni llene la
+  // tabla de eventos.
   @Post('track')
   @HttpCode(204)
   @UseGuards(OptionalJwtAuthGuard)
-  track(
-    @Body('serviceId') serviceId: string,
-    @Body('type') type: ServiceEventType,
-    @Body('sessionId') sessionId: string | undefined,
-    @CurrentUser() user: any
-  ) {
+  @RateLimit({
+    windowMs: 60_000,
+    maxRequests: 60,
+    keyGenerator: (req) => `services:track:${req.ip}`,
+  })
+  track(@Body() dto: TrackServiceEventDto, @CurrentUser() user: any) {
     // fire-and-forget: no esperamos, 204 inmediato
     this.servicesService
-      .trackEvent(serviceId, type, user?.id, sessionId)
+      .trackEvent(dto.serviceId, dto.type, user?.id, dto.sessionId)
       .catch(() => {});
   }
 
