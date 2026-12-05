@@ -1,4 +1,12 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { plainToInstance } from 'class-transformer';
+import { validate } from 'class-validator';
+import {
+  CreateApplicationDto,
+  CreateJobDto,
+  UpdateApplicationStatusDto,
+  UpdateJobDto,
+} from '../../domains/platform/jobs/dto/job.dto';
 import {
   ConflictException,
   ForbiddenException,
@@ -31,13 +39,23 @@ describe('JobsService', () => {
       title: 'Diseñador gráfico',
       employerId: EMPLOYER_ID,
       status: 'ACTIVE',
+      employer: { isActive: true },
       ...overrides,
     };
   }
 
   beforeEach(async () => {
     mockPrismaService = {
-      job: { create: jest.fn(), findUnique: jest.fn() },
+      job: {
+        create: jest
+          .fn()
+          .mockImplementation(({ data }) => Promise.resolve(data)),
+        update: jest
+          .fn()
+          .mockImplementation(({ data }) => Promise.resolve(data)),
+        findUnique: jest.fn(),
+        findFirst: jest.fn(),
+      },
       jobApplication: {
         create: jest.fn(),
         findUnique: jest.fn(),
@@ -335,6 +353,143 @@ describe('JobsService', () => {
       expect(mockPrismaService.jobCategory.delete).toHaveBeenCalledWith({
         where: { id: 'c1' },
       });
+    });
+  });
+
+  describe('mass assignment: el cuerpo no escribe campos ajenos', () => {
+    // Misma configuración que main.ts.
+    const errorsFor = async (cls: any, body: object) =>
+      validate(plainToInstance(cls, body) as object, {
+        whitelist: true,
+        forbidNonWhitelisted: true,
+      });
+
+    it('el DTO rechaza employerId, commerceId, id y createdAt', async () => {
+      for (const forbidden of ['employerId', 'commerceId', 'id', 'createdAt']) {
+        const errors = await errorsFor(UpdateJobDto, { [forbidden]: 'x' });
+        expect(errors.length).toBeGreaterThan(0);
+      }
+      const errors = await errorsFor(CreateJobDto, {
+        title: 'Plomero',
+        description: 'Se busca plomero con experiencia',
+        employerId: 'victima',
+      });
+      expect(errors.length).toBeGreaterThan(0);
+    });
+
+    it('acepta lo que manda el formulario y valida tamaños y enums', async () => {
+      expect(
+        await errorsFor(CreateJobDto, {
+          title: 'Plomero',
+          description: 'Se busca plomero con experiencia',
+          salaryMin: 100,
+          type: 'FULL_TIME',
+          tags: ['plomería'],
+        })
+      ).toHaveLength(0);
+      expect(
+        (await errorsFor(CreateJobDto, { title: 'x', description: 'corta' }))
+          .length
+      ).toBeGreaterThan(0);
+      expect(
+        (
+          await errorsFor(CreateJobDto, {
+            title: 'Plomero',
+            description: 'a'.repeat(5001),
+          })
+        ).length
+      ).toBeGreaterThan(0);
+      expect(
+        (await errorsFor(UpdateJobDto, { status: 'HACKED' })).length
+      ).toBeGreaterThan(0);
+      expect(
+        (await errorsFor(UpdateApplicationStatusDto, { status: 'X' })).length
+      ).toBeGreaterThan(0);
+      expect(
+        (
+          await errorsFor(CreateApplicationDto, {
+            jobId: 'no-uuid',
+            coverLetter: 'a'.repeat(3001),
+          })
+        ).length
+      ).toBeGreaterThan(0);
+    });
+
+    it('aunque llegue un campo ajeno, el servicio no lo copia a la base', async () => {
+      mockPrismaService.job.findUnique.mockResolvedValue(baseJob());
+      await service.updateJob(JOB_ID, EMPLOYER_ID, {
+        title: 'Nuevo',
+        employerId: 'victima',
+        id: 'forzado',
+      } as any);
+      const updated = mockPrismaService.job.update.mock.calls[0][0].data;
+      expect(updated).toEqual({ title: 'Nuevo' });
+
+      await service.createJob(EMPLOYER_ID, {
+        title: 'T',
+        description: 'D',
+        commerceId: 'ajeno',
+        id: 'forzado',
+        status: 'CLOSED',
+      } as any);
+      const created = mockPrismaService.job.create.mock.calls[0][0].data;
+      expect(created.employerId).toBe(EMPLOYER_ID);
+      expect(created).not.toHaveProperty('commerceId');
+      expect(created).not.toHaveProperty('id');
+      expect(created).not.toHaveProperty('status');
+    });
+
+    it('el sueldo máximo no puede ser menor que el mínimo', async () => {
+      await expect(
+        service.createJob(EMPLOYER_ID, {
+          title: 'T',
+          description: 'D',
+          salaryMin: 500,
+          salaryMax: 100,
+        } as any)
+      ).rejects.toThrow('sueldo máximo');
+    });
+  });
+
+  describe('getJobById', () => {
+    it('solo devuelve ofertas activas', async () => {
+      mockPrismaService.job.findFirst.mockResolvedValue(null);
+      await service.getJobById(JOB_ID);
+      expect(mockPrismaService.job.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            id: JOB_ID,
+            status: 'ACTIVE',
+            employer: { isActive: true },
+          },
+        })
+      );
+    });
+  });
+
+  describe('empleos de cuentas suspendidas y catálogo público', () => {
+    it('no se puede aplicar a un empleo cuyo empleador está suspendido', async () => {
+      mockPrismaService.job.findUnique.mockResolvedValue(
+        baseJob({ employer: { isActive: false } })
+      );
+      await expect(
+        service.createApplication(APPLICANT_ID, { jobId: JOB_ID } as any)
+      ).rejects.toBeInstanceOf(NotFoundException);
+      expect(mockPrismaService.jobApplication.create).not.toHaveBeenCalled();
+    });
+
+    it('el catálogo ignora el status de la consulta y solo lista activos', async () => {
+      mockPrismaService.job.findMany = jest.fn().mockResolvedValue([]);
+      mockPrismaService.job.count = jest.fn().mockResolvedValue(0);
+      await service.getCatalogJobs({ status: 'CLOSED', limit: 100000 } as any);
+      const call = mockPrismaService.job.findMany.mock.calls[0][0];
+      expect(call.where).toEqual(
+        expect.objectContaining({
+          status: 'ACTIVE',
+          employer: { isActive: true },
+        })
+      );
+      expect(call.take).toBe(48);
     });
   });
 });

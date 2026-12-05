@@ -8,6 +8,7 @@ import {
   MinLength,
   Validate,
 } from 'class-validator';
+import { NoContactInfo } from '../../../../common/validators/no-contact-info.validator';
 import { IsFutureDateConstraint } from '../../../commerce-core/services/dto/create-service-request.dto';
 
 export class ConfirmNeedDto {
@@ -50,5 +51,6 @@ export class ConfirmNeedDto {
   @IsOptional()
   @IsString()
   @MaxLength(600)
+  @NoContactInfo()
   description?: string;
 }

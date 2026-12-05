@@ -40,7 +40,7 @@
       <p v-if="inquiry.message" class="mt-3 whitespace-pre-wrap text-sm text-gray-700">{{ inquiry.message }}</p>
       <div class="mt-3 flex flex-wrap gap-3 text-xs text-gray-500">
         <span v-if="inquiry.modality">Modalidad: {{ modalityLabel(inquiry.modality) }}</span>
-        <span v-if="inquiry.preferredDate">Fecha preferida: {{ formatDate(inquiry.preferredDate) }}</span>
+        <span v-if="inquiry.preferredDate">Fecha preferida: {{ formatPreferredDate(inquiry.preferredDate) }}</span>
         <span v-if="inquiry.city">{{ inquiry.city }}</span>
       </div>
       <p v-if="asRole === 'provider' && inquiry.contactHidden" class="mt-3 text-xs text-gray-500">
@@ -182,6 +182,8 @@ const conversionPhone = ref('')
 const today = new Date().toISOString().slice(0, 10)
 const responses = reactive<Record<string, string>>({})
 
+const { formatPreferredDate } = useDateFormat()
+
 function formatDate(value: string) {
   return new Date(value).toLocaleString('es-VE', { dateStyle: 'medium', timeStyle: 'short' })
 }
@@ -228,7 +230,10 @@ async function respond(inquiry: Inquiry) {
 
 function openConversion(inquiry: Inquiry) {
   conversionTargetId.value = inquiry.id
-  conversionDate.value = inquiry.preferredDate ? new Date(inquiry.preferredDate).toISOString().slice(0, 10) : ''
+  // El día de Caracas (la fecha se guarda como su medianoche).
+  conversionDate.value = inquiry.preferredDate
+    ? new Date(new Date(inquiry.preferredDate).getTime() - 4 * 3600_000).toISOString().slice(0, 10)
+    : ''
   conversionPhone.value = inquiry.clientPhone ?? ''
 }
 function closeConversion() {
@@ -241,7 +246,7 @@ async function convertInquiry(inquiry: Inquiry) {
   error.value = ''
   try {
     await post(`/services/requests/inquiries/${inquiry.id}/convert`, {
-      ...(conversionDate.value ? { preferredDate: new Date(`${conversionDate.value}T12:00:00`).toISOString() } : {}),
+      ...(conversionDate.value ? { preferredDate: conversionDate.value } : {}),
       clientPhone: conversionPhone.value.trim(),
     })
     closeConversion()
