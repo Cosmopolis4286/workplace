@@ -177,9 +177,34 @@ const headerStats = computed(() => {
 })
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
+// Los importes están en la moneda del negocio (USD por defecto) y se
+// convierten a la que el usuario eligió ver.
 function formatCurrency(value: number | undefined | null) {
   if (value === undefined || value === null) return '—'
-  return _fmt.value(value)
+  return _fmt.value(value, orderStats.value?.currency ?? 'USD')
+}
+
+// Pedidos (comercio) y solicitudes (profesional sin comercio) llegan con
+// nombres distintos. Se unifican para que ambas tarjetas lean lo mismo; antes
+// la tarjeta de un comercio leía campos que no existían y mostraba "—" y 0.
+// Todo es del mes calendario (period), igual que los gastos del mes.
+function normalizeOrderStats(o: any) {
+  if (!o) return o
+  if (o.totalOrders === undefined) {
+    return { ...o, completed: o.completedThisMonth ?? 0 }
+  }
+  return {
+    total: o.totalOrders,
+    active: o.activeOrders,
+    completed: o.monthlyCompletedOrders ?? 0,
+    cancelled: o.cancelledOrders,
+    totalRevenue: o.monthlyRevenue,
+    avgTicket: o.avgTicket,
+    previousRevenue: o.previousMonthlyRevenue,
+    currency: o.currency,
+    period: o.period,
+    unpaid: o.unpaid,
+  }
 }
 
 function formatDate(iso: string) {
@@ -235,7 +260,7 @@ async function refreshAll() {
   loadingEmployees.value = true
   try {
     const summary = await get<ReportsSummary>('/reports/summary')
-    orderStats.value = summary.orders
+    orderStats.value = normalizeOrderStats(summary.orders)
     expenseStats.value = summary.expenses
     employeeStats.value = summary.employees
     if (!summary.isFreelancer && summary.employees === null) employeeForbidden.value = true

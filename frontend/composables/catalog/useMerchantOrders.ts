@@ -1,6 +1,7 @@
 import { ref, computed } from 'vue'
 import { useApi } from '../core/useApi'
 import { useUserPreferences } from '../users/useUserPreferences'
+import { getApiErrorCode } from '../core/useApiErrors'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -71,6 +72,22 @@ export interface OrderStats {
   cancelledOrders: number
   monthlyRevenue: number
   avgTicket: number
+  /** Pedidos completados en el mes (base del ticket promedio). */
+  monthlyCompletedOrders: number
+  previousMonthlyRevenue: number
+  /** Moneda en que están los importes (USD por defecto). */
+  currency: string
+  period: { from: string; to: string; timeZone: string } | null
+  byStatus: Record<string, number>
+  unpaid: { count: number; amount: number }
+  byPaymentMethod: { method: string; count: number }[]
+}
+
+/** El módulo no está disponible para este negocio (plan, categoría o sin comercio). */
+export interface ModuleBlock {
+  code: 'MODULE_NOT_IN_PLAN' | 'MODULE_NOT_IN_CATEGORY' | 'COMMERCE_REQUIRED'
+  module: string | null
+  message: string
 }
 
 export interface CreateOrderItemPayload {
@@ -176,7 +193,15 @@ const stats     = ref<OrderStats>({
   cancelledOrders: 0,
   monthlyRevenue: 0,
   avgTicket: 0,
+  monthlyCompletedOrders: 0,
+  previousMonthlyRevenue: 0,
+  currency: 'USD',
+  period: null,
+  byStatus: {},
+  unpaid: { count: 0, amount: 0 },
+  byPaymentMethod: [],
 })
+const moduleBlock    = ref<ModuleBlock | null>(null)
 const loading        = ref(false)
 const loadingStats   = ref(false)
 const error          = ref<string | null>(null)
@@ -198,9 +223,17 @@ export function useMerchantOrders() {
   async function loadStats() {
     loadingStats.value = true
     try {
-      stats.value = await get<OrderStats>('/orders/stats')
+      stats.value = { ...stats.value, ...(await get<OrderStats>('/orders/stats')) }
+      moduleBlock.value = null
     } catch (e: any) {
-      error.value = e?.message
+      const code = getApiErrorCode(e)
+      if (code === 'MODULE_NOT_IN_PLAN' || code === 'MODULE_NOT_IN_CATEGORY' || code === 'COMMERCE_REQUIRED') {
+        // No es un fallo: este negocio no tiene el módulo. La página muestra
+        // un estado propio en vez de un banner rojo con texto técnico.
+        moduleBlock.value = { code, module: e?.data?.module ?? null, message: e?.data?.message ?? e?.message }
+      } else {
+        error.value = e?.message
+      }
     } finally {
       loadingStats.value = false
     }
@@ -320,8 +353,11 @@ export function useMerchantOrders() {
   }
 
   // ── Helpers ──────────────────────────────────────────────────────────────────
-  const { formatCurrency: _fmt } = useUserPreferences()
-  function formatCurrency(value: number) { return _fmt.value(value) }
+  const { formatCurrency: _fmt, formatMoneyParts: _parts } = useUserPreferences()
+  function formatMoneyParts(value: number) { return _parts.value(value, stats.value.currency) }
+  // Los importes del comercio están en su moneda (stats.currency, USD por
+  // defecto); se convierten a la que el usuario eligió ver.
+  function formatCurrency(value: number) { return _fmt.value(value, stats.value.currency) }
 
   function formatDate(dateString?: string) {
     if (!dateString) return '—'
@@ -334,6 +370,7 @@ export function useMerchantOrders() {
     // state
     orders,
     stats,
+    moduleBlock,
     loading,
     loadingStats,
     error,
@@ -355,6 +392,7 @@ export function useMerchantOrders() {
     initiateBnpl,
     // helpers
     formatCurrency,
+    formatMoneyParts,
     formatDate,
     // maps
     ORDER_STATUS_LABELS,

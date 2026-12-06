@@ -321,15 +321,26 @@ export class PlanLimitsService implements PlanLimitsFacade {
   async assertModuleAccess(userId: string, module: string) {
     const limits = await this.getPlanLimits(userId);
     if (!this.hasModule(limits, module)) {
+      // errorCode + module: la pantalla distingue "súbete de plan" (acción
+      // posible) de "tu rubro no lo usa" (no hay nada que hacer) en vez de
+      // mostrar el texto crudo en un banner rojo.
       const inPlan = limits.enabledModules.includes(module);
       if (!inPlan) {
-        throw new ForbiddenException(
-          `El módulo "${module}" no está incluido en tu plan "${limits.planName}". Actualiza tu plan para acceder.`
-        );
+        throw new ForbiddenException({
+          statusCode: 403,
+          error: 'Forbidden',
+          message: `El módulo "${module}" no está incluido en tu plan "${limits.planName}". Actualiza tu plan para acceder.`,
+          errorCode: 'MODULE_NOT_IN_PLAN',
+          module,
+        });
       } else {
-        throw new ForbiddenException(
-          `El módulo "${module}" no está disponible para tu categoría de negocio "${limits.categoryName}".`
-        );
+        throw new ForbiddenException({
+          statusCode: 403,
+          error: 'Forbidden',
+          message: `El módulo "${module}" no está disponible para tu categoría de negocio "${limits.categoryName}".`,
+          errorCode: 'MODULE_NOT_IN_CATEGORY',
+          module,
+        });
       }
     }
   }

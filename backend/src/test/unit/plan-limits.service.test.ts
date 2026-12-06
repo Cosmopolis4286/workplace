@@ -690,4 +690,54 @@ describe('PlanLimitsService', () => {
       ).rejects.toThrow(ForbiddenException);
     });
   });
+
+  describe('assertModuleAccess: errores con código', () => {
+    const limits = (over: Record<string, unknown>) => ({
+      planName: 'Pro',
+      categoryName: 'Diseño',
+      enabledModules: ['orders', 'sales'],
+      effectiveModules: ['sales'],
+      ...over,
+    });
+
+    it('módulo del plan pero no de la categoría -> MODULE_NOT_IN_CATEGORY', async () => {
+      jest.spyOn(service, 'getPlanLimits').mockResolvedValue(limits({}) as any);
+      const err: any = await service
+        .assertModuleAccess('u1', 'orders')
+        .catch((e) => e);
+      expect(err).toBeInstanceOf(ForbiddenException);
+      expect(err.getResponse()).toEqual(
+        expect.objectContaining({
+          errorCode: 'MODULE_NOT_IN_CATEGORY',
+          module: 'orders',
+        })
+      );
+      expect(err.message).toContain('no está disponible para tu categoría');
+    });
+
+    it('módulo fuera del plan -> MODULE_NOT_IN_PLAN', async () => {
+      jest
+        .spyOn(service, 'getPlanLimits')
+        .mockResolvedValue(limits({ enabledModules: ['sales'] }) as any);
+      const err: any = await service
+        .assertModuleAccess('u1', 'orders')
+        .catch((e) => e);
+      expect(err.getResponse()).toEqual(
+        expect.objectContaining({
+          errorCode: 'MODULE_NOT_IN_PLAN',
+          module: 'orders',
+        })
+      );
+      expect(err.message).toContain('no está incluido en tu plan');
+    });
+
+    it('módulo disponible: no lanza', async () => {
+      jest
+        .spyOn(service, 'getPlanLimits')
+        .mockResolvedValue(limits({ effectiveModules: ['orders'] }) as any);
+      await expect(
+        service.assertModuleAccess('u1', 'orders')
+      ).resolves.toBeUndefined();
+    });
+  });
 });

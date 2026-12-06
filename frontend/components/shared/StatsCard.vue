@@ -3,7 +3,7 @@
     <div class="flex items-center justify-between">
       <div class="min-w-0">
         <p class="text-sm font-medium text-gray-500">{{ title }}</p>
-        <p class="text-3xl font-bold text-gray-900 truncate">{{ value }}</p>
+        <p class="text-2xl xl:text-3xl font-bold text-gray-900 break-words" :title="value">{{ value }}</p>
         <div v-if="change !== undefined" class="flex items-center mt-2">
           <component :is="changeIcon" class="h-4 w-4 mr-1" :class="changeColor" />
           <span class="text-sm" :class="changeColor">
@@ -12,8 +12,8 @@
           </span>
         </div>
       </div>
-      <div class="p-3 rounded-full flex-shrink-0" :class="iconBgClass">
-        <component :is="icon" class="h-8 w-8" :class="iconColorClass" />
+      <div class="p-2.5 rounded-full flex-shrink-0" :class="iconBgClass">
+        <component :is="icon" class="h-6 w-6" :class="iconColorClass" />
       </div>
     </div>
 
@@ -58,6 +58,9 @@ const changeColor = computed(() => {
 const changeLabelComputed = computed(() => {
   if (props.changeLabel) return props.changeLabel
   if (props.change === null || props.change === undefined) return '—'
+  // Una base casi nula da porcentajes absurdos (+34.000%): se acota.
+  const abs = Math.abs(props.change)
+  if (abs > 999) return `${props.change >= 0 ? '>+' : '<-'}999%`
   return `${props.change >= 0 ? '+' : ''}${props.change}%`
 })
 const changeLabel = changeLabelComputed

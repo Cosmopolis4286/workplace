@@ -63,7 +63,7 @@
     <!-- KPI Cards -->
     <div v-else class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
       <StatsCard
-        :title="isPlatformAdmin ? 'GMV Plataforma' : 'Ingresos Totales'"
+        :title="isPlatformAdmin ? 'GMV Plataforma' : 'Ingresos del período'"
         :value="overview ? formatCurrency(overview.kpis.totalRevenue) : '—'"
         :icon="CurrencyDollarIcon"
         variant="success"
@@ -78,7 +78,7 @@
         :change="overview?.kpis.totalOrdersChange ?? null"
       />
       <StatsCard
-        title="Ticket Promedio"
+        :title="isFreelancer ? 'Ingreso por solicitud' : 'Ticket Promedio'"
         :value="overview ? formatCurrency(overview.kpis.avgTicket) : '—'"
         :icon="ReceiptPercentIcon"
         variant="warning"
@@ -110,7 +110,7 @@
           <span v-if="loading" class="text-xs text-gray-400 animate-pulse">Actualizando…</span>
         </div>
         <div class="h-64 sm:h-80">
-          <LineChart v-if="revenueChartData" :data="revenueChartData" />
+          <LineChart fill v-if="revenueChartData" :data="revenueChartData" />
           <EmptyChart v-else label="Sin datos de ingresos" />
         </div>
       </div>
@@ -121,7 +121,7 @@
           <h3 class="text-lg font-medium text-gray-900">{{ isFreelancer ? 'Solicitudes por Hora' : 'Pedidos por Hora' }}</h3>
         </div>
         <div class="h-64 sm:h-80">
-          <BarChart v-if="ordersHourChartData" :data="ordersHourChartData" />
+          <BarChart fill v-if="ordersHourChartData" :data="ordersHourChartData" />
           <EmptyChart v-else :label="isFreelancer ? 'Sin datos de solicitudes' : 'Sin datos de pedidos'" />
         </div>
       </div>
@@ -132,7 +132,7 @@
           <h3 class="text-lg font-medium text-gray-900">{{ isPlatformAdmin ? 'Productos Más Vendidos (plataforma)' : isFreelancer ? 'Servicios Más Solicitados' : 'Productos Más Vendidos' }}</h3>
         </div>
         <div class="h-64 sm:h-80">
-          <BarChart v-if="topProductsChartData" :data="topProductsChartData" />
+          <BarChart fill v-if="topProductsChartData" :data="topProductsChartData" />
           <EmptyChart v-else :label="isFreelancer ? 'Sin servicios registrados' : 'Sin productos registrados'" />
         </div>
       </div>
@@ -143,14 +143,21 @@
           <h3 class="text-lg font-medium text-gray-900">{{ isPlatformAdmin ? 'Segmentos de Clientes (plataforma)' : 'Segmentos de Clientes' }}</h3>
         </div>
         <div class="h-64 sm:h-80">
-          <DoughnutChart v-if="customerSegmentsChartData" :data="customerSegmentsChartData" />
+          <DoughnutChart fill v-if="customerSegmentsChartData" :data="customerSegmentsChartData" />
           <EmptyChart v-else label="Sin clientes registrados" />
         </div>
       </div>
     </div>
 
     <!-- Detailed Analytics -->
-    <div v-if="overview" class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <div v-if="overview && !hasActivity" class="card p-8 text-center text-gray-500">
+      <p class="font-medium text-gray-700">Aún no hay actividad en este período</p>
+      <p class="text-sm mt-1">
+        Cuando registres {{ isFreelancer ? 'solicitudes' : 'ventas' }} aparecerán aquí el rendimiento, el crecimiento y la salud financiera.
+        Prueba con un período más amplio.
+      </p>
+    </div>
+    <div v-else-if="overview" class="grid grid-cols-1 lg:grid-cols-3 gap-6">
       <!-- Performance Metrics -->
       <div class="card p-6">
         <h3 class="text-lg font-medium text-gray-900 mb-4">Métricas de Rendimiento</h3>
@@ -269,7 +276,7 @@
 <script setup lang="ts">
 definePageMeta({ middleware: 'auth' })
 
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, defineComponent, h } from 'vue'
 import {
   ArrowDownIcon as AnalyticsArrowDownIcon,
   CurrencyDollarIcon,
@@ -288,27 +295,28 @@ import AnalyticsConfigModal from '~/components/modals/AnalyticsConfigModal.vue'
 import type { AnalyticsPeriod, CompareWith } from '~/composables/dashboard/useAnalytics'
 import { useDateFormat } from '~/composables/core/useDateFormat'
 
-// ─── Inline micro-components ─────────────────────────────────────────────────
-
+// MetricRow y EmptyChart eran componentes inline con `template` en texto:
+// en la build de producción no hay compilador de plantillas en el navegador,
+// así que no pintaban nada y las tarjetas de métricas salían vacías.
 const MetricRow = defineComponent({
   props: {
     label: String,
     value: String,
     valueClass: { type: String, default: 'font-medium' },
   },
-  template: `
-    <div class="flex justify-between items-center">
-      <span class="text-sm text-gray-600">{{ label }}</span>
-      <span :class="['font-medium', valueClass]">{{ value }}</span>
-    </div>
-  `,
+  setup(props) {
+    return () => h('div', { class: 'flex justify-between items-center gap-3' }, [
+      h('span', { class: 'text-sm text-gray-600' }, props.label),
+      h('span', { class: ['font-medium', props.valueClass] }, props.value),
+    ])
+  },
 })
 
 const EmptyChart = defineComponent({
   props: { label: String },
-  template: `
-    <div class="h-full flex items-center justify-center text-gray-300 text-sm">{{ label }}</div>
-  `,
+  setup(props) {
+    return () => h('div', { class: 'h-full flex items-center justify-center text-gray-400 text-sm' }, props.label)
+  },
 })
 
 // ─── State ────────────────────────────────────────────────────────────────────
@@ -340,7 +348,11 @@ const {
 // vende producto ("opción 2") tiene Commerce y recibe datos de pedidos.
 const { user } = useAuth()
 const { hasCapability } = useProfileContext()
-const isFreelancer = computed(() => user.value?.role === 'PROFESIONAL' && !hasCapability('HAS_COMMERCE'))
+const isFreelancer = computed(() =>
+  overview.value?.kind
+    ? overview.value.kind === 'requests'
+    : user.value?.role === 'PROFESIONAL' && !hasCapability('HAS_COMMERCE'),
+)
 
 // SUPERADMIN/ADMIN no tienen un comercio propio: el backend
 // (PlatformAnalyticsStrategy) les agrega los mismos campos del contrato
@@ -349,6 +361,13 @@ const isFreelancer = computed(() => user.value?.role === 'PROFESIONAL' && !hasCa
 const isPlatformAdmin = computed(() => user.value?.role === 'SUPERADMIN' || user.value?.role === 'ADMIN')
 
 const { formatDate, formatNumber } = useDateFormat()
+
+// Sin pedidos/solicitudes ni clientes, las tres tarjetas de métricas serían
+// filas de "0" y "—": se reemplazan por un aviso.
+const hasActivity = computed(() => {
+  const p = overview.value?.performance
+  return !!p && (p.operational.totalInPeriod > 0 || p.growth.totalCustomers > 0 || p.financial.totalOrders > 0)
+})
 
 const breadcrumbItems = ref([
   { label: 'Dashboard', to: '/' },

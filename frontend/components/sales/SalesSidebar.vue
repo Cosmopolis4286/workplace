@@ -61,7 +61,7 @@
         Cobros Pendientes
       </h3>
       <p class="text-sm text-yellow-700">
-        {{ unpaidCount }} pedido{{ unpaidCount !== 1 ? 's' : '' }} sin cobrar
+        {{ unpaidCount }} pedido{{ unpaidCount !== 1 ? 's' : '' }} sin cobrar · {{ unpaidAmount.primary }}
       </p>
     </div>
   </div>
@@ -70,10 +70,15 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { PlusIcon, ChartBarIcon, ExclamationTriangleIcon } from '@heroicons/vue/24/outline'
-import { ORDER_STATUS_LABELS, PAYMENT_METHOD_LABELS, type Order, type OrderStatus, type PaymentMethod } from '~/composables/catalog/useMerchantOrders'
+import { ORDER_STATUS_LABELS, PAYMENT_METHOD_LABELS, type OrderStats, type OrderStatus, type PaymentMethod } from '~/composables/catalog/useMerchantOrders'
+import type { MoneyParts } from '~/utils/money'
 
+// Todo sale de las estadísticas del servidor (todos los pedidos del comercio),
+// no de la página de pedidos cargada: antes, con 20 pedidos en pantalla, el
+// pipeline y los cobros pendientes contaban solo esos 20.
 const props = defineProps<{
-  orders: Order[]
+  stats: OrderStats
+  formatMoneyParts: (n: number) => MoneyParts
 }>()
 
 defineEmits<{
@@ -84,7 +89,7 @@ defineEmits<{
 const pipelineStatuses: OrderStatus[] = ['PENDING', 'CONFIRMED', 'PREPARING', 'READY', 'OUT_FOR_DELIVERY']
 
 function countByStatus(status: OrderStatus) {
-  return props.orders.filter(o => o.status === status).length
+  return props.stats.byStatus?.[status] ?? 0
 }
 
 const pipelineDots: Record<OrderStatus, string> = {
@@ -101,15 +106,14 @@ function pipelineDot(status: OrderStatus) {
   return pipelineDots[status]
 }
 
-const paymentBreakdown = computed(() => {
-  const counts: Record<string, number> = {}
-  props.orders.forEach(o => { counts[o.paymentMethod] = (counts[o.paymentMethod] ?? 0) + 1 })
-  return Object.entries(counts)
-    .map(([key, count]) => ({ key, label: PAYMENT_METHOD_LABELS[key as PaymentMethod] ?? key, count }))
-    .sort((a, b) => b.count - a.count)
-})
-
-const unpaidCount = computed(() =>
-  props.orders.filter(o => o.paymentStatus === 'PENDING' && o.status !== 'CANCELLED').length,
+const paymentBreakdown = computed(() =>
+  (props.stats.byPaymentMethod ?? []).map(m => ({
+    key: m.method,
+    label: PAYMENT_METHOD_LABELS[m.method as PaymentMethod] ?? m.method,
+    count: m.count,
+  })),
 )
+
+const unpaidCount = computed(() => props.stats.unpaid?.count ?? 0)
+const unpaidAmount = computed(() => props.formatMoneyParts(props.stats.unpaid?.amount ?? 0))
 </script>

@@ -1,5 +1,5 @@
 <template>
-  <div class="relative">
+  <div class="relative w-full" :style="{ height: fill ? '100%' : height + 'px' }">
     <canvas ref="chartRef"></canvas>
   </div>
 </template>
@@ -20,6 +20,11 @@ const props = defineProps({
   height: {
     type: Number,
     default: 300
+  },
+  // Llena la altura del contenedor padre (que debe tener una definida).
+  fill: {
+    type: Boolean,
+    default: false
   }
 })
 

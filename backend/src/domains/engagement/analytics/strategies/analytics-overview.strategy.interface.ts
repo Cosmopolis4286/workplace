@@ -14,6 +14,10 @@ interface LabeledSeries {
 }
 
 export interface AnalyticsOverview {
+  /** Moneda de todos los importes de la respuesta (la del comercio; USD si no aplica). */
+  currency: string;
+  /** Qué cuenta la pantalla: pedidos (comercio) o solicitudes de servicio. */
+  kind: 'orders' | 'requests';
   period: string;
   compareWith: string;
   dateRange: { from: string; to: string };

@@ -1,5 +1,13 @@
 <template>
   <div>
+    <ModuleUnavailable
+      v-if="moduleBlock"
+      :code="moduleBlock.code"
+      module-label="Ventas"
+      :alternatives="[{ label: 'Ver reportes', to: '/reports' }, { label: 'Ver analítica', to: '/analytics' }]"
+    />
+
+    <template v-else>
     <PageHeader
       title="Gestión de Ventas"
       description="Control completo de pedidos y transacciones"
@@ -8,8 +16,8 @@
       :stats="headerStats"
     >
       <template #actions>
-        <HeaderActionButton :icon="ArrowDownIcon" @click="exportJSON">
-          Exportar
+        <HeaderActionButton :icon="ArrowDownIcon" @click="exportOrders">
+          Exportar CSV
         </HeaderActionButton>
         <HeaderActionButton variant="primary" :icon="PlusIcon" @click="openCreate">
           Nueva Venta
@@ -25,7 +33,7 @@
       </button>
     </div>
 
-    <SalesKpiCards :stats="stats" :loading-stats="loadingStats" :format-currency="formatCurrency" />
+    <SalesKpiCards :stats="stats" :loading-stats="loadingStats" :format-money-parts="formatMoneyParts" />
 
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
       <div class="lg:col-span-2">
@@ -54,7 +62,7 @@
         />
       </div>
 
-      <SalesSidebar :orders="orders" @create="openCreate" @filter-by-status="filterByStatus" />
+      <SalesSidebar :stats="stats" :format-money-parts="formatMoneyParts" @create="openCreate" @filter-by-status="filterByStatus" />
     </div>
 
     <!-- Sale modal (create / edit) -->
@@ -81,6 +89,7 @@
     />
 
     <DeleteOrderConfirmModal :order="orderToDelete" @close="orderToDelete = null" @confirm="doDelete" />
+    </template>
   </div>
 </template>
 
@@ -93,6 +102,7 @@ import PageHeader from '~/components/ui/PageHeader.vue'
 import HeaderActionButton from '~/components/ui/HeaderActionButton.vue'
 import SaleModal from '~/components/modals/SaleModal.vue'
 import OrderDetailModal from '~/components/modals/OrderDetailModal.vue'
+import ModuleUnavailable from '~/components/common/ModuleUnavailable.vue'
 import SalesKpiCards from '~/components/sales/SalesKpiCards.vue'
 import SalesOrdersList from '~/components/sales/SalesOrdersList.vue'
 import SalesSidebar from '~/components/sales/SalesSidebar.vue'
@@ -101,6 +111,8 @@ import DeleteOrderConfirmModal from '~/components/sales/DeleteOrderConfirmModal.
 import {
   useMerchantOrders,
   NEXT_STATUS,
+  ORDER_STATUS_LABELS,
+  PAYMENT_METHOD_LABELS,
   type Order,
   type OrderStatus,
   type CreateOrderPayload,
@@ -112,13 +124,13 @@ import { useDataExport } from '~/composables/core/useDataExport'
 // ── Composables ───────────────────────────────────────────────────────────────
 
 const {
-  orders, stats,
+  orders, stats, moduleBlock,
   loading, loadingStats,
   error, totalCount, currentPage,
   activeOrders, recentOrders,
   loadOrders, loadStats, createOrder, updateOrder, updateStatus, deleteOrder,
   getEligibleBnplProviders, initiateBnpl,
-  formatCurrency, formatDate,
+  formatCurrency, formatMoneyParts, formatDate,
 } = useMerchantOrders()
 
 const { fetchProductsForSelector } = useMenu()
@@ -135,7 +147,7 @@ const breadcrumbItems = [
 
 const headerStats = computed(() => [
   {
-    label:      'Ingresos Mensuales',
+    label:      'Ingresos del mes',
     value:      formatCurrency(stats.value.monthlyRevenue),
     change:     '',
     changeType: 'neutral',
@@ -147,14 +159,14 @@ const headerStats = computed(() => [
     changeType: 'neutral',
   },
   {
-    label:      'Ticket Promedio',
+    label:      'Ticket promedio (mes)',
     value:      formatCurrency(stats.value.avgTicket),
     change:     '',
     changeType: 'neutral',
   },
   {
-    label:      'Completados',
-    value:      String(stats.value.completedOrders),
+    label:      'Completados (mes)',
+    value:      String(stats.value.monthlyCompletedOrders),
     change:     '',
     changeType: 'increase',
   },
@@ -307,17 +319,31 @@ async function doDelete() {
 
 // ── Export ────────────────────────────────────────────────────────────────────
 
-const { exportJSON: downloadJSON } = useDataExport()
+const { exportCSV } = useDataExport()
 
-function exportJSON() {
-  downloadJSON('ventas', orders.value)
+// Exporta lo que se ve en pantalla (la página/filtro actual), en CSV para
+// abrir directo en Excel. Antes bajaba un JSON que nadie puede usar.
+function exportOrders() {
+  const rows = orders.value.map(o => ({
+    Fecha: o.createdAt ? new Date(o.createdAt).toLocaleString('es-VE', { timeZone: 'America/Caracas' }) : '',
+    Cliente: o.customerName ?? '',
+    Estado: ORDER_STATUS_LABELS[o.status] ?? o.status,
+    Pago: PAYMENT_METHOD_LABELS[o.paymentMethod] ?? o.paymentMethod,
+    Cobrado: o.paymentStatus === 'PAID' ? 'Sí' : 'No',
+    [`Total (${stats.value.currency})`]: Number(o.total),
+  }))
+  exportCSV('ventas', rows)
 }
 
 // ── Init ──────────────────────────────────────────────────────────────────────
 
 onMounted(async () => {
+  // Las estadísticas van primero: si el módulo no aplica a este negocio se
+  // muestra el estado explicativo y no se lanzan las demás peticiones (que
+  // devolverían el mismo 403).
+  await loadStats()
+  if (moduleBlock.value) return
   await Promise.all([
-    loadStats(),
     loadOrders(),
     fetchProductsForSelector().then(p => { products.value = p }).catch(() => {}), // non-blocking: catalog may be empty
     getEligibleBnplProviders().then(p => { eligibleBnplProviders.value = p }),

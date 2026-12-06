@@ -206,7 +206,16 @@ export const NAVIGATION_TREE: NavSectionDef[] = [
         label: 'Ventas',
         icon: 'sales',
         order: 0,
-        condition: { permission: 'sales:view', requiresModule: true },
+        // /sales es la pantalla de pedidos (POS): toda su API vive en /orders,
+        // que exige el módulo "orders" y un Commerce. Con solo el módulo
+        // "sales" (un prestador de servicios, un superadmin) el ítem se veía
+        // y la pantalla terminaba en 403. Mismos requisitos que /orders.
+        condition: {
+          permission: 'sales:view',
+          requiresModule: true,
+          requiresAnyModule: ['orders'],
+          requiresCapability: 'HAS_COMMERCE',
+        },
       },
       {
         id: 'analytics',
