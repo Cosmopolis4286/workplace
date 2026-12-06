@@ -469,7 +469,13 @@ export class SellerBillingService {
         accrued,
         charges: pending,
       },
-      statements,
+      // Sin datos internos: quién (admin) revisó el pago no es asunto del vendedor.
+      statements: statements.map((st) => ({
+        ...st,
+        payments: st.payments.map(
+          ({ reviewedById: _reviewedBy, ...payment }) => payment
+        ),
+      })),
       blocked: statements.some((s) => BLOCKING.includes(s.status)),
       dueDays: STATEMENT_DUE_DAYS,
       graceHours: SUSPENSION_GRACE_HOURS,

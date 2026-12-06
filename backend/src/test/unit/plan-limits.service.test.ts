@@ -17,6 +17,7 @@ describe('PlanLimitsService', () => {
     userCategory: { findUnique: jest.fn() },
     userSubcategory: { findUnique: jest.fn() },
     commerce: { findUnique: jest.fn() },
+    freelancerSettings: { findUnique: jest.fn() },
     product: { count: jest.fn() },
     sellerStatement: { count: jest.fn().mockResolvedValue(0) },
     sellerPaymentAccount: { count: jest.fn().mockResolvedValue(1) },
@@ -215,6 +216,36 @@ describe('PlanLimitsService', () => {
         'menu',
         'inventory',
       ]);
+    });
+
+    it('un profesional sin comercio también puede ocultar módulos (FreelancerSettings)', async () => {
+      mockPrismaService.user.findUnique.mockResolvedValue({
+        role: Role.PROFESIONAL,
+        categoryId: null,
+        subcategoryId: null,
+      });
+      mockPrismaService.subscription.findFirst.mockResolvedValue({
+        plan: {
+          name: 'Pro',
+          maxProducts: 10,
+          maxEmployees: 1,
+          maxBranches: 1,
+          maxOrders: 10,
+          maxStorage: 100,
+          maxServices: 3,
+          maxServiceRequests: -1,
+          maxJobs: -1,
+          enabledModules: ['dashboard', 'my-services', 'wallet'],
+        },
+      });
+      mockPrismaService.commerce.findUnique.mockResolvedValue(null);
+      mockPrismaService.freelancerSettings.findUnique.mockResolvedValue({
+        disabledModules: ['wallet'],
+      });
+
+      const limits = await service.getPlanLimits(userId);
+
+      expect(limits.effectiveModules).toEqual(['dashboard', 'my-services']);
     });
 
     it('intersects plan modules with category allowed modules', async () => {

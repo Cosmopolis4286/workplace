@@ -386,12 +386,17 @@ describe('PlansService', () => {
       mockPrismaService.subscription.updateMany.mockReset();
       mockPrismaService.subscription.create.mockReset();
       mockPrismaService.subscription.findFirst.mockReset();
+      // Planes que se le ofrecen al usuario (mismo criterio que getPublicPlans).
+      jest
+        .spyOn(service, 'getPublicPlans')
+        .mockResolvedValue([{ id: 'plan-free' }, { id: 'plan-pro' }] as any);
     });
 
     it('activa un plan gratuito de inmediato (status ACTIVE, sin aprobación)', async () => {
       mockPrismaService.user.findUnique.mockResolvedValue({ id: 'user-123' });
       mockPrismaService.plan.findUnique.mockResolvedValue({
         id: 'plan-free',
+        status: 'ACTIVE',
         price: 0,
       });
       mockPrismaService.subscription.updateMany.mockResolvedValue({ count: 0 });
@@ -415,6 +420,7 @@ describe('PlansService', () => {
       mockPrismaService.user.findUnique.mockResolvedValue({ id: 'user-123' });
       mockPrismaService.plan.findUnique.mockResolvedValue({
         id: 'plan-pro',
+        status: 'ACTIVE',
         price: 599,
         currency: 'USD' as const,
       });
@@ -442,6 +448,7 @@ describe('PlansService', () => {
       mockPrismaService.user.findUnique.mockResolvedValue({ id: 'user-123' });
       mockPrismaService.plan.findUnique.mockResolvedValue({
         id: 'plan-pro',
+        status: 'ACTIVE',
         price: 599,
         currency: 'USD' as const,
       });
@@ -453,6 +460,35 @@ describe('PlansService', () => {
       await expect(
         service.selfSubscribe('user-123', { planId: 'plan-pro' })
       ).rejects.toThrow(ConflictException);
+      expect(mockPrismaService.subscription.create).not.toHaveBeenCalled();
+    });
+
+    it('rechaza un plan archivado u oculto aunque exista (no se ofrece a este usuario)', async () => {
+      mockPrismaService.user.findUnique.mockResolvedValue({ id: 'user-123' });
+      mockPrismaService.plan.findUnique.mockResolvedValue({
+        id: 'plan-interno',
+        status: 'ACTIVE',
+        price: 0,
+      });
+
+      await expect(
+        service.selfSubscribe('user-123', { planId: 'plan-interno' })
+      ).rejects.toThrow(NotFoundException);
+      expect(mockPrismaService.subscription.create).not.toHaveBeenCalled();
+      expect(mockPrismaService.subscription.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('rechaza un plan inactivo aunque figure en la lista', async () => {
+      mockPrismaService.user.findUnique.mockResolvedValue({ id: 'user-123' });
+      mockPrismaService.plan.findUnique.mockResolvedValue({
+        id: 'plan-free',
+        status: 'INACTIVE',
+        price: 0,
+      });
+
+      await expect(
+        service.selfSubscribe('user-123', { planId: 'plan-free' })
+      ).rejects.toThrow(NotFoundException);
       expect(mockPrismaService.subscription.create).not.toHaveBeenCalled();
     });
 
@@ -473,6 +509,9 @@ describe('PlansService', () => {
       mockPrismaService.subscription.findFirst.mockReset();
       mockPrismaService.user.findUnique.mockReset();
       mockPrismaService.user.update.mockReset();
+      jest
+        .spyOn(service, 'getPublicPlans')
+        .mockResolvedValue([{ id: 'plan-free' }, { id: 'plan-pro' }] as any);
     });
 
     it('activa un trial de 7 días y marca trialUsedAt cuando el usuario nunca lo usó', async () => {
@@ -482,6 +521,7 @@ describe('PlansService', () => {
       });
       mockPrismaService.plan.findUnique.mockResolvedValue({
         id: 'plan-pro',
+        status: 'ACTIVE',
         price: 599,
         currency: 'USD' as const,
       });
@@ -544,6 +584,7 @@ describe('PlansService', () => {
       });
       mockPrismaService.plan.findUnique.mockResolvedValue({
         id: 'plan-free',
+        status: 'ACTIVE',
         price: 0,
       });
 
@@ -560,6 +601,7 @@ describe('PlansService', () => {
       });
       mockPrismaService.plan.findUnique.mockResolvedValue({
         id: 'plan-pro',
+        status: 'ACTIVE',
         price: 599,
         currency: 'USD' as const,
       });

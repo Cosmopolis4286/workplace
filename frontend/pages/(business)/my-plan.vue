@@ -116,7 +116,7 @@
               <p class="text-xs font-semibold uppercase tracking-wider mb-1" :style="{ color: trialTargetPlan.color }">
                 Prueba gratuita · 7 días
               </p>
-              <h3 class="text-lg font-bold text-gray-900">Probá {{ trialTargetPlan.name }} sin costo</h3>
+              <h3 class="text-lg font-bold text-gray-900">Prueba {{ trialTargetPlan.name }} sin costo</h3>
               <p class="text-sm text-gray-500 mt-1 max-w-md">
                 Activá tu prueba de 7 días cuando quieras — sin tarjeta, sin compromiso.
                 Solo se puede activar una vez por cuenta.
