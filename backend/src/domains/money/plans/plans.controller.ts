@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   Controller,
   Get,
   Post,
@@ -21,6 +20,11 @@ import {
 import { CreatePlanDto } from './dto/create-plan.dto';
 import { UpdatePlanDto } from './dto/update-plan.dto';
 import { AssignSubscriptionDto } from './dto/assign-subscription.dto';
+import {
+  ActivateTrialDto,
+  RejectSubscriptionDto,
+  SelfSubscribeDto,
+} from './dto/self-subscribe.dto';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
 import { OptionalJwtAuthGuard } from '../../../common/guards/optional-jwt-auth.guard';
 import { RolesGuard } from '../../../common/guards/roles.guard';
@@ -89,11 +93,9 @@ export class PlansController {
   @Post('self-subscribe')
   @UseGuards(JwtAuthGuard)
   selfSubscribe(
-    @Body() dto: { planId: string; interval?: string },
+    @Body() dto: SelfSubscribeDto,
     @CurrentUser() user: { id: string; role: string }
   ) {
-    if (!dto.planId)
-      throw new BadRequestException('Datos inválidos para suscripción');
     return this.plansService.selfSubscribe(user.id, dto);
   }
 
@@ -103,13 +105,9 @@ export class PlansController {
   @Post('trial/activate')
   @UseGuards(JwtAuthGuard)
   activateTrial(
-    @Body() dto: { planId: string },
+    @Body() dto: ActivateTrialDto,
     @CurrentUser() user: { id: string }
   ) {
-    if (!dto.planId)
-      throw new BadRequestException(
-        'Datos inválidos para activar la prueba gratuita'
-      );
     return this.plansService.activateTrial(user.id, dto.planId);
   }
 
@@ -203,7 +201,7 @@ export class PlansController {
   @Roles(Role.SUPERADMIN, Role.ADMIN)
   rejectSubscription(
     @Param('id') id: string,
-    @Body() dto: { reason?: string },
+    @Body() dto: RejectSubscriptionDto,
     @CurrentUser() user: any
   ) {
     return this.plansService.rejectSubscription(id, user.id, dto?.reason);

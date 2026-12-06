@@ -91,6 +91,7 @@ describe('DeliveryService — driver invitations & assignability', () => {
       driver: {
         findUnique: jest.fn(),
         update: jest.fn(),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
         create: jest.fn(),
       },
       driverInvitation: {
@@ -102,7 +103,12 @@ describe('DeliveryService — driver invitations & assignability', () => {
       },
       delivery: {
         findUnique: jest.fn(),
+        findUniqueOrThrow: jest.fn(),
+        create: jest.fn(),
+        delete: jest.fn().mockResolvedValue({}),
         update: jest.fn(),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        count: jest.fn().mockResolvedValue(0),
       },
       user: {
         findUnique: jest.fn(),
@@ -520,9 +526,18 @@ describe('DeliveryService — driver invitations & assignability', () => {
         id: 'driver-1',
         userId: 'u-driver',
       });
-      mockPrismaService.delivery.update.mockImplementation(({ data }: any) =>
-        Promise.resolve({ id: 'del-1', deliveryCode: '4821', ...data })
-      );
+      // La compuerta atómica (updateMany) aplica los datos; la lectura
+      // posterior devuelve la fila ya actualizada.
+      mockPrismaService.delivery.findUniqueOrThrow.mockImplementation(() => {
+        const [args] = mockPrismaService.delivery.updateMany.mock.calls.at(-1);
+        return Promise.resolve({
+          id: 'del-1',
+          deliveryCode: '4821',
+          customerUserId: null,
+          failureReason: null,
+          ...args.data,
+        });
+      });
     });
 
     it('entrega con el código del cliente y registra lo cobrado', async () => {
@@ -537,7 +552,8 @@ describe('DeliveryService — driver invitations & assignability', () => {
 
       expect(res.status).toBe('DELIVERED');
       expect(res).not.toHaveProperty('deliveryCode');
-      const [args] = mockPrismaService.delivery.update.mock.calls[0];
+      const [args] = mockPrismaService.delivery.updateMany.mock.calls[0];
+      expect(args.where).toEqual({ id: 'del-1', status: 'IN_TRANSIT' });
       expect(args.data).toMatchObject({
         status: 'DELIVERED',
         collectedMethod: 'CASH',
@@ -546,7 +562,15 @@ describe('DeliveryService — driver invitations & assignability', () => {
       expect(args.data.deliveredAt).toBeInstanceOf(Date);
       // Se libera al repartidor.
       expect(mockPrismaService.driver.update).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { id: 'driver-1' } })
+        expect.objectContaining({
+          where: { id: 'driver-1' },
+          data: { totalDeliveries: { increment: 1 } },
+        })
+      );
+      expect(mockPrismaService.driver.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'driver-1', status: 'ON_DELIVERY' },
+        })
       );
     });
 
@@ -554,15 +578,13 @@ describe('DeliveryService — driver invitations & assignability', () => {
       mockPrismaService.delivery.findUnique.mockResolvedValue(
         delivery({ status: 'PICKING_UP' })
       );
-      mockPrismaService.delivery.update.mockImplementation(({ data }: any) =>
-        Promise.resolve({
-          id: 'del-1',
-          deliveryCode: '4821',
-          customerUserId: 'cliente-1',
-          failureReason: null,
-          ...data,
-        })
-      );
+      mockPrismaService.delivery.findUniqueOrThrow.mockResolvedValue({
+        id: 'del-1',
+        deliveryCode: '4821',
+        customerUserId: 'cliente-1',
+        failureReason: null,
+        status: 'IN_TRANSIT',
+      });
       mockPrismaService.commerce.findUnique.mockResolvedValue({
         name: 'Pizzería',
       });
@@ -605,7 +627,7 @@ describe('DeliveryService — driver invitations & assignability', () => {
           collectedMethod: 'PREPAID' as any,
         })
       ).rejects.toThrow('código de entrega no coincide');
-      expect(mockPrismaService.delivery.update).not.toHaveBeenCalled();
+      expect(mockPrismaService.delivery.updateMany).not.toHaveBeenCalled();
     });
 
     it('ya pagado: cobro cero sin pedir monto', async () => {
@@ -615,8 +637,35 @@ describe('DeliveryService — driver invitations & assignability', () => {
         deliveryCode: '4821',
         collectedMethod: 'PREPAID' as any,
       });
-      const [args] = mockPrismaService.delivery.update.mock.calls[0];
+      const [args] = mockPrismaService.delivery.updateMany.mock.calls[0];
       expect(args.data.amountCollected.toString()).toBe('0');
+    });
+
+    it('una entrega ya entregada no se vuelve a entregar (no suma dos veces)', async () => {
+      mockPrismaService.delivery.findUnique.mockResolvedValue(
+        delivery({ status: 'DELIVERED' })
+      );
+      await expect(
+        service.driverUpdateStatus('u-driver', 'del-1', {
+          status: 'DELIVERED' as any,
+          deliveryCode: '4821',
+          collectedMethod: 'PREPAID' as any,
+        })
+      ).rejects.toThrow('desde el estado actual');
+      expect(mockPrismaService.driver.update).not.toHaveBeenCalled();
+    });
+
+    it('dos peticiones simultáneas: solo una aplica la transición', async () => {
+      mockPrismaService.delivery.findUnique.mockResolvedValue(delivery());
+      mockPrismaService.delivery.updateMany.mockResolvedValueOnce({ count: 0 });
+      await expect(
+        service.driverUpdateStatus('u-driver', 'del-1', {
+          status: 'DELIVERED' as any,
+          deliveryCode: '4821',
+          collectedMethod: 'PREPAID' as any,
+        })
+      ).rejects.toThrow('cambió mientras');
+      expect(mockPrismaService.driver.update).not.toHaveBeenCalled();
     });
 
     it('no se salta pasos (asignada → entregada) ni retrocede', async () => {
@@ -654,6 +703,132 @@ describe('DeliveryService — driver invitations & assignability', () => {
           failureReason: 'cliente ausente',
         })
       ).rejects.toThrow('Entrega no encontrada');
+    });
+  });
+
+  describe('el comercio gestiona sus entregas', () => {
+    const row = (o: Partial<any> = {}) => ({
+      id: 'del-1',
+      commerceId: 'commerce-1',
+      driverId: null,
+      status: 'PENDING',
+      orderNumber: 'A-1',
+      customerPhone: null,
+      pickedUpAt: null,
+      ...o,
+    });
+
+    beforeEach(() => {
+      mockPrismaService.delivery.update.mockImplementation(({ data }: any) =>
+        Promise.resolve({ id: 'del-1', ...data })
+      );
+      mockPrismaService.delivery.create.mockImplementation(({ data }: any) =>
+        Promise.resolve({ id: 'del-new', ...data })
+      );
+      mockPrismaService.driver.update.mockResolvedValue({});
+    });
+
+    it('una entrega cerrada no se reabre desde el comercio', async () => {
+      mockPrismaService.delivery.findUnique.mockResolvedValue(
+        row({ status: 'DELIVERED' })
+      );
+      await expect(
+        service.updateDeliveryStatus('u1', 'del-1', 'PENDING' as any)
+      ).rejects.toThrow('ya está cerrada');
+      mockPrismaService.delivery.findUnique.mockResolvedValue(
+        row({ status: 'CANCELLED' })
+      );
+      await expect(
+        service.updateDeliveryStatus('u1', 'del-1', 'ASSIGNED' as any)
+      ).rejects.toThrow('ya está cerrada');
+    });
+
+    it('no se puede reasignar una entrega cerrada', async () => {
+      mockPrismaService.delivery.findUnique.mockResolvedValue(
+        row({ status: 'DELIVERED', driverId: 'driver-1' })
+      );
+      await expect(
+        service.assignDriver('u1', 'del-1', 'driver-2')
+      ).rejects.toThrow('ya está cerrada');
+      expect(mockPrismaService.delivery.update).not.toHaveBeenCalled();
+    });
+
+    it('reasignar libera al repartidor anterior si no tiene otra entrega', async () => {
+      mockPrismaService.delivery.findUnique.mockResolvedValue(
+        row({ status: 'ASSIGNED', driverId: 'driver-old' })
+      );
+      const next = baseDriver({ id: 'driver-2' });
+      mockPrismaService.driver.findUnique
+        .mockResolvedValueOnce(next)
+        .mockResolvedValueOnce(next);
+      await service.assignDriver('u1', 'del-1', 'driver-2');
+      expect(mockPrismaService.driver.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'driver-old', status: 'ON_DELIVERY' },
+        })
+      );
+    });
+
+    it('no libera al repartidor si todavía tiene otra entrega en curso', async () => {
+      mockPrismaService.delivery.findUnique.mockResolvedValue(
+        row({ status: 'ASSIGNED', driverId: 'driver-old' })
+      );
+      mockPrismaService.delivery.count.mockResolvedValue(1);
+      const next = baseDriver({ id: 'driver-2' });
+      mockPrismaService.driver.findUnique
+        .mockResolvedValueOnce(next)
+        .mockResolvedValueOnce(next);
+      await service.assignDriver('u1', 'del-1', 'driver-2');
+      expect(mockPrismaService.driver.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('borrar una entrega en curso libera al repartidor', async () => {
+      mockPrismaService.delivery.findUnique.mockResolvedValue(
+        row({ status: 'IN_TRANSIT', driverId: 'driver-1' })
+      );
+      await service.removeDelivery('u1', 'del-1');
+      expect(mockPrismaService.driver.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'driver-1', status: 'ON_DELIVERY' },
+        })
+      );
+    });
+
+    it('crear con repartidor la deja ASIGNADA (si no, el repartidor no puede avanzarla)', async () => {
+      mockPrismaService.driver.findUnique
+        .mockResolvedValueOnce(baseDriver())
+        .mockResolvedValueOnce(baseDriver());
+      const res = await service.createDelivery('u1', {
+        orderNumber: 'A-9',
+        customerName: 'Ana',
+        deliveryAddress: 'Calle 1',
+        total: 10,
+        driverId: 'driver-1',
+      } as any);
+      expect(res.status).toBe('ASSIGNED');
+    });
+
+    it('crear solo permite pendiente o asignada', async () => {
+      await expect(
+        service.createDelivery('u1', {
+          orderNumber: 'A-9',
+          customerName: 'Ana',
+          deliveryAddress: 'Calle 1',
+          total: 10,
+          status: 'DELIVERED',
+        } as any)
+      ).rejects.toThrow('pendiente o asignada');
+    });
+
+    it('editar no cambia el estado ni acepta un customerUserId ajeno', async () => {
+      mockPrismaService.delivery.findUnique.mockResolvedValue(row());
+      await service.updateDelivery('u1', 'del-1', {
+        status: 'DELIVERED',
+        customerUserId: 'otra-cuenta',
+        notes: 'tocar timbre',
+      } as any);
+      const [args] = mockPrismaService.delivery.update.mock.calls[0];
+      expect(args.data).toEqual({ notes: 'tocar timbre' });
     });
   });
 });
