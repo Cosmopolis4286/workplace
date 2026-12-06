@@ -183,6 +183,23 @@ describe('CatalogService', () => {
       expect(mockPrismaService.catalogOrder.create).not.toHaveBeenCalled();
     });
 
+    it('no se puede pedir a una tienda oculta (ni por id de producto)', async () => {
+      mockPrismaService.product.findMany.mockResolvedValue([
+        baseProduct({
+          commerce: {
+            name: 'Pastelería Ana',
+            isPublic: false,
+            user: { isActive: true },
+          },
+        }),
+      ]);
+
+      await expect(
+        service.createOrder(baseDto() as any, REQUESTER_ID)
+      ).rejects.toBeInstanceOf(NotFoundException);
+      expect(mockPrismaService.catalogOrder.create).not.toHaveBeenCalled();
+    });
+
     it('lanza NotFoundException si el producto no está AVAILABLE', async () => {
       mockPrismaService.product.findMany.mockResolvedValue([
         baseProduct({ status: ProductStatus.OUT_OF_STOCK }),
@@ -948,7 +965,9 @@ describe('CatalogService', () => {
   });
 
   describe('cuentas suspendidas no aparecen en el catálogo público', () => {
-    const OWNER_ACTIVE = { commerce: { user: { isActive: true } } };
+    const OWNER_ACTIVE = {
+      commerce: { user: { isActive: true }, isPublic: true },
+    };
 
     it('los productos listados son solo los de cuentas activas', async () => {
       mockPrismaService.product.findMany.mockResolvedValue([]);
@@ -966,6 +985,49 @@ describe('CatalogService', () => {
           where: expect.objectContaining(OWNER_ACTIVE),
         })
       );
+    });
+
+    it('una tienda oculta no vende por el catálogo: ni listado ni detalle', async () => {
+      mockPrismaService.product.findMany.mockResolvedValue([]);
+      mockPrismaService.product.count = jest.fn().mockResolvedValue(0);
+      mockPrismaService.product.findMany.mockClear();
+      await service.getProducts({
+        page: 1,
+        limit: 10,
+        commerceId: COMMERCE_ID,
+      } as any);
+      const where = mockPrismaService.product.findMany.mock.calls[0][0].where;
+      expect(where.commerce).toEqual({
+        user: { isActive: true },
+        isPublic: true,
+      });
+    });
+
+    it('el dueño sí ve su propia tienda oculta (vista previa)', async () => {
+      mockPrismaService.product.findMany.mockResolvedValue([]);
+      mockPrismaService.product.count = jest.fn().mockResolvedValue(0);
+      mockPrismaService.product.findMany.mockClear();
+      await service.getProducts({ page: 1, limit: 10 } as any, 'owner-1');
+      const where = mockPrismaService.product.findMany.mock.calls[0][0].where;
+      expect(where.commerce).toEqual({
+        user: { isActive: true },
+        OR: [{ isPublic: true }, { userId: 'owner-1' }],
+      });
+    });
+
+    it('buscar por ciudad conserva el filtro público (antes lo reemplazaba)', async () => {
+      mockPrismaService.product.findMany.mockResolvedValue([]);
+      mockPrismaService.product.count = jest.fn().mockResolvedValue(1);
+      mockPrismaService.product.findMany.mockClear();
+      await service.getProducts({
+        page: 1,
+        limit: 10,
+        city: 'Barquisimeto',
+      } as any);
+      const where = mockPrismaService.product.findMany.mock.calls[0][0].where;
+      expect(JSON.stringify(where.commerce)).toContain('"isActive":true');
+      expect(JSON.stringify(where.commerce)).toContain('"isPublic":true');
+      expect(JSON.stringify(where.commerce)).toContain('Barquisimeto');
     });
 
     it('la tienda pública de una cuenta suspendida no existe para nadie', async () => {

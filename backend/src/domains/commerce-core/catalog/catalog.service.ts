@@ -129,14 +129,26 @@ function attachProductRating<
   };
 }
 
-// Un producto es público solo si está disponible, en venta y la cuenta dueña
-// del comercio está activa: al suspender una cuenta su tienda deja de verse y
-// de recibir pedidos (y vuelve al reactivarla).
-const PUBLIC_PRODUCT_FILTER = {
-  status: ProductStatus.AVAILABLE,
-  forSale: true,
-  commerce: { user: { isActive: true } },
-} as const;
+// Un producto es público solo si está disponible, en venta, la cuenta dueña
+// del comercio está activa y la tienda es visible ("Tienda visible al público").
+// Al suspender una cuenta u ocultar la tienda deja de verse y de recibir pedidos
+// (y vuelve al reactivarla). Una sola regla para la tienda, el perfil, la
+// búsqueda y el catálogo: antes una tienda oculta seguía vendiendo por
+// /catalog/products y desde la pestaña Catálogo del perfil.
+// El dueño (viewerId) sí ve su propia tienda oculta, para previsualizarla.
+function publicProductWhere(viewerId?: string) {
+  return {
+    status: ProductStatus.AVAILABLE,
+    forSale: true,
+    commerce: {
+      user: { isActive: true },
+      ...(viewerId
+        ? { OR: [{ isPublic: true }, { userId: viewerId }] }
+        : { isPublic: true }),
+    },
+  };
+}
+const PUBLIC_PRODUCT_FILTER = publicProductWhere();
 
 @Injectable()
 export class CatalogService {
@@ -290,7 +302,7 @@ export class CatalogService {
         _count: {
           select: {
             products: {
-              where: PUBLIC_PRODUCT_FILTER,
+              where: publicProductWhere(currentUserId),
             },
           },
         },
@@ -337,7 +349,7 @@ export class CatalogService {
     };
   }
 
-  async getProducts(dto: QueryCatalogDto) {
+  async getProducts(dto: QueryCatalogDto, viewerId?: string) {
     const {
       search,
       categoryName,
@@ -353,7 +365,7 @@ export class CatalogService {
     } = dto;
     const skip = (page - 1) * limit;
 
-    const where: Record<string, unknown> = { ...PUBLIC_PRODUCT_FILTER };
+    const where: Record<string, unknown> = { ...publicProductWhere(viewerId) };
 
     if (search) {
       where.OR = [
@@ -464,7 +476,13 @@ export class CatalogService {
       });
 
     for (const { tier, commerce } of tiers) {
-      const where = { ...baseWhere, commerce };
+      // La zona se suma al filtro público del comercio (activo y visible);
+      // antes lo reemplazaba y los productos de cuentas suspendidas o tiendas
+      // ocultas aparecían al buscar por ciudad.
+      const where = {
+        ...baseWhere,
+        commerce: { AND: [baseWhere.commerce ?? {}, commerce] },
+      };
 
       if (sort === CatalogSortBy.RATING_DESC) {
         const result = await this.getProductsSortedByRating(where, page, limit);
@@ -610,9 +628,9 @@ export class CatalogService {
     };
   }
 
-  async getProduct(id: string) {
+  async getProduct(id: string, viewerId?: string) {
     const product = await this.prisma.product.findFirst({
-      where: { id, ...PUBLIC_PRODUCT_FILTER },
+      where: { id, ...publicProductWhere(viewerId) },
       select: {
         id: true,
         name: true,
@@ -701,7 +719,11 @@ export class CatalogService {
         isBundle: true,
         commerceId: true,
         commerce: {
-          select: { name: true, user: { select: { isActive: true } } },
+          select: {
+            name: true,
+            isPublic: true,
+            user: { select: { isActive: true } },
+          },
         },
         bundleItems: { select: { componentProductId: true, quantity: true } },
       },
@@ -732,7 +754,8 @@ export class CatalogService {
         !product ||
         !product.forSale ||
         product.status !== ProductStatus.AVAILABLE ||
-        !product.commerce.user.isActive
+        !product.commerce.user.isActive ||
+        product.commerce.isPublic === false
       ) {
         throw new NotFoundException('Producto no disponible');
       }
