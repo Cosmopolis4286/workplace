@@ -252,6 +252,26 @@ export class PlansService {
   // que upgradePlan(): activar un plan pago sin pasar por revisión sería
   // otorgar límites/módulos superiores sin que exista pago real de por medio
   // (el mismo hueco que ya se corrigió en WalletsService.deposit()).
+  // Un usuario solo puede suscribirse por su cuenta a un plan que se le
+  // ofrece: ACTIVO y del tipo de cuenta / rubro que le corresponde (el mismo
+  // criterio de getPublicPlans). Antes se aceptaba cualquier planId, así que
+  // un plan oculto, archivado o interno —incluso uno gratuito con todos los
+  // módulos— se activaba con un POST directo.
+  private async assertPlanOfferedTo(
+    user: { id: string; role: string; categoryId?: string | null },
+    plan: { id: string; status: string }
+  ) {
+    if (plan.status === 'ACTIVE') {
+      const offered = await this.getPublicPlans(
+        user.id,
+        user.role,
+        user.categoryId ?? undefined
+      );
+      if (offered.some((p) => p.id === plan.id)) return;
+    }
+    throw new NotFoundException('Plan no disponible');
+  }
+
   async selfSubscribe(
     userId: string,
     dto: { planId: string; interval?: string }
@@ -263,6 +283,7 @@ export class PlansService {
       where: { id: dto.planId },
     });
     if (!plan) throw new NotFoundException('Plan no encontrado');
+    await this.assertPlanOfferedTo(user, plan);
 
     const interval = (
       dto.interval === 'ANNUAL' ? 'ANNUAL' : 'MONTHLY'
@@ -342,6 +363,7 @@ export class PlansService {
 
     const plan = await this.prisma.plan.findUnique({ where: { id: planId } });
     if (!plan) throw new NotFoundException('Plan no encontrado');
+    await this.assertPlanOfferedTo(user, plan);
     if (!isPositive(plan.price)) {
       throw new ConflictException(
         'No tiene sentido activar una prueba gratuita de un plan gratuito'

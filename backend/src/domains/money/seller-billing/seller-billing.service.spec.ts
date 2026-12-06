@@ -391,4 +391,30 @@ describe('SellerBillingService', () => {
       );
     });
   });
+  describe('getMySummary', () => {
+    it('no expone al vendedor quién (admin) revisó sus pagos', async () => {
+      prisma.sellerStatement.findMany.mockResolvedValue([
+        {
+          id: 'st-1',
+          status: SellerStatementStatus.ISSUED,
+          charges: [],
+          payments: [
+            {
+              id: 'pay-1',
+              reference: 'ABC1234',
+              status: ManualPaymentReportStatus.REJECTED,
+              rejectionReason: 'No aparece en el banco',
+              reviewedById: 'admin-1',
+            },
+          ],
+        },
+      ]);
+
+      const summary = await service.getMySummary('seller-1');
+
+      const payment = summary.statements[0].payments[0];
+      expect(payment.rejectionReason).toBe('No aparece en el banco');
+      expect(payment).not.toHaveProperty('reviewedById');
+    });
+  });
 });
