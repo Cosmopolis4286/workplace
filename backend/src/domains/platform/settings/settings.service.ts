@@ -165,19 +165,6 @@ export class SettingsService {
     return this.commerceStrategy.updateSlug(userId, slug.toLowerCase());
   }
 
-  // ─── Profile slug (/pro/:slug) — solo FREELANCER ────────────────────────────
-
-  async checkFreelancerSlugAvailability(userId: string, slug: string) {
-    return this.freelancerStrategy.checkSlugAvailability(
-      slug.toLowerCase(),
-      userId
-    );
-  }
-
-  async updateFreelancerSlug(userId: string, slug: string) {
-    return this.freelancerStrategy.updateSlug(userId, slug.toLowerCase());
-  }
-
   // ─── Payment settings ───────────────────────────────────────────────────────
 
   private async assertValidCurrency(

@@ -83,17 +83,26 @@
           @save="saveCommerceSlug"
         />
 
-        <StoreSlugCard
-          v-if="showProfessionalSlug"
-          :slug-owner="freelancerSettings"
-          :saving="saving === 'slug'"
-          :check-slug-availability="checkFreelancerSlugAvailability"
-          title="URL de tu Perfil"
-          prefix="/pro/"
-          placeholder="mi-nombre"
-          owner-label="de tu perfil"
-          @save="saveFreelancerSlug"
-        />
+        <!-- Perfil = quién eres, tienda = dónde compras: una sola dirección de
+             perfil por persona (/p/tu-usuario), aparte de la de la tienda. -->
+        <section v-if="showProfessionalSlug" class="card-premium p-6">
+          <h3 class="text-base font-bold text-gray-900">Tu perfil público</h3>
+          <p class="mt-1 text-sm text-gray-600">
+            Es quién eres: tu presentación, servicios, publicaciones y reseñas. Tiene una sola dirección, la de tu nombre de usuario.
+          </p>
+          <p v-if="user?.username" class="mt-3 break-all rounded-lg bg-gray-50 px-3 py-2 text-sm font-medium text-gray-800">
+            /p/{{ user.username }}
+          </p>
+          <div class="mt-3 flex flex-wrap items-center gap-3 text-sm">
+            <NuxtLink v-if="user?.username" :to="`/p/${user.username}`" class="font-semibold text-workplace-red hover:underline">Ver mi perfil</NuxtLink>
+            <NuxtLink to="/profile" class="font-semibold text-workplace-red hover:underline">
+              {{ user?.username ? 'Cambiar mi nombre de usuario' : 'Elegir mi nombre de usuario' }}
+            </NuxtLink>
+          </div>
+          <p v-if="hasCommerce" class="mt-3 text-xs text-gray-500">
+            Tu tienda (dónde compras) tiene su propia dirección, más abajo.
+          </p>
+        </section>
 
         <FreelancerProfileCard
           v-if="showProfessionalSlug"
@@ -232,7 +241,7 @@ const isProfesional = computed(() => role.value === 'PROFESIONAL')
 // HAS_COMMERCE — mismo hecho que exige el backend (CapabilityGuard) en
 // /settings/commerce, /settings/price-guard, /alert-rules…
 const hasCommerce = computed(() => hasCapability('HAS_COMMERCE'))
-// URL /pro/:slug y bio/redes: perfil profesional, con o sin Commerce.
+// Perfil público (/p/:username) y bio/redes: perfil profesional, con o sin Commerce.
 const showProfessionalSlug = computed(() => hasCapability('HAS_PROFESSIONAL_PROFILE'))
 // Vende algo (productos o servicios): ve las secciones de negocio.
 const isSeller = computed(() => isProfesional.value && (hasCommerce.value || hasCapability('HAS_PROFESSIONAL_PROFILE')))
@@ -302,8 +311,6 @@ const {
   saveCommerceInfo: saveCommerceInfoApi,
   checkSlugAvailability,
   saveCommerceSlug: saveCommerceSlugApi,
-  checkFreelancerSlugAvailability,
-  saveFreelancerSlug: saveFreelancerSlugApi,
   saveFreelancerProfile: saveFreelancerProfileApi,
   savePaymentSettings: savePaymentSettingsApi,
   saveOperationSettings: saveOperationSettingsApi,
@@ -323,7 +330,6 @@ const locationOwner = computed(() => (hasCommerce.value ? commerce.value : freel
 
 async function saveCommerceInfo(form: CommerceInfoForm) { await saveCommerceInfoApi(form) }
 async function saveCommerceSlug(slug: string) { await saveCommerceSlugApi(slug) }
-async function saveFreelancerSlug(slug: string) { await saveFreelancerSlugApi(slug) }
 async function saveFreelancerProfile(form: FreelancerProfileForm) { await saveFreelancerProfileApi(form) }
 async function saveLocation(data: { latitude: number; longitude: number }) { await saveLocationApi(data) }
 async function savePaymentSettings(form: Record<string, unknown>) { await savePaymentSettingsApi(form) }

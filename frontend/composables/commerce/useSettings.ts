@@ -75,7 +75,7 @@ export interface FreelancerSettingsData {
   slugUpdatedAt?: string | null
   latitude?: number | null
   longitude?: number | null
-  // Contenido del perfil público profesional (/pro/:slug) — mismo patrón
+  // Contenido del perfil profesional (se muestra en /p/:username) — mismo patrón
   // que CommerceInfo.description/socialLinks.
   description?: string | null
   socialLinks?: SocialLinks | null
@@ -87,7 +87,7 @@ export interface FullSettings {
   // Solo presente para un PROFESIONAL híbrido ("opción 2": Commerce + perfil
   // profesional activo a la vez) — ver SettingsService.getSettings. `settings`
   // ya es CommerceSettings en ese caso; esto trae además el FreelancerSettings
-  // (slug /pro/, bio, notificaciones de solicitudes) que el frontend necesita
+  // (bio, redes, notificaciones de solicitudes) que el frontend necesita
   // para las tarjetas de la rama profesional.
   freelancerSettings?: FreelancerSettingsData
 }
@@ -173,17 +173,6 @@ export const useSettings = () => {
     }
   }
 
-  // ─── Profile slug (/pro/:slug) ──────────────────────────────────────────────
-
-  async function checkFreelancerSlugAvailability(slug: string): Promise<SlugAvailability | null> {
-    try {
-      return await get<SlugAvailability>(`/settings/freelancer/check-slug?slug=${encodeURIComponent(slug)}`)
-    } catch (err: any) {
-      error.value = err?.message ?? 'Error al verificar disponibilidad'
-      return null
-    }
-  }
-
   // Un PROFESIONAL híbrido ("opción 2") tiene settings.value=CommerceSettings
   // y freelancerSettings.value aparte (ver FullSettings.freelancerSettings) —
   // la respuesta de estos dos endpoints (solo FreelancerSettings) nunca debe
@@ -197,24 +186,6 @@ export const useSettings = () => {
       settings.value = { ...(settings.value as FreelancerSettingsData | null), ...updated }
     }
   }
-
-  async function saveFreelancerSlug(slug: string): Promise<boolean> {
-    saving.value = 'slug'
-    error.value = null
-    try {
-      const updated = await patch<FreelancerSettingsData>('/settings/freelancer/slug', { slug })
-      patchFreelancerData(updated)
-      showSuccess('URL de tu perfil guardada')
-      return true
-    } catch (err: any) {
-      error.value = err?.message ?? 'Error al guardar la URL del perfil'
-      return false
-    } finally {
-      saving.value = null
-    }
-  }
-
-  // ─── Freelancer profile info (bio + redes del perfil público) ───────────────
 
   async function saveFreelancerProfile(data: Partial<Pick<FreelancerSettingsData, 'description' | 'socialLinks'>>): Promise<boolean> {
     saving.value = 'freelancerProfile'
@@ -374,8 +345,6 @@ export const useSettings = () => {
     saveCommerceInfo,
     checkSlugAvailability,
     saveCommerceSlug,
-    checkFreelancerSlugAvailability,
-    saveFreelancerSlug,
     saveFreelancerProfile,
     savePaymentSettings,
     saveOperationSettings,

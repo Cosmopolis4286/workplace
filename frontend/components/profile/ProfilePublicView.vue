@@ -1206,12 +1206,8 @@ import StoreCatalog from '~/components/catalog/StoreCatalog.vue'
 import CatalogServiceRequestModal from '~/components/modals/CatalogServiceRequestModal.vue'
 import ShareStoreModal from '~/components/modals/ShareStoreModal.vue'
 
-// Componente compartido entre /p/:username (pages/(public)/p/[username].vue)
-// y /pro/:slug (pages/(public)/pro/[slug].vue) — este último resuelve el
-// slug de FreelancerSettings al username real antes de montar este
-// componente, así toda la lógica interna (fetchProfile, follow, reviews,
-// etc.) sigue trabajando con username como en el resto del backend, sin
-// que este componente necesite saber que existe un modo "slug".
+// Perfil público (/p/:username): quién eres. La tienda (/loja/:slug) es dónde se
+// compra. Las direcciones antiguas /pro/:slug redirigen aquí.
 const props = withDefaults(defineProps<{ initialUsername: string; canonicalPath?: string }>(), {
   canonicalPath: '',
 })
