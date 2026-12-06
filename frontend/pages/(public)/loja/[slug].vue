@@ -226,6 +226,12 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, nextTick } from 'vue'
+
+// La página elige su propio layout (público o, con sesión, el del panel) con el
+// <NuxtLayout> de arriba. Sin esto, app.vue la envolvía además en el layout por
+// defecto y con sesión se veía el panel dentro del panel (doble menú y
+// encabezado, como en la captura).
+definePageMeta({ layout: false })
 import { StarIcon, MapPinIcon, PhoneIcon, ShareIcon } from '@heroicons/vue/24/outline'
 import CatalogOrderModal from '~/components/modals/CatalogOrderModal.vue'
 import ShareStoreModal from '~/components/modals/ShareStoreModal.vue'
