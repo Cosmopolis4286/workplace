@@ -18,9 +18,12 @@ export class DriverDeliveriesController {
 
   @Post('driver/:id/status')
   @RateLimit({
-    windowMs: 60_000,
-    maxRequests: 30,
-    keyGenerator: (req) => `delivery:driver:status:${(req as any).user?.id}`,
+    // El código de entrega es de 4 dígitos: sin tope por entrega un repartidor
+    // podía probarlos todos. Un uso legítimo son ~4 llamadas por entrega.
+    windowMs: 10 * 60_000,
+    maxRequests: 12,
+    keyGenerator: (req) =>
+      `delivery:driver:status:${(req as any).user?.id}:${(req as any).params?.id}`,
   })
   updateStatus(
     @CurrentUser() user: { id: string },

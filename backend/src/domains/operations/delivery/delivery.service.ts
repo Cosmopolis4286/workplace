@@ -4,6 +4,7 @@ import {
   NotFoundException,
   ForbiddenException,
   BadRequestException,
+  ConflictException,
 } from '@nestjs/common';
 import { I18nService } from 'nestjs-i18n';
 import { v4 as uuidv4 } from 'uuid';
@@ -121,6 +122,31 @@ export class DeliveryService {
     }
 
     return driver;
+  }
+
+  // Entregas en curso: el repartidor está ocupado mientras tenga alguna.
+  private static readonly ACTIVE_STATUSES: DeliveryStatus[] = [
+    DeliveryStatus.ASSIGNED,
+    DeliveryStatus.PICKING_UP,
+    DeliveryStatus.IN_TRANSIT,
+  ];
+
+  // Libera al repartidor solo si no le queda otra entrega en curso (antes se
+  // marcaba AVAILABLE al cerrar una, aunque tuviera otra en la calle) y sin
+  // pisar un estado que él mismo puso (OFFLINE/INACTIVE).
+  private async releaseDriver(driverId: string, exceptDeliveryId: string) {
+    const stillBusy = await this.prisma.delivery.count({
+      where: {
+        driverId,
+        id: { not: exceptDeliveryId },
+        status: { in: DeliveryService.ACTIVE_STATUSES },
+      },
+    });
+    if (stillBusy > 0) return;
+    await this.prisma.driver.updateMany({
+      where: { id: driverId, status: DriverStatus.ON_DELIVERY },
+      data: { status: DriverStatus.AVAILABLE },
+    });
   }
 
   private async assertDeliveryOwnership(
@@ -592,6 +618,18 @@ export class DeliveryService {
   async createDelivery(userId: string, dto: CreateDeliveryDto) {
     const commerceId = await this.getCommerceId(userId);
 
+    // Una entrega nace PENDIENTE o ASIGNADA: el resto de estados se alcanzan
+    // avanzando la entrega (fechas, reputación y avisos dependen de eso).
+    if (
+      dto.status &&
+      dto.status !== DeliveryStatus.PENDING &&
+      dto.status !== DeliveryStatus.ASSIGNED
+    ) {
+      throw new BadRequestException(
+        'Una entrega nueva solo puede crearse como pendiente o asignada'
+      );
+    }
+
     if (dto.driverId) {
       const driver = await this.prisma.driver.findUnique({
         where: { id: dto.driverId },
@@ -600,22 +638,36 @@ export class DeliveryService {
         throw new BadRequestException(
           this.i18n.t('delivery.driver.not_found_in_commerce')
         );
+      if (!driver.isActive)
+        throw new BadRequestException(
+          this.i18n.t('delivery.driver.not_active')
+        );
       await this.assertDriverAssignable(dto.driverId);
     }
 
     // El comercio identifica al cliente por el correo de su cuenta (nadie
     // conoce un id interno). Con cuenta, el cliente sigue la entrega, recibe
     // los avisos y habla con el repartidor por chat en vez de por teléfono.
-    const { customerEmail, ...data } = dto;
-    if (customerEmail && !data.customerUserId) {
-      data.customerUserId = await this.resolveCustomerUserId(customerEmail);
-    }
+    // Un customerUserId crudo se ignora: apuntar a cualquier cuenta ajena
+    // permitiría espiar su seguimiento y llenarla de avisos.
+    const { customerEmail, customerUserId: _ignored, ...data } = dto;
+    void _ignored;
+    const customerUserId = customerEmail
+      ? await this.resolveCustomerUserId(customerEmail)
+      : undefined;
+
+    // Con repartidor, la entrega nace ASIGNADA: si quedara PENDIENTE el
+    // repartidor no podría avanzarla desde su app.
+    const status =
+      dto.status ??
+      (dto.driverId ? DeliveryStatus.ASSIGNED : DeliveryStatus.PENDING);
 
     const delivery = await this.prisma.delivery.create({
       data: {
         ...data,
+        ...(customerUserId ? { customerUserId } : {}),
         commerceId,
-        status: dto.status ?? DeliveryStatus.PENDING,
+        status,
         deliveryCode: generateDeliveryCode(),
       },
       include: {
@@ -632,12 +684,20 @@ export class DeliveryService {
       },
     });
 
-    // If driver assigned, update driver status to ON_DELIVERY
-    if (dto.driverId && delivery.status !== DeliveryStatus.DELIVERED) {
+    if (dto.driverId && status === DeliveryStatus.ASSIGNED) {
       await this.prisma.driver.update({
         where: { id: dto.driverId },
         data: { status: DriverStatus.ON_DELIVERY },
       });
+      const trackingActive = await this.tracking.syncTrackingActive(
+        delivery.id,
+        status
+      );
+      this.trackingGateway.emitStatusUpdate(
+        delivery.id,
+        status,
+        trackingActive
+      );
     }
 
     return delivery;
@@ -649,27 +709,32 @@ export class DeliveryService {
     dto: UpdateDeliveryDto
   ) {
     const commerceId = await this.getCommerceId(userId);
-    await this.assertDeliveryOwnership(deliveryId, commerceId);
+    const current = await this.assertDeliveryOwnership(deliveryId, commerceId);
 
-    if (dto.driverId) {
-      const driver = await this.prisma.driver.findUnique({
-        where: { id: dto.driverId },
-      });
-      if (!driver || driver.commerceId !== commerceId)
-        throw new BadRequestException(
-          this.i18n.t('delivery.driver.not_found_in_commerce')
-        );
-      await this.assertDriverAssignable(dto.driverId);
-    }
+    // El estado y el repartidor tienen su propio camino (updateStatus y
+    // assignDriver) porque arrastran efectos: liberar al repartidor,
+    // reputación, tracking y avisos. Editando datos no se pueden saltar.
+    const {
+      customerEmail,
+      customerUserId: _ignored,
+      status: _status,
+      driverId,
+      ...data
+    } = dto;
+    void _ignored;
+    void _status;
 
-    const { customerEmail, ...data } = dto;
-    if (customerEmail && !data.customerUserId) {
-      data.customerUserId = await this.resolveCustomerUserId(customerEmail);
+    const customerUserId = customerEmail
+      ? await this.resolveCustomerUserId(customerEmail)
+      : undefined;
+
+    if (driverId && driverId !== current.driverId) {
+      await this.assignDriver(userId, deliveryId, driverId);
     }
 
     return this.prisma.delivery.update({
       where: { id: deliveryId },
-      data,
+      data: { ...data, ...(customerUserId ? { customerUserId } : {}) },
       include: {
         driver: {
           select: {
@@ -687,8 +752,12 @@ export class DeliveryService {
 
   async removeDelivery(userId: string, deliveryId: string) {
     const commerceId = await this.getCommerceId(userId);
-    await this.assertDeliveryOwnership(deliveryId, commerceId);
+    const delivery = await this.assertDeliveryOwnership(deliveryId, commerceId);
     await this.prisma.delivery.delete({ where: { id: deliveryId } });
+    // Borrar una entrega en curso dejaba al repartidor "en entrega" para siempre.
+    if (delivery.driverId) {
+      await this.releaseDriver(delivery.driverId, deliveryId);
+    }
   }
 
   async updateDeliveryStatus(
@@ -783,6 +852,7 @@ export class DeliveryService {
   private async applyStatus(
     delivery: {
       id: string;
+      status: DeliveryStatus;
       driverId: string | null;
       pickedUpAt: Date | null;
       orderNumber: string;
@@ -796,6 +866,21 @@ export class DeliveryService {
     const deliveryId = delivery.id;
     const data: Record<string, unknown> = { status, ...extra };
 
+    // Una entrega cerrada no se reabre ni se repite el mismo estado: antes se
+    // podía "entregar" dos veces y sumar dos entregas (y reputación) al
+    // repartidor, o resucitar una entrega cancelada.
+    if (delivery.status === status) {
+      throw new BadRequestException('La entrega ya está en ese estado');
+    }
+    if (
+      delivery.status === DeliveryStatus.DELIVERED ||
+      delivery.status === DeliveryStatus.CANCELLED
+    ) {
+      throw new BadRequestException(
+        'La entrega ya está cerrada y no puede cambiar de estado'
+      );
+    }
+
     if (
       status === DeliveryStatus.PICKING_UP ||
       status === DeliveryStatus.IN_TRANSIT
@@ -804,33 +889,38 @@ export class DeliveryService {
     }
     if (status === DeliveryStatus.DELIVERED) {
       data.deliveredAt = new Date();
-      // Free the driver
-      if (delivery.driverId) {
+    }
+
+    // Compuerta atómica: solo avanza quien vea el estado que leyó. Dos
+    // peticiones simultáneas ya no pueden aplicar la misma transición.
+    const claimed = await this.prisma.delivery.updateMany({
+      where: { id: deliveryId, status: delivery.status },
+      data,
+    });
+    if (claimed.count !== 1) {
+      throw new ConflictException(
+        'La entrega cambió mientras la actualizabas. Recárgala e inténtalo de nuevo.'
+      );
+    }
+
+    if (delivery.driverId) {
+      if (status === DeliveryStatus.DELIVERED) {
         await this.prisma.driver.update({
           where: { id: delivery.driverId },
-          data: {
-            status: DriverStatus.AVAILABLE,
-            totalDeliveries: { increment: 1 },
-          },
+          data: { totalDeliveries: { increment: 1 } },
         });
       }
-    }
-    if (
-      status === DeliveryStatus.CANCELLED ||
-      status === DeliveryStatus.FAILED
-    ) {
-      // Free the driver
-      if (delivery.driverId) {
-        await this.prisma.driver.update({
-          where: { id: delivery.driverId },
-          data: { status: DriverStatus.AVAILABLE },
-        });
+      if (
+        status === DeliveryStatus.DELIVERED ||
+        status === DeliveryStatus.CANCELLED ||
+        status === DeliveryStatus.FAILED
+      ) {
+        await this.releaseDriver(delivery.driverId, deliveryId);
       }
     }
 
-    const updated = await this.prisma.delivery.update({
+    const updated = await this.prisma.delivery.findUniqueOrThrow({
       where: { id: deliveryId },
-      data,
       include: {
         driver: {
           select: {
@@ -920,7 +1010,18 @@ export class DeliveryService {
 
   async assignDriver(userId: string, deliveryId: string, driverId: string) {
     const commerceId = await this.getCommerceId(userId);
-    await this.assertDeliveryOwnership(deliveryId, commerceId);
+    const current = await this.assertDeliveryOwnership(deliveryId, commerceId);
+
+    // Reasignar una entrega entregada o cancelada la "resucitaba" como
+    // ASIGNADA y dejaba al repartidor ocupado sin nada que hacer.
+    if (
+      current.status === DeliveryStatus.DELIVERED ||
+      current.status === DeliveryStatus.CANCELLED
+    ) {
+      throw new BadRequestException(
+        'La entrega ya está cerrada: no se puede asignar un repartidor'
+      );
+    }
 
     const driver = await this.prisma.driver.findUnique({
       where: { id: driverId },
@@ -932,6 +1033,12 @@ export class DeliveryService {
     if (!driver.isActive)
       throw new BadRequestException(this.i18n.t('delivery.driver.not_active'));
     await this.assertDriverAssignable(driverId);
+
+    // Reasignando, el repartidor anterior queda libre.
+    const previousDriverId =
+      current.driverId && current.driverId !== driverId
+        ? current.driverId
+        : null;
 
     const [delivery] = await Promise.all([
       this.prisma.delivery.update({
@@ -955,6 +1062,9 @@ export class DeliveryService {
         data: { status: DriverStatus.ON_DELIVERY },
       }),
     ]);
+    if (previousDriverId) {
+      await this.releaseDriver(previousDriverId, deliveryId);
+    }
 
     const trackingActive = await this.tracking.syncTrackingActive(
       deliveryId,
