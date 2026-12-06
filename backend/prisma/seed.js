@@ -136,6 +136,44 @@ const DEMO_USERS = [
     country: 'Venezuela', state: 'Delta Amacuro', municipality: 'Casacoima', city: 'Sierra Imataca',
   },
   {
+    // Segundo comercio del piloto de Casacoima: ferretería con catálogo de
+    // herramientas, materiales y pinturas.
+    role: Role.PROFESIONAL,
+    profileType: ProfileType.BUSINESS,
+    email: 'ferreteria@demo.com',
+    password: DEMO_PASSWORDS['ferreteria@demo.com'],
+    firstName: 'Héctor',
+    lastName: 'Lezama',
+    commerceName: 'Ferretería El Triunfo',
+    categoryName: 'Comercio',
+    subcategoryName: 'Retail',
+    country: 'Venezuela', state: 'Delta Amacuro', municipality: 'Casacoima', city: 'El Triunfo',
+  },
+  {
+    // SERVICE_PROVIDER (no FREELANCER): repara neveras y lavadoras a
+    // domicilio — trabajo presencial en El Triunfo y Sierra Imataca.
+    role: Role.PROFESIONAL,
+    profileType: ProfileType.PROFESSIONAL,
+    subtype: ProfessionalSubtype.SERVICE_PROVIDER,
+    email: 'tecnico@demo.com',
+    password: DEMO_PASSWORDS['tecnico@demo.com'],
+    firstName: 'José',
+    lastName: 'Marcano',
+    categoryName: 'Reparación y Oficios Técnicos',
+    subcategoryName: 'Electrodomésticos',
+    country: 'Venezuela', state: 'Delta Amacuro', municipality: 'Casacoima', city: 'El Triunfo',
+  },
+  {
+    // Candidato: se postula a las vacantes de los comercios demo.
+    role: Role.NORMAL,
+    profileType: ProfileType.JOB_SEEKER,
+    email: 'empleo@demo.com',
+    password: DEMO_PASSWORDS['empleo@demo.com'],
+    firstName: 'Carlos',
+    lastName: 'Pérez',
+    country: 'Venezuela', state: 'Delta Amacuro', municipality: 'Casacoima', city: 'Sierra Imataca',
+  },
+  {
     role: Role.NORMAL,
     email: 'cliente@demo.com',
     password: DEMO_PASSWORDS['cliente@demo.com'],

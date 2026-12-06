@@ -8,6 +8,8 @@
  * Los valores salen de un generador con semilla fija: siempre los mismos.
  */
 const { Prisma } = require('@prisma/client')
+const media = require('./data/demo-media.js')
+const { seedDemoProfiles } = require('./seed-demo-profiles.js')
 
 const D = (n) => new Prisma.Decimal(Number(n).toFixed(2))
 const r2 = (n) => Math.round(n * 100) / 100
@@ -212,6 +214,86 @@ const BODEGA = {
   jobs: [],
 }
 
+// Ferretería del piloto en Casacoima (El Triunfo): herramientas, plomería,
+// electricidad, pinturas y materiales; precios en $ con su equivalente en Bs.
+const FERRETERIA = {
+  email: 'ferreteria@demo.com',
+  slug: 'ferreteria-el-triunfo',
+  description: 'Todo para tu obra y tu hogar en El Triunfo: herramientas, plomería, electricidad, pinturas y materiales. Entregas en El Triunfo y Sierra Imataca.',
+  phone: '0287-5551122',
+  tax: 0,
+  zones: [
+    { name: 'El Triunfo', fee: 1 },
+    { name: 'Sierra Imataca', fee: 2 },
+  ],
+  freeDeliveryMinimum: 60,
+  categories: [
+    {
+      name: 'Herramientas', icon: '🔨', color: '#ef4444', products: [
+        { name: 'Martillo de uña 16 oz', price: 6.5, cost: 4.2, stock: 14, description: 'Mango de fibra, cabeza forjada.' },
+        { name: 'Juego de destornilladores (6 pzas)', price: 8, cost: 5.1, stock: 10, description: 'Planos y estrella, punta imantada.' },
+        { name: 'Alicate universal 8"', price: 5.5, cost: 3.4, stock: 12 },
+        { name: 'Cinta métrica 5 m', price: 3.2, cost: 2, stock: 20 },
+        { name: 'Taladro percutor 600 W', price: 48, cost: 36, stock: 4, description: 'Con maletín y 3 mechas.' },
+      ],
+    },
+    {
+      name: 'Plomería y electricidad', icon: '🔧', color: '#3b82f6', products: [
+        { name: 'Tubo PVC 1/2" (3 m)', price: 3.8, cost: 2.6, stock: 30, unit: 'tubo' },
+        { name: 'Llave de paso 1/2"', price: 4.5, cost: 3, stock: 16 },
+        { name: 'Cable eléctrico #12 (metro)', price: 0.9, cost: 0.6, stock: 200, unit: 'metro' },
+        { name: 'Toma corriente doble', price: 2.2, cost: 1.3, stock: 25 },
+        { name: 'Bombillo LED 12 W', price: 1.8, cost: 1.1, stock: 0, description: 'Luz blanca, ahorrador.' },
+      ],
+    },
+    {
+      name: 'Pinturas', icon: '🎨', color: '#8b5cf6', products: [
+        { name: 'Pintura de caucho blanca (galón)', price: 14, cost: 10.5, stock: 18, unit: 'galón' },
+        { name: 'Pintura de aceite negra (1/4)', price: 5.5, cost: 3.9, stock: 12, unit: 'cuarto' },
+        { name: 'Brocha de 3"', price: 2.4, cost: 1.4, stock: 22 },
+        { name: 'Rodillo con bandeja', price: 4.8, cost: 3.2, stock: 4 },
+      ],
+    },
+    {
+      name: 'Construcción', icon: '🧱', color: '#f59e0b', products: [
+        { name: 'Cemento gris (saco 42,5 kg)', price: 9.5, cost: 7.8, stock: 40, unit: 'saco' },
+        { name: 'Cabilla 3/8" (barra)', price: 7.2, cost: 5.6, stock: 35, unit: 'barra' },
+        { name: 'Clavos 2" (kilo)', price: 2.1, cost: 1.4, stock: 30, unit: 'kilo' },
+      ],
+    },
+  ],
+  customers: [
+    { name: 'Constructora Delta C.A.', phone: '0287-4441010', email: 'compras@constructoradelta.example.com', segment: 'VIP', creditLimitUsd: 200 },
+    { name: 'Wilmer Lezama', phone: '0412-5050505', segment: 'REGULAR' },
+    { name: 'Yusmary Salazar', phone: '0414-7070707', segment: 'NEW' },
+    { name: 'Escuela Técnica El Triunfo', phone: '0287-4040404', segment: 'PREMIUM', creditLimitUsd: 80 },
+  ],
+  orders: { count: 22, days: 20, seed: 41 },
+  fiado: [
+    { customer: 'Constructora Delta C.A.', description: 'Cemento y cabillas (obra del liceo)', amount: 126, days: 14, payments: [{ amount: 60, days: 7, method: 'TRANSFER' }] },
+    { customer: 'Wilmer Lezama', description: 'Pintura y brochas', amount: 22.4, days: 4, payments: [] },
+  ],
+  expenseCategories: [
+    { name: 'Mercancía', color: '#f59e0b', budget: 900 },
+    { name: 'Transporte', color: '#3b82f6', budget: 150 },
+  ],
+  expenses: [
+    { description: 'Pedido de cemento y cabillas', amount: 540, days: 5, category: 'Mercancía', supplier: 'Aceros del Orinoco', status: 'PAID', paymentMethod: 'TRANSFER' },
+    { description: 'Flete Ciudad Guayana – El Triunfo', amount: 60, days: 5, category: 'Transporte', status: 'PAID' },
+    { description: 'Gasoil planta eléctrica', amount: 18, days: 2, category: 'Transporte', status: 'PAID' },
+  ],
+  pagoMovil: { bankCode: '0134', bankName: 'Banesco', holderName: 'Héctor Lezama', holderDocument: 'V-12345678', phone: '04125551122' },
+  suppliers: [
+    { name: 'Aceros del Orinoco', contactName: 'Luis Brito', phone: '0286-5550404', category: 'Construcción', purchases: [
+      { product: 'Cemento gris (saco 42,5 kg)', quantity: 60, unitCost: 7.8, days: 5 },
+      { product: 'Cabilla 3/8" (barra)', quantity: 40, unitCost: 5.6, days: 5, credit: { dueDays: 15 } },
+    ] },
+  ],
+  jobs: [
+    { title: 'Ayudante de ferretería', description: 'Atención al cliente, despacho y ordenamiento de mercancía. Se valora conocer herramientas y materiales de construcción.', salaryMin: 120, salaryMax: 180, type: 'FULL_TIME', location: 'El Triunfo, Delta Amacuro' },
+  ],
+}
+
 // Puesto de comida rápida de la profesional (sin local fijo).
 const COMIDA_RAPIDA = {
   email: 'comidarapida@demo.com',
@@ -250,6 +332,7 @@ const COMIDA_RAPIDA = {
 const SERVICES = [
   {
     email: 'freelancer@demo.com',
+    emoji: '🎨', color: '#8b5cf6',
     services: [
       { name: 'Diseño de logo', price: 60, priceUnit: 'proyecto', duration: 4320, description: 'Tres propuestas y dos rondas de cambios. Entrega en PNG, SVG y PDF.', category: 'Diseño' },
       { name: 'Artes para redes sociales (pack de 10)', price: 35, priceUnit: 'paquete', duration: 2880, description: 'Publicaciones e historias con tu marca.', category: 'Diseño' },
@@ -258,6 +341,7 @@ const SERVICES = [
   },
   {
     email: 'costura@demo.com',
+    emoji: '🧵', color: '#ec4899',
     services: [
       { name: 'Mantenimiento de máquina de coser', price: 15, priceUnit: 'servicio', duration: 120, description: 'Limpieza, lubricación y ajuste de tensión. A domicilio en San Cristóbal.', category: 'Reparaciones' },
       { name: 'Reparación de motor y pedal', price: 25, priceUnit: 'servicio', duration: 180, description: 'Diagnóstico y reparación. Repuestos aparte.', category: 'Reparaciones' },
@@ -265,7 +349,17 @@ const SERVICES = [
     ],
   },
   {
+    email: 'tecnico@demo.com',
+    emoji: '❄️', color: '#06b6d4',
+    services: [
+      { name: 'Reparación de nevera', price: 20, priceUnit: 'servicio', duration: 120, description: 'Diagnóstico y reparación a domicilio en El Triunfo y Sierra Imataca. Gas y repuestos aparte.', category: 'Reparaciones' },
+      { name: 'Mantenimiento de lavadora', price: 15, priceUnit: 'servicio', duration: 90, description: 'Limpieza, revisión de bomba y correas.', category: 'Reparaciones' },
+      { name: 'Revisión de aire acondicionado', price: 12, priceUnit: 'servicio', duration: 60, description: 'Limpieza de filtros y chequeo de carga.', category: 'Reparaciones' },
+    ],
+  },
+  {
     email: 'tecnologia@demo.com',
+    emoji: '💻', color: '#3b82f6',
     services: [
       { name: 'Página web para negocio', price: 250, priceUnit: 'proyecto', duration: 10080, description: 'Sitio de hasta 5 secciones, dominio y correo corporativo.', category: 'Tecnología' },
       { name: 'Soporte técnico remoto', price: 10, priceUnit: 'hora', duration: 60, description: 'Configuración de equipos, correo e impresoras.', category: 'Tecnología' },
@@ -282,6 +376,10 @@ const REVIEWS = [
   { author: 'normal@demo.com', target: 'freelancer@demo.com', rating: 5, comment: 'El logo quedó excelente, muy profesional.' },
   { author: 'cliente@demo.com', target: 'costura@demo.com', rating: 5, comment: 'Dejó mi máquina como nueva.' },
   { author: 'normal@demo.com', target: 'comidarapida@demo.com', rating: 4, comment: 'Las hamburguesas muy buenas, buen precio.' },
+  { author: 'cliente@demo.com', target: 'ferreteria@demo.com', rating: 5, comment: 'Tienen de todo y me asesoraron con la tubería. Buen precio.', response: 'Gracias por la confianza, vecino.' },
+  { author: 'empleo@demo.com', target: 'ferreteria@demo.com', rating: 4, comment: 'Buena atención, el taladro estaba como lo mostraban.' },
+  { author: 'cliente@demo.com', target: 'tecnico@demo.com', rating: 5, comment: 'Arregló la nevera el mismo día. Puntual y honesto con el precio.', response: 'Para servirle.' },
+  { author: 'normal@demo.com', target: 'tecnico@demo.com', rating: 5, comment: 'La lavadora quedó funcionando perfecto.' },
 ]
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -355,6 +453,14 @@ async function seedCatalog(prisma, commerce, def) {
     }
     for (const [pi, p] of cat.products.entries()) {
       let product = await prisma.product.findFirst({ where: { name: p.name, commerceId: commerce.id } })
+      // Foto de prueba: el emoji de la categoría sobre su color, con el nombre.
+      const image = media.picture(
+        'products', `${media.fileKey(def.slug ?? def.email)}-${media.fileKey(p.name)}`,
+        cat.icon, media.tint(cat.color, 0.82), p.name.length > 26 ? p.name.slice(0, 25) + '…' : p.name,
+      )
+      if (product && image && !product.image) {
+        product = await prisma.product.update({ where: { id: product.id }, data: { image } })
+      }
       if (!product) {
         const status = p.stock === 0 ? 'OUT_OF_STOCK' : p.stock <= 5 ? 'LOW_STOCK' : 'AVAILABLE'
         product = await prisma.product.create({
@@ -362,6 +468,7 @@ async function seedCatalog(prisma, commerce, def) {
             name: p.name, description: p.description, price: D(p.price), cost: new Prisma.Decimal(p.cost),
             stock: p.stock, minStock: 5, maxStock: 100, unit: p.unit ?? 'unidad', status,
             sortOrder: pi, preparationTime: p.prep, categoryId: category.id, commerceId: commerce.id,
+            ...(image ? { image } : {}),
           },
         })
       }
@@ -631,6 +738,9 @@ const DEMO_CONTACT = {
   'costura@demo.com': { phone: '0276-5553344' },
   'delivery@demo.com': { phone: '0412-9998877' },
   'normal@demo.com': { phone: '0412-3334455' },
+  'ferreteria@demo.com': { phone: '0287-5551122' },
+  'tecnico@demo.com': { phone: '0414-8887766' },
+  'empleo@demo.com': { phone: '0416-2223344', kycStatus: 'APPROVED', emailVerified: true },
   'cliente@demo.com': { phone: '0426-8889900', kycStatus: 'APPROVED', emailVerified: true },
 }
 
@@ -731,13 +841,19 @@ async function seedServices(prisma, users) {
       let category = await prisma.serviceCategory.findFirst({ where: { name: def.category } })
       if (!category) category = await prisma.serviceCategory.create({ data: { name: def.category } })
       let service = await prisma.service.findFirst({ where: { name: def.name, userId: provider.id } })
+      const image = s.emoji
+        ? media.picture('services', `${media.fileKey(def.name)}`, s.emoji, media.tint(s.color, 0.8), def.name.length > 26 ? def.name.slice(0, 25) + '…' : def.name)
+        : null
       if (!service) {
         service = await prisma.service.create({
           data: {
             name: def.name, description: def.description, price: D(def.price), priceUnit: def.priceUnit,
             duration: def.duration, categoryId: category.id, userId: provider.id,
+            ...(image ? { images: [image] } : {}),
           },
         })
+      } else if (image && !(service.images?.length)) {
+        service = await prisma.service.update({ where: { id: service.id }, data: { images: [image] } })
       }
       byProvider[s.email].push(service)
     }
@@ -845,6 +961,7 @@ async function seedDemoData(prisma) {
   const emails = [
     'commerce@demo.com', 'bodega@demo.com', 'comidarapida@demo.com', 'tecnologia@demo.com',
     'freelancer@demo.com', 'costura@demo.com', 'delivery@demo.com', 'normal@demo.com', 'cliente@demo.com',
+    'ferreteria@demo.com', 'tecnico@demo.com', 'empleo@demo.com',
   ]
   const users = {}
   for (const e of emails) {
@@ -852,8 +969,10 @@ async function seedDemoData(prisma) {
     if (u) users[e] = u
   }
   const buyers = [users['normal@demo.com'], users['cliente@demo.com']].filter(Boolean)
+  // Quienes se postulan a las vacantes: el candidato primero, luego los compradores.
+  const applicants = [users['empleo@demo.com'], ...buyers].filter(Boolean)
 
-  for (const def of [RESTAURANT, BODEGA, COMIDA_RAPIDA]) {
+  for (const def of [RESTAURANT, BODEGA, FERRETERIA, COMIDA_RAPIDA]) {
     const owner = users[def.email]
     if (!owner) continue
     const commerce = await ensureCommerce(prisma, owner, def)
@@ -867,7 +986,7 @@ async function seedDemoData(prisma) {
     await seedCash(prisma, commerce, owner.id)
     const purchases = await seedSuppliers(prisma, commerce, owner.id, def, products)
     await seedPagoMovil(prisma, owner.id, def.pagoMovil)
-    await seedJobs(prisma, commerce, owner.id, def, buyers)
+    await seedJobs(prisma, commerce, owner.id, def, applicants)
     console.log(`   🏪 ${commerce.name} (/loja/${commerce.slug ?? def.slug}): ${products.length} productos, ${orders} pedidos POS, ${catalogOrders} pedidos de tienda, ${fiado} fiados, ${expenses} gastos, ${purchases} compras`)
   }
 
@@ -884,6 +1003,8 @@ async function seedDemoData(prisma) {
 
   await seedReviews(prisma, users)
   console.log('   ⭐ Reseñas')
+
+  await seedDemoProfiles(prisma)
 }
 
 module.exports = { seedDemoData }
