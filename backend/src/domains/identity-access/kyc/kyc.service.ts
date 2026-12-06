@@ -454,6 +454,12 @@ export class KycService {
       summary: 'Solicitud de verificación de identidad enviada',
       details: { documentType: dto.documentType, status: KycStatus.PENDING },
     });
+    Promise.resolve(
+      this.notifications?.notifyAdminsPendingReview(
+        'verificación de identidad',
+        '/kyc-admin'
+      )
+    ).catch(() => undefined);
 
     return verification;
   }

@@ -24,7 +24,10 @@ describe('KycService submission concurrency', () => {
       { del: jest.fn() } as any,
       { sendKycStatusUpdate: jest.fn() } as any,
       audit as any,
-      { notifyKycReviewed: jest.fn().mockResolvedValue(undefined) } as any
+      {
+        notifyKycReviewed: jest.fn().mockResolvedValue(undefined),
+        notifyAdminsPendingReview: jest.fn().mockResolvedValue(undefined),
+      } as any
     );
 
     await expect(
@@ -72,7 +75,10 @@ describe('KycService review concurrency', () => {
       { del: jest.fn() } as any,
       { sendKycStatusUpdate: jest.fn() } as any,
       audit as any,
-      { notifyKycReviewed: jest.fn().mockResolvedValue(undefined) } as any
+      {
+        notifyKycReviewed: jest.fn().mockResolvedValue(undefined),
+        notifyAdminsPendingReview: jest.fn().mockResolvedValue(undefined),
+      } as any
     );
 
     await expect(
@@ -109,7 +115,10 @@ describe('KycService review concurrency', () => {
       { del: jest.fn().mockResolvedValue(undefined) } as any,
       { sendKycStatusUpdate: jest.fn().mockResolvedValue(undefined) } as any,
       audit as any,
-      { notifyKycReviewed: jest.fn().mockResolvedValue(undefined) } as any
+      {
+        notifyKycReviewed: jest.fn().mockResolvedValue(undefined),
+        notifyAdminsPendingReview: jest.fn().mockResolvedValue(undefined),
+      } as any
     );
 
     await expect(
@@ -148,7 +157,10 @@ describe('KycService — separación de funciones y auditoría de lectura', () =
       { del: jest.fn() } as any,
       { sendKycStatusUpdate: jest.fn() } as any,
       audit as any,
-      { notifyKycReviewed: jest.fn().mockResolvedValue(undefined) } as any
+      {
+        notifyKycReviewed: jest.fn().mockResolvedValue(undefined),
+        notifyAdminsPendingReview: jest.fn().mockResolvedValue(undefined),
+      } as any
     );
     return { service, prisma, audit };
   }

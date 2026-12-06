@@ -102,7 +102,7 @@ export class WalletWithdrawalsService {
     });
 
     try {
-      return await this.prisma.walletWithdrawalRequest.create({
+      const created = await this.prisma.walletWithdrawalRequest.create({
         data: {
           id,
           userId,
@@ -114,6 +114,13 @@ export class WalletWithdrawalsService {
           exchangeRate: priced.exchangeRate,
         },
       });
+      Promise.resolve(
+        this.notifications.notifyAdminsPendingReview(
+          'retiro de billetera',
+          '/billing-admin'
+        )
+      ).catch(() => undefined);
+      return created;
     } catch (err) {
       // Sin solicitud registrada nadie pagaría el retiro: devuelve el saldo.
       this.logger.error(

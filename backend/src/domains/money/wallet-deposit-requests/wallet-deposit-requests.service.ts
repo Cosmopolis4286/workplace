@@ -32,7 +32,7 @@ export class WalletDepositRequestsService {
     dto: CreateDepositRequestDto,
     proofImageUrl: string
   ) {
-    return this.prisma.walletDepositRequest.create({
+    const created = await this.prisma.walletDepositRequest.create({
       data: {
         userId,
         amount: dto.amount,
@@ -41,6 +41,13 @@ export class WalletDepositRequestsService {
         proofImageUrl,
       },
     });
+    Promise.resolve(
+      this.notifications.notifyAdminsPendingReview(
+        'depósito a billetera',
+        '/wallet-deposit-requests-admin'
+      )
+    ).catch(() => undefined);
+    return created;
   }
 
   // ─── Imagen del comprobante (dueño o admin) ────────────────────────────────

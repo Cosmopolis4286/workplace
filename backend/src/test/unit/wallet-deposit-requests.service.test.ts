@@ -66,7 +66,10 @@ describe('WalletDepositRequestsService', () => {
         { provide: WalletsService, useValue: mockWalletsService },
         {
           provide: NotificationsService,
-          useValue: { notifyDepositReviewed: mockNotifyDeposit },
+          useValue: {
+            notifyDepositReviewed: mockNotifyDeposit,
+            notifyAdminsPendingReview: jest.fn().mockResolvedValue(undefined),
+          },
         },
       ],
     }).compile();
