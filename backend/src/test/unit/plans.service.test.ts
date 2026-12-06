@@ -1,3 +1,4 @@
+import { NotificationsService } from '../../domains/engagement/notifications/notifications.service';
 import { Test, TestingModule } from '@nestjs/testing';
 import { PlansService } from '../../domains/money/plans/plans.service';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -76,6 +77,14 @@ describe('PlansService', () => {
         AccountTypeResolver,
         { provide: CommerceResolverService, useValue: mockCommerceResolver },
         CategoryScopeService,
+        {
+          provide: NotificationsService,
+          useValue: {
+            notifyPlanApproved: jest.fn().mockResolvedValue(undefined),
+            notifyPlanRejected: jest.fn().mockResolvedValue(undefined),
+            notifyPlanAssigned: jest.fn().mockResolvedValue(undefined),
+          },
+        },
         {
           provide: PrismaService,
           useValue: mockPrismaService,

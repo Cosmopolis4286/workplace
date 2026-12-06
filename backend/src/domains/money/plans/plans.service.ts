@@ -25,6 +25,7 @@ import { AccountTypeResolver } from '../../../common/account-type/account-type.r
 import { CategoryScopeService } from '../../../common/category-scope/category-scope.service';
 import { CommerceResolverService } from '../../../common/commerce-resolver/commerce-resolver.service';
 import { isPositive, toNumber } from '../../../common/money/money';
+import { NotificationsService } from '../../engagement/notifications/notifications.service';
 
 @Injectable()
 export class PlansService {
@@ -34,7 +35,8 @@ export class PlansService {
     private readonly roleResolver: RoleResolverService,
     private readonly accountTypeResolver: AccountTypeResolver,
     private readonly categoryScope: CategoryScopeService,
-    private readonly commerceResolver: CommerceResolverService
+    private readonly commerceResolver: CommerceResolverService,
+    private readonly notifications: NotificationsService
   ) {}
 
   // ─── Plans CRUD ──────────────────────────────────────────────────────────────
@@ -226,7 +228,7 @@ export class PlansService {
       endAt.setMonth(endAt.getMonth() + 1);
     }
 
-    return this.prisma.subscription.create({
+    const created = await this.prisma.subscription.create({
       data: {
         userId: dto.userId,
         planId: dto.planId,
@@ -247,6 +249,23 @@ export class PlansService {
         plan: true,
       },
     });
+    if (created.status === 'ACTIVE') {
+      this.safeNotify(() =>
+        this.notifications.notifyPlanAssigned(
+          dto.userId,
+          plan.name,
+          created.endAt
+        )
+      );
+    }
+    return created;
+  }
+
+  // Avisar nunca debe romper la operación de plan.
+  private safeNotify(fn: () => Promise<unknown>) {
+    Promise.resolve()
+      .then(fn)
+      .catch(() => undefined);
   }
 
   // Cambio de plan iniciado por el propio usuario (no un admin asignando desde
@@ -736,6 +755,13 @@ export class PlansService {
       return result;
     });
     await this.redis.del(userFindByIdCacheKey(subscription.userId));
+    this.safeNotify(() =>
+      this.notifications.notifyPlanApproved(
+        subscription.userId,
+        subscription.plan.name,
+        updatedSubscription.endAt
+      )
+    );
 
     return { subscription: updatedSubscription, targetRole };
   }
@@ -749,7 +775,7 @@ export class PlansService {
       throw new ConflictException('Esta solicitud ya fue procesada');
     }
 
-    return this.prisma.subscription.update({
+    const rejected = await this.prisma.subscription.update({
       where: { id },
       data: {
         status: 'CANCELLED',
@@ -758,6 +784,14 @@ export class PlansService {
       },
       include: { plan: true, user: true },
     });
+    this.safeNotify(() =>
+      this.notifications.notifyPlanRejected(
+        rejected.userId,
+        rejected.plan.name,
+        reason
+      )
+    );
+    return rejected;
   }
 
   async getStats() {
