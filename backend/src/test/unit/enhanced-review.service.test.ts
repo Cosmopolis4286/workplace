@@ -29,7 +29,8 @@ describe('KycService enhanced review workflow', () => {
       prisma as any,
       redis as any,
       mail as any,
-      audit as any
+      audit as any,
+      { notifyKycReviewed: jest.fn() } as any
     );
 
     await expect(
@@ -75,7 +76,8 @@ describe('KycService enhanced review workflow', () => {
       prisma as any,
       redis as any,
       mail as any,
-      audit as any
+      audit as any,
+      { notifyKycReviewed: jest.fn() } as any
     );
 
     await expect(
@@ -127,7 +129,8 @@ describe('KycService enhanced review workflow', () => {
       prisma as any,
       redis as any,
       mail as any,
-      audit as any
+      audit as any,
+      { notifyKycReviewed: jest.fn() } as any
     );
 
     await expect(
@@ -170,7 +173,8 @@ describe('KycService enhanced review workflow', () => {
       prisma as any,
       redis as any,
       mail as any,
-      audit as any
+      audit as any,
+      { notifyKycReviewed: jest.fn() } as any
     );
 
     await expect(
@@ -225,7 +229,8 @@ describe('KycService enhanced review workflow', () => {
       prisma as any,
       redis as any,
       mail as any,
-      audit as any
+      audit as any,
+      { notifyKycReviewed: jest.fn() } as any
     );
 
     await expect(
@@ -260,7 +265,8 @@ describe('KycService enhanced review workflow', () => {
       prisma as any,
       redis as any,
       mail as any,
-      audit as any
+      audit as any,
+      { notifyKycReviewed: jest.fn() } as any
     );
 
     await expect(

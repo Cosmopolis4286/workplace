@@ -1156,6 +1156,64 @@ export class NotificationsService {
     );
   }
 
+  async notifyDepositReviewed(
+    userId: string,
+    amount: number,
+    approved: boolean,
+    rejectionReason?: string | null
+  ) {
+    const monto = `$${amount.toFixed(2)}`;
+    return this.createForUser(
+      userId,
+      approved
+        ? {
+            type: NotificationType.SYSTEM,
+            title: '✅ Depósito acreditado',
+            message: `Tu depósito de ${monto} fue aprobado y ya está en tu billetera.`,
+            link: '/wallet',
+            metadata: { approved },
+          }
+        : {
+            type: NotificationType.SYSTEM,
+            title: '❌ Depósito rechazado',
+            message: rejectionReason
+              ? `Tu depósito de ${monto} fue rechazado: ${rejectionReason}`
+              : `Tu depósito de ${monto} fue rechazado.`,
+            link: '/wallet',
+            metadata: { approved, rejectionReason },
+          },
+      { email: true }
+    );
+  }
+
+  // El correo de KYC ya lo envía KycService; aquí solo bandeja y push.
+  async notifyKycReviewed(
+    userId: string,
+    approved: boolean,
+    rejectionReason?: string | null
+  ) {
+    return this.createForUser(
+      userId,
+      approved
+        ? {
+            type: NotificationType.SYSTEM,
+            title: '✅ Identidad verificada',
+            message: 'Tu verificación de identidad fue aprobada.',
+            link: '/verification',
+            metadata: { approved },
+          }
+        : {
+            type: NotificationType.SYSTEM,
+            title: '❌ Verificación rechazada',
+            message: rejectionReason
+              ? `Tu verificación fue rechazada: ${rejectionReason}. Puedes enviarla de nuevo.`
+              : 'Tu verificación fue rechazada. Puedes enviarla de nuevo.',
+            link: '/verification',
+            metadata: { approved, rejectionReason },
+          }
+    );
+  }
+
   async notifyNewReview(
     targetUserId: string,
     authorName: string,

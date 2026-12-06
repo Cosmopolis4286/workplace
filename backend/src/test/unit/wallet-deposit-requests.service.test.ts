@@ -8,11 +8,13 @@ import { Role } from '@prisma/client';
 import { WalletDepositRequestsService } from '../../domains/money/wallet-deposit-requests/wallet-deposit-requests.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { WalletsService } from '../../domains/money/wallets/wallets.service';
+import { NotificationsService } from '../../domains/engagement/notifications/notifications.service';
 
 describe('WalletDepositRequestsService', () => {
   let service: WalletDepositRequestsService;
   let mockPrismaService: any;
   let mockWalletsService: Partial<WalletsService>;
+  const mockNotifyDeposit = jest.fn().mockResolvedValue(undefined);
 
   const USER_ID = 'user-1';
   const ADMIN_ID = 'admin-1';
@@ -62,6 +64,10 @@ describe('WalletDepositRequestsService', () => {
         WalletDepositRequestsService,
         { provide: PrismaService, useValue: mockPrismaService },
         { provide: WalletsService, useValue: mockWalletsService },
+        {
+          provide: NotificationsService,
+          useValue: { notifyDepositReviewed: mockNotifyDeposit },
+        },
       ],
     }).compile();
 
@@ -85,6 +91,12 @@ describe('WalletDepositRequestsService', () => {
         status: 'APPROVED',
       } as any);
 
+      expect(mockNotifyDeposit).toHaveBeenCalledWith(
+        USER_ID,
+        50,
+        true,
+        undefined
+      );
       expect(
         mockPrismaService.walletDepositRequest.updateMany
       ).toHaveBeenCalledWith(
@@ -152,6 +164,12 @@ describe('WalletDepositRequestsService', () => {
         rejectionReason: 'Comprobante ilegible',
       } as any);
       expect(mockWalletsService.deposit).not.toHaveBeenCalled();
+      expect(mockNotifyDeposit).toHaveBeenCalledWith(
+        USER_ID,
+        50,
+        false,
+        'Comprobante ilegible'
+      );
       expect(
         mockPrismaService.walletDepositRequest.updateMany
       ).toHaveBeenCalledWith(

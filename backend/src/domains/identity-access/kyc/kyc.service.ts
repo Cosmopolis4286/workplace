@@ -15,6 +15,7 @@ import { PrismaService } from '../../../prisma/prisma.service';
 import { RedisService } from '../../../redis/redis.service';
 import { userFindByIdCacheKey } from '../../../common/utils/cache-keys.util';
 import { MailService } from '../../engagement/mail/mail.service';
+import { NotificationsService } from '../../engagement/notifications/notifications.service';
 import { AuditService } from '../audit/audit.service';
 import { SubmitVerificationDto } from './dto/submit-verification.dto';
 import { ReviewVerificationDto } from './dto/review-verification.dto';
@@ -32,7 +33,8 @@ export class KycService {
     private readonly prisma: PrismaService,
     private readonly redis: RedisService,
     private readonly mail: MailService,
-    private readonly audit: AuditService
+    private readonly audit: AuditService,
+    private readonly notifications: NotificationsService
   ) {}
 
   async getMyStatus(userId: string) {
@@ -647,6 +649,13 @@ export class KycService {
         )
         .catch(() => undefined);
     }
+    Promise.resolve(
+      this.notifications?.notifyKycReviewed(
+        verification.userId,
+        dto.status === KycStatus.APPROVED,
+        dto.rejectionReason
+      )
+    ).catch(() => undefined);
 
     return updated;
   }

@@ -9,13 +9,15 @@ import { PrismaService } from '../../../prisma/prisma.service';
 import { WalletsService } from '../wallets/wallets.service';
 import { CreateDepositRequestDto } from './dto/create-deposit-request.dto';
 import { ReviewDepositRequestDto } from './dto/review-deposit-request.dto';
+import { NotificationsService } from '../../engagement/notifications/notifications.service';
 import { toNumber } from '../../../common/money/money';
 
 @Injectable()
 export class WalletDepositRequestsService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly wallets: WalletsService
+    private readonly wallets: WalletsService,
+    private readonly notifications: NotificationsService
   ) {}
 
   async getMine(userId: string) {
@@ -141,6 +143,7 @@ export class WalletDepositRequestsService {
       throw new BadRequestException('Esta solicitud ya fue revisada');
     }
     if (dto.status === ProposalStatus.REJECTED) {
+      this.notifyDeposit(request.userId, request.amount, false, dto);
       return this.prisma.walletDepositRequest.findUniqueOrThrow({
         where: { id },
       });
@@ -175,9 +178,27 @@ export class WalletDepositRequestsService {
       throw err;
     }
 
+    this.notifyDeposit(request.userId, request.amount, true, dto);
     return this.prisma.walletDepositRequest.update({
       where: { id },
       data: { resultingTransactionId: transaction.id },
     });
+  }
+
+  // Avisar no debe revertir ni frenar la revisión de dinero.
+  private notifyDeposit(
+    userId: string,
+    amount: unknown,
+    approved: boolean,
+    dto: ReviewDepositRequestDto
+  ) {
+    Promise.resolve(
+      this.notifications.notifyDepositReviewed(
+        userId,
+        toNumber(amount as never),
+        approved,
+        dto.rejectionReason
+      )
+    ).catch(() => undefined);
   }
 }
