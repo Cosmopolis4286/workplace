@@ -10,7 +10,7 @@
     <div class="space-y-5">
       <div>
         <label class="block text-sm font-semibold text-gray-700 mb-2">Nombre del Comercio</label>
-        <input v-model="form.name" type="text" class="input-field" placeholder="Mi Comercio">
+        <input v-model="form.name" type="text" maxlength="80" class="input-field" placeholder="Mi Comercio">
       </div>
       <div>
         <label class="block text-sm font-semibold text-gray-700 mb-2">Tipo de Establecimiento</label>
@@ -18,12 +18,12 @@
       </div>
       <div>
         <label class="block text-sm font-semibold text-gray-700 mb-2">Dirección</label>
-        <input v-model="form.address" type="text" class="input-field" placeholder="Av. Principal 123, Col. Centro">
+        <input v-model="form.address" type="text" class="input-field" placeholder="Av. Principal, sector Centro, Casacoima">
       </div>
       <div class="grid grid-cols-2 gap-4">
         <div>
           <label class="block text-sm font-semibold text-gray-700 mb-2">Teléfono</label>
-          <input v-model="form.phone" type="tel" class="input-field" placeholder="+52 123 456 7890">
+          <input v-model="form.phone" type="tel" class="input-field" placeholder="0414 123 4567">
         </div>
         <div>
           <label class="block text-sm font-semibold text-gray-700 mb-2">Email</label>
@@ -121,10 +121,10 @@
       <div>
         <label class="block text-sm font-semibold text-gray-700 mb-2">Redes sociales</label>
         <div class="grid grid-cols-2 gap-4">
-          <input v-model="form.socialLinks.instagram" type="text" class="input-field" placeholder="Instagram">
-          <input v-model="form.socialLinks.facebook" type="text" class="input-field" placeholder="Facebook">
-          <input v-model="form.socialLinks.whatsapp" type="text" class="input-field" placeholder="WhatsApp">
-          <input v-model="form.socialLinks.tiktok" type="text" class="input-field" placeholder="TikTok">
+          <input v-model="form.socialLinks.instagram" type="text" maxlength="200" class="input-field" placeholder="Instagram: @tutienda">
+          <input v-model="form.socialLinks.facebook" type="text" maxlength="200" class="input-field" placeholder="Facebook: tutienda">
+          <input v-model="form.socialLinks.whatsapp" type="text" maxlength="200" class="input-field" placeholder="WhatsApp: 0414 123 4567">
+          <input v-model="form.socialLinks.tiktok" type="text" maxlength="200" class="input-field" placeholder="TikTok: @tutienda">
         </div>
       </div>
 
