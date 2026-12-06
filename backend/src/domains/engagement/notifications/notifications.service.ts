@@ -874,6 +874,39 @@ export class NotificationsService {
     });
   }
 
+  async notifyAppointmentSoon(
+    commerceId: string,
+    customerName: string,
+    date: Date,
+    partySize: number
+  ) {
+    const hora = date.toLocaleTimeString('es-VE', {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+    return this.create(commerceId, {
+      type: NotificationType.APPOINTMENT,
+      title: '⏰ Reserva en 1 hora',
+      message: `${customerName} (${partySize} ${partySize === 1 ? 'persona' : 'personas'}) a las ${hora}.`,
+      link: '/appointments',
+      metadata: { customerName, date: date.toISOString(), partySize },
+    });
+  }
+
+  async notifyExpensesOverdue(commerceId: string, count: number) {
+    return this.create(commerceId, {
+      type: NotificationType.EXPENSE,
+      title: count === 1 ? 'Un gasto venció' : `${count} gastos vencieron`,
+      message:
+        count === 1
+          ? 'Tienes un gasto pendiente cuya fecha ya pasó.'
+          : `Tienes ${count} gastos pendientes cuya fecha ya pasó.`,
+      color: 'red',
+      link: '/expenses',
+      metadata: { count },
+    });
+  }
+
   async notifyLowStock(commerceId: string, productName: string, stock: number) {
     return this.create(commerceId, {
       type: NotificationType.INVENTORY,
