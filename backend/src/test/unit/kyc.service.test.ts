@@ -23,7 +23,8 @@ describe('KycService submission concurrency', () => {
       prisma as any,
       { del: jest.fn() } as any,
       { sendKycStatusUpdate: jest.fn() } as any,
-      audit as any
+      audit as any,
+      { notifyKycReviewed: jest.fn().mockResolvedValue(undefined) } as any
     );
 
     await expect(
@@ -70,7 +71,8 @@ describe('KycService review concurrency', () => {
       prisma as any,
       { del: jest.fn() } as any,
       { sendKycStatusUpdate: jest.fn() } as any,
-      audit as any
+      audit as any,
+      { notifyKycReviewed: jest.fn().mockResolvedValue(undefined) } as any
     );
 
     await expect(
@@ -106,7 +108,8 @@ describe('KycService review concurrency', () => {
       prisma as any,
       { del: jest.fn().mockResolvedValue(undefined) } as any,
       { sendKycStatusUpdate: jest.fn().mockResolvedValue(undefined) } as any,
-      audit as any
+      audit as any,
+      { notifyKycReviewed: jest.fn().mockResolvedValue(undefined) } as any
     );
 
     await expect(
@@ -144,7 +147,8 @@ describe('KycService — separación de funciones y auditoría de lectura', () =
       prisma as any,
       { del: jest.fn() } as any,
       { sendKycStatusUpdate: jest.fn() } as any,
-      audit as any
+      audit as any,
+      { notifyKycReviewed: jest.fn().mockResolvedValue(undefined) } as any
     );
     return { service, prisma, audit };
   }
