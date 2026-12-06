@@ -2,7 +2,7 @@
   <div>
     <PageHeader
       title="Módulos"
-      description="Elige qué secciones quieres ver en tu menú lateral. Solo puedes elegir entre los módulos que incluye tu plan."
+      description="Elige qué secciones usas. Solo puedes elegir entre los módulos que incluye tu plan y tu rubro."
       :icon="Squares2X2Icon"
     />
 
@@ -46,7 +46,9 @@
             </div>
             <div>
               <h3 class="text-xl font-bold text-gray-900">Módulos disponibles en tu plan</h3>
-              <p class="text-sm text-gray-500">{{ availableModules.length }} módulo{{ availableModules.length !== 1 ? 's' : '' }} incluido{{ availableModules.length !== 1 ? 's' : '' }}</p>
+              <p class="text-sm text-gray-500">
+                {{ activeCount }} activo{{ activeCount !== 1 ? 's' : '' }} de {{ availableModules.length }} incluido{{ availableModules.length !== 1 ? 's' : '' }}
+              </p>
             </div>
           </div>
           <NuxtLink to="/my-plan" class="text-sm font-semibold text-workplace-red hover:underline whitespace-nowrap">
@@ -70,8 +72,10 @@
               type="button"
               role="switch"
               :aria-checked="isEnabled(m)"
+              :aria-label="MODULE_LABELS[m] ?? m"
+              :disabled="saving !== null"
               class="relative inline-flex h-6 w-11 items-center rounded-full transition-colors duration-300 flex-shrink-0 mt-0.5"
-              :class="isEnabled(m) ? 'bg-workplace-red' : 'bg-gray-300'"
+              :class="[isEnabled(m) ? 'bg-workplace-red' : 'bg-gray-300', saving !== null ? 'opacity-60 cursor-wait' : '']"
               @click="toggle(m)"
             >
               <span
@@ -81,13 +85,13 @@
             </button>
             <div>
               <div class="font-semibold text-gray-900 text-sm">{{ MODULE_LABELS[m] ?? m }}</div>
-              <div class="text-xs text-gray-400">{{ isEnabled(m) ? 'Visible en tu menú' : 'Oculto de tu menú' }}</div>
+              <div class="text-xs text-gray-400">{{ isEnabled(m) ? 'Activo' : 'Desactivado: no aparece en tu menú' }}</div>
             </div>
           </label>
         </div>
 
         <p class="mt-5 text-xs text-gray-400 text-center">
-          Ocultar un módulo no cancela ninguna función de tu plan — solo lo retira de tu menú lateral. Puedes reactivarlo cuando quieras.
+          Desactivar un módulo lo retira de tu menú y de tus pantallas hasta que lo vuelvas a activar; no cambia tu plan ni borra tus datos.
         </p>
       </div>
     </template>
@@ -112,11 +116,16 @@ const loading = ref(true)
 const availableModules = ref<string[]>([])
 const disabledModules = ref<string[]>([])
 
+const activeCount = computed(() => availableModules.value.filter((m) => !disabledModules.value.includes(m)).length)
+
 function isEnabled(module: string) {
   return !disabledModules.value.includes(module)
 }
 
 async function toggle(module: string) {
+  // Un cambio a la vez: dos guardados seguidos se pisaban y el último
+  // respondía con el estado del primero.
+  if (saving.value !== null) return
   const next = isEnabled(module)
     ? [...disabledModules.value, module]
     : disabledModules.value.filter((m) => m !== module)
