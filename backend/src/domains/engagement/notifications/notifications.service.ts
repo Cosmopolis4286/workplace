@@ -1214,6 +1214,114 @@ export class NotificationsService {
     );
   }
 
+  // ── Planes y suscripciones ────────────────────────────────────────────────
+  private fmtDate(d: Date | null | undefined) {
+    return d
+      ? d.toLocaleDateString('es-VE', {
+          day: 'numeric',
+          month: 'long',
+          year: 'numeric',
+        })
+      : null;
+  }
+
+  async notifyPlanApproved(
+    userId: string,
+    planName: string,
+    endAt?: Date | null
+  ) {
+    const hasta = this.fmtDate(endAt);
+    return this.createForUser(
+      userId,
+      {
+        type: NotificationType.SYSTEM,
+        title: `🎉 Plan ${planName} activado`,
+        message: hasta
+          ? `Tu solicitud fue aprobada. Tu plan ${planName} está activo hasta el ${hasta}.`
+          : `Tu solicitud fue aprobada. Tu plan ${planName} ya está activo.`,
+        link: '/my-plan',
+        metadata: { planName },
+      },
+      { email: true }
+    );
+  }
+
+  async notifyPlanRejected(
+    userId: string,
+    planName: string,
+    reason?: string | null
+  ) {
+    return this.createForUser(
+      userId,
+      {
+        type: NotificationType.SYSTEM,
+        title: `❌ Solicitud del plan ${planName} rechazada`,
+        message: reason
+          ? `No pudimos aprobar tu solicitud del plan ${planName}: ${reason}`
+          : `No pudimos aprobar tu solicitud del plan ${planName}.`,
+        link: '/my-plan',
+        metadata: { planName, reason },
+      },
+      { email: true }
+    );
+  }
+
+  async notifyPlanAssigned(
+    userId: string,
+    planName: string,
+    endAt?: Date | null
+  ) {
+    const hasta = this.fmtDate(endAt);
+    return this.createForUser(userId, {
+      type: NotificationType.SYSTEM,
+      title: `✅ Se te asignó el plan ${planName}`,
+      message: hasta
+        ? `Tu plan ${planName} está activo hasta el ${hasta}.`
+        : `Tu plan ${planName} ya está activo.`,
+      link: '/my-plan',
+      metadata: { planName },
+    });
+  }
+
+  async notifyPlanExpiringSoon(userId: string, planName: string, endAt: Date) {
+    return this.createForUser(
+      userId,
+      {
+        type: NotificationType.SYSTEM,
+        title: `⏳ Tu plan ${planName} vence pronto`,
+        message: `Vence el ${this.fmtDate(endAt)}. Renuévalo para no perder tus módulos.`,
+        link: '/pricing',
+        metadata: { planName, endAt: endAt.toISOString() },
+      },
+      { email: true }
+    );
+  }
+
+  async notifyPlanExpired(userId: string, planName: string) {
+    return this.createForUser(
+      userId,
+      {
+        type: NotificationType.SYSTEM,
+        title: `⚠️ Tu plan ${planName} venció`,
+        message:
+          'Algunos módulos pueden haber dejado de estar disponibles. Renueva tu plan para recuperarlos.',
+        link: '/pricing',
+        metadata: { planName },
+      },
+      { email: true }
+    );
+  }
+
+  async notifyPlanChangeActivated(userId: string, planName: string) {
+    return this.createForUser(userId, {
+      type: NotificationType.SYSTEM,
+      title: `🔄 Ahora estás en el plan ${planName}`,
+      message: `Tu plan anterior venció y se activó el cambio que programaste: ${planName}.`,
+      link: '/my-plan',
+      metadata: { planName },
+    });
+  }
+
   async notifyNewReview(
     targetUserId: string,
     authorName: string,

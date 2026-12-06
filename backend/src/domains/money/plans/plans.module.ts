@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { NotificationsModule } from '../../engagement/notifications/notifications.module';
 import { PlansController } from './plans.controller';
 import { PlansService } from './plans.service';
 import { PlanLimitsService } from './plan-limits.service';
@@ -7,6 +8,7 @@ import { PLANS_FACADE } from './plans.facade';
 import { SubscriptionsScheduler } from './subscriptions.scheduler';
 
 @Module({
+  imports: [NotificationsModule],
   controllers: [PlansController],
   providers: [
     PlansService,
