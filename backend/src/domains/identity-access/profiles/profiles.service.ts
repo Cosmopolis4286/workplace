@@ -161,14 +161,21 @@ export class ProfilesService {
       // La tienda puede estar oculta sin que el perfil social deje de ser
       // público. Solo el dueño conserva el enlace para previsualizarla; a los
       // demás no les revelamos un slug que respondería 404.
-      commerce: user.commerce
-        ? {
-            id: user.commerce.id,
-            name: user.commerce.name,
-            type: user.commerce.type,
-            slug: canShowStoreLink ? user.commerce.slug : null,
-          }
-        : null,
+      // Con la tienda oculta, a los demás tampoco se les muestra el comercio
+      // (nombre, tipo, catálogo): el perfil social sigue siendo público, la
+      // tienda no. El dueño lo ve completo para previsualizarlo.
+      commerce:
+        user.commerce && canShowStoreLink
+          ? {
+              id: user.commerce.id,
+              name: user.commerce.name,
+              type: user.commerce.type,
+              slug: user.commerce.slug,
+              // Solo llega con la tienda oculta al dueño (a los demás les llega
+              // sin comercio): el perfil le avisa que es una vista previa.
+              isPublic: user.commerce.isPublic,
+            }
+          : null,
       profileSettings: user.profileSettings ?? {
         showCatalog: true,
         showServices: true,

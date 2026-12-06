@@ -56,14 +56,14 @@ export class CatalogController {
 
   @Get('products')
   @UseGuards(OptionalJwtAuthGuard)
-  getProducts(@Query() dto: QueryCatalogDto) {
-    return this.catalogService.getProducts(dto);
+  getProducts(@Query() dto: QueryCatalogDto, @CurrentUser() user: any) {
+    return this.catalogService.getProducts(dto, user?.id);
   }
 
   @Get('products/:id')
   @UseGuards(OptionalJwtAuthGuard)
-  getProduct(@Param('id') id: string) {
-    return this.catalogService.getProduct(id);
+  getProduct(@Param('id') id: string, @CurrentUser() user: any) {
+    return this.catalogService.getProduct(id, user?.id);
   }
 
   // Sin KYC al pedir: no mueve dinero. Se exige al pagar, por encima del
