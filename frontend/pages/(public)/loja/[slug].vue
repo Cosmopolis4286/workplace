@@ -312,6 +312,7 @@ useSeoMeta({
   ogUrl: () => `${config.public.siteUrl}/loja/${slug.value}`,
 })
 
+import { safeSocialHref } from '~/utils/safeLink'
 const SOCIAL_LABELS: Record<string, string> = {
   instagram: 'Instagram', facebook: 'Facebook', whatsapp: 'WhatsApp', tiktok: 'TikTok',
 }
@@ -319,8 +320,8 @@ const socialLinksList = computed(() => {
   const links = store.value?.socialLinks
   if (!links) return []
   return Object.entries(links)
-    .filter(([, url]) => !!url)
-    .map(([key, url]) => ({ key, url: url as string, label: SOCIAL_LABELS[key] ?? key }))
+    .map(([key, raw]) => ({ key, url: safeSocialHref(key, raw), label: SOCIAL_LABELS[key] ?? key }))
+    .filter((l): l is { key: string; url: string; label: string } => !!l.url)
 })
 const hasSocialLinks = computed(() => socialLinksList.value.length > 0)
 
