@@ -1383,6 +1383,20 @@ export class NotificationsService {
     });
   }
 
+  /**
+   * Avisa a los admins de que hay algo esperando su revisión (depósito, KYC,
+   * retiro...). Sin esto las solicitudes solo se ven si alguien abre la cola.
+   */
+  async notifyAdminsPendingReview(label: string, link: string) {
+    await this.notifyModerators({
+      type: NotificationType.SYSTEM,
+      title: `📥 Nueva solicitud pendiente: ${label}`,
+      message: 'Espera tu revisión en el panel de administración.',
+      link,
+      metadata: { pending: label },
+    });
+  }
+
   private async notifyModerators(dto: CreateNotificationDto) {
     const moderators = await this.prisma.user.findMany({
       where: { role: { in: ['SUPERADMIN', 'ADMIN'] } },

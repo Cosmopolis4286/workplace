@@ -28,6 +28,7 @@ export interface NotificationsFacade {
     planName: string,
     endAt?: Date | null
   ): Promise<unknown>;
+  notifyAdminsPendingReview(label: string, link: string): Promise<unknown>;
   notifyKycReviewed(
     userId: string,
     approved: boolean,

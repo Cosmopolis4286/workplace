@@ -46,7 +46,10 @@ describe('WalletWithdrawalsService', () => {
       deposit: jest.fn().mockResolvedValue({}),
     };
     accounts = { normalize: jest.fn((dto) => ({ ...PAGO_MOVIL, ...dto })) };
-    notifications = { createForUser: jest.fn().mockResolvedValue({}) };
+    notifications = {
+      createForUser: jest.fn().mockResolvedValue({}),
+      notifyAdminsPendingReview: jest.fn().mockResolvedValue(undefined),
+    };
     rates = {
       resolveRateToUsd: jest.fn().mockResolvedValue({ rateToUsd: D('40') }),
     };
