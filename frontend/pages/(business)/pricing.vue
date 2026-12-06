@@ -33,6 +33,13 @@
       :format-date-long="formatDateLong"
     />
 
+    <ScheduledChangeBanner
+      v-if="canChangePlan"
+      :scheduled-subscription="scheduledSubscription"
+      :format-date-long="formatDateLong"
+      @cancel="onCancelScheduled"
+    />
+
     <PendingSubscriptionBanner
       v-if="canChangePlan && pendingSubscription"
       :pending-subscription="pendingSubscription"
@@ -96,6 +103,7 @@ import { useApi } from '~/composables/core/useApi'
 import { getApiErrorMessage } from '~/composables/core/useApiErrors'
 import PageHeader from '~/components/ui/PageHeader.vue'
 import CurrentSubscriptionBanner from '~/components/pricing/CurrentSubscriptionBanner.vue'
+import ScheduledChangeBanner from '~/components/pricing/ScheduledChangeBanner.vue'
 import PendingSubscriptionBanner from '~/components/pricing/PendingSubscriptionBanner.vue'
 import PendingProfileBanner from '~/components/pricing/PendingProfileBanner.vue'
 import UpgradeWizard, { type PricingPlan } from '~/components/pricing/UpgradeWizard.vue'
@@ -119,7 +127,7 @@ const { formatDateLong } = useDateFormat()
 const { formatPrice } = useMoneyFormat()
 
 const { user, isAuthenticated, ensureSessionVerified } = useAuth()
-const { mySubscription, pendingSubscription, myPlan, fetchMySubscription, daysRemaining } = usePlans()
+const { mySubscription, pendingSubscription, scheduledSubscription, myPlan, fetchMySubscription, cancelScheduledChange, daysRemaining } = usePlans()
 const { mine: myProfileActivations, fetchMine: fetchMyProfileActivations } = useProfileActivations()
 
 // La sesión cacheada podría estar caducada (token expirado); confirmamos
@@ -168,16 +176,30 @@ async function loadPlans() {
 }
 
 // ─── Cambio de plan (COMMERCE / FREELANCER) ───────────────────────────────────
-// Un plan gratuito se activa de inmediato. Un plan pago queda pendiente de
+// Un plan gratuito se activa de inmediato, salvo que haya un plan de pago vigente: entonces queda programado para cuando venza. Un plan pago queda pendiente de
 // aprobación admin (ver PlansService.selfSubscribe) — el pago no se verifica
 // automáticamente, así que no puede activarse solo con este click.
+// Fin del plan de pago vigente (si lo hay y aún tiene plazo): el gratuito se
+// programa para después en vez de reemplazarlo en el acto.
+const paidUntil = computed(() => {
+  const sub = mySubscription.value
+  const end = sub?.endAt ? new Date(sub.endAt) : null
+  return sub && Number(myPlan.value?.price ?? 0) > 0 && end && end > new Date() ? sub.endAt : null
+})
+
+async function onCancelScheduled() {
+  await cancelScheduledChange()
+}
+
 async function changePlan(plan: PricingPlan) {
   changePlanError.value = ''
   const isPaid = currentPrice(plan) > 0
   const priceLabel = isPaid ? formatPrice(currentPrice(plan)) + (annual.value ? '/año' : '/mes') : 'Gratis'
   const confirmMsg = isPaid
     ? `¿Solicitar el plan "${plan.name}" (${priceLabel})? Un administrador revisará tu solicitud antes de activarlo.`
-    : `¿Cambiar al plan "${plan.name}" (${priceLabel})? Tu suscripción actual será reemplazada.`
+    : paidUntil.value
+      ? `¿Pasar al plan "${plan.name}" (${priceLabel})? Tu plan actual sigue activo hasta el ${formatDateLong(paidUntil.value)}; el cambio se aplica al vencer y no pierdes lo que ya pagaste.`
+      : `¿Cambiar al plan "${plan.name}" (${priceLabel})? Tu suscripción actual será reemplazada.`
   const ok = await confirm({ title: isPaid ? 'Solicitar plan' : 'Cambiar plan', message: confirmMsg })
   if (!ok) return
 

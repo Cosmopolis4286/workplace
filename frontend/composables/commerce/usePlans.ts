@@ -32,7 +32,7 @@ export interface Subscription {
   id: string
   userId: string
   planId: string
-  status: 'ACTIVE' | 'EXPIRED' | 'CANCELLED' | 'TRIAL' | 'PENDING'
+  status: 'ACTIVE' | 'EXPIRED' | 'CANCELLED' | 'TRIAL' | 'PENDING' | 'SCHEDULED'
   interval: 'MONTHLY' | 'ANNUAL'
   startAt: string
   endAt: string | null
@@ -60,6 +60,7 @@ export const SUB_STATUS_LABELS: Record<string, string> = {
   CANCELLED: 'Cancelado',
   TRIAL: 'Prueba',
   PENDING: 'Pendiente',
+  SCHEDULED: 'Programado',
 }
 
 export const SUB_STATUS_CLASSES: Record<string, string> = {
@@ -68,6 +69,7 @@ export const SUB_STATUS_CLASSES: Record<string, string> = {
   CANCELLED: 'bg-gray-100 text-gray-600',
   TRIAL: 'bg-blue-100 text-blue-700',
   PENDING: 'bg-yellow-100 text-yellow-700',
+  SCHEDULED: 'bg-blue-100 text-blue-700',
 }
 
 export const INTERVAL_LABELS: Record<string, string> = {
@@ -91,6 +93,8 @@ const subscriptions = ref<Subscription[]>([])
 const stats = ref<PlanStats | null>(null)
 const mySubscription = ref<Subscription | null>(null)
 const pendingSubscription = ref<Subscription | null>(null)
+// Cambio a un plan gratuito programado para cuando venza el plan vigente.
+const scheduledSubscription = ref<Subscription | null>(null)
 const trialAvailable = ref(false)
 const myPlan = ref<Plan | null>(null)
 const usage = ref<PlanUsage | null>(null)
@@ -241,16 +245,30 @@ export function usePlans() {
       const data = await apiFetch<{
         subscription: (Subscription & { plan: Plan }) | null
         pendingSubscription: (Subscription & { plan: Plan }) | null
+        scheduledSubscription?: (Subscription & { plan: Plan }) | null
         trialAvailable: boolean
       }>('/plans/my-subscription')
       mySubscription.value = data.subscription
       pendingSubscription.value = data.pendingSubscription ?? null
+      scheduledSubscription.value = data.scheduledSubscription ?? null
       trialAvailable.value = data.trialAvailable ?? false
       myPlan.value = data.subscription?.plan ?? null
     } catch (e: any) {
       error.value = e.message
     } finally {
       loading.value = false
+    }
+  }
+
+  // Cancela el cambio programado: el plan vigente sigue y no pasa al gratuito.
+  async function cancelScheduledChange(): Promise<boolean> {
+    try {
+      await apiFetch('/plans/scheduled-change', { method: 'DELETE' })
+      await fetchMySubscription()
+      return true
+    } catch (e: any) {
+      error.value = e.message
+      return false
     }
   }
 
@@ -296,6 +314,7 @@ export function usePlans() {
     stats,
     mySubscription,
     pendingSubscription,
+    scheduledSubscription,
     trialAvailable,
     myPlan,
     usage,
@@ -318,6 +337,7 @@ export function usePlans() {
     rejectSubscription,
     fetchStats,
     fetchMySubscription,
+    cancelScheduledChange,
     fetchPublicPlans,
     fetchUsage,
     activateTrial,

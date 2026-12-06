@@ -207,7 +207,10 @@ export class PlansService {
 
     // Cancel existing active subscriptions
     await this.prisma.subscription.updateMany({
-      where: { userId: dto.userId, status: { in: ['ACTIVE', 'TRIAL'] } },
+      where: {
+        userId: dto.userId,
+        status: { in: ['ACTIVE', 'TRIAL', 'SCHEDULED'] },
+      },
       data: { status: 'CANCELLED' },
     });
 
@@ -319,9 +322,51 @@ export class PlansService {
       });
     }
 
-    // Plan gratuito: activación inmediata, mismo cálculo de vigencia que assignSubscription.
-    await this.prisma.subscription.updateMany({
+    // Plan gratuito. Si hay un plan de pago vigente con plazo por delante, ese
+    // plan sigue funcionando hasta que venza y el gratuito queda PROGRAMADO
+    // para empezar justo después (lo activa SubscriptionsScheduler). Antes se
+    // cancelaba el plan de pago en el acto y el usuario perdía lo que ya pagó.
+    const current = await this.prisma.subscription.findFirst({
       where: { userId, status: { in: ['ACTIVE', 'TRIAL'] } },
+      include: { plan: true },
+      orderBy: { createdAt: 'desc' },
+    });
+    const now = new Date();
+    const paidUntil =
+      current && isPositive(current.plan.price) && current.endAt > now
+        ? current.endAt
+        : null;
+
+    if (paidUntil) {
+      // Una sola programación a la vez: la nueva reemplaza a la anterior.
+      await this.prisma.subscription.updateMany({
+        where: { userId, status: 'SCHEDULED' },
+        data: { status: 'CANCELLED' },
+      });
+      const scheduledEnd = new Date(paidUntil);
+      if (interval === 'ANNUAL')
+        scheduledEnd.setFullYear(scheduledEnd.getFullYear() + 1);
+      else scheduledEnd.setMonth(scheduledEnd.getMonth() + 1);
+      return this.prisma.subscription.create({
+        data: {
+          userId,
+          planId: dto.planId,
+          status: 'SCHEDULED',
+          interval,
+          startAt: paidUntil,
+          endAt: scheduledEnd,
+          pricePaid: 0,
+          currency: plan.currency,
+          assignedBy: userId,
+          notes: 'Cambio a plan gratuito programado al vencer el plan vigente',
+        },
+        include: { plan: true },
+      });
+    }
+
+    // Sin plan de pago vigente: activación inmediata, mismo cálculo de vigencia que assignSubscription.
+    await this.prisma.subscription.updateMany({
+      where: { userId, status: { in: ['ACTIVE', 'TRIAL', 'SCHEDULED'] } },
       data: { status: 'CANCELLED' },
     });
 
@@ -386,7 +431,7 @@ export class PlansService {
 
     return this.prisma.$transaction(async (tx) => {
       await tx.subscription.updateMany({
-        where: { userId, status: { in: ['ACTIVE', 'TRIAL'] } },
+        where: { userId, status: { in: ['ACTIVE', 'TRIAL', 'SCHEDULED'] } },
         data: { status: 'CANCELLED' },
       });
 
@@ -476,26 +521,46 @@ export class PlansService {
     });
   }
 
+  /** Cancela el cambio programado: el plan vigente sigue y no pasa al gratuito. */
+  async cancelScheduledChange(userId: string) {
+    const result = await this.prisma.subscription.updateMany({
+      where: { userId, status: 'SCHEDULED' },
+      data: { status: 'CANCELLED' },
+    });
+    if (result.count === 0) {
+      throw new NotFoundException('No tienes ningún cambio de plan programado');
+    }
+    return { cancelled: result.count };
+  }
+
   async getMySubscription(userId: string) {
-    const [subscription, pendingSubscription, user] = await Promise.all([
-      this.prisma.subscription.findFirst({
-        where: { userId, status: { in: ['ACTIVE', 'TRIAL'] } },
-        include: { plan: true },
-        orderBy: { createdAt: 'desc' },
-      }),
-      this.prisma.subscription.findFirst({
-        where: { userId, status: 'PENDING' },
-        include: { plan: true },
-        orderBy: { createdAt: 'desc' },
-      }),
-      this.prisma.user.findUnique({
-        where: { id: userId },
-        select: { trialUsedAt: true },
-      }),
-    ]);
+    const [subscription, pendingSubscription, scheduledSubscription, user] =
+      await Promise.all([
+        this.prisma.subscription.findFirst({
+          where: { userId, status: { in: ['ACTIVE', 'TRIAL'] } },
+          include: { plan: true },
+          orderBy: { createdAt: 'desc' },
+        }),
+        this.prisma.subscription.findFirst({
+          where: { userId, status: 'PENDING' },
+          include: { plan: true },
+          orderBy: { createdAt: 'desc' },
+        }),
+        this.prisma.subscription.findFirst({
+          where: { userId, status: 'SCHEDULED' },
+          include: { plan: true },
+          orderBy: { createdAt: 'desc' },
+        }),
+        this.prisma.user.findUnique({
+          where: { id: userId },
+          select: { trialUsedAt: true },
+        }),
+      ]);
     return {
       subscription,
       pendingSubscription,
+      // Cambio a un plan gratuito programado para cuando venza el plan vigente.
+      scheduledSubscription,
       trialAvailable:
         !user?.trialUsedAt &&
         (!subscription || !isPositive(subscription.plan.price)),
@@ -597,7 +662,7 @@ export class PlansService {
     await this.prisma.subscription.updateMany({
       where: {
         userId: subscription.userId,
-        status: { in: ['ACTIVE', 'TRIAL'] },
+        status: { in: ['ACTIVE', 'TRIAL', 'SCHEDULED'] },
       },
       data: { status: 'CANCELLED' },
     });

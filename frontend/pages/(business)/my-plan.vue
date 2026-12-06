@@ -19,6 +19,12 @@
       <!-- ── Columna principal ────────────────────────────────────────────── -->
       <div class="lg:col-span-2 space-y-6">
 
+        <ScheduledChangeBanner
+          :scheduled-subscription="scheduledSubscription"
+          :format-date-long="formatDateLong"
+          @cancel="cancelScheduledChange"
+        />
+
         <!-- Plan actual: skeleton -->
         <div v-if="loading" class="card p-6 animate-pulse space-y-4">
           <div class="skeleton h-5 w-32 rounded" />
@@ -320,6 +326,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { CreditCardIcon, CalendarIcon, CheckIcon, EnvelopeIcon, ArrowTopRightOnSquareIcon } from '@heroicons/vue/24/outline'
 import PageHeader from '~/components/ui/PageHeader.vue'
+import ScheduledChangeBanner from '~/components/pricing/ScheduledChangeBanner.vue'
 import HeaderActionButton from '~/components/ui/HeaderActionButton.vue'
 import { usePlans, SUB_STATUS_LABELS, SUB_STATUS_CLASSES, INTERVAL_LABELS } from '~/composables/commerce/usePlans'
 import { useFeatureGrants } from '~/composables/commerce/useFeatureGrants'
@@ -328,8 +335,8 @@ import { useDateFormat } from '~/composables/core/useDateFormat'
 definePageMeta({ layout: 'default', middleware: ['auth'] })
 
 const {
-  plans, mySubscription, myPlan, loading, usage, trialAvailable,
-  fetchMySubscription, fetchPublicPlans, fetchUsage, activateTrial,
+  plans, mySubscription, myPlan, loading, usage, trialAvailable, scheduledSubscription,
+  cancelScheduledChange, fetchMySubscription, fetchPublicPlans, fetchUsage, activateTrial,
   formatLimit, formatPrice, daysRemaining,
 } = usePlans()
 const { formatDateLong, formatDate } = useDateFormat()

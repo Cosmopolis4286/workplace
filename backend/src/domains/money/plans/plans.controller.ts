@@ -99,6 +99,12 @@ export class PlansController {
     return this.plansService.selfSubscribe(user.id, dto);
   }
 
+  @Delete('scheduled-change')
+  @UseGuards(JwtAuthGuard)
+  cancelScheduledChange(@CurrentUser() user: { id: string }) {
+    return this.plansService.cancelScheduledChange(user.id);
+  }
+
   // Prueba gratuita de 7 días, autoservicio y activable en cualquier momento
   // desde un plan gratuito — una sola vez por cuenta (ver
   // PlansService.activateTrial).

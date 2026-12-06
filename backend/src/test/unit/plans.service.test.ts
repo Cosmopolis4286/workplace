@@ -416,6 +416,84 @@ describe('PlansService', () => {
       expect(result.status).toBe('ACTIVE');
     });
 
+    it('con un plan de pago vigente, el gratuito queda PROGRAMADO y el plan actual no se toca', async () => {
+      const endsAt = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000);
+      mockPrismaService.user.findUnique.mockResolvedValue({ id: 'user-123' });
+      mockPrismaService.plan.findUnique.mockResolvedValue({
+        id: 'plan-free',
+        status: 'ACTIVE',
+        price: 0,
+        currency: 'USD',
+      });
+      mockPrismaService.subscription.findFirst.mockResolvedValue({
+        id: 'sub-pro',
+        status: 'ACTIVE',
+        endAt: endsAt,
+        plan: { price: 599 },
+      });
+      mockPrismaService.subscription.updateMany.mockResolvedValue({ count: 0 });
+      mockPrismaService.subscription.create.mockImplementation(
+        ({ data }: any) => Promise.resolve({ id: 'sub-sched', ...data })
+      );
+
+      const result = await service.selfSubscribe('user-123', {
+        planId: 'plan-free',
+      });
+
+      expect(result.status).toBe('SCHEDULED');
+      expect(result.startAt).toEqual(endsAt);
+      // Solo se descarta otra programación previa; el plan vigente NO se cancela.
+      expect(mockPrismaService.subscription.updateMany).toHaveBeenCalledTimes(
+        1
+      );
+      expect(mockPrismaService.subscription.updateMany).toHaveBeenCalledWith({
+        where: { userId: 'user-123', status: 'SCHEDULED' },
+        data: { status: 'CANCELLED' },
+      });
+    });
+
+    it('si el plan de pago ya venció (aún sin barrer), el gratuito se activa de inmediato', async () => {
+      mockPrismaService.user.findUnique.mockResolvedValue({ id: 'user-123' });
+      mockPrismaService.plan.findUnique.mockResolvedValue({
+        id: 'plan-free',
+        status: 'ACTIVE',
+        price: 0,
+        currency: 'USD',
+      });
+      mockPrismaService.subscription.findFirst.mockResolvedValue({
+        id: 'sub-pro',
+        status: 'ACTIVE',
+        endAt: new Date(Date.now() - 60_000),
+        plan: { price: 599 },
+      });
+      mockPrismaService.subscription.updateMany.mockResolvedValue({ count: 1 });
+      mockPrismaService.subscription.create.mockImplementation(
+        ({ data }: any) => Promise.resolve({ id: 'sub-free', ...data })
+      );
+
+      const result = await service.selfSubscribe('user-123', {
+        planId: 'plan-free',
+      });
+
+      expect(result.status).toBe('ACTIVE');
+    });
+
+    it('cancelScheduledChange: cancela el cambio programado o avisa que no hay', async () => {
+      mockPrismaService.subscription.updateMany.mockResolvedValueOnce({
+        count: 1,
+      });
+      await expect(service.cancelScheduledChange('user-123')).resolves.toEqual({
+        cancelled: 1,
+      });
+
+      mockPrismaService.subscription.updateMany.mockResolvedValueOnce({
+        count: 0,
+      });
+      await expect(service.cancelScheduledChange('user-123')).rejects.toThrow(
+        NotFoundException
+      );
+    });
+
     it('un plan pago queda PENDING — no se activa sin aprobación admin (bug de deposit() sin verificar, corregido)', async () => {
       mockPrismaService.user.findUnique.mockResolvedValue({ id: 'user-123' });
       mockPrismaService.plan.findUnique.mockResolvedValue({
@@ -803,6 +881,7 @@ describe('PlansService', () => {
       expect(result).toEqual({
         subscription: mockSubscription,
         pendingSubscription: null,
+        scheduledSubscription: null,
         trialAvailable: false,
       });
       expect(mockPrismaService.subscription.findFirst).toHaveBeenCalledWith({
@@ -830,6 +909,7 @@ describe('PlansService', () => {
       expect(result).toEqual({
         subscription: null,
         pendingSubscription: null,
+        scheduledSubscription: null,
         trialAvailable: true,
       });
     });

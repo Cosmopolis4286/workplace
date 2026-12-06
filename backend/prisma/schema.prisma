@@ -2914,6 +2914,8 @@ enum SubscriptionStatus {
   CANCELLED
   TRIAL
   PENDING
+  // Cambio programado: empieza (startAt) cuando vence el plan de pago vigente.
+  SCHEDULED
 }
 
 enum BillingInterval {
