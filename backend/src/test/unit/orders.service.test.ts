@@ -140,84 +140,201 @@ describe('OrdersService', () => {
   });
 
   describe('getStats', () => {
-    it('should return order statistics for a commerce', async () => {
-      const commerceId = 'commerce-123';
-
-      mockPrismaService.order.count.mockResolvedValue(100);
-      mockPrismaService.order.groupBy.mockResolvedValue([
-        { status: 'PENDING', _count: 20 },
-        { status: 'CONFIRMED', _count: 30 },
-        { status: 'DELIVERED', _count: 50 },
-      ]);
-      mockPrismaService.order.aggregate
-        .mockResolvedValueOnce({ _sum: { total: 5000 } })
-        .mockResolvedValueOnce({ _avg: { total: 50 } });
-
-      const result = await service.getStats(commerceId);
-
-      expect(result).toEqual({
-        totalOrders: 100,
-        activeOrders: 50,
-        pendingOrders: 20,
-        completedOrders: 50,
-        cancelledOrders: 0,
-        monthlyRevenue: 5000,
-        avgTicket: 50,
+    // El servicio hace 6 consultas en paralelo; se responde según su forma, no
+    // según el orden en que lleguen.
+    const answerStats = (opts: {
+      monthSum?: number | null;
+      monthCount?: number;
+      previousSum?: number | null;
+      unpaidSum?: number | null;
+      unpaidCount?: number;
+      byStatus?: { status: string; _count: number }[];
+      byMethod?: { paymentMethod: string; _count: number }[];
+      total?: number;
+    }) => {
+      mockPrismaService.order.count.mockResolvedValue(opts.total ?? 0);
+      mockPrismaService.order.groupBy.mockImplementation(({ by }: any) =>
+        Promise.resolve(
+          by[0] === 'status' ? (opts.byStatus ?? []) : (opts.byMethod ?? [])
+        )
+      );
+      mockPrismaService.order.aggregate.mockImplementation(({ where }: any) => {
+        if (where.paymentStatus === 'PENDING') {
+          return Promise.resolve({
+            _sum: { total: opts.unpaidSum ?? null },
+            _count: { id: opts.unpaidCount ?? 0 },
+          });
+        }
+        if (where.completedAt?.lt) {
+          return Promise.resolve({ _sum: { total: opts.previousSum ?? null } });
+        }
+        return Promise.resolve({
+          _sum: { total: opts.monthSum ?? null },
+          _count: { id: opts.monthCount ?? 0 },
+        });
       });
-      expect(mockPrismaService.order.count).toHaveBeenCalledWith({
-        where: { commerceId },
+    };
+
+    beforeEach(() => {
+      mockPrismaService.commerceSettings.findUnique.mockResolvedValue({
+        currency: 'USD',
       });
     });
 
-    it('should handle zero orders gracefully', async () => {
-      const commerceId = 'commerce-123';
-
-      mockPrismaService.order.count.mockResolvedValue(0);
-      mockPrismaService.order.groupBy.mockResolvedValue([]);
-      mockPrismaService.order.aggregate
-        .mockResolvedValueOnce({ _sum: { total: null } })
-        .mockResolvedValueOnce({ _avg: { total: null } });
-
-      const result = await service.getStats(commerceId);
-
-      expect(result).toEqual({
-        totalOrders: 0,
-        activeOrders: 0,
-        pendingOrders: 0,
-        completedOrders: 0,
-        cancelledOrders: 0,
-        monthlyRevenue: 0,
-        avgTicket: 0,
+    it('devuelve las cifras del comercio con una sola ventana mensual', async () => {
+      answerStats({
+        total: 100,
+        byStatus: [
+          { status: 'PENDING', _count: 20 },
+          { status: 'CONFIRMED', _count: 30 },
+          { status: 'DELIVERED', _count: 50 },
+        ],
+        monthSum: 5000,
+        monthCount: 40,
+        previousSum: 2500,
+        unpaidSum: 300,
+        unpaidCount: 6,
+        byMethod: [
+          { paymentMethod: 'CASH', _count: 3 },
+          { paymentMethod: 'TRANSFER', _count: 9 },
+        ],
       });
+
+      const result = await service.getStats('commerce-123');
+
+      expect(result).toEqual(
+        expect.objectContaining({
+          totalOrders: 100,
+          activeOrders: 50,
+          pendingOrders: 20,
+          completedOrders: 50,
+          cancelledOrders: 0,
+          monthlyRevenue: 5000,
+          monthlyCompletedOrders: 40,
+          // El ticket promedio es el del MISMO mes (5000 / 40), no el de toda la historia.
+          avgTicket: 125,
+          previousMonthlyRevenue: 2500,
+          currency: 'USD',
+          unpaid: { count: 6, amount: 300 },
+          byStatus: { PENDING: 20, CONFIRMED: 30, DELIVERED: 50 },
+          byPaymentMethod: [
+            { method: 'TRANSFER', count: 9 },
+            { method: 'CASH', count: 3 },
+          ],
+        })
+      );
+      expect(result.period.timeZone).toBe('America/Caracas');
+      expect(new Date(result.period.from).getTime()).toBeLessThanOrEqual(
+        new Date(result.period.to).getTime()
+      );
+      expect(mockPrismaService.order.count).toHaveBeenCalledWith({
+        where: { commerceId: 'commerce-123' },
+      });
+    });
+
+    it('los ingresos son pedidos DELIVERED por fecha de entrega, del mes y del mes anterior', async () => {
+      answerStats({});
+      await service.getStats('commerce-123');
+
+      const wheres = mockPrismaService.order.aggregate.mock.calls.map(
+        (c: any[]) => c[0].where
+      );
+      const month = wheres.find(
+        (w: any) => w.status === 'DELIVERED' && !w.completedAt.lt
+      );
+      const previous = wheres.find((w: any) => w.completedAt?.lt);
+      expect(month.commerceId).toBe('commerce-123');
+      expect(previous.completedAt.lt.getTime()).toBe(
+        month.completedAt.gte.getTime()
+      );
+      // El mes anterior termina donde empieza este: sin huecos ni solapes.
+      expect(previous.completedAt.gte.getTime()).toBeLessThan(
+        previous.completedAt.lt.getTime()
+      );
+    });
+
+    it('usa la moneda de los ajustes del comercio', async () => {
+      mockPrismaService.commerceSettings.findUnique.mockResolvedValue({
+        currency: 'VES',
+      });
+      answerStats({});
+      const result = await service.getStats('commerce-123');
+      expect(result.currency).toBe('VES');
+    });
+
+    it('sin ajustes guardados la moneda es USD', async () => {
+      mockPrismaService.commerceSettings.findUnique.mockResolvedValue(null);
+      answerStats({});
+      const result = await service.getStats('commerce-123');
+      expect(result.currency).toBe('USD');
+    });
+
+    it('sin pedidos todo queda en cero, sin dividir entre cero', async () => {
+      answerStats({});
+      const result = await service.getStats('commerce-123');
+
+      expect(result).toEqual(
+        expect.objectContaining({
+          totalOrders: 0,
+          activeOrders: 0,
+          pendingOrders: 0,
+          completedOrders: 0,
+          cancelledOrders: 0,
+          monthlyRevenue: 0,
+          avgTicket: 0,
+          monthlyCompletedOrders: 0,
+          previousMonthlyRevenue: 0,
+          unpaid: { count: 0, amount: 0 },
+          byPaymentMethod: [],
+        })
+      );
     });
   });
 
   describe('getPlatformStats (SUPERADMIN/ADMIN)', () => {
-    it('aggregates order statistics across ALL commerces, without a commerceId filter', async () => {
+    it('agrega los pedidos de TODOS los comercios, sin filtrar por commerceId', async () => {
       mockPrismaService.order.count.mockResolvedValue(500);
-      mockPrismaService.order.groupBy.mockResolvedValue([
-        { status: 'PENDING', _count: 40 },
-        { status: 'DELIVERED', _count: 400 },
-        { status: 'CANCELLED', _count: 60 },
-      ]);
-      mockPrismaService.order.aggregate
-        .mockResolvedValueOnce({ _sum: { total: 100000 } })
-        .mockResolvedValueOnce({ _avg: { total: 250 } });
+      mockPrismaService.order.groupBy.mockImplementation(({ by }: any) =>
+        Promise.resolve(
+          by[0] === 'status'
+            ? [
+                { status: 'PENDING', _count: 40 },
+                { status: 'DELIVERED', _count: 400 },
+                { status: 'CANCELLED', _count: 60 },
+              ]
+            : []
+        )
+      );
+      mockPrismaService.order.aggregate.mockImplementation(({ where }: any) =>
+        Promise.resolve(
+          where.paymentStatus === 'PENDING'
+            ? { _sum: { total: null }, _count: { id: 0 } }
+            : { _sum: { total: 100000 }, _count: { id: 400 } }
+        )
+      );
 
       const result = await service.getPlatformStats();
 
-      expect(result).toEqual({
-        totalOrders: 500,
-        activeOrders: 40,
-        pendingOrders: 40,
-        completedOrders: 400,
-        cancelledOrders: 60,
-        monthlyRevenue: 100000,
-        avgTicket: 250,
+      expect(result).toEqual(
+        expect.objectContaining({
+          totalOrders: 500,
+          activeOrders: 40,
+          pendingOrders: 40,
+          completedOrders: 400,
+          cancelledOrders: 60,
+          monthlyRevenue: 100000,
+          avgTicket: 250,
+          currency: 'USD',
+        })
+      );
+      expect(mockPrismaService.order.count).toHaveBeenCalledWith({
+        where: {},
       });
-      expect(mockPrismaService.order.count).toHaveBeenCalledWith();
       const groupByArgs = mockPrismaService.order.groupBy.mock.calls[0][0];
-      expect(groupByArgs.where).toBeUndefined();
+      expect(groupByArgs.where).toEqual({});
+      expect(
+        mockPrismaService.commerceSettings.findUnique
+      ).not.toHaveBeenCalled();
     });
   });
 

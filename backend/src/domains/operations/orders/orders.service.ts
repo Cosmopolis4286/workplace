@@ -24,6 +24,10 @@ import {
 import { ReceiptsService } from '../receipts/receipts.service';
 import { CashService } from '../cash/cash.service';
 import {
+  CARACAS_TIME_ZONE,
+  caracasMonthStart,
+} from '../../../common/utils/caracas-date.util';
+import {
   div,
   gt,
   mul,
@@ -158,54 +162,11 @@ export class OrdersService {
   // Stats
   // ──────────────────────────────────────────────────────────────────────────
   async getStats(commerceId: string) {
-    const now = new Date();
-    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-
-    const [total, byStatus, monthlyRevenue, avgTicket] = await Promise.all([
-      this.prisma.order.count({ where: { commerceId } }),
-      this.prisma.order.groupBy({
-        by: ['status'],
-        where: { commerceId },
-        _count: true,
-      }),
-      this.prisma.order.aggregate({
-        where: {
-          commerceId,
-          status: 'DELIVERED',
-          completedAt: { gte: startOfMonth },
-        },
-        _sum: { total: true },
-      }),
-      this.prisma.order.aggregate({
-        where: { commerceId, status: 'DELIVERED' },
-        _avg: { total: true },
-      }),
-    ]);
-
-    const statusMap = Object.fromEntries(
-      byStatus.map((s) => [s.status, s._count])
-    );
-    const activeStatuses: OrderStatus[] = [
-      'PENDING',
-      'CONFIRMED',
-      'PREPARING',
-      'READY',
-      'OUT_FOR_DELIVERY',
-    ];
-    const activeOrders = activeStatuses.reduce(
-      (sum, s) => sum + (statusMap[s] ?? 0),
-      0
-    );
-
-    return {
-      totalOrders: total,
-      activeOrders,
-      pendingOrders: statusMap['PENDING'] ?? 0,
-      completedOrders: statusMap['DELIVERED'] ?? 0,
-      cancelledOrders: statusMap['CANCELLED'] ?? 0,
-      monthlyRevenue: toNumber(monthlyRevenue._sum.total ?? 0),
-      avgTicket: toNumber(avgTicket._avg.total ?? 0),
-    };
+    const settings = await this.prisma.commerceSettings.findUnique({
+      where: { commerceId },
+      select: { currency: true },
+    });
+    return this.buildStats({ commerceId }, settings?.currency ?? 'USD');
   }
 
   // ──────────────────────────────────────────────────────────────────────────
@@ -216,24 +177,70 @@ export class OrdersService {
   // dependiendo de un commerceId inexistente.
   // ──────────────────────────────────────────────────────────────────────────
   async getPlatformStats() {
-    const now = new Date();
-    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+    return this.buildStats({}, 'USD');
+  }
 
-    const [total, byStatus, monthlyRevenue, avgTicket] = await Promise.all([
-      this.prisma.order.count(),
-      this.prisma.order.groupBy({
-        by: ['status'],
-        _count: true,
-      }),
-      this.prisma.order.aggregate({
-        where: { status: 'DELIVERED', completedAt: { gte: startOfMonth } },
-        _sum: { total: true },
-      }),
-      this.prisma.order.aggregate({
-        where: { status: 'DELIVERED' },
-        _avg: { total: true },
-      }),
-    ]);
+  /**
+   * Una sola regla para todas las cifras de Ventas y Reportes:
+   * - Ventana: el mes calendario en la zona del negocio (America/Caracas), no
+   *   en la del servidor. Ingresos, ticket promedio y pedidos completados usan
+   *   LA MISMA ventana (antes el ticket promedio era el de toda la historia
+   *   junto a "ingresos del mes").
+   * - Un ingreso es un pedido DELIVERED, contado por su fecha de entrega.
+   * - Se devuelve el mes anterior para comparar, la moneda de los importes, el
+   *   estado real de los cobros y el reparto por estado y método de pago:
+   *   la pantalla ya no los deduce de la página de pedidos que tiene cargada.
+   */
+  private async buildStats(scope: { commerceId?: string }, currency: string) {
+    const now = new Date();
+    const monthStart = caracasMonthStart(now);
+    const previousMonthStart = caracasMonthStart(now, -1);
+
+    const [total, byStatus, month, previousMonth, unpaid, byMethod] =
+      await Promise.all([
+        this.prisma.order.count({ where: scope }),
+        this.prisma.order.groupBy({
+          by: ['status'],
+          where: scope,
+          _count: true,
+        }),
+        this.prisma.order.aggregate({
+          where: {
+            ...scope,
+            status: 'DELIVERED',
+            completedAt: { gte: monthStart },
+          },
+          _sum: { total: true },
+          _count: { id: true },
+        }),
+        this.prisma.order.aggregate({
+          where: {
+            ...scope,
+            status: 'DELIVERED',
+            completedAt: { gte: previousMonthStart, lt: monthStart },
+          },
+          _sum: { total: true },
+        }),
+        // Por cobrar: pedidos vigentes (no cancelados) con el pago pendiente.
+        this.prisma.order.aggregate({
+          where: {
+            ...scope,
+            paymentStatus: 'PENDING',
+            status: { not: 'CANCELLED' },
+          },
+          _sum: { total: true },
+          _count: { id: true },
+        }),
+        this.prisma.order.groupBy({
+          by: ['paymentMethod'],
+          where: {
+            ...scope,
+            status: { not: 'CANCELLED' },
+            createdAt: { gte: monthStart },
+          },
+          _count: true,
+        }),
+      ]);
 
     const statusMap = Object.fromEntries(
       byStatus.map((s) => [s.status, s._count])
@@ -250,14 +257,37 @@ export class OrdersService {
       0
     );
 
+    const monthlyRevenue = toNumber(month._sum.total ?? 0);
+    const monthlyCompletedOrders = month._count.id;
+
     return {
       totalOrders: total,
       activeOrders,
       pendingOrders: statusMap['PENDING'] ?? 0,
       completedOrders: statusMap['DELIVERED'] ?? 0,
       cancelledOrders: statusMap['CANCELLED'] ?? 0,
-      monthlyRevenue: toNumber(monthlyRevenue._sum.total ?? 0),
-      avgTicket: toNumber(avgTicket._avg.total ?? 0),
+      // Todo lo de abajo es del mismo mes calendario (period).
+      monthlyRevenue,
+      avgTicket:
+        monthlyCompletedOrders > 0
+          ? toNumber(div(monthlyRevenue, monthlyCompletedOrders))
+          : 0,
+      monthlyCompletedOrders,
+      previousMonthlyRevenue: toNumber(previousMonth._sum.total ?? 0),
+      currency,
+      period: {
+        from: monthStart.toISOString(),
+        to: now.toISOString(),
+        timeZone: CARACAS_TIME_ZONE,
+      },
+      byStatus: statusMap,
+      unpaid: {
+        count: unpaid._count.id,
+        amount: toNumber(unpaid._sum.total ?? 0),
+      },
+      byPaymentMethod: byMethod
+        .map((m) => ({ method: m.paymentMethod, count: m._count }))
+        .sort((a, b) => b.count - a.count),
     };
   }
 

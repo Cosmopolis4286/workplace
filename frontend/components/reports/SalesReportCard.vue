@@ -42,8 +42,8 @@
             <p class="text-xs text-gray-500 mt-1">Activos</p>
           </div>
           <div class="bg-green-50 rounded-xl p-4 text-center">
-            <p class="text-2xl font-black text-green-600">{{ stats.completedToday ?? '—' }}</p>
-            <p class="text-xs text-gray-500 mt-1">Completados hoy</p>
+            <p class="text-2xl font-black text-green-600">{{ stats.completed ?? '—' }}</p>
+            <p class="text-xs text-gray-500 mt-1">Completados (mes)</p>
           </div>
           <div class="bg-red-50 rounded-xl p-4 text-center">
             <p class="text-2xl font-black text-red-500">{{ stats.cancelled ?? '—' }}</p>
@@ -54,8 +54,9 @@
         <!-- Ingreso destacado -->
         <div class="flex items-center justify-between p-4 bg-gradient-to-r from-green-50 to-emerald-50 rounded-xl border border-green-100">
           <div>
-            <p class="text-xs font-medium text-green-700">Ingresos totales</p>
+            <p class="text-xs font-medium text-green-700">Ingresos del mes</p>
             <p class="text-2xl font-black text-green-800 mt-0.5">{{ formatCurrency(stats.totalRevenue) }}</p>
+            <p v-if="revenueTrend" class="text-xs mt-0.5" :class="revenueTrend.up ? 'text-green-700' : 'text-red-600'">{{ revenueTrend.text }}</p>
           </div>
           <div class="w-12 h-12 rounded-full bg-green-100 flex items-center justify-center">
             <CurrencyDollarIcon class="h-6 w-6 text-green-600" />
@@ -101,6 +102,17 @@ const props = defineProps<{
 defineEmits<{
   export: []
 }>()
+
+// Comparación con el mes anterior; sin base no se inventa un porcentaje.
+const revenueTrend = computed(() => {
+  const prev = props.stats?.previousRevenue
+  const cur = props.stats?.totalRevenue ?? 0
+  if (!prev || prev <= 0) return null
+  const pct = ((cur - prev) / prev) * 100
+  const abs = Math.abs(pct)
+  const shown = abs > 999 ? '>999' : abs.toFixed(abs < 10 ? 1 : 0)
+  return { up: pct >= 0, text: `${pct >= 0 ? '▲' : '▼'} ${shown}% vs. mes anterior` }
+})
 
 const cancellationRate = computed(() => {
   const total = props.stats?.total ?? 0

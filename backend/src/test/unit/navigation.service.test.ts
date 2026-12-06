@@ -92,6 +92,57 @@ describe('NavigationService', () => {
     expect(await hasMyStore(NONE)).toBe(false);
   });
 
+  it('Ventas exige el módulo orders y un Commerce: un prestador de servicios o un superadmin no la ven', async () => {
+    const hasSales = async (
+      role: Role,
+      capabilities: CapabilityMap,
+      modules: string[]
+    ) => {
+      currentCapabilities = capabilities;
+      permissionsService.getRolePermissions.mockResolvedValue([
+        'sales:view',
+        'orders:view',
+      ]);
+      planLimitsService.getPlanLimits.mockResolvedValue({
+        effectiveModules: modules,
+        categoryName: null,
+      });
+      const result = await service.buildNavigationForUser({ id: 'u1', role });
+      return Boolean(
+        result.sections
+          .find((section) => section.id === 'sales')
+          ?.items.some((item) => item.id === 'sales')
+      );
+    };
+
+    // Comercio con pedidos: sí.
+    expect(
+      await hasSales(Role.PROFESIONAL, BUSINESS_WITH_COMMERCE, [
+        'sales',
+        'orders',
+      ])
+    ).toBe(true);
+    // Prestador de servicios (rubro con "sales" pero sin "orders"): no.
+    expect(
+      await hasSales(Role.PROFESIONAL, PROFESSIONAL_WITHOUT_COMMERCE, ['sales'])
+    ).toBe(false);
+    // Aunque la categoría traiga "orders", sin Commerce toda la API da 403.
+    expect(
+      await hasSales(Role.PROFESIONAL, PROFESSIONAL_WITHOUT_COMMERCE, [
+        'sales',
+        'orders',
+      ])
+    ).toBe(false);
+    // Superadmin: ve Ventas solo si tuviera Commerce (no lo tiene).
+    expect(await hasSales(Role.SUPERADMIN, NONE, ['sales', 'orders'])).toBe(
+      false
+    );
+    // La ruta lo exige también para el middleware del frontend.
+    const maps = service.getRouteMaps();
+    expect(maps.routeAnyModules['/sales']).toEqual(['orders']);
+    expect(maps.routeCapabilities['/sales']).toBe('HAS_COMMERCE');
+  });
+
   it('Configuración la ve toda cuenta (aun sin permisos ni perfiles) y su ruta no exige permiso', async () => {
     for (const role of [Role.NORMAL, Role.PROFESIONAL, Role.ADMIN]) {
       const result = await service.buildNavigationForUser({ id: 'u1', role });
@@ -530,11 +581,13 @@ describe('NavigationService', () => {
     // autorizar el endpoint. Sin este fix, un permiso ausente del rol pero
     // concedido solo vía ProfilePermission nunca aparecería en el sidebar.
     permissionsService.getRolePermissions.mockResolvedValue([]);
+    // Ventas opera sobre pedidos: pide también orders:view y el módulo orders.
     permissionsService.getActiveProfilePermissions.mockResolvedValue([
       'sales:view',
+      'orders:view',
     ]);
     planLimitsService.getPlanLimits.mockResolvedValue({
-      effectiveModules: ['sales'],
+      effectiveModules: ['sales', 'orders'],
       categoryName: null,
     });
 

@@ -14,6 +14,7 @@ import {
   pct,
 } from './analytics.helpers';
 import { sum, toNumber } from '../../../../common/money/money';
+import { caracasHour } from '../../../../common/utils/caracas-date.util';
 
 const CLOSED = ServiceRequestStatus.CLOSED;
 const OPEN_OR_CLOSED_NOT_CANCELLED: ServiceRequestStatus[] = [
@@ -66,6 +67,9 @@ export class FreelancerAnalyticsStrategy implements AnalyticsAccountStrategy {
     ]);
 
     return {
+      // El servicio se cobra en USD, la moneda base de la plataforma.
+      currency: 'USD',
+      kind: 'requests' as const,
       period,
       compareWith,
       dateRange: {
@@ -164,7 +168,7 @@ export class FreelancerAnalyticsStrategy implements AnalyticsAccountStrategy {
         ? (d: Date) =>
             d.toLocaleDateString('es-MX', { month: 'short', year: '2-digit' })
         : period === 'today'
-          ? (d: Date) => `${d.getHours()}:00`
+          ? (d: Date) => `${caracasHour(d)}:00`
           : (d: Date) =>
               d.toLocaleDateString('es-MX', { day: 'numeric', month: 'short' });
 
@@ -172,9 +176,11 @@ export class FreelancerAnalyticsStrategy implements AnalyticsAccountStrategy {
       const hourly: number[] = Array(24).fill(0);
       closed.forEach((r) => {
         if (!r.statusUpdatedAt) return;
-        hourly[new Date(r.statusUpdatedAt).getHours()] += Number(r.price ?? 0);
+        hourly[caracasHour(new Date(r.statusUpdatedAt))] += Number(
+          r.price ?? 0
+        );
       });
-      const currentHour = new Date().getHours();
+      const currentHour = caracasHour(new Date());
       for (let h = 6; h <= Math.min(currentHour, 23); h++) {
         labels.push(`${h}:00`);
         values.push(Math.round(hourly[h] * 100) / 100);
@@ -235,7 +241,7 @@ export class FreelancerAnalyticsStrategy implements AnalyticsAccountStrategy {
     });
 
     const hours: number[] = Array(24).fill(0);
-    requests.forEach((r) => hours[new Date(r.createdAt).getHours()]++);
+    requests.forEach((r) => hours[caracasHour(new Date(r.createdAt))]++);
 
     const labels: string[] = [];
     const values: number[] = [];

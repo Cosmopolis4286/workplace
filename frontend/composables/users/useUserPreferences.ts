@@ -1,5 +1,6 @@
 import { ref, computed, watch } from 'vue'
 import { useExchangeRates } from '../wallets/useExchangeRates'
+import { moneyParts, type MoneyParts } from '../../utils/money'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -37,22 +38,31 @@ function lsSet(val: UserPreferences) {
 
 const prefs = ref<UserPreferences>(lsGet())
 
+// Las tasas se piden una vez por sesión, en cuanto algo muestra un importe:
+// sin ellas no se puede convertir y el importe se queda en su propia moneda.
+let ratesRequested = false
+
 export function useUserPreferences() {
   const { activeRates, fetchRates, rates } = useExchangeRates()
 
-  // Auto-select: if no currency saved (or saved code no longer active), pick the
-  // only active one, or the default one, or the first active one available.
+  if (!ratesRequested && process.client) {
+    ratesRequested = true
+    fetchRates(false, true).catch(() => { ratesRequested = false })
+  }
+
+  // Sin moneda guardada se usa la que el administrador marcó como predeterminada
+  // (o USD). El dólar es la moneda base y siempre es válido aunque no figure en
+  // la tabla de tasas: antes, al no estar ahí, se consideraba "ya no activa" y se
+  // pisaba la elección del usuario con la predeterminada (Bs).
   function autoSelectCurrency() {
     if (activeRates.value.length === 0) return
 
     const saved = prefs.value.currency
-    const stillActive = saved && activeRates.value.some(r => r.code === saved)
-    if (stillActive) return
+    const valid = saved === 'USD' || activeRates.value.some(r => r.code === saved)
+    if (saved && valid) return
 
-    // Prefer isDefault, then first active
-    const preferred =
-      activeRates.value.find(r => r.isDefault) ?? activeRates.value[0]
-    prefs.value = { ...prefs.value, currency: preferred.code }
+    const preferred = activeRates.value.find(r => r.isDefault)?.code ?? 'USD'
+    prefs.value = { ...prefs.value, currency: preferred }
     lsSet(prefs.value)
   }
 
@@ -61,38 +71,36 @@ export function useUserPreferences() {
 
   // ─── formatCurrency ────────────────────────────────────────────────────────
 
-  // Resolves the active ExchangeRate object for the selected currency code.
-  // Falls back to first active rate, then null.
+  // Tasa de la moneda elegida (null si es USD o todavía no hay tasas).
   const selectedRate = computed(() => {
     const code = prefs.value.currency
-    return (
-      activeRates.value.find(r => r.code === code) ??
-      activeRates.value.find(r => r.isDefault) ??
-      activeRates.value[0] ??
-      null
-    )
+    return activeRates.value.find(r => r.code === code) ?? null
   })
 
-  // formatCurrency: reactive — uses the user's selected currency code for
-  // Intl.NumberFormat. For currencies Intl doesn't know (e.g. VES→VEF) it
-  // falls back to prefixing the symbol manually.
+  // Moneda en que el usuario quiere VER los importes.
+  const displayCode = computed(() => prefs.value.currency || 'USD')
+
+  // Unidades de la moneda por 1 USD (ExchangeRate.rateToUsd).
+  const rateOf = (code: string): number | null => {
+    const rate = activeRates.value.find(r => r.code === code)
+    const value = rate ? Number(rate.rateToUsd) : NaN
+    return value > 0 ? value : null
+  }
+  const symbolOf = (code: string) => activeRates.value.find(r => r.code === code)?.symbol ?? null
+
+  // Importe + su equivalente en la otra moneda. `from` es la moneda en que está
+  // el dato (USD por defecto, la base de la plataforma; un comercio que vende
+  // en bolívares pasa 'VES'). Se convierte a la moneda elegida; si falta la
+  // tasa, queda en la suya: nunca con la etiqueta de otra.
+  const formatMoneyParts = computed(() => {
+    const display = displayCode.value
+    return (value: number | null | undefined, from = 'USD'): MoneyParts =>
+      moneyParts(value, from, display, rateOf, symbolOf)
+  })
+
   const formatCurrency = computed(() => {
-    const code = selectedRate.value?.code ?? 'USD'
-    return (value: number | null | undefined): string => {
-      if (value === null || value === undefined) return '—'
-      try {
-        return new Intl.NumberFormat('es-VE', {
-          style: 'currency',
-          currency: code,
-          minimumFractionDigits: 2,
-          maximumFractionDigits: 2,
-        }).format(value)
-      } catch {
-        // Intl doesn't know this currency code — format manually
-        const sym = selectedRate.value?.symbol ?? code
-        return `${sym} ${value.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-      }
-    }
+    const parts = formatMoneyParts.value
+    return (value: number | null | undefined, from = 'USD'): string => parts(value, from).primary
   })
 
   // ─── Persist ──────────────────────────────────────────────────────────────
@@ -107,6 +115,7 @@ export function useUserPreferences() {
     selectedRate,
     activeRates,
     formatCurrency,
+    formatMoneyParts,
     savePreferences,
     fetchRates,
     autoSelectCurrency,

@@ -23,13 +23,22 @@ export function useDataExport() {
     downloadBlob(blob, `${name}-${dateStamp()}.json`)
   }
 
+  // CSV para Excel: BOM UTF-8 (acentos), comillas escapadas y números sin
+  // comillas. Se separa con ";" porque Excel en español usa la coma como
+  // decimal y no abriría bien un CSV con ",".
   function exportCSV(name: string, rows: Record<string, string | number>[]) {
     if (rows.length === 0) return
+    const cell = (v: string | number) => {
+      if (typeof v === 'number') return String(v).replace('.', ',')
+      // Evita que una celda que empieza con = + - @ se ejecute como fórmula.
+      const text = /^[=+\-@]/.test(v) ? `'${v}` : v
+      return `"${text.replace(/"/g, '""')}"`
+    }
     const csv = [
-      Object.keys(rows[0]).join(','),
-      ...rows.map((row) => Object.values(row).map((v) => `"${v}"`).join(',')),
-    ].join('\n')
-    const blob = new Blob([csv], { type: 'text/csv' })
+      Object.keys(rows[0]).map(k => cell(k)).join(';'),
+      ...rows.map((row) => Object.values(row).map(cell).join(';')),
+    ].join('\r\n')
+    const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' })
     downloadBlob(blob, `${name}-${dateStamp()}.csv`)
   }
 

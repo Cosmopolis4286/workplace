@@ -56,9 +56,13 @@ export class ModuleAccessGuard implements CanActivate {
       isCommerceBoundModule(module) &&
       !(await this.capabilities.has(user.id, 'HAS_COMMERCE'))
     ) {
-      throw new ForbiddenException(
-        'Esta función requiere un comercio activo en tu cuenta'
-      );
+      throw new ForbiddenException({
+        statusCode: 403,
+        error: 'Forbidden',
+        message: 'Esta función requiere un comercio activo en tu cuenta',
+        errorCode: 'COMMERCE_REQUIRED',
+        module,
+      });
     }
     return true;
   }

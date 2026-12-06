@@ -68,6 +68,10 @@ export interface AnalyticsOverview {
   topProducts: TopProductsData
   customerSegments: ChartData
   performance: PerformanceMetrics
+  /** Moneda de los importes (USD por defecto). */
+  currency?: string
+  /** Qué se cuenta: pedidos (comercio/plataforma) o solicitudes de servicio. */
+  kind?: 'orders' | 'requests'
 }
 
 // ─── Global reactive state ────────────────────────────────────────────────────
@@ -89,7 +93,7 @@ const ANALYTICS_PERIOD_LABELS: Record<AnalyticsPeriod, string> = {
 export const useAnalytics = () => {
   const { get } = useApi()
   const router = useRouter()
-  const { exportJSON: downloadJSON } = useDataExport()
+  const { exportCSV } = useDataExport()
 
   // ─── Computed chart data (Chart.js ready) ──────────────────────────────────
 
@@ -100,7 +104,7 @@ export const useAnalytics = () => {
       labels,
       datasets: [
         {
-          label: 'Ingresos',
+          label: `Ingresos (${overview.value.currency ?? 'USD'})`,
           data: values,
           borderColor: '#ef4444',
           backgroundColor: 'rgba(239, 68, 68, 0.1)',
@@ -120,7 +124,7 @@ export const useAnalytics = () => {
       labels,
       datasets: [
         {
-          label: 'Pedidos',
+          label: overview.value.kind === 'requests' ? 'Solicitudes' : 'Pedidos',
           data: values,
           backgroundColor: '#f97316',
           borderRadius: 4,
@@ -137,7 +141,7 @@ export const useAnalytics = () => {
       labels,
       datasets: [
         {
-          label: 'Unidades vendidas',
+          label: overview.value.kind === 'requests' ? 'Solicitudes' : 'Unidades vendidas',
           data: values,
           backgroundColor: colors.slice(0, labels.length),
           borderRadius: 4,
@@ -172,8 +176,8 @@ export const useAnalytics = () => {
         changeType: changeType(kpis.totalRevenueChange),
       },
       {
-        label: 'Pedidos',
-        value: kpis.totalOrders.toLocaleString('es-MX'),
+        label: overview.value.kind === 'requests' ? 'Solicitudes' : 'Pedidos',
+        value: kpis.totalOrders.toLocaleString('es-VE'),
         change: formatChange(kpis.totalOrdersChange),
         changeType: changeType(kpis.totalOrdersChange),
       },
@@ -185,7 +189,7 @@ export const useAnalytics = () => {
       },
       {
         label: 'Nuevos Clientes',
-        value: kpis.newCustomers.toLocaleString('es-MX'),
+        value: kpis.newCustomers.toLocaleString('es-VE'),
         change: formatChange(kpis.newCustomersChange),
         changeType: changeType(kpis.newCustomersChange),
       },
@@ -209,10 +213,13 @@ export const useAnalytics = () => {
   // ─── Helpers ───────────────────────────────────────────────────────────────
 
   const { formatCurrency: _fmt } = useUserPreferences()
-  function formatCurrency(n: number): string { return _fmt.value(n) }
+  // Los importes llegan en la moneda del negocio (overview.currency).
+  function formatCurrency(n: number): string { return _fmt.value(n, overview.value?.currency ?? 'USD') }
 
   function formatChange(pct: number | null): string {
     if (pct === null) return '—'
+    // Una base casi nula da porcentajes absurdos: se acota.
+    if (Math.abs(pct) > 999) return pct > 0 ? '>+999%' : '<-999%'
     return pct >= 0 ? `+${pct}%` : `${pct}%`
   }
 
@@ -232,7 +239,13 @@ export const useAnalytics = () => {
 
   function exportReport() {
     if (!overview.value) return
-    downloadJSON(`reporte-${overview.value.period}`, overview.value)
+    // CSV con la tendencia diaria (abre directo en Excel); antes era un JSON.
+    const { revenueTrend, currency } = overview.value
+    const rows = revenueTrend.labels.map((label, i) => ({
+      Fecha: label,
+      [`Ingresos (${currency ?? 'USD'})`]: Number(revenueTrend.values[i] ?? 0),
+    }))
+    exportCSV(`analitica-${overview.value.period}`, rows)
   }
 
   // ─── Load ─────────────────────────────────────────────────────────────────

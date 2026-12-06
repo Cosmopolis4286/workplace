@@ -15,6 +15,7 @@ import {
   pct,
 } from './analytics.helpers';
 import { toNumber } from '../../../../common/money/money';
+import { caracasHour } from '../../../../common/utils/caracas-date.util';
 
 @Injectable()
 export class CommerceAnalyticsStrategy implements AnalyticsAccountStrategy {
@@ -33,6 +34,10 @@ export class CommerceAnalyticsStrategy implements AnalyticsAccountStrategy {
     const previous = getPreviousPeriodRange(period, compareWith, current);
 
     const commerceId = await this.getCommerceId(userId);
+    const settings = await this.prisma.commerceSettings.findUnique({
+      where: { commerceId },
+      select: { currency: true },
+    });
 
     const [
       kpis,
@@ -53,6 +58,8 @@ export class CommerceAnalyticsStrategy implements AnalyticsAccountStrategy {
     ]);
 
     return {
+      currency: settings?.currency ?? 'USD',
+      kind: 'orders' as const,
       period,
       compareWith,
       dateRange: {
@@ -158,7 +165,7 @@ export class CommerceAnalyticsStrategy implements AnalyticsAccountStrategy {
         ? (d: Date) =>
             d.toLocaleDateString('es-MX', { month: 'short', year: '2-digit' })
         : period === 'today'
-          ? (d: Date) => `${d.getHours()}:00`
+          ? (d: Date) => `${caracasHour(d)}:00`
           : (d: Date) =>
               d.toLocaleDateString('es-MX', { day: 'numeric', month: 'short' });
 
@@ -166,10 +173,10 @@ export class CommerceAnalyticsStrategy implements AnalyticsAccountStrategy {
     if (period === 'today') {
       const hourly: number[] = Array(24).fill(0);
       orders.forEach((o) => {
-        const h = new Date(o.createdAt).getHours();
+        const h = caracasHour(new Date(o.createdAt));
         hourly[h] += Number(o.total);
       });
-      const currentHour = new Date().getHours();
+      const currentHour = caracasHour(new Date());
       for (let h = 6; h <= Math.min(currentHour, 23); h++) {
         labels.push(`${h}:00`);
         values.push(Math.round(hourly[h] * 100) / 100);
@@ -234,7 +241,7 @@ export class CommerceAnalyticsStrategy implements AnalyticsAccountStrategy {
 
     const hours: number[] = Array(24).fill(0);
     orders.forEach((o) => {
-      const h = new Date(o.createdAt).getHours();
+      const h = caracasHour(new Date(o.createdAt));
       hours[h]++;
     });
 

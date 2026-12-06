@@ -224,6 +224,52 @@ describe('ServicesService — service request status transitions', () => {
     service = module.get<ServicesService>(ServicesService);
   });
 
+  describe('getMyServiceRequestsStats: ingresos del mes en hora de Caracas', () => {
+    it('suma lo cerrado este mes y el mes anterior por separado, con moneda y período', async () => {
+      mockPrismaService.serviceRequest.count.mockResolvedValue(4);
+      mockPrismaService.serviceRequest.findMany
+        // Cerradas este mes
+        .mockResolvedValueOnce([{ price: 8 }, { price: 12 }])
+        // Cerradas el mes anterior
+        .mockResolvedValueOnce([{ price: 30 }]);
+
+      const result = await service.getMyServiceRequestsStats('provider-1');
+
+      expect(result).toEqual(
+        expect.objectContaining({
+          total: 4,
+          totalRevenue: 20,
+          avgTicket: 10,
+          completedThisMonth: 2,
+          previousRevenue: 30,
+          currency: 'USD',
+        })
+      );
+      expect(result.period.timeZone).toBe('America/Caracas');
+
+      const calls = mockPrismaService.serviceRequest.findMany.mock.calls;
+      const month = calls[0][0].where.statusUpdatedAt;
+      const previous = calls[1][0].where.statusUpdatedAt;
+      // El mes anterior termina exactamente donde empieza este.
+      expect(previous.lt.getTime()).toBe(month.gte.getTime());
+      expect(previous.gte.getTime()).toBeLessThan(previous.lt.getTime());
+    });
+
+    it('sin cierres: ingresos y ticket promedio en cero', async () => {
+      mockPrismaService.serviceRequest.count.mockResolvedValue(0);
+      mockPrismaService.serviceRequest.findMany.mockResolvedValue([]);
+      const result = await service.getMyServiceRequestsStats('provider-1');
+      expect(result).toEqual(
+        expect.objectContaining({
+          totalRevenue: 0,
+          avgTicket: 0,
+          completedThisMonth: 0,
+          previousRevenue: 0,
+        })
+      );
+    });
+  });
+
   describe('conversión explícita de consulta a contratación', () => {
     it('crea una contratación con datos canónicos y marca la consulta como CONVERTED', async () => {
       const tx = {

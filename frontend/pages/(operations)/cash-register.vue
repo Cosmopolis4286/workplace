@@ -120,7 +120,7 @@
     <div v-if="closedSessions.length > 0" class="card mt-6 p-4 sm:p-6">
       <h3 class="text-sm font-semibold text-gray-700 mb-4">Esperado vs. contado (últimos cierres)</h3>
       <div class="h-64">
-        <BarChart :data="closingsChartData" />
+        <BarChart fill :data="closingsChartData" />
       </div>
     </div>
 

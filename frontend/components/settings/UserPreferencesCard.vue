@@ -18,13 +18,14 @@
       </div>
 
       <div>
-        <label class="block text-sm font-semibold text-gray-700 mb-2">Moneda preferida</label>
+        <label class="block text-sm font-semibold text-gray-700 mb-2">Moneda para ver los importes</label>
         <select v-model="userPrefs.currency" class="input-field">
-          <option v-for="rate in activeRates" :key="rate.code" :value="rate.code">
-            {{ rate.code }} — {{ rate.name }}
+          <!-- USD es la moneda base: siempre disponible aunque no figure entre las tasas -->
+          <option v-for="c in currencyOptions" :key="c.code" :value="c.code">
+            {{ c.code }} — {{ c.name }}
           </option>
-          <option v-if="activeRates.length === 0" disabled value="">Cargando monedas...</option>
         </select>
+        <p class="text-xs text-gray-500 mt-1">Los importes se convierten con la tasa del día; el original no cambia.</p>
       </div>
 
       <div>
@@ -54,7 +55,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted } from 'vue'
+import { computed, onMounted } from 'vue'
 import { PaintBrushIcon } from '@heroicons/vue/24/outline'
 import { useUserPreferences } from '~/composables/users/useUserPreferences'
 
@@ -63,6 +64,12 @@ const emit = defineEmits<{
 }>()
 
 const { prefs: userPrefs, activeRates, fetchRates, savePreferences } = useUserPreferences()
+
+// USD es la moneda base: siempre se ofrece, aunque no figure entre las tasas.
+const currencyOptions = computed(() => [
+  { code: 'USD', name: 'Dólar estadounidense' },
+  ...activeRates.value.filter(r => r.code !== 'USD').map(r => ({ code: r.code, name: r.name })),
+])
 
 function save() {
   savePreferences({ ...userPrefs.value })

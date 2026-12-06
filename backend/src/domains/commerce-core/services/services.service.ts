@@ -8,7 +8,10 @@ import {
   Logger,
 } from '@nestjs/common';
 import {
+  CARACAS_TIME_ZONE,
   caracasDateTime,
+  caracasDayStart,
+  caracasMonthStart,
   caracasYmd,
   caracasYmdOf,
   isTodayOrFutureInCaracas,
@@ -1402,40 +1405,56 @@ export class ServicesService {
   // negocio de un freelancer (equivalente a orderStats/expenseStats de
   // comercio, pero sobre ServiceRequest en vez de Order).
   async getMyServiceRequestsStats(providerId: string) {
-    const startOfToday = new Date();
-    startOfToday.setHours(0, 0, 0, 0);
-    const startOfMonth = new Date();
-    startOfMonth.setDate(1);
-    startOfMonth.setHours(0, 0, 0, 0);
+    // Día y mes en la zona del negocio (no la del servidor): "completados
+    // hoy" no cuenta lo cerrado anoche, y el ingreso del mes cambia de mes a
+    // medianoche local.
+    const now = new Date();
+    const startOfToday = caracasDayStart(now);
+    const startOfMonth = caracasMonthStart(now);
+    const startOfPreviousMonth = caracasMonthStart(now, -1);
 
-    const [total, active, completedToday, cancelled, closedThisMonth] =
-      await Promise.all([
-        this.prisma.serviceRequest.count({ where: { providerId } }),
-        this.prisma.serviceRequest.count({
-          where: {
-            providerId,
-            status: { in: ServicesService.OPEN_REQUEST_STATUSES as any },
-          },
-        }),
-        this.prisma.serviceRequest.count({
-          where: {
-            providerId,
-            status: 'CLOSED',
-            statusUpdatedAt: { gte: startOfToday },
-          },
-        }),
-        this.prisma.serviceRequest.count({
-          where: { providerId, status: 'CANCELLED' },
-        }),
-        this.prisma.serviceRequest.findMany({
-          where: {
-            providerId,
-            status: 'CLOSED',
-            statusUpdatedAt: { gte: startOfMonth },
-          },
-          select: { price: true },
-        }),
-      ]);
+    const [
+      total,
+      active,
+      completedToday,
+      cancelled,
+      closedThisMonth,
+      closedPreviousMonth,
+    ] = await Promise.all([
+      this.prisma.serviceRequest.count({ where: { providerId } }),
+      this.prisma.serviceRequest.count({
+        where: {
+          providerId,
+          status: { in: ServicesService.OPEN_REQUEST_STATUSES as any },
+        },
+      }),
+      this.prisma.serviceRequest.count({
+        where: {
+          providerId,
+          status: 'CLOSED',
+          statusUpdatedAt: { gte: startOfToday },
+        },
+      }),
+      this.prisma.serviceRequest.count({
+        where: { providerId, status: 'CANCELLED' },
+      }),
+      this.prisma.serviceRequest.findMany({
+        where: {
+          providerId,
+          status: 'CLOSED',
+          statusUpdatedAt: { gte: startOfMonth },
+        },
+        select: { price: true },
+      }),
+      this.prisma.serviceRequest.findMany({
+        where: {
+          providerId,
+          status: 'CLOSED',
+          statusUpdatedAt: { gte: startOfPreviousMonth, lt: startOfMonth },
+        },
+        select: { price: true },
+      }),
+    ]);
 
     const totalRevenue = toNumber(
       sum(closedThisMonth.map((r) => r.price ?? 0))
@@ -1450,8 +1469,20 @@ export class ServicesService {
       active,
       completedToday,
       cancelled,
+      // Ingreso y ticket promedio del mes calendario (period); el servicio
+      // se cobra en USD, la moneda base de la plataforma.
       totalRevenue,
       avgTicket,
+      completedThisMonth: closedThisMonth.length,
+      previousRevenue: toNumber(
+        sum(closedPreviousMonth.map((r) => r.price ?? 0))
+      ),
+      currency: 'USD',
+      period: {
+        from: startOfMonth.toISOString(),
+        to: now.toISOString(),
+        timeZone: CARACAS_TIME_ZONE,
+      },
     };
   }
 
