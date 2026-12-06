@@ -13,6 +13,21 @@ export interface NotificationsFacade {
     approved: boolean,
     rejectionReason?: string | null
   ): Promise<unknown>;
+  notifyPlanApproved(
+    userId: string,
+    planName: string,
+    endAt?: Date | null
+  ): Promise<unknown>;
+  notifyPlanRejected(
+    userId: string,
+    planName: string,
+    reason?: string | null
+  ): Promise<unknown>;
+  notifyPlanAssigned(
+    userId: string,
+    planName: string,
+    endAt?: Date | null
+  ): Promise<unknown>;
   notifyKycReviewed(
     userId: string,
     approved: boolean,
