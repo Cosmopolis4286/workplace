@@ -131,7 +131,7 @@
       <div class="flex items-center justify-between p-4 bg-gray-50 rounded-xl">
         <div>
           <p class="text-sm font-semibold text-gray-700">Publicar tienda comercial</p>
-          <p class="text-xs text-gray-500">Controla únicamente /loja/:slug. Tu perfil público (/p o /pro) y sus secciones seguirán funcionando.</p>
+          <p class="text-xs text-gray-500">Si la ocultas, nadie ve tu tienda: ni /loja, ni el catálogo y el comercio dentro de tu perfil, ni la búsqueda. Tu perfil público (publicaciones, servicios, reseñas) sigue visible.</p>
         </div>
         <button
           type="button"

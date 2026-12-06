@@ -68,6 +68,8 @@ describe('Visibilidad de la tienda desde el perfil público', () => {
     const profile = await service.getPublicProfile('ana', 'owner-1');
 
     expect(profile.commerce?.slug).toBe('tienda-ana');
+    // Con la tienda oculta el dueño recibe el aviso de vista previa.
+    expect(profile.commerce?.isPublic).toBe(false);
   });
 
   it('mantiene visible el enlace cuando la tienda está publicada', async () => {

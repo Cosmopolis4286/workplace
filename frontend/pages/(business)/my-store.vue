@@ -102,9 +102,9 @@
     <section class="card-premium p-6">
       <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 class="text-lg font-bold text-gray-900">Configuración y publicación</h2>
+          <h2 class="text-lg font-bold text-gray-900">Dónde se ve tu negocio</h2>
           <p class="mt-1 max-w-2xl text-sm text-gray-600">
-            Configura los datos de tu negocio y las direcciones públicas. La visibilidad del perfil y la publicación de la tienda son controles independientes.
+            Tu perfil es tu presentación y tu tienda es donde se compra. El catálogo es el mismo en los dos; la tienda decide si se ve.
           </p>
         </div>
         <NuxtLink to="/settings" class="store-action self-start">Abrir configuración</NuxtLink>
@@ -112,7 +112,10 @@
       <div class="mt-5 grid grid-cols-1 gap-3 border-t border-gray-100 pt-5 sm:grid-cols-2">
         <div class="rounded-xl bg-gray-50 p-4">
           <p class="font-semibold text-gray-800">Perfil público</p>
-          <p class="mt-1 text-sm text-gray-500">Identidad, publicaciones y reputación profesional.</p>
+          <p class="mt-1 text-sm text-gray-500">Identidad, publicaciones, servicios y reputación. Siempre visible.</p>
+          <p v-if="hasCommerce" class="mt-2 text-sm" :class="catalogInProfile ? 'text-green-700' : 'text-gray-500'">
+            {{ catalogInProfileText }}
+          </p>
           <NuxtLink v-if="username" :to="`/p/${username}`" class="mt-3 inline-flex text-sm font-semibold text-workplace-red hover:underline">
             Ver mi perfil
           </NuxtLink>
@@ -120,7 +123,10 @@
         </div>
         <div class="rounded-xl bg-gray-50 p-4">
           <p class="font-semibold text-gray-800">Tienda pública</p>
-          <p class="mt-1 text-sm text-gray-500">Catálogo comercial, precios y disponibilidad.</p>
+          <p class="mt-1 text-sm text-gray-500">Catálogo comercial, precios, entrega y pedidos.</p>
+          <p v-if="hasCommerce" class="mt-2 text-sm" :class="published ? 'text-green-700' : 'text-amber-700'">
+            {{ storeStatusText }}
+          </p>
           <NuxtLink v-if="hasCommerce" to="/settings" class="mt-3 inline-flex text-sm font-semibold text-workplace-red hover:underline">
             Configurar tienda y URL pública
           </NuxtLink>
@@ -172,6 +178,23 @@ const storeUrl = computed(() => {
 })
 const published = computed(() => !!commerce.value?.slug && commerce.value?.isPublic !== false)
 
+// Qué se ve y dónde: la tienda manda. Con la tienda oculta o sin dirección no
+// hay catálogo en ningún lado; con ella publicada, el perfil lo muestra solo si
+// el dueño dejó activa la sección "Catálogo" de su perfil.
+const showCatalogInProfile = ref(true)
+const catalogInProfile = computed(() => published.value && showCatalogInProfile.value)
+const storeStatusText = computed(() => {
+  if (published.value) return 'Publicada: la ven y le pueden pedir desde su dirección web y desde tu perfil.'
+  if (commerce.value?.slug) return 'Oculta: nadie la ve ni puede pedir (ni en el perfil ni en la búsqueda). Solo tú la previsualizas.'
+  return 'Sin publicar: elige una dirección web y publícala para que aparezca.'
+})
+const catalogInProfileText = computed(() => {
+  if (!published.value) return 'Tu catálogo no aparece en el perfil porque la tienda no está publicada.'
+  return showCatalogInProfile.value
+    ? 'Tu catálogo aparece en una pestaña de tu perfil.'
+    : 'Tu catálogo está oculto en el perfil (puedes activarlo en tu perfil, en Ajustes).'
+})
+
 const checklist = computed(() => {
   const c = commerce.value
   return [
@@ -209,9 +232,21 @@ async function copyUrl() {
   }
 }
 
+// Si el catálogo se muestra en el perfil lo decide profileSettings.showCatalog.
+async function loadProfileSettings() {
+  if (!username.value) return
+  try {
+    const { get } = useApi()
+    const res = await get<{ profileSettings?: { showCatalog?: boolean } }>(`/profiles/${encodeURIComponent(username.value)}`)
+    showCatalogInProfile.value = res.profileSettings?.showCatalog ?? true
+  } catch {
+    showCatalogInProfile.value = true
+  }
+}
+
 onMounted(async () => {
   await Promise.all([loadModules(), hasCommerce.value ? loadSettings() : Promise.resolve()])
-  await loadProductCount()
+  await Promise.all([loadProductCount(), loadProfileSettings()])
 })
 </script>
 

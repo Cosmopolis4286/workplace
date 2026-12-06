@@ -99,6 +99,12 @@
                 <span class="px-3 py-1 rounded-full text-xs font-semibold" :class="roleBadge">{{ roleLabel }}</span>
               </div>
               <p v-if="profile.username" class="text-gray-400 text-sm mb-1">@{{ profile.username }}</p>
+              <p
+                v-if="profile.commerce && profile.commerce.isPublic === false"
+                class="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800"
+              >
+                Tu tienda está oculta: los visitantes no ven tu comercio ni tu catálogo en este perfil. Publícala en Configuración.
+              </p>
               <p v-if="profile.commerce" class="text-gray-500 text-sm mb-3 flex flex-wrap items-center gap-2">
                 <span>🏪 {{ profile.commerce.name }}<span v-if="profile.commerce.type"> · {{ profile.commerce.type }}</span></span>
                 <!-- Solo si configuró un slug de tienda (StoreSlugCard.vue) —
@@ -1082,13 +1088,13 @@
               </div>
               <!-- Body -->
               <div class="px-5 py-5 space-y-4">
-                <p class="text-xs text-gray-500">Estos ajustes solo controlan las secciones del perfil social. No publican ni ocultan tu tienda comercial (/loja).</p>
+                <p class="text-xs text-gray-500">Estos ajustes solo controlan las secciones del perfil. La tienda (/loja) se publica o se oculta desde Configuración; si está oculta, el catálogo tampoco se ve aquí.</p>
 
                 <!-- Toggle: Catálogo -->
                 <div class="flex items-center justify-between py-3 border-b border-gray-100">
                   <div>
                     <p class="font-semibold text-gray-800 text-sm">Catálogo de productos</p>
-                    <p class="text-xs text-gray-400 mt-0.5">Muestra el catálogo dentro de este perfil. La tienda /loja tiene su propia publicación.</p>
+                    <p class="text-xs text-gray-400 mt-0.5">Muestra tu catálogo dentro del perfil. Solo se ve si tu tienda está publicada.</p>
                   </div>
                   <button
                     class="relative w-11 h-6 rounded-full transition-colors duration-200"
