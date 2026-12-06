@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  Inject,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -15,7 +16,10 @@ import { PrismaService } from '../../../prisma/prisma.service';
 import { RedisService } from '../../../redis/redis.service';
 import { userFindByIdCacheKey } from '../../../common/utils/cache-keys.util';
 import { MailService } from '../../engagement/mail/mail.service';
-import { NotificationsService } from '../../engagement/notifications/notifications.service';
+import {
+  NOTIFICATIONS_FACADE,
+  type NotificationsFacade,
+} from '../../engagement/notifications/notifications.facade';
 import { AuditService } from '../audit/audit.service';
 import { SubmitVerificationDto } from './dto/submit-verification.dto';
 import { ReviewVerificationDto } from './dto/review-verification.dto';
@@ -34,7 +38,8 @@ export class KycService {
     private readonly redis: RedisService,
     private readonly mail: MailService,
     private readonly audit: AuditService,
-    private readonly notifications: NotificationsService
+    @Inject(NOTIFICATIONS_FACADE)
+    private readonly notifications: NotificationsFacade
   ) {}
 
   async getMyStatus(userId: string) {
