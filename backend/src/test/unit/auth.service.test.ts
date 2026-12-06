@@ -21,6 +21,7 @@ describe('AuthService', () => {
       findUnique: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),
+      findMany: jest.fn(),
     },
     refreshToken: {
       create: jest.fn(),
@@ -456,6 +457,65 @@ describe('AuthService', () => {
       expect(result).toHaveProperty('accessToken');
       expect(result).toHaveProperty('refreshToken');
       expect(mockUsersService.create).toHaveBeenCalledWith(registerDto);
+    });
+  });
+
+  describe('getDemoCredentials — descripciones de las cuentas demo', () => {
+    function demoUser(over: Record<string, unknown>) {
+      return {
+        id: 'u1',
+        email: 'x@demo.com',
+        firstName: 'X',
+        lastName: 'Demo',
+        role: 'NORMAL',
+        userType: 'DEMO',
+        commerce: null,
+        category: null,
+        subcategory: null,
+        profiles: [],
+        ...over,
+      };
+    }
+
+    it('cada tipo de cuenta se describe por lo que puede hacer', async () => {
+      mockPrismaService.user.findMany.mockResolvedValue([
+        demoUser({ email: 'root@demo.com', role: 'SUPERADMIN' }),
+        // Todo usuario tiene además el perfil Cliente: el rol manda.
+        demoUser({
+          email: 'admin@demo.com',
+          role: 'ADMIN',
+          profiles: [{ type: 'CUSTOMER', subtype: null }],
+        }),
+        demoUser({
+          email: 'ana@demo.com',
+          role: 'PROFESIONAL',
+          profiles: [{ type: 'PROFESSIONAL', subtype: 'SERVICE_PROVIDER' }],
+        }),
+        demoUser({
+          email: 'huerfano@demo.com',
+          role: 'PROFESIONAL',
+          profiles: [],
+        }),
+        demoUser({
+          email: 'cliente@demo.com',
+          profiles: [{ type: 'CUSTOMER', subtype: null }],
+        }),
+      ]);
+
+      const { data } = await service.getDemoCredentials();
+      const byEmail = Object.fromEntries(
+        data.map((c: any) => [c.email, c.description])
+      );
+
+      expect(byEmail['root@demo.com']).toMatch(/Acceso total/);
+      expect(byEmail['admin@demo.com']).toMatch(/Revisa verificaciones/);
+      expect(byEmail['ana@demo.com']).toMatch(/Presta un servicio/);
+      expect(byEmail['huerfano@demo.com']).toMatch(/sin perfil activo/);
+      expect(byEmail['cliente@demo.com']).toMatch(/Compra productos/);
+      // Ya no se repite la etiqueta ni queda el texto viejo.
+      expect(Object.values(byEmail).join(' ')).not.toMatch(
+        /Acceso básico de usuario final/
+      );
     });
   });
 });

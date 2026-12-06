@@ -921,28 +921,32 @@ export class AuthService {
     };
   }
 
+  // Texto de la tarjeta de cuentas demo: la etiqueta ya dice el tipo de cuenta,
+  // así que esto cuenta qué puede hacer con ella.
   private getRoleDescription(
     role: string,
     profileType: ProfileType | null,
     subtype: string | null
   ): string {
     if (role === 'SUPERADMIN')
-      return 'Acceso total: gestiona todos los usuarios y roles';
+      return 'Acceso total: usuarios, roles, permisos y ajustes de la plataforma';
     if (role === 'ADMIN')
-      return 'Gestiona comercios, profesionales y usuarios normales';
+      return 'Revisa verificaciones y perfiles y gestiona usuarios (menos otros admins)';
     if (profileType === ProfileType.BUSINESS)
-      return 'Comercio: tiene un negocio físico con catálogo propio';
+      return 'Negocio con catálogo, pedidos, inventario y caja propios';
     if (
       profileType === ProfileType.PROFESSIONAL &&
       subtype === 'SERVICE_PROVIDER'
     ) {
-      return 'Trabajador autónomo: presta un servicio (ej. delivery, mantenimiento)';
+      return 'Presta un servicio (delivery, oficios) y recibe solicitudes';
     }
     if (profileType === ProfileType.PROFESSIONAL)
-      return 'Freelancer: profesional independiente sin negocio físico';
+      return 'Profesional independiente: publica servicios y recibe solicitudes';
     if (profileType === ProfileType.JOB_SEEKER)
-      return 'Busca empleo en la plataforma';
-    return 'Acceso básico de usuario final';
+      return 'Se postula a ofertas de empleo';
+    if (role === 'PROFESIONAL')
+      return 'Rol profesional sin perfil activo (revisa el seed)';
+    return 'Compra productos, pide servicios y deja reseñas';
   }
 
   // --- Password Reset ---
