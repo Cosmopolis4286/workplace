@@ -171,6 +171,9 @@ export class ProfilesService {
               name: user.commerce.name,
               type: user.commerce.type,
               slug: user.commerce.slug,
+              // Solo llega con la tienda oculta al dueño (a los demás les llega
+              // sin comercio): el perfil le avisa que es una vista previa.
+              isPublic: user.commerce.isPublic,
             }
           : null,
       profileSettings: user.profileSettings ?? {

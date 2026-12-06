@@ -31,6 +31,12 @@
       </div>
 
       <template v-else>
+        <div
+          v-if="store.isPublic === false"
+          class="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800"
+        >
+          <strong>Vista previa:</strong> tu tienda está oculta y solo tú la ves. Los clientes no pueden encontrarla ni pedir hasta que la publiques en Configuración.
+        </div>
         <!-- ── Header de la tienda ─────────────────────────────────────── -->
         <div class="card-premium overflow-hidden mb-6">
           <div class="relative h-32 sm:h-40 bg-gradient-to-br from-workplace-red/80 to-red-800">
@@ -67,23 +73,15 @@
                   Reportar este comercio
                 </button>
                 <p v-if="store.type" class="text-sm text-gray-500 mt-0.5">{{ store.type }}</p>
+                <!-- Un solo enlace al perfil: /pro/:slug y /p/:username muestran el
+                     mismo perfil; se prefiere la dirección profesional si existe. -->
                 <NuxtLink
-                  v-if="store.user.username"
-                  :to="`/p/${store.user.username}`"
+                  v-if="profileLink"
+                  :to="profileLink.to"
                   class="inline-block text-sm text-workplace-red font-semibold hover:underline mt-0.5"
                 >
-                  Ver perfil público →
+                  {{ profileLink.label }}
                 </NuxtLink>
-                <!-- Ruta profesional con slug propio: comparte la misma
-                     identidad, pero conserva su URL profesional canónica. -->
-                <NuxtLink
-                  v-if="store.professionalSlug"
-                  :to="`/pro/${store.professionalSlug}`"
-                  class="inline-block text-sm text-workplace-red font-semibold hover:underline mt-0.5"
-                >
-                  Ver perfil profesional →
-                </NuxtLink>
-
                 <div class="flex flex-wrap items-center gap-x-4 gap-y-1 mt-2 text-sm text-gray-500">
                   <span v-if="store.avgRating" class="flex items-center gap-1 font-semibold text-gray-700">
                     <StarIcon class="h-4 w-4 text-amber-400" />
@@ -188,6 +186,7 @@ interface PublicStore {
   // un Commerce puede pertenecer a un PROFESIONAL que también cotiza
   // trabajos a medida ("opción 2"), ver ProfilesService.getStoreBySlug.
   professionalSlug: string | null
+  isPublic?: boolean
 }
 
 const route = useRoute()
@@ -206,6 +205,14 @@ const { loadRate, primary: primaryPrice, secondary: secondaryPrice } = useDualPr
 const storeCurrency = computed(() => store.value?.settings?.currency ?? 'USD')
 const loading = ref(true)
 const error = ref(false)
+
+const profileLink = computed(() => {
+  const st = store.value
+  if (!st) return null
+  if (st.professionalSlug) return { to: `/pro/${st.professionalSlug}`, label: 'Ver perfil profesional →' }
+  if (st.user.username) return { to: `/p/${st.user.username}`, label: 'Ver perfil público →' }
+  return null
+})
 
 const coverSrc = computed(() => getAssetUrl(store.value?.user?.coverImage))
 const avatarSrc = computed(() => getAssetUrl(store.value?.user?.avatar))
