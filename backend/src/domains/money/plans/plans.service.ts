@@ -1,4 +1,5 @@
 import {
+  Inject,
   Injectable,
   BadRequestException,
   NotFoundException,
@@ -25,7 +26,10 @@ import { AccountTypeResolver } from '../../../common/account-type/account-type.r
 import { CategoryScopeService } from '../../../common/category-scope/category-scope.service';
 import { CommerceResolverService } from '../../../common/commerce-resolver/commerce-resolver.service';
 import { isPositive, toNumber } from '../../../common/money/money';
-import { NotificationsService } from '../../engagement/notifications/notifications.service';
+import {
+  NOTIFICATIONS_FACADE,
+  type NotificationsFacade,
+} from '../../engagement/notifications/notifications.facade';
 
 @Injectable()
 export class PlansService {
@@ -36,7 +40,8 @@ export class PlansService {
     private readonly accountTypeResolver: AccountTypeResolver,
     private readonly categoryScope: CategoryScopeService,
     private readonly commerceResolver: CommerceResolverService,
-    private readonly notifications: NotificationsService
+    @Inject(NOTIFICATIONS_FACADE)
+    private readonly notifications: NotificationsFacade
   ) {}
 
   // ─── Plans CRUD ──────────────────────────────────────────────────────────────
