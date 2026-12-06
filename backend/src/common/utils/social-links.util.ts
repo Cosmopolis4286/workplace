@@ -42,7 +42,9 @@ export function normalizeSocialLink(
 
   if (network === 'whatsapp') {
     // Un número (con +, espacios o guiones) o un enlace de wa.me.
-    const fromUrl = value.match(/^https?:\/\/(?:wa\.me|api\.whatsapp\.com\/send\?phone=)\/?(\d{7,15})/i);
+    const fromUrl = value.match(
+      /^https?:\/\/(?:wa\.me|api\.whatsapp\.com\/send\?phone=)\/?(\d{7,15})/i
+    );
     let digits = fromUrl ? fromUrl[1] : value.replace(/[\s\-().+]/g, '');
     // Número local venezolano (0414...) → formato internacional (58414...).
     if (/^0\d{10}$/.test(digits)) digits = `58${digits.slice(1)}`;
@@ -59,7 +61,10 @@ export function normalizeSocialLink(
     }
     if (url.protocol !== 'https:' && url.protocol !== 'http:') throw invalid();
     if (!HOSTS[network].test(url.hostname)) throw invalid();
-    return `https://${url.hostname.replace(/^(www|m|web)\./i, '')}${url.pathname}${url.search}`.slice(0, 200);
+    return `https://${url.hostname.replace(/^(www|m|web)\./i, '')}${url.pathname}${url.search}`.slice(
+      0,
+      200
+    );
   }
 
   const handle = value.replace(/^@/, '');

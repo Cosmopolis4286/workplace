@@ -240,7 +240,9 @@ export class SettingsService {
     dto: UpdatePriceGuardSettingsDto
   ) {
     const commerce = await this.commerceStrategy.getCommerce(userId);
-    const current = await this.commerceStrategy.getOrCreateSettings(commerce.id);
+    const current = await this.commerceStrategy.getOrCreateSettings(
+      commerce.id
+    );
     // El margen mínimo no puede superar al objetivo: la alerta de precio
     // dispararía siempre.
     const target = dto.targetMarginPct ?? current.targetMarginPct;

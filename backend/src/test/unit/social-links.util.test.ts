@@ -65,7 +65,11 @@ describe('normalizeSocialLink', () => {
 describe('normalizeSocialLinks', () => {
   it('conserva solo las redes con valor', () => {
     expect(
-      normalizeSocialLinks({ instagram: '@a', facebook: '', whatsapp: '04141234567' })
+      normalizeSocialLinks({
+        instagram: '@a',
+        facebook: '',
+        whatsapp: '04141234567',
+      })
     ).toEqual({
       instagram: 'https://instagram.com/a',
       whatsapp: 'https://wa.me/584141234567',
