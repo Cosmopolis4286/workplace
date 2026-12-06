@@ -17,7 +17,8 @@ export interface DemoCredential {
   // (SERVICE_PROVIDER, ej. delivery).
   subtype: 'FREELANCER' | 'SERVICE_PROVIDER' | null
   email: string
-  password: string
+  // null si el seed no dejó una contraseña para esa cuenta.
+  password: string | null
   label: string
   description: string
   commerceName: string | null
@@ -42,6 +43,33 @@ const credentials = ref<DemoCredential[]>([])
 const isLoading = ref(false)
 const error = ref<string | null>(null)
 const needsSeed = ref(false)
+
+/**
+ * Última cuenta demo con la que se entró (por navegador): el panel la ofrece
+ * arriba para volver a entrar con un clic.
+ */
+const LAST_USED_KEY = 'demo-credentials-last'
+const lastUsedEmail = ref<string | null>(null)
+let lastUsedRead = false
+
+function readLastUsed() {
+  if (lastUsedRead || !import.meta.client) return
+  lastUsedRead = true
+  try {
+    lastUsedEmail.value = localStorage.getItem(LAST_USED_KEY)
+  } catch {
+    // sin almacenamiento (modo privado): simplemente no se recuerda
+  }
+}
+
+function rememberUsed(email: string) {
+  lastUsedEmail.value = email
+  try {
+    localStorage.setItem(LAST_USED_KEY, email)
+  } catch {
+    // ídem
+  }
+}
 
 /**
  * Cache de promesa para evitar múltiples llamadas concurrentes
@@ -114,12 +142,16 @@ export const useDemoCredentials = () => {
             console.log('[DemoCredentials] 💡 Ejecuta: docker exec backend-hybrid sh -c "cd /app/backend && npx prisma db seed"')
           }
 
-          // 🔔 Mostrar alerta informativa al usuario
-          const { info } = useToast()
-          info(
-            'Demo no disponible',
-            'Los usuarios de demostración no están configurados. Ejecuta el seed para usarlos.'
-          )
+          // 🔔 Aviso solo en desarrollo: en otros entornos sin seed (staging)
+          // cada visita al login mostraría un aviso que al visitante no le
+          // sirve de nada. El panel ya explica el motivo al abrirlo.
+          if (process.dev) {
+            const { info } = useToast()
+            info(
+              'Demo no disponible',
+              'Los usuarios de demostración no están configurados. Ejecuta el seed para usarlos.'
+            )
+          }
         } else {
           error.value = errorMessage || 'No se pudieron cargar las credenciales demo'
 
@@ -158,6 +190,7 @@ export const useDemoCredentials = () => {
    * fuente de verdad.
    */
   onMounted(() => {
+    readLastUsed()
     loadCredentials()
   })
 
@@ -169,6 +202,7 @@ export const useDemoCredentials = () => {
     isLoading: readonly(isLoading),
     error: readonly(error),
     needsSeed: readonly(needsSeed),
+    lastUsedEmail: readonly(lastUsedEmail),
 
     /**
      * Estados derivados
@@ -180,6 +214,7 @@ export const useDemoCredentials = () => {
      */
     loadCredentials,
     refresh,
+    rememberUsed,
   }
 }
 

@@ -22,6 +22,8 @@ import {
   ArrowRightOnRectangleIcon,
   ChevronDownIcon,
   ChevronUpIcon,
+  ClipboardDocumentIcon,
+  CheckIcon,
 } from '@heroicons/vue/24/outline'
 
 const iconMap: Record<string, Component> = {
@@ -42,6 +44,8 @@ const iconMap: Record<string, Component> = {
   'arrow-right-on-rectangle': ArrowRightOnRectangleIcon,
   'chevron-down': ChevronDownIcon,
   'chevron-up': ChevronUpIcon,
+  'clipboard-document': ClipboardDocumentIcon,
+  'check': CheckIcon,
 }
 
 const props = defineProps<{ name: string }>()

@@ -1,173 +1,115 @@
 /**
- * @fileoverview useDemoCredentialsHelpers - Helpers para el componente DemoCredentials
- * @description Funciones auxiliares extraídas para reducir complejidad del componente
- * @author Lotto38 Team
- * @version 1.0.0
- * @since 2025-10-15
+ * Lógica pura de las cuentas demo (tipo de cuenta, orden y grupos), separada
+ * del componente para poder probarla. Antes este archivo tenía helpers
+ * heredados de otro proyecto (roles admin/commerce/player, rutas
+ * /player/dashboard) que nada usaba.
  */
-
-import type { ComputedRef, Reactive } from 'vue'
+import { PROFILE_KIND_LABELS } from '../../config/roles.config'
 import type { DemoCredential } from './useDemoCredentials'
 
-interface CopyFeedback {
-  admin: string
-  commerce: string
-  customer: string
-  player: string
-  all: string
+export type DemoKindKey =
+  | 'SUPERADMIN'
+  | 'ADMIN'
+  | 'BUSINESS'
+  | 'SERVICE_PROVIDER'
+  | 'FREELANCER'
+  | 'ORPHAN_PROFESSIONAL'
+  | 'JOB_SEEKER'
+  | 'CLIENT'
+
+export type DemoGroupKey = 'recent' | 'staff' | 'business' | 'providers' | 'clients'
+
+export interface DemoKind {
+  key: DemoKindKey
+  label: string
+  icon: string
+  /** Degradado del icono de la tarjeta. */
+  color: string
+  /** Etiqueta de color junto al nombre. */
+  badge: string
+  /** Punto de color de la leyenda. */
+  dot: string
+  group: Exclude<DemoGroupKey, 'recent'>
+  /** Qué hace esa cuenta, para la leyenda. */
+  hint: string
 }
 
-/**
- * Helper para obtener credenciales por rol
- */
-export const getCredentialsByRole = (
-  role: string,
-  currentAdminCredentials: ComputedRef<DemoCredential | null>,
-  currentCommerceCredentials: ComputedRef<DemoCredential | null>,
-  currentCustomerCredentials: ComputedRef<DemoCredential | null>,
-  currentPlayerCredentials: ComputedRef<DemoCredential | null>,
-): string => {
-  const credMap: Record<string, ComputedRef<DemoCredential | null>> = {
-    admin: currentAdminCredentials,
-    commerce: currentCommerceCredentials,
-    customer: currentCustomerCredentials,
-    player: currentPlayerCredentials,
-  }
-
-  const cred = credMap[role]?.value
-  return cred ? `${cred.email}:${cred.password}` : ''
+const KINDS: Record<DemoKindKey, DemoKind> = {
+  SUPERADMIN: { key: 'SUPERADMIN', label: 'Superadmin', icon: 'shield-check', color: 'from-purple-500 to-purple-700', badge: 'bg-purple-100 text-purple-700', dot: 'bg-purple-500', group: 'staff', hint: 'acceso total a la administración' },
+  ADMIN: { key: 'ADMIN', label: 'Admin', icon: 'shield-check', color: 'from-blue-500 to-blue-700', badge: 'bg-blue-100 text-blue-700', dot: 'bg-blue-500', group: 'staff', hint: 'gestiona usuarios y revisiones' },
+  BUSINESS: { key: 'BUSINESS', label: PROFILE_KIND_LABELS.BUSINESS.label, icon: 'building-storefront', color: 'from-orange-400 to-amber-500', badge: PROFILE_KIND_LABELS.BUSINESS.badge, dot: PROFILE_KIND_LABELS.BUSINESS.dot, group: 'business', hint: 'negocio con catálogo propio' },
+  SERVICE_PROVIDER: { key: 'SERVICE_PROVIDER', label: PROFILE_KIND_LABELS.SERVICE_PROVIDER.label, icon: 'wrench', color: 'from-cyan-500 to-blue-500', badge: PROFILE_KIND_LABELS.SERVICE_PROVIDER.badge, dot: PROFILE_KIND_LABELS.SERVICE_PROVIDER.dot, group: 'providers', hint: 'presta un servicio (delivery, oficios)' },
+  FREELANCER: { key: 'FREELANCER', label: PROFILE_KIND_LABELS.FREELANCER.label, icon: 'briefcase', color: 'from-teal-500 to-cyan-600', badge: PROFILE_KIND_LABELS.FREELANCER.badge, dot: PROFILE_KIND_LABELS.FREELANCER.dot, group: 'providers', hint: 'profesional independiente' },
+  // Rol PROFESIONAL sin ningún perfil activo (dato incompleto del seed).
+  ORPHAN_PROFESSIONAL: { key: 'ORPHAN_PROFESSIONAL', label: 'Profesional sin perfil', icon: 'briefcase', color: 'from-gray-400 to-gray-600', badge: 'bg-gray-100 text-gray-600', dot: 'bg-gray-400', group: 'providers', hint: 'rol profesional sin perfil activo' },
+  JOB_SEEKER: { key: 'JOB_SEEKER', label: 'Busca empleo', icon: 'briefcase', color: 'from-indigo-500 to-violet-600', badge: 'bg-indigo-100 text-indigo-700', dot: 'bg-indigo-500', group: 'clients', hint: 'se postula a ofertas de empleo' },
+  CLIENT: { key: 'CLIENT', label: 'Cliente', icon: 'user', color: 'from-emerald-500 to-green-600', badge: 'bg-emerald-100 text-emerald-700', dot: 'bg-emerald-500', group: 'clients', hint: 'compra y contrata servicios' },
 }
 
-/**
- * Helper para mostrar feedback de copiado
- */
-export const showCopyFeedback = (
-  role: string,
-  message: string,
-  copyFeedback: Reactive<CopyFeedback>,
-) => {
-  copyFeedback[role as keyof CopyFeedback] = message
-  setTimeout(() => {
-    copyFeedback[role as keyof CopyFeedback] = ''
-  }, 2000)
+export const DEMO_GROUP_LABELS: Record<DemoGroupKey, string> = {
+  recent: 'Último usado',
+  staff: 'Equipo',
+  business: 'Negocios',
+  providers: 'Prestadores y autónomos',
+  clients: 'Clientes y candidatos',
 }
 
+const GROUP_ORDER: Array<Exclude<DemoGroupKey, 'recent'>> = ['staff', 'business', 'providers', 'clients']
+
 /**
- * Copiar credenciales al clipboard
+ * Tipo de cuenta que se muestra en la tarjeta. El personal (Superadmin/Admin)
+ * se identifica por su ROL: todo usuario tiene además el perfil «Cliente»
+ * siempre activo, y mirar primero el perfil mostraba a un Admin como
+ * «Comprador». El resto se identifica por su perfil de negocio; sin perfil
+ * de negocio es un Cliente.
  */
-export const copyCredentials = async (
-  role: string,
-  currentAdminCredentials: ComputedRef<DemoCredential | null>,
-  currentCommerceCredentials: ComputedRef<DemoCredential | null>,
-  currentCustomerCredentials: ComputedRef<DemoCredential | null>,
-  currentPlayerCredentials: ComputedRef<DemoCredential | null>,
-  copyFeedback: Reactive<CopyFeedback>,
-) => {
-  if (!import.meta.client) return
-
-  const credentials = getCredentialsByRole(
-    role,
-    currentAdminCredentials,
-    currentCommerceCredentials,
-    currentCustomerCredentials,
-    currentPlayerCredentials,
-  )
-
-  try {
-    await navigator.clipboard.writeText(credentials)
-    showCopyFeedback(role, 'Copiado!', copyFeedback)
-  } catch (error) {
-    // eslint-disable-next-line no-console
-    console.error('Error copying credentials:', error)
-    showCopyFeedback(role, 'Error', copyFeedback)
-  }
+export function demoKindOf(cred: Pick<DemoCredential, 'role' | 'profileType' | 'subtype'>): DemoKind {
+  if (cred.role === 'SUPERADMIN') return KINDS.SUPERADMIN
+  if (cred.role === 'ADMIN') return KINDS.ADMIN
+  if (cred.profileType === 'BUSINESS') return KINDS.BUSINESS
+  if (cred.profileType === 'PROFESSIONAL' && cred.subtype === 'SERVICE_PROVIDER') return KINDS.SERVICE_PROVIDER
+  if (cred.profileType === 'PROFESSIONAL') return KINDS.FREELANCER
+  if (cred.profileType === 'JOB_SEEKER') return KINDS.JOB_SEEKER
+  if (cred.role === 'PROFESIONAL') return KINDS.ORPHAN_PROFESSIONAL
+  return KINDS.CLIENT
 }
 
-/**
- * Copiar todas las credenciales
- */
-export const copyAllCredentials = async (
-  currentAdminCredentials: ComputedRef<DemoCredential | null>,
-  currentCommerceCredentials: ComputedRef<DemoCredential | null>,
-  currentCustomerCredentials: ComputedRef<DemoCredential | null>,
-  playerCredentials: ComputedRef<DemoCredential[]>,
-  copyFeedback: Reactive<CopyFeedback>,
-) => {
-  if (!import.meta.client) return
-
-  const allCreds = []
-
-  if (currentAdminCredentials.value) {
-    allCreds.push(`Admin: ${currentAdminCredentials.value.email} / ${currentAdminCredentials.value.password}`)
-  }
-
-  if (currentCommerceCredentials.value) {
-    allCreds.push(`Commerce: ${currentCommerceCredentials.value.email} / ${currentCommerceCredentials.value.password}`)
-  }
-
-  if (currentCustomerCredentials.value) {
-    allCreds.push(`Customer: ${currentCustomerCredentials.value.email} / ${currentCustomerCredentials.value.password}`)
-  }
-
-  playerCredentials.value.forEach((player) => {
-    allCreds.push(`${player.label}: ${player.email} / ${player.password}`)
-  })
-
-  const credentialsText = allCreds.join('\n')
-
-  try {
-    await navigator.clipboard.writeText(credentialsText)
-    copyFeedback.all = 'Copiadas!'
-    setTimeout(() => {
-      copyFeedback.all = ''
-    }, 2000)
-  } catch (error) {
-    // eslint-disable-next-line no-console
-    console.error('Error copying credentials:', error)
-    copyFeedback.all = 'Error'
-    setTimeout(() => {
-      copyFeedback.all = ''
-    }, 2000)
-  }
+/** Sin contraseña en la respuesta (el seed no la dejó) no se puede entrar. */
+export function hasDemoPassword(cred: Pick<DemoCredential, 'password'>): boolean {
+  return typeof cred.password === 'string' && cred.password.length > 0
 }
 
-/**
- * Obtener ruta del dashboard según rol
- */
-export const getDashboardRouteByRole = (role?: string): string => {
-  if (!role) return '/player/dashboard'
-
-  switch (role.toLowerCase()) {
-    case 'admin':
-      return '/admin/dashboard'
-    case 'commerce':
-      return '/commerce/dashboard'
-    case 'customer':
-      return '/customer/dashboard'
-    case 'player':
-    default:
-      return '/player/dashboard'
-  }
+export interface DemoGroup {
+  key: DemoGroupKey
+  label: string
+  items: Array<{ cred: DemoCredential; kind: DemoKind }>
 }
 
-/**
- * Estadísticas - Inicializar desde localStorage
- */
-export const initStats = (usageCount: Ref<number>, lastUsedRole: Ref<string>) => {
-  if (import.meta.client) {
-    usageCount.value = parseInt(localStorage.getItem('demo-credentials-usage') || '0')
-    lastUsedRole.value = localStorage.getItem('demo-credentials-last-role') || ''
-  }
-}
+const KIND_ORDER = Object.keys(KINDS) as DemoKindKey[]
 
 /**
- * Estadísticas - Guardar en localStorage
+ * Agrupa y ordena las cuentas: primero la última que se usó (para volver a
+ * entrar con un clic), luego Equipo → Negocios → Prestadores → Clientes, y
+ * dentro de cada grupo por tipo y nombre.
  */
-export const saveStats = (role: string, usageCount: Ref<number>, lastUsedRole: Ref<string>) => {
-  if (import.meta.client) {
-    usageCount.value += 1
-    lastUsedRole.value = role
-    localStorage.setItem('demo-credentials-usage', usageCount.value.toString())
-    localStorage.setItem('demo-credentials-last-role', role)
+export function groupDemoCredentials(credentials: readonly DemoCredential[], lastUsedEmail?: string | null): DemoGroup[] {
+  const entries = credentials.map(cred => ({ cred, kind: demoKindOf(cred) }))
+  const byName = (a: { cred: DemoCredential; kind: DemoKind }, b: { cred: DemoCredential; kind: DemoKind }) =>
+    KIND_ORDER.indexOf(a.kind.key) - KIND_ORDER.indexOf(b.kind.key) || a.cred.label.localeCompare(b.cred.label, 'es')
+
+  const groups: DemoGroup[] = []
+  const recent = lastUsedEmail ? entries.find(e => e.cred.email === lastUsedEmail) : undefined
+  if (recent) groups.push({ key: 'recent', label: DEMO_GROUP_LABELS.recent, items: [recent] })
+
+  for (const key of GROUP_ORDER) {
+    const items = entries.filter(e => e.kind.group === key && e !== recent).sort(byName)
+    if (items.length) groups.push({ key, label: DEMO_GROUP_LABELS[key], items })
   }
+  return groups
+}
+
+/** Tipos de cuenta presentes, para la leyenda (solo los que hay en la lista). */
+export function kindsPresent(credentials: readonly DemoCredential[]): DemoKind[] {
+  const present = new Set(credentials.map(c => demoKindOf(c).key))
+  return KIND_ORDER.filter(k => present.has(k)).map(k => KINDS[k])
 }
