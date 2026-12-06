@@ -246,6 +246,22 @@ export class PlansService {
     });
   }
 
+  // Un usuario solo puede tomar por su cuenta un plan que el catálogo le
+  // muestra: activo y dirigido a su tipo de cuenta. Sin esto bastaba con
+  // conocer el id de un plan INACTIVE (o de otro público) para suscribirse a
+  // él, o probarlo 7 días gratis.
+  private async assertPlanSelfServe(
+    user: { id: string; role: string },
+    planId: string
+  ) {
+    const visible = await this.getPublicPlans(user.id, user.role);
+    if (!visible.some((p) => p.id === planId)) {
+      throw new BadRequestException(
+        'Ese plan no está disponible para tu cuenta'
+      );
+    }
+  }
+
   // Cambio de plan iniciado por el propio usuario (no un admin asignando desde
   // el panel). Un plan gratuito se activa de inmediato — no hay nada que
   // verificar. Un plan pago SIEMPRE queda PENDING de aprobación admin, igual
@@ -263,6 +279,7 @@ export class PlansService {
       where: { id: dto.planId },
     });
     if (!plan) throw new NotFoundException('Plan no encontrado');
+    await this.assertPlanSelfServe(user, plan.id);
 
     const interval = (
       dto.interval === 'ANNUAL' ? 'ANNUAL' : 'MONTHLY'
@@ -342,6 +359,7 @@ export class PlansService {
 
     const plan = await this.prisma.plan.findUnique({ where: { id: planId } });
     if (!plan) throw new NotFoundException('Plan no encontrado');
+    await this.assertPlanSelfServe(user, plan.id);
     if (!isPositive(plan.price)) {
       throw new ConflictException(
         'No tiene sentido activar una prueba gratuita de un plan gratuito'

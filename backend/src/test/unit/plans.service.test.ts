@@ -386,6 +386,10 @@ describe('PlansService', () => {
       mockPrismaService.subscription.updateMany.mockReset();
       mockPrismaService.subscription.create.mockReset();
       mockPrismaService.subscription.findFirst.mockReset();
+      // La visibilidad del plan se prueba aparte (assertPlanSelfServe).
+      jest
+        .spyOn(service as any, 'assertPlanSelfServe')
+        .mockResolvedValue(undefined);
     });
 
     it('activa un plan gratuito de inmediato (status ACTIVE, sin aprobación)', async () => {
@@ -473,6 +477,9 @@ describe('PlansService', () => {
       mockPrismaService.subscription.findFirst.mockReset();
       mockPrismaService.user.findUnique.mockReset();
       mockPrismaService.user.update.mockReset();
+      jest
+        .spyOn(service as any, 'assertPlanSelfServe')
+        .mockResolvedValue(undefined);
     });
 
     it('activa un trial de 7 días y marca trialUsedAt cuando el usuario nunca lo usó', async () => {
@@ -918,6 +925,28 @@ describe('PlansService', () => {
       await expect(service.createPlan(invalidPlanDto)).rejects.toThrow(
         'Invalid plan data'
       );
+    });
+  });
+
+  describe('assertPlanSelfServe — solo planes que el catálogo le muestra', () => {
+    it('rechaza un plan que no está entre los visibles (inactivo u otro público)', async () => {
+      mockPrismaService.plan.findMany.mockResolvedValue([{ id: 'visible' }]);
+      await expect(
+        (service as any).assertPlanSelfServe(
+          { id: 'u1', role: 'ADMIN' },
+          'plan-inactivo'
+        )
+      ).rejects.toThrow('no está disponible');
+    });
+
+    it('acepta un plan visible', async () => {
+      mockPrismaService.plan.findMany.mockResolvedValue([{ id: 'visible' }]);
+      await expect(
+        (service as any).assertPlanSelfServe(
+          { id: 'u1', role: 'ADMIN' },
+          'visible'
+        )
+      ).resolves.toBeUndefined();
     });
   });
 
