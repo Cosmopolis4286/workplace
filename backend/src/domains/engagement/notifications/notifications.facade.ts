@@ -3,10 +3,21 @@ import type { CreateNotificationDto } from './dto/create-notification.dto';
 /**
  * Contrato público de NotificationsService para otros dominios que solo
  * necesitan avisar a un usuario (p. ej. money/usage-credits). Expone
- * únicamente la creación de notificaciones.
+ * solo los avisos que otros dominios necesitan.
  */
 export interface NotificationsFacade {
   createForUser(userId: string, dto: CreateNotificationDto): Promise<unknown>;
+  notifyDepositReviewed(
+    userId: string,
+    amount: number,
+    approved: boolean,
+    rejectionReason?: string | null
+  ): Promise<unknown>;
+  notifyKycReviewed(
+    userId: string,
+    approved: boolean,
+    rejectionReason?: string | null
+  ): Promise<unknown>;
 }
 
 export const NOTIFICATIONS_FACADE = Symbol('NOTIFICATIONS_FACADE');

@@ -8,7 +8,7 @@ import { Role } from '@prisma/client';
 import { WalletDepositRequestsService } from '../../domains/money/wallet-deposit-requests/wallet-deposit-requests.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { WalletsService } from '../../domains/money/wallets/wallets.service';
-import { NotificationsService } from '../../domains/engagement/notifications/notifications.service';
+import { NOTIFICATIONS_FACADE } from '../../domains/engagement/notifications/notifications.facade';
 
 describe('WalletDepositRequestsService', () => {
   let service: WalletDepositRequestsService;
@@ -65,7 +65,7 @@ describe('WalletDepositRequestsService', () => {
         { provide: PrismaService, useValue: mockPrismaService },
         { provide: WalletsService, useValue: mockWalletsService },
         {
-          provide: NotificationsService,
+          provide: NOTIFICATIONS_FACADE,
           useValue: { notifyDepositReviewed: mockNotifyDeposit },
         },
       ],

@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ForbiddenException,
+  Inject,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -9,7 +10,10 @@ import { PrismaService } from '../../../prisma/prisma.service';
 import { WalletsService } from '../wallets/wallets.service';
 import { CreateDepositRequestDto } from './dto/create-deposit-request.dto';
 import { ReviewDepositRequestDto } from './dto/review-deposit-request.dto';
-import { NotificationsService } from '../../engagement/notifications/notifications.service';
+import {
+  NOTIFICATIONS_FACADE,
+  type NotificationsFacade,
+} from '../../engagement/notifications/notifications.facade';
 import { toNumber } from '../../../common/money/money';
 
 @Injectable()
@@ -17,7 +21,8 @@ export class WalletDepositRequestsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly wallets: WalletsService,
-    private readonly notifications: NotificationsService
+    @Inject(NOTIFICATIONS_FACADE)
+    private readonly notifications: NotificationsFacade
   ) {}
 
   async getMine(userId: string) {
