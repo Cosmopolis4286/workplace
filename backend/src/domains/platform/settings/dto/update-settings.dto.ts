@@ -1,4 +1,8 @@
 import {
+  IsEmail,
+  Matches,
+  MinLength,
+  ValidateIf,
   IsString,
   IsNumber,
   IsBoolean,
@@ -12,21 +16,27 @@ import {
 } from 'class-validator';
 import { Type } from 'class-transformer';
 
+// Valores libres de escribir ("@tienda", un número, una URL); el servicio los
+// normaliza a una URL https de cada red o rechaza el dato (ver social-links.util).
 export class SocialLinksDto {
   @IsOptional()
   @IsString()
+  @MaxLength(200)
   instagram?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(200)
   facebook?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(200)
   whatsapp?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(200)
   tiktok?: string;
 }
 
@@ -38,46 +48,60 @@ export class UpdateCommerceInfoDto {
 
   @IsOptional()
   @IsString()
+  @MinLength(2)
+  @MaxLength(80)
   name?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(60)
   type?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(200)
   address?: string;
 
+  // Cadena vacía = borrar el dato.
   @IsOptional()
-  @IsString()
+  @ValidateIf((_, v) => v !== '' && v != null)
+  @Matches(/^\+?[\d\s().-]{6,25}$/, { message: 'El teléfono no es válido' })
   phone?: string;
 
   @IsOptional()
-  @IsString()
+  @ValidateIf((_, v) => v !== '' && v != null)
+  @IsEmail({}, { message: 'El correo no es válido' })
+  @MaxLength(120)
   email?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(500)
   schedule?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(80)
   country?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(80)
   state?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(80)
   city?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(80)
   municipality?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(80)
   parish?: string;
 
   // Texto libre para la página pública de la tienda (/loja/:slug).
@@ -130,6 +154,7 @@ export class UpdateFreelancerProfileDto {
 export class UpdatePaymentSettingsDto {
   @IsOptional()
   @IsString()
+  @MaxLength(8)
   currency?: string;
 
   @IsOptional()
@@ -146,7 +171,9 @@ export class UpdatePaymentSettingsDto {
 
   @IsOptional()
   @IsArray()
+  @ArrayMaxSize(12)
   @IsString({ each: true })
+  @MaxLength(30, { each: true })
   paymentMethods?: string[];
 }
 
@@ -154,21 +181,25 @@ export class UpdateOperationSettingsDto {
   @IsOptional()
   @IsNumber()
   @Min(1)
+  @Max(600)
   avgPrepTime?: number;
 
   @IsOptional()
   @IsNumber()
   @Min(1)
+  @Max(600)
   avgDeliveryTime?: number;
 
   @IsOptional()
   @IsNumber()
   @Min(0)
+  @Max(10000)
   deliveryFee?: number;
 
   @IsOptional()
   @IsNumber()
   @Min(0)
+  @Max(1000000)
   freeDeliveryMinimum?: number;
 
   @IsOptional()
@@ -190,6 +221,7 @@ export class DeliveryZoneDto {
 
   @IsNumber()
   @Min(0)
+  @Max(10000)
   fee: number;
 }
 
@@ -199,11 +231,13 @@ export class UpdatePriceGuardSettingsDto {
   @IsOptional()
   @IsNumber()
   @Min(0)
+  @Max(1000)
   targetMarginPct?: number;
 
   @IsOptional()
   @IsNumber()
   @Min(0)
+  @Max(1000)
   minMarginPct?: number;
 }
 
@@ -245,6 +279,8 @@ export class UpdateModuleSettingsDto {
 // mismo endpoint para ambos, ver SettingsService.updateBusinessName.
 export class UpdateBusinessNameDto {
   @IsString()
+  @MinLength(2)
+  @MaxLength(80)
   name: string;
 }
 
