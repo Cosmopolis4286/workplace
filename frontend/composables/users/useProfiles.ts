@@ -43,7 +43,7 @@ export interface PublicProfile {
   accountType?: 'COMMERCE' | 'FREELANCER' | null
   // slug: para el link "Ver tienda" (/loja/:slug) cuando el Commerce lo
   // tiene configurado (StoreSlugCard.vue) — null/undefined si no.
-  commerce?: { id: string; name: string; type?: string; slug?: string | null }
+  commerce?: { id: string; name: string; type?: string; slug?: string | null; isPublic?: boolean }
   profileSettings: { showCatalog: boolean; showServices: boolean }
   followersCount: number
   followingCount: number

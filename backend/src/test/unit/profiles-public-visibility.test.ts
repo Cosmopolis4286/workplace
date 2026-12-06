@@ -54,17 +54,12 @@ describe('Visibilidad de la tienda desde el perfil público', () => {
     );
   });
 
-  it('no expone el slug de una tienda privada a visitantes', async () => {
+  it('con la tienda privada, a los visitantes no se les muestra el comercio (ni catálogo)', async () => {
     prisma.user.findUnique.mockResolvedValue(publicUser(false));
 
     const profile = await service.getPublicProfile('ana');
 
-    expect(profile.commerce).toEqual({
-      id: 'commerce-1',
-      name: 'Tienda de Ana',
-      type: 'Comercio',
-      slug: null,
-    });
+    expect(profile.commerce).toBeNull();
   });
 
   it('permite al dueño conservar el enlace para previsualizar su tienda privada', async () => {
@@ -73,6 +68,8 @@ describe('Visibilidad de la tienda desde el perfil público', () => {
     const profile = await service.getPublicProfile('ana', 'owner-1');
 
     expect(profile.commerce?.slug).toBe('tienda-ana');
+    // Con la tienda oculta el dueño recibe el aviso de vista previa.
+    expect(profile.commerce?.isPublic).toBe(false);
   });
 
   it('mantiene visible el enlace cuando la tienda está publicada', async () => {
