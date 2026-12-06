@@ -24,10 +24,10 @@
       <div>
         <label class="block text-sm font-semibold text-gray-700 mb-2">Redes sociales</label>
         <div class="grid grid-cols-2 gap-4">
-          <input v-model="form.socialLinks.instagram" type="text" class="input-field" placeholder="Instagram">
-          <input v-model="form.socialLinks.facebook" type="text" class="input-field" placeholder="Facebook">
-          <input v-model="form.socialLinks.whatsapp" type="text" class="input-field" placeholder="WhatsApp">
-          <input v-model="form.socialLinks.tiktok" type="text" class="input-field" placeholder="TikTok">
+          <input v-model="form.socialLinks.instagram" type="text" maxlength="200" class="input-field" placeholder="Instagram: @tuusuario">
+          <input v-model="form.socialLinks.facebook" type="text" maxlength="200" class="input-field" placeholder="Facebook: tuusuario">
+          <input v-model="form.socialLinks.whatsapp" type="text" maxlength="200" class="input-field" placeholder="WhatsApp: 0414 123 4567">
+          <input v-model="form.socialLinks.tiktok" type="text" maxlength="200" class="input-field" placeholder="TikTok: @tuusuario">
         </div>
       </div>
 

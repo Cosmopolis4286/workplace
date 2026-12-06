@@ -13,19 +13,22 @@
       <div class="grid grid-cols-2 gap-4">
         <div>
           <label class="block text-sm font-semibold text-gray-700 mb-2">Margen objetivo (%)</label>
-          <input v-model.number="form.targetMarginPct" type="number" min="0" step="1" class="input-field">
+          <input v-model.number="form.targetMarginPct" type="number" min="0" max="1000" step="1" class="input-field">
           <p class="text-xs text-gray-400 mt-1">Referencia informativa, no bloquea nada.</p>
         </div>
         <div>
           <label class="block text-sm font-semibold text-gray-700 mb-2">Margen mínimo (%)</label>
-          <input v-model.number="form.minMarginPct" type="number" min="0" step="1" class="input-field">
+          <input v-model.number="form.minMarginPct" type="number" min="0" max="1000" step="1" class="input-field">
           <p class="text-xs text-gray-400 mt-1">Usado para calcular el precio mínimo recomendado por producto.</p>
         </div>
       </div>
-      <p class="text-xs text-gray-400">
-        Podés sobreescribir el margen mínimo para un producto específico desde su ficha en el catálogo.
+      <p v-if="invalid" class="text-xs text-red-600">
+        El margen mínimo no puede ser mayor que el margen objetivo.
       </p>
-      <button :disabled="saving" class="btn-save btn-emerald" @click="$emit('save', { ...form })">
+      <p class="text-xs text-gray-400">
+        Puedes sobreescribir el margen mínimo para un producto específico desde su ficha en el catálogo.
+      </p>
+      <button :disabled="saving || invalid" class="btn-save btn-emerald" @click="$emit('save', { ...form })">
         <span v-if="saving" class="flex items-center justify-center gap-2">
           <svg class="animate-spin h-4 w-4" fill="none" viewBox="0 0 24 24">
             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
@@ -40,7 +43,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { ref, watch, computed } from 'vue'
 import { ShieldCheckIcon } from '@heroicons/vue/24/outline'
 import type { CommerceSettings } from '~/composables/commerce/useSettings'
 
@@ -54,6 +57,8 @@ defineEmits<{
 }>()
 
 const form = ref({ targetMarginPct: 30, minMarginPct: 15 })
+
+const invalid = computed(() => Number(form.value.minMarginPct) > Number(form.value.targetMarginPct))
 
 watch(() => props.settings, (s) => {
   if (!s) return

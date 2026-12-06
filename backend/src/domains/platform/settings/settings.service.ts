@@ -8,6 +8,7 @@ import {
 } from '../../money/plans/plan-limits.facade';
 import { AccountTypeResolver } from '../../../common/account-type/account-type.resolver';
 import { CapabilitiesService } from '../../../common/capabilities/capabilities.service';
+import { normalizeSocialLinks } from '../../../common/utils/social-links.util';
 import { CommerceSettingsStrategy } from './strategies/commerce-settings.strategy';
 import { FreelancerSettingsStrategy } from './strategies/freelancer-settings.strategy';
 import { SettingsAccountStrategy } from './strategies/settings-account.strategy.interface';
@@ -100,11 +101,13 @@ export class SettingsService {
     // Prisma exige un plain object para un campo Json (InputJsonObject), no
     // una clase con tipado nominal — se serializa explícitamente.
     const { socialLinks, ...rest } = dto;
+    // Se guardan como URL https canónica de cada red (nunca `javascript:`).
+    const links = normalizeSocialLinks(socialLinks);
     const updated = await this.prisma.commerce.update({
       where: { id: commerce.id },
       data: {
         ...rest,
-        ...(socialLinks !== undefined && { socialLinks: { ...socialLinks } }),
+        ...(links !== undefined && { socialLinks: links }),
       },
     });
     await this.redis.del(userFindByIdCacheKey(userId));
@@ -120,10 +123,12 @@ export class SettingsService {
     userId: string,
     dto: UpdateFreelancerProfileDto
   ) {
-    const updated = await this.freelancerStrategy.updateProfileInfo(
-      userId,
-      dto
-    );
+    const updated = await this.freelancerStrategy.updateProfileInfo(userId, {
+      ...dto,
+      ...(dto.socialLinks !== undefined && {
+        socialLinks: normalizeSocialLinks(dto.socialLinks),
+      }),
+    } as UpdateFreelancerProfileDto);
     await this.redis.del(userFindByIdCacheKey(userId));
     return updated;
   }
@@ -235,7 +240,18 @@ export class SettingsService {
     dto: UpdatePriceGuardSettingsDto
   ) {
     const commerce = await this.commerceStrategy.getCommerce(userId);
-    await this.commerceStrategy.getOrCreateSettings(commerce.id);
+    const current = await this.commerceStrategy.getOrCreateSettings(
+      commerce.id
+    );
+    // El margen mínimo no puede superar al objetivo: la alerta de precio
+    // dispararía siempre.
+    const target = dto.targetMarginPct ?? current.targetMarginPct;
+    const min = dto.minMarginPct ?? current.minMarginPct;
+    if (min > target) {
+      throw new BadRequestException(
+        'El margen mínimo no puede ser mayor que el margen objetivo'
+      );
+    }
     return this.prisma.commerceSettings.update({
       where: { commerceId: commerce.id },
       data: dto,

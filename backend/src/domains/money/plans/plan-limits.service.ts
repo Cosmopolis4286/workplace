@@ -282,11 +282,24 @@ export class PlanLimitsService implements PlanLimitsFacade {
     modules: string[],
     userId: string
   ): Promise<string[]> {
-    const commerce = await this.prisma.commerce.findUnique({
-      where: { userId },
-      select: { settings: { select: { disabledModules: true } } },
-    });
-    const disabled = commerce?.settings?.disabledModules ?? [];
+    // Un comercio guarda lo que oculta en CommerceSettings; un profesional sin
+    // comercio, en FreelancerSettings (la pantalla Módulos escribe ahí). Antes
+    // solo se leía lo primero: para un profesional puro, ocultar un módulo no
+    // hacía nada. Un híbrido tiene ambos y se suman.
+    const [commerce, freelancer] = await Promise.all([
+      this.prisma.commerce.findUnique({
+        where: { userId },
+        select: { settings: { select: { disabledModules: true } } },
+      }),
+      this.prisma.freelancerSettings.findUnique({
+        where: { userId },
+        select: { disabledModules: true },
+      }),
+    ]);
+    const disabled = [
+      ...(commerce?.settings?.disabledModules ?? []),
+      ...(freelancer?.disabledModules ?? []),
+    ];
     if (disabled.length === 0) return modules;
     return modules.filter((m) => !disabled.includes(m));
   }

@@ -6,6 +6,57 @@
       :icon="BuildingStorefrontIcon"
     />
 
+    <!-- Tu tienda en vivo: lo que ve un cliente, y qué falta para que venda -->
+    <section v-if="hasCommerce && commerce" class="card-premium p-6">
+      <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h2 class="text-lg font-bold text-gray-900">Tu tienda en vivo</h2>
+            <span
+              class="rounded-full px-2.5 py-0.5 text-xs font-semibold"
+              :class="published ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'"
+            >
+              {{ published ? 'Publicada' : commerce.slug ? 'Oculta' : 'Sin publicar' }}
+            </span>
+          </div>
+          <p v-if="storeUrl" class="mt-2 break-all text-sm text-gray-600">{{ storeUrl }}</p>
+          <p v-else class="mt-2 text-sm text-gray-500">
+            Elige una dirección web para tu tienda y tus clientes podrán encontrarla y compartirla.
+          </p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <template v-if="storeUrl">
+            <button class="store-action" @click="copyUrl">{{ copied ? '¡Copiado!' : 'Copiar enlace' }}</button>
+            <button class="store-action" @click="showShare = true">Compartir</button>
+            <a :href="storeUrl" target="_blank" rel="noopener" class="store-action">Ver como cliente</a>
+          </template>
+          <NuxtLink v-else to="/settings" class="store-action">Elegir dirección</NuxtLink>
+        </div>
+      </div>
+
+      <div class="mt-5 border-t border-gray-100 pt-5">
+        <div class="mb-3 flex items-center justify-between">
+          <p class="text-sm font-semibold text-gray-800">Para que tu tienda venda</p>
+          <p class="text-xs text-gray-500">{{ doneCount }} de {{ checklist.length }} listo</p>
+        </div>
+        <div class="mb-4 h-1.5 overflow-hidden rounded-full bg-gray-100">
+          <div class="h-full rounded-full bg-workplace-red transition-all" :style="{ width: `${(doneCount / checklist.length) * 100}%` }" />
+        </div>
+        <ul class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <li v-for="item in checklist" :key="item.label" class="flex items-center gap-2 text-sm">
+            <span
+              class="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full text-xs"
+              :class="item.done ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-400'"
+            >{{ item.done ? '✓' : '' }}</span>
+            <NuxtLink v-if="!item.done" :to="item.to" class="font-medium text-workplace-red hover:underline">{{ item.label }}</NuxtLink>
+            <span v-else class="text-gray-500">{{ item.label }}</span>
+          </li>
+        </ul>
+      </div>
+
+      <ShareStoreModal v-if="storeUrl" v-model="showShare" :url="storeUrl" :title="commerce.name" />
+    </section>
+
     <section class="grid grid-cols-1 gap-5 md:grid-cols-2">
       <article v-if="hasCommerce" class="card-premium p-6">
         <div class="mb-4 flex items-center gap-3">
@@ -18,13 +69,13 @@
           </div>
         </div>
         <p class="mb-5 text-sm text-gray-600">
-          Gestiona el catálogo y las operaciones de tu comercio. Estos accesos reutilizan los módulos existentes.
+          Gestiona el catálogo y las operaciones de tu comercio. Solo ves los accesos que tu plan y tu rubro incluyen.
         </p>
         <div class="flex flex-wrap gap-2">
-          <NuxtLink v-if="can('menu:view')" to="/menu" class="store-action">Productos</NuxtLink>
-          <NuxtLink v-if="can('inventory:view')" to="/inventory" class="store-action">Inventario</NuxtLink>
-          <NuxtLink v-if="can('orders:view')" to="/orders" class="store-action">Pedidos</NuxtLink>
-          <NuxtLink v-if="can('sales:view')" to="/sales" class="store-action">Ventas</NuxtLink>
+          <NuxtLink v-if="canUse('menu', 'menu:view')" to="/menu" class="store-action">Productos</NuxtLink>
+          <NuxtLink v-if="canUse('inventory', 'inventory:view')" to="/inventory" class="store-action">Inventario</NuxtLink>
+          <NuxtLink v-if="canUse('orders', 'orders:view')" to="/orders" class="store-action">Pedidos</NuxtLink>
+          <NuxtLink v-if="canUse('orders', 'sales:view')" to="/sales" class="store-action">Ventas</NuxtLink>
         </div>
       </article>
 
@@ -42,8 +93,8 @@
           Administra tus servicios y atiende las solicitudes de tus clientes sin mezclar esta información con el catálogo comercial.
         </p>
         <div class="flex flex-wrap gap-2">
-          <NuxtLink v-if="can('services:view')" to="/my-services" class="store-action">Mis servicios</NuxtLink>
-          <NuxtLink v-if="can('service_requests:view')" to="/service-requests" class="store-action">Solicitudes</NuxtLink>
+          <NuxtLink v-if="canUse('my-services', 'services:view')" to="/my-services" class="store-action">Mis servicios</NuxtLink>
+          <NuxtLink v-if="canUse('service-requests', 'service_requests:view')" to="/service-requests" class="store-action">Solicitudes</NuxtLink>
         </div>
       </article>
     </section>
@@ -88,9 +139,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { BuildingStorefrontIcon, BriefcaseIcon } from '@heroicons/vue/24/outline'
 import PageHeader from '~/components/ui/PageHeader.vue'
+import ShareStoreModal from '~/components/modals/ShareStoreModal.vue'
+import { useSettings } from '~/composables/commerce/useSettings'
+import { useModules } from '~/composables/commerce/useModules'
 
 definePageMeta({ middleware: 'auth' })
 useHead({ title: 'Mi tienda — WorkPlace' })
@@ -102,6 +156,63 @@ const { can } = usePermissions()
 const hasCommerce = computed(() => hasCapability('HAS_COMMERCE'))
 const hasProfessionalProfile = computed(() => hasCapability('HAS_PROFESSIONAL_PROFILE'))
 const username = computed(() => user.value?.username ?? '')
+
+// Un acceso solo se ofrece si el módulo está en el plan/rubro Y hay permiso:
+// antes bastaba el permiso y el enlace llevaba a una pantalla bloqueada.
+const { hasModule, loadModules } = useModules()
+const canUse = (module: string, permission: string) => hasModule(module) && can(permission)
+
+const { commerce, loadSettings } = useSettings()
+const showShare = ref(false)
+const copied = ref(false)
+
+const storeUrl = computed(() => {
+  const slug = commerce.value?.slug
+  return slug && import.meta.client ? `${window.location.origin}/loja/${slug}` : ''
+})
+const published = computed(() => !!commerce.value?.slug && commerce.value?.isPublic !== false)
+
+const checklist = computed(() => {
+  const c = commerce.value
+  return [
+    { label: 'Dirección web de la tienda', done: !!c?.slug, to: '/settings' },
+    { label: 'Descripción del negocio', done: !!c?.description?.trim(), to: '/settings' },
+    { label: 'Dirección y teléfono', done: !!c?.address?.trim() && !!c?.phone?.trim(), to: '/settings' },
+    { label: 'Ubicación en el mapa', done: c?.latitude != null && c?.longitude != null, to: '/settings' },
+    { label: 'Tienda visible al público', done: c?.isPublic !== false, to: '/settings' },
+    { label: 'Primer producto', done: productCount.value > 0, to: '/menu' },
+  ]
+})
+const doneCount = computed(() => checklist.value.filter((i) => i.done).length)
+
+// Productos públicos: los cuenta la tienda pública (los mismos que ve un cliente).
+const productCount = ref(0)
+async function loadProductCount() {
+  const slug = commerce.value?.slug
+  if (!slug) return
+  try {
+    const { get } = useApi()
+    const res = await get<{ data: { productCount: number } }>(`/catalog/store/${encodeURIComponent(slug)}`)
+    productCount.value = res.data?.productCount ?? 0
+  } catch {
+    productCount.value = 0
+  }
+}
+
+async function copyUrl() {
+  try {
+    await navigator.clipboard.writeText(storeUrl.value)
+    copied.value = true
+    setTimeout(() => { copied.value = false }, 2000)
+  } catch {
+    // Sin permiso de portapapeles: el enlace queda visible para copiarlo a mano.
+  }
+}
+
+onMounted(async () => {
+  await Promise.all([loadModules(), hasCommerce.value ? loadSettings() : Promise.resolve()])
+  await loadProductCount()
+})
 </script>
 
 <style scoped>

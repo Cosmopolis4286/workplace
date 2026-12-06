@@ -246,28 +246,32 @@ export class PlansService {
     });
   }
 
-  // Un usuario solo puede tomar por su cuenta un plan que el catálogo le
-  // muestra: activo y dirigido a su tipo de cuenta. Sin esto bastaba con
-  // conocer el id de un plan INACTIVE (o de otro público) para suscribirse a
-  // él, o probarlo 7 días gratis.
-  private async assertPlanSelfServe(
-    user: { id: string; role: string },
-    planId: string
-  ) {
-    const visible = await this.getPublicPlans(user.id, user.role);
-    if (!visible.some((p) => p.id === planId)) {
-      throw new BadRequestException(
-        'Ese plan no está disponible para tu cuenta'
-      );
-    }
-  }
-
   // Cambio de plan iniciado por el propio usuario (no un admin asignando desde
   // el panel). Un plan gratuito se activa de inmediato — no hay nada que
   // verificar. Un plan pago SIEMPRE queda PENDING de aprobación admin, igual
   // que upgradePlan(): activar un plan pago sin pasar por revisión sería
   // otorgar límites/módulos superiores sin que exista pago real de por medio
   // (el mismo hueco que ya se corrigió en WalletsService.deposit()).
+  // Un usuario solo puede suscribirse por su cuenta a un plan que se le
+  // ofrece: ACTIVO y del tipo de cuenta / rubro que le corresponde (el mismo
+  // criterio de getPublicPlans). Antes se aceptaba cualquier planId, así que
+  // un plan oculto, archivado o interno —incluso uno gratuito con todos los
+  // módulos— se activaba con un POST directo.
+  private async assertPlanOfferedTo(
+    user: { id: string; role: string; categoryId?: string | null },
+    plan: { id: string; status: string }
+  ) {
+    if (plan.status === 'ACTIVE') {
+      const offered = await this.getPublicPlans(
+        user.id,
+        user.role,
+        user.categoryId ?? undefined
+      );
+      if (offered.some((p) => p.id === plan.id)) return;
+    }
+    throw new NotFoundException('Plan no disponible');
+  }
+
   async selfSubscribe(
     userId: string,
     dto: { planId: string; interval?: string }
@@ -279,7 +283,7 @@ export class PlansService {
       where: { id: dto.planId },
     });
     if (!plan) throw new NotFoundException('Plan no encontrado');
-    await this.assertPlanSelfServe(user, plan.id);
+    await this.assertPlanOfferedTo(user, plan);
 
     const interval = (
       dto.interval === 'ANNUAL' ? 'ANNUAL' : 'MONTHLY'
@@ -359,7 +363,7 @@ export class PlansService {
 
     const plan = await this.prisma.plan.findUnique({ where: { id: planId } });
     if (!plan) throw new NotFoundException('Plan no encontrado');
-    await this.assertPlanSelfServe(user, plan.id);
+    await this.assertPlanOfferedTo(user, plan);
     if (!isPositive(plan.price)) {
       throw new ConflictException(
         'No tiene sentido activar una prueba gratuita de un plan gratuito'
