@@ -133,6 +133,7 @@ describe('AccountPayablesService', () => {
       mockPrismaService.accountPayable.findFirst.mockResolvedValue({
         id: 'pay-1',
         commerceId,
+        status: AccountStatus.PENDING,
       });
 
       await service.markAsPaid('pay-1', commerceId);
@@ -141,6 +142,65 @@ describe('AccountPayablesService', () => {
         where: { id: 'pay-1' },
         data: { status: AccountStatus.PAID, paidAt: expect.any(Date) },
       });
+    });
+  });
+
+  describe('pago y vencimiento', () => {
+    it('no vuelve a pagar una deuda ya pagada ni paga una cancelada', async () => {
+      for (const status of [AccountStatus.PAID, AccountStatus.CANCELLED]) {
+        mockPrismaService.accountPayable.findFirst.mockResolvedValue({
+          id: 'pay-1',
+          commerceId,
+          status,
+        });
+        await expect(service.markAsPaid('pay-1', commerceId)).rejects.toThrow(
+          'accounts.payable_not_open'
+        );
+      }
+      expect(mockPrismaService.accountPayable.update).not.toHaveBeenCalled();
+    });
+
+    it('findAll marca como vencida la cuenta abierta con fecha anterior a hoy', async () => {
+      mockPrismaService.accountPayable.findMany.mockResolvedValue([
+        {
+          id: 'a',
+          status: AccountStatus.PENDING,
+          dueDate: new Date('2020-01-01T00:00:00Z'),
+        },
+        {
+          id: 'b',
+          status: AccountStatus.PAID,
+          dueDate: new Date('2020-01-01T00:00:00Z'),
+        },
+        { id: 'c', status: AccountStatus.PENDING, dueDate: null },
+      ]);
+      const rows = await service.findAll(commerceId, {} as any);
+      expect(rows[0].isOverdue).toBe(true);
+      expect(rows[0].daysOverdue).toBeGreaterThan(1000);
+      expect(rows[1].isOverdue).toBe(false);
+      expect(rows[2].isOverdue).toBe(false);
+    });
+
+    it('el filtro OVERDUE consulta abiertas con fecha anterior a hoy', async () => {
+      mockPrismaService.accountPayable.findMany.mockResolvedValue([]);
+      await service.findAll(commerceId, { status: 'OVERDUE' } as any);
+      const where =
+        mockPrismaService.accountPayable.findMany.mock.calls[0][0].where;
+      expect(where.status).toEqual({ in: ['PENDING', 'OVERDUE'] });
+      expect(where.dueDate.lt).toBeInstanceOf(Date);
+    });
+
+    it('una compra no puede tener dos cuentas por pagar', async () => {
+      mockPrismaService.purchase.findFirst.mockResolvedValue({ id: 'p1' });
+      mockPrismaService.accountPayable.findFirst.mockResolvedValue({ id: 'x' });
+      await expect(
+        service.create(commerceId, userId, {
+          description: 'd',
+          amount: 10,
+          currencyCode: 'USD',
+          purchaseId: 'p1',
+        } as any)
+      ).rejects.toThrow('accounts.purchase_already_has_payable');
     });
   });
 
