@@ -18,6 +18,14 @@ export interface Supplier {
   commerceId: string
   createdAt: string
   updatedAt: string
+  // Cifras del directorio (solo vienen en GET /suppliers)
+  stats?: {
+    purchasesCount12m: number
+    totalPurchasedUsd12m: number
+    lastPurchaseAt: string | null
+    pendingPayablesUsd: number
+    pendingPayablesCount: number
+  }
 }
 
 export interface CreateSupplierPayload {

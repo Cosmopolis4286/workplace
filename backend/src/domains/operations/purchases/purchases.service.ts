@@ -12,6 +12,10 @@ import {
 } from '../../money/exchange-rates/exchange-rates.facade';
 import { NotificationsService } from '../../engagement/notifications/notifications.service';
 import { AlertEngineService } from '../alert-engine/alert-engine.service';
+import {
+  caracasDayEndOf,
+  caracasDayStartOf,
+} from '../../../common/utils/caracas-date.util';
 import { CreatePurchaseDto } from './dto/create-purchase.dto';
 import { QueryPurchasesDto } from './dto/query-purchases.dto';
 import { AlertType, Prisma, ProductStatus } from '@prisma/client';
@@ -75,6 +79,13 @@ export class PurchasesService {
         );
     }
 
+    // Una compra no puede estar fechada en el futuro (distorsionaría el
+    // "costo de reposición", que toma las compras más recientes).
+    const purchasedAt = dto.purchasedAt ? new Date(dto.purchasedAt) : undefined;
+    if (purchasedAt && purchasedAt.getTime() > Date.now() + 60 * 60 * 1000) {
+      throw new BadRequestException(this.i18n.t('purchases.date_in_future'));
+    }
+
     const currencyCode = dto.currencyCode.toUpperCase();
     const { rateToUsd, source } = await this.resolveRate(currencyCode);
     // 8 decimales: el costo unitario en USD de un producto barato en Bs es
@@ -97,7 +108,7 @@ export class PurchasesService {
           exchangeRateValue: rateToUsd,
           exchangeRateSource: source,
           unitCostUsd,
-          purchasedAt: dto.purchasedAt ? new Date(dto.purchasedAt) : undefined,
+          purchasedAt,
           notes: dto.notes,
           createdBy: userId,
         },
@@ -107,17 +118,7 @@ export class PurchasesService {
         },
       });
 
-      const newStock = product.stock + dto.quantity;
-      const newStatus =
-        newStock === 0
-          ? ProductStatus.OUT_OF_STOCK
-          : newStock <= product.minStock
-            ? ProductStatus.LOW_STOCK
-            : ProductStatus.AVAILABLE;
-      await tx.product.update({
-        where: { id: product.id },
-        data: { stock: newStock, status: newStatus },
-      });
+      await this.adjustStock(tx, commerceId, product.id, dto.quantity);
 
       return created;
     });
@@ -129,6 +130,51 @@ export class PurchasesService {
     );
 
     return purchase;
+  }
+
+  /**
+   * Mueve el stock de forma atómica (increment/decrement en la base, no
+   * "leer, sumar y escribir": una venta concurrente se perdía) y recalcula el
+   * estado de stock sin pisar el UNAVAILABLE que decidió el comercio.
+   */
+  private async adjustStock(
+    tx: Prisma.TransactionClient,
+    commerceId: string,
+    productId: string,
+    delta: number
+  ) {
+    if (delta < 0) {
+      // Nunca bajar de 0 (si ya se vendió parte de lo comprado).
+      const taken = await tx.product.updateMany({
+        where: { id: productId, commerceId, stock: { gte: -delta } },
+        data: { stock: { decrement: -delta } },
+      });
+      if (taken.count === 0) {
+        await tx.product.updateMany({
+          where: { id: productId, commerceId },
+          data: { stock: 0 },
+        });
+      }
+    } else {
+      await tx.product.updateMany({
+        where: { id: productId, commerceId },
+        data: { stock: { increment: delta } },
+      });
+    }
+    const updated = await tx.product.findUnique({
+      where: { id: productId },
+      select: { stock: true, minStock: true, status: true },
+    });
+    if (!updated || updated.status === ProductStatus.UNAVAILABLE) return;
+    const status =
+      updated.stock === 0
+        ? ProductStatus.OUT_OF_STOCK
+        : updated.stock <= updated.minStock
+          ? ProductStatus.LOW_STOCK
+          : ProductStatus.AVAILABLE;
+    if (status !== updated.status) {
+      await tx.product.update({ where: { id: productId }, data: { status } });
+    }
   }
 
   private async checkMarginDrop(
@@ -175,8 +221,10 @@ export class PurchasesService {
     if (supplierId) where.supplierId = supplierId;
     if (dateFrom || dateTo) {
       where.purchasedAt = {};
-      if (dateFrom) where.purchasedAt.gte = new Date(dateFrom);
-      if (dateTo) where.purchasedAt.lte = new Date(dateTo + 'T23:59:59');
+      const from = dateFrom ? caracasDayStartOf(dateFrom) : null;
+      const to = dateTo ? caracasDayEndOf(dateTo) : null;
+      if (from) where.purchasedAt.gte = from;
+      if (to) where.purchasedAt.lte = to;
     }
 
     const [data, total] = await Promise.all([
@@ -202,7 +250,17 @@ export class PurchasesService {
     });
     if (!purchase)
       throw new NotFoundException(this.i18n.t('purchases.not_found'));
-    await this.prisma.purchase.delete({ where: { id } });
+    // Anular una compra (registrada por error) devuelve el inventario: antes
+    // el stock seguía inflado con mercancía que nunca llegó.
+    await this.prisma.$transaction(async (tx) => {
+      await tx.purchase.delete({ where: { id } });
+      await this.adjustStock(
+        tx,
+        commerceId,
+        purchase.productId,
+        -purchase.quantity
+      );
+    });
     return { message: this.i18n.t('purchases.deleted') };
   }
 
