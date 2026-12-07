@@ -1,0 +1,246 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { Role } from '@prisma/client';
+import { CommerceResolverService } from '../../../common/commerce-resolver/commerce-resolver.service';
+import { PrismaService } from '../../../prisma/prisma.service';
+import {
+  PERMISSIONS_FACADE,
+  PermissionsFacade,
+} from '../../identity-access/permissions/permissions.facade';
+
+export type TodaySeverity = 'normal' | 'late' | 'overdue';
+
+export interface TodayItem {
+  key: string;
+  label: string;
+  hint: string;
+  count: number;
+  /** Fecha del pendiente más antiguo (o el vencimiento más próximo). */
+  oldestAt: string | null;
+  to: string;
+  severity: TodaySeverity;
+  /** true = `oldestAt` es desde cuándo espera (se muestra "hace N días"). */
+  waiting: boolean;
+}
+
+interface Measured {
+  count: number;
+  oldest: Date | null;
+  /** Texto propio cuando el pendiente se describe mejor que por su edad. */
+  hint?: string;
+  severity?: TodaySeverity;
+}
+
+const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
+
+/** Severidad por antigüedad: cada tipo de pendiente tiene su propio reloj. */
+export function ageSeverity(
+  oldest: Date | null,
+  lateAfterMs: number,
+  overdueAfterMs: number,
+  now = Date.now()
+): TodaySeverity {
+  if (!oldest) return 'normal';
+  const age = now - oldest.getTime();
+  if (age >= overdueAfterMs) return 'overdue';
+  if (age >= lateAfterMs) return 'late';
+  return 'normal';
+}
+
+const ACTIVE_STATEMENTS = ['ISSUED', 'OVERDUE', 'SUSPENDED'] as const;
+
+/**
+ * "Qué hacer hoy" del vendedor: lo que espera una acción suya, con su propio
+ * reloj (un pedido sin confirmar se atrasa en horas; una solicitud, en días).
+ * Solo cuenta lo que ese usuario puede abrir: permisos de cada pantalla y
+ * Commerce propio para lo que opera sobre un comercio.
+ */
+@Injectable()
+export class TodayService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly commerce: CommerceResolverService,
+    @Inject(PERMISSIONS_FACADE) private readonly permissions: PermissionsFacade
+  ) {}
+
+  private can(user: { id: string; role: Role }, key: string) {
+    if (user.role === Role.SUPERADMIN) return Promise.resolve(true);
+    return this.permissions.hasEffectivePermission(user.id, user.role, key);
+  }
+
+  private async oldestOf(
+    model: 'order' | 'delivery' | 'appointment' | 'serviceRequest',
+    where: Record<string, unknown>,
+    field = 'createdAt'
+  ): Promise<Measured> {
+    const delegate = (this.prisma as any)[model];
+    const [count, first] = await Promise.all([
+      delegate.count({ where }),
+      delegate.findFirst({
+        where,
+        orderBy: { [field]: 'asc' },
+        select: { [field]: true },
+      }),
+    ]);
+    return { count, oldest: (first?.[field] as Date | undefined) ?? null };
+  }
+
+  async getToday(user: { id: string; role: Role }): Promise<TodayItem[]> {
+    // SUPERADMIN/ADMIN no operan un comercio (su cola es /admin-queue) y un
+    // usuario NORMAL no vende: su resumen personal es otro.
+    if (user.role !== Role.PROFESIONAL) return [];
+
+    const commerceId = await this.commerce.find(user.id);
+    const startOfDay = new Date();
+    startOfDay.setHours(0, 0, 0, 0);
+    const endOfDay = new Date(startOfDay.getTime() + DAY);
+
+    type Source = {
+      key: string;
+      label: string;
+      hint: string;
+      to: string;
+      permission: string;
+      needsCommerce: boolean;
+      late: number;
+      overdue: number;
+      waiting: boolean;
+      run: () => Promise<Measured>;
+    };
+
+    const sources: Source[] = [
+      {
+        key: 'orders',
+        label: 'Pedidos por confirmar',
+        hint: 'Clientes esperando que aceptes su pedido',
+        to: '/orders',
+        permission: 'orders:view',
+        needsCommerce: true,
+        late: 30 * 60_000,
+        overdue: 3 * HOUR,
+        waiting: true,
+        run: () => this.oldestOf('order', { commerceId, status: 'PENDING' }),
+      },
+      {
+        key: 'deliveries',
+        label: 'Entregas sin repartidor',
+        hint: 'Pedidos listos para salir sin nadie asignado',
+        to: '/delivery',
+        permission: 'delivery:view',
+        needsCommerce: true,
+        late: 30 * 60_000,
+        overdue: 2 * HOUR,
+        waiting: true,
+        run: () =>
+          this.oldestOf('delivery', {
+            commerceId,
+            status: 'PENDING',
+            driverId: null,
+          }),
+      },
+      {
+        key: 'appointments',
+        label: 'Citas de hoy',
+        hint: 'Agendadas para hoy y aún sin atender',
+        to: '/appointments',
+        permission: 'appointments:view',
+        needsCommerce: true,
+        late: Infinity,
+        overdue: Infinity,
+        waiting: false,
+        run: () =>
+          this.oldestOf(
+            'appointment',
+            {
+              commerceId,
+              status: { in: ['PENDING', 'CONFIRMED'] },
+              date: { gte: startOfDay, lt: endOfDay },
+            },
+            'date'
+          ),
+      },
+      {
+        key: 'serviceRequests',
+        label: 'Solicitudes sin responder',
+        hint: 'Clientes que pidieron un servicio y esperan respuesta',
+        to: '/service-requests',
+        permission: 'service_requests:view',
+        needsCommerce: false,
+        late: 12 * HOUR,
+        overdue: 2 * DAY,
+        waiting: true,
+        run: () =>
+          this.oldestOf('serviceRequest', {
+            providerId: user.id,
+            status: 'PENDING',
+          }),
+      },
+    ];
+
+    const items: TodayItem[] = [];
+    const measured = await Promise.all(
+      sources.map(async (s) => {
+        if (s.needsCommerce && !commerceId) return null;
+        if (!(await this.can(user, s.permission))) return null;
+        return { s, m: await s.run() };
+      })
+    );
+    for (const r of measured) {
+      if (!r) continue;
+      items.push({
+        key: r.s.key,
+        label: r.s.label,
+        hint: r.m.hint ?? r.s.hint,
+        count: r.m.count,
+        oldestAt: r.m.oldest?.toISOString() ?? null,
+        to: r.s.to,
+        severity:
+          r.m.severity ?? ageSeverity(r.m.oldest, r.s.late, r.s.overdue),
+        waiting: r.s.waiting,
+      });
+    }
+
+    const billing = await this.billingItem(user.id);
+    if (billing) items.push(billing);
+
+    const rank = { overdue: 0, late: 1, normal: 2 } as const;
+    return items.sort((a, b) => {
+      if (!a.count !== !b.count) return a.count ? -1 : 1;
+      return rank[a.severity] - rank[b.severity];
+    });
+  }
+
+  /** Estado de cuenta semanal: lo que debe a la plataforma y cuándo vence. */
+  private async billingItem(userId: string): Promise<TodayItem | null> {
+    const open = await this.prisma.sellerStatement.findMany({
+      where: { sellerUserId: userId, status: { in: [...ACTIVE_STATEMENTS] } },
+      orderBy: { dueAt: 'asc' },
+      select: { dueAt: true, status: true },
+    });
+    if (!open.length) return null;
+    const next = open[0];
+    const days = Math.ceil((next.dueAt.getTime() - Date.now()) / DAY);
+    const suspended = open.some((s) => s.status === 'SUSPENDED');
+    const overdue = suspended || open.some((s) => s.status === 'OVERDUE');
+    let hint: string;
+    if (suspended) {
+      hint = 'Tus publicaciones están pausadas hasta que pagues';
+    } else if (days < 0) {
+      hint = `Venció hace ${-days} ${-days === 1 ? 'día' : 'días'}`;
+    } else if (days === 0) {
+      hint = 'Vence hoy';
+    } else {
+      hint = `Vence en ${days} ${days === 1 ? 'día' : 'días'}`;
+    }
+    return {
+      key: 'billing',
+      label: 'Estado de cuenta por pagar',
+      hint,
+      count: open.length,
+      oldestAt: next.dueAt.toISOString(),
+      to: '/billing',
+      severity: overdue ? 'overdue' : days <= 2 ? 'late' : 'normal',
+      waiting: false,
+    };
+  }
+}

@@ -2,13 +2,28 @@ import { ref } from 'vue'
 import { useApi } from '../core/useApi'
 import { getApiErrorMessage } from '../core/useApiErrors'
 
-export interface AdminQueueItem {
+export type WorkQueueSeverity = 'ok' | 'late' | 'overdue'
+
+export interface WorkQueueItem {
   key: string
   label: string
   hint: string
   count: number
   oldestAt: string | null
   to: string
+  /** Si el backend la manda manda él (cada tipo de pendiente tiene su reloj). */
+  severity?: 'normal' | 'late' | 'overdue'
+  /** false = oldestAt no es "desde cuándo espera" (citas, vencimientos). */
+  waiting?: boolean
+}
+
+export type WorkQueueSource = 'admin-queue' | 'today'
+
+/** Severidad efectiva: la del backend si viene; si no, por días de espera. */
+export function itemSeverity(item: WorkQueueItem, now = Date.now()): WorkQueueSeverity {
+  if (!item.count) return 'ok'
+  if (item.severity) return item.severity === 'normal' ? 'ok' : item.severity
+  return waitingSeverity(item.oldestAt, now)
 }
 
 /** Antigüedad legible del pendiente más viejo: "hace 3 días", "hoy". */
@@ -29,10 +44,11 @@ export function waitingSeverity(oldestAt: string | null, now = Date.now()): 'ok'
   return 'ok'
 }
 
-// Cola de trabajo del equipo de administración (GET /admin-queue).
-export function useAdminQueue() {
+// Cola de trabajo: pendientes de revisión del equipo de administración
+// (GET /admin-queue) o "qué hacer hoy" de un vendedor (GET /today).
+export function useWorkQueue(source: WorkQueueSource) {
   const { get } = useApi()
-  const items = ref<AdminQueueItem[]>([])
+  const items = ref<WorkQueueItem[]>([])
   const loading = ref(false)
   const error = ref<string | null>(null)
 
@@ -40,9 +56,9 @@ export function useAdminQueue() {
     loading.value = true
     error.value = null
     try {
-      items.value = await get<AdminQueueItem[]>('/admin-queue')
+      items.value = await get<WorkQueueItem[]>(`/${source}`)
     } catch (e) {
-      error.value = getApiErrorMessage(e, 'No se pudo cargar la cola de pendientes')
+      error.value = getApiErrorMessage(e, 'No se pudo cargar tus pendientes')
     } finally {
       loading.value = false
     }

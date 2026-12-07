@@ -4,7 +4,10 @@
     <DashboardHero :config="personalizedHeroConfig" :role-label-override="hybridRoleLabel" />
 
     <!-- Cola de trabajo del equipo de administración (solo SUPERADMIN/ADMIN) -->
-    <AdminQueueWidget v-if="isPlatformAdmin" />
+    <WorkQueueWidget v-if="isPlatformAdmin" source="admin-queue" title="Pendientes de revisión" />
+
+    <!-- Qué hacer hoy: lo que espera una acción del vendedor (PROFESIONAL) -->
+    <WorkQueueWidget ref="todayQueue" v-else-if="userRole === 'PROFESIONAL'" source="today" title="Qué hacer hoy" />
 
     <!-- Quick Actions - Filtradas por rol -->
     <QuickActions :actions="quickActions" />
@@ -260,7 +263,7 @@ import { useDashboardLayout } from '~/composables/dashboard/useDashboardLayout'
 import { type Order, type OrderStatus } from '~/composables/catalog/useMerchantOrders'
 import DashboardHero from '~/components/dashboard/DashboardHero.vue'
 import DashboardAlerts from '~/components/dashboard/DashboardAlerts.vue'
-import AdminQueueWidget from '~/components/dashboard/AdminQueueWidget.vue'
+import WorkQueueWidget from '~/components/dashboard/WorkQueueWidget.vue'
 import BusinessHealthWidget from '~/components/dashboard/BusinessHealthWidget.vue'
 import PurchasingPowerWidget from '~/components/dashboard/PurchasingPowerWidget.vue'
 import DashboardCustomizePanel from '~/components/dashboard/DashboardCustomizePanel.vue'
@@ -403,6 +406,9 @@ function showToast(type: typeof toast.type, message: string, duration = 3000) {
   }, duration)
 }
 
+// "Qué hacer hoy": se recarga al confirmar un pedido para no mostrar el conteo viejo.
+const todayQueue = ref<InstanceType<typeof WorkQueueWidget> | null>(null)
+
 // Order detail modal
 const showDetailModal = ref(false)
 const selectedOrder = ref<Order | null>(null)
@@ -424,6 +430,7 @@ function closeDetail() {
 async function handleStatusChange(id: string, status: OrderStatus, cancelReason?: string) {
   const ok = await updateOrderStatus(id, status, cancelReason)
   if (ok) {
+    todayQueue.value?.load()
     const labels: Record<OrderStatus, string> = {
       PENDING: 'Pendiente',
       CONFIRMED: 'Confirmado',
@@ -443,7 +450,10 @@ async function handleStatusChange(id: string, status: OrderStatus, cancelReason?
 
 async function handleMarkPaid(id: string) {
   const ok = await markOrderPaid(id)
-  if (ok) showToast('success', 'Pago registrado')
+  if (ok) {
+    showToast('success', 'Pago registrado')
+    todayQueue.value?.load()
+  }
 }
 
 // Auto-refresh every 60s
@@ -471,19 +481,33 @@ onMounted(async () => {
   if (isFreelancerAccount.value) {
     await loadFreelancerData()
   }
-  refreshTimer = setInterval(() => {
-    loadDashboard(selectedPeriod.value)
-    if (userRole.value === 'NORMAL') {
-      loadCustomerData()
-    }
-    if (isFreelancerAccount.value) {
-      loadFreelancerData()
-    }
-  }, 60_000)
+  refreshTimer = setInterval(refreshAll, 60_000)
+  document.addEventListener('visibilitychange', onVisible)
 })
+
+// Refresco periódico solo con la pestaña a la vista: antes seguía llamando a
+// la API cada 60 s desde una pestaña en segundo plano.
+function refreshAll() {
+  if (document.hidden) return
+  lastRefresh = Date.now()
+  loadDashboard(selectedPeriod.value)
+  if (userRole.value === 'NORMAL') {
+    loadCustomerData()
+  }
+  if (isFreelancerAccount.value) {
+    loadFreelancerData()
+  }
+}
+
+// Al volver a la pestaña, si los datos tienen más de un minuto se actualizan ya.
+let lastRefresh = Date.now()
+function onVisible() {
+  if (!document.hidden && Date.now() - lastRefresh >= 60_000) refreshAll()
+}
 
 onUnmounted(() => {
   clearInterval(refreshTimer)
+  document.removeEventListener('visibilitychange', onVisible)
   clearTimeout(toastTimer)
 })
 </script>
