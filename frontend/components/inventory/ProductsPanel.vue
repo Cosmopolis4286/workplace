@@ -61,8 +61,8 @@
         <!-- Price / Cost / Stock -->
         <div class="flex items-end justify-between">
           <div>
-            <p class="text-lg font-bold text-gray-900">${{ product.price.toFixed(2) }}</p>
-            <p v-if="product.cost" class="text-xs text-gray-400">Costo: ${{ product.cost.toFixed(2) }}</p>
+            <p class="text-lg font-bold text-gray-900">{{ money(product.price) }}</p>
+            <p v-if="product.cost" class="text-xs text-gray-400">Costo: {{ money(product.cost) }}</p>
           </div>
           <div class="text-right">
             <!-- Inline stock adjust -->
@@ -94,6 +94,14 @@
             title="Editar"
           >
             <PencilIcon class="h-3.5 w-3.5" />
+          </button>
+          <button
+            v-if="!product.isBundle"
+            @click.stop="$emit('recipe', product)"
+            class="p-1 text-gray-500 hover:text-amber-600 transition-colors"
+            title="Receta"
+          >
+            <BeakerIcon class="h-3.5 w-3.5" />
           </button>
           <button
             @click.stop="$emit('toggle-status', product)"
@@ -140,8 +148,8 @@
               </div>
               <span v-else class="text-gray-400">—</span>
             </td>
-            <td class="px-4 py-3 text-right text-gray-900 font-medium">${{ product.price.toFixed(2) }}</td>
-            <td class="px-4 py-3 text-right text-gray-500">${{ product.cost.toFixed(2) }}</td>
+            <td class="px-4 py-3 text-right text-gray-900 font-medium">{{ money(product.price) }}</td>
+            <td class="px-4 py-3 text-right text-gray-500">{{ money(product.cost) }}</td>
             <td class="px-4 py-3">
               <div class="flex items-center justify-center gap-1.5">
                 <button
@@ -170,6 +178,9 @@
                 <button @click="$emit('edit', product)" class="text-gray-400 hover:text-blue-600 transition-colors" title="Editar">
                   <PencilIcon class="h-4 w-4" />
                 </button>
+                <button v-if="!product.isBundle" @click="$emit('recipe', product)" class="text-gray-400 hover:text-amber-600 transition-colors" title="Receta">
+                  <BeakerIcon class="h-4 w-4" />
+                </button>
                 <button @click="$emit('toggle-status', product)" class="text-gray-400 hover:text-indigo-600 transition-colors" :title="product.status === 'AVAILABLE' ? 'Deshabilitar' : 'Habilitar'">
                   <component :is="product.status === 'AVAILABLE' ? EyeSlashIcon : EyeIcon" class="h-4 w-4" />
                 </button>
@@ -186,7 +197,7 @@
 </template>
 
 <script setup>
-import { CubeIcon, PencilIcon, TrashIcon, EyeIcon, EyeSlashIcon } from '@heroicons/vue/24/outline'
+import { BeakerIcon, CubeIcon, PencilIcon, TrashIcon, EyeIcon, EyeSlashIcon } from '@heroicons/vue/24/outline'
 
 defineProps({
   products: { type: Array, default: () => [] },
@@ -196,7 +207,8 @@ defineProps({
   hasAnyProducts: Boolean,
   statusLabel: { type: Function, required: true },
   statusBadgeClass: { type: Function, required: true },
+  money: { type: Function, default: (n) => `$${Number(n).toFixed(2)}` },
 })
 
-defineEmits(['create', 'edit', 'delete', 'toggle-status', 'adjust-stock'])
+defineEmits(['create', 'recipe', 'edit', 'delete', 'toggle-status', 'adjust-stock'])
 </script>

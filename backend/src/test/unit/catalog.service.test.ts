@@ -57,6 +57,7 @@ describe('CatalogService', () => {
       commerceId: COMMERCE_ID,
       commerce: { name: 'Pastelería Ana', user: { isActive: true } },
       bundleItems: [],
+      recipeItems: [],
       minStock: 5,
       stock: 100,
       ...overrides,
@@ -89,6 +90,7 @@ describe('CatalogService', () => {
       },
       catalogOrderItem: { findMany: jest.fn().mockResolvedValue([]) },
       productBundleItem: { findMany: jest.fn().mockResolvedValue([]) },
+      productRecipeItem: { findMany: jest.fn().mockResolvedValue([]) },
       commerce: { findUnique: jest.fn() },
       platformSetting: { findUnique: jest.fn().mockResolvedValue(null) },
       $transaction: jest.fn((callback: (tx: any) => unknown) =>

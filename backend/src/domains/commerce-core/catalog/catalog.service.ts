@@ -842,6 +842,9 @@ export class CatalogService {
           },
         },
         bundleItems: { select: { componentProductId: true, quantity: true } },
+        recipeItems: {
+          select: { ingredientProductId: true, quantity: true },
+        },
       },
     });
     const byId = new Map(products.map((p) => [p.id, p]));
@@ -854,6 +857,9 @@ export class CatalogService {
       if (product?.isBundle) {
         for (const c of product.bundleItems)
           componentIds.add(c.componentProductId);
+      } else if (product?.recipeItems.length) {
+        for (const r of product.recipeItems)
+          componentIds.add(r.ingredientProductId);
       } else if (product) {
         componentIds.add(item.productId);
       }
@@ -895,6 +901,15 @@ export class CatalogService {
           stockDeductions.set(
             component.componentProductId,
             (stockDeductions.get(component.componentProductId) ?? 0) + needed
+          );
+        }
+      } else if (product.recipeItems.length) {
+        // Plato con receta: consume sus insumos, no su propio stock.
+        for (const r of product.recipeItems) {
+          stockDeductions.set(
+            r.ingredientProductId,
+            (stockDeductions.get(r.ingredientProductId) ?? 0) +
+              r.quantity * item.quantity
           );
         }
       } else {
@@ -1329,9 +1344,32 @@ export class CatalogService {
         })
       : [];
 
+    const dishIds = items.filter((i) => !i.isBundle).map((i) => i.productId);
+    const recipes = dishIds.length
+      ? await this.prisma.productRecipeItem.findMany({
+          where: { dishProductId: { in: dishIds } },
+          select: {
+            dishProductId: true,
+            ingredientProductId: true,
+            quantity: true,
+          },
+        })
+      : [];
+
     const restock = new Map<string, number>();
     for (const item of items) {
-      if (item.isBundle) {
+      const recipe = item.isBundle
+        ? []
+        : recipes.filter((r) => r.dishProductId === item.productId);
+      if (recipe.length) {
+        for (const r of recipe) {
+          restock.set(
+            r.ingredientProductId,
+            (restock.get(r.ingredientProductId) ?? 0) +
+              r.quantity * item.quantity
+          );
+        }
+      } else if (item.isBundle) {
         for (const c of bundles.filter(
           (b) => b.bundleProductId === item.productId
         )) {

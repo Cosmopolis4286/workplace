@@ -44,6 +44,7 @@ describe('CatalogService — cancelación, stock y plazos de garantía', () => {
           { productId: 'pack-1', quantity: 1, isBundle: true },
         ]),
       },
+      productRecipeItem: { findMany: jest.fn().mockResolvedValue([]) },
       productBundleItem: {
         findMany: jest.fn().mockResolvedValue([
           {

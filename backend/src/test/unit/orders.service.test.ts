@@ -1013,10 +1013,11 @@ describe('OrdersService', () => {
 
     beforeEach(() => {
       mockPrismaService.product.findMany.mockResolvedValue([
-        { id: 'p-cafe', isBundle: false, bundleItems: [] },
+        { id: 'p-cafe', isBundle: false, bundleItems: [], recipeItems: [] },
         {
           id: 'p-combo',
           isBundle: true,
+          recipeItems: [],
           bundleItems: [
             { componentProductId: 'p-cafe', quantity: 1 },
             { componentProductId: 'p-pan', quantity: 2 },
@@ -1067,6 +1068,51 @@ describe('OrdersService', () => {
         where: { id: 'p-pan', commerceId, stock: { gte: 2 } },
         data: { stock: { decrement: 2 } },
       });
+    });
+
+    it('un plato con receta descuenta sus insumos, no su propio stock', async () => {
+      mockPrismaService.commerceSettings.findUnique.mockResolvedValue(null);
+      mockPrismaService.order.count.mockResolvedValue(0);
+      mockPrismaService.order.create.mockResolvedValue({
+        ...saleOrder,
+        items: [{ productId: 'p-pizza', quantity: 2 }],
+      });
+      mockPrismaService.product.findMany.mockResolvedValue([
+        {
+          id: 'p-pizza',
+          isBundle: false,
+          bundleItems: [],
+          recipeItems: [
+            { ingredientProductId: 'p-harina', quantity: 200 },
+            { ingredientProductId: 'p-queso', quantity: 50 },
+          ],
+        },
+      ]);
+
+      await service.create(commerceId, {
+        customerName: 'Ana',
+        items: [
+          {
+            productId: 'p-pizza',
+            productName: 'Pizza',
+            quantity: 2,
+            unitPrice: 8,
+          },
+        ],
+      } as CreateOrderDto);
+
+      const calls = mockPrismaService.product.updateMany.mock.calls.map(
+        ([a]: any[]) => a
+      );
+      expect(calls).toContainEqual({
+        where: { id: 'p-harina', commerceId, stock: { gte: 400 } },
+        data: { stock: { decrement: 400 } },
+      });
+      expect(calls).toContainEqual({
+        where: { id: 'p-queso', commerceId, stock: { gte: 100 } },
+        data: { stock: { decrement: 100 } },
+      });
+      expect(calls.find((c: any) => c.where.id === 'p-pizza')).toBeUndefined();
     });
 
     it('sin stock suficiente la venta no se bloquea: el stock queda en 0', async () => {
