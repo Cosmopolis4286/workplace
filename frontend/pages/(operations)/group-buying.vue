@@ -114,9 +114,11 @@ import GroupBuyingCampaignModal from '~/components/modals/GroupBuyingCampaignMod
 import GroupBuyingPledgeModal from '~/components/modals/GroupBuyingPledgeModal.vue'
 import { useGroupBuying, type GroupBuyingCampaign } from '~/composables/commerce/useGroupBuying'
 import { useAuth } from '~/composables/auth/useAuth'
+import { useConfirm } from '~/composables/ui/useConfirm'
 
 const { campaigns, loading, error, loadCampaigns, closeCampaign, cancelCampaign } = useGroupBuying()
 const { user } = useAuth()
+const { confirm } = useConfirm()
 
 const showCampaignModal = ref(false)
 const showPledgeModal = ref(false)
@@ -137,13 +139,28 @@ function openPledgeModal(campaign: GroupBuyingCampaign) {
 }
 
 async function handleClose(campaign: GroupBuyingCampaign) {
-  if (!confirm(`¿Cerrar "${campaign.title}"? Se cobrará la comisión de plataforma y no se podrán agregar más compromisos.`)) return
-  await closeCampaign(campaign.id)
+  await confirm({
+    title: 'Cerrar campaña',
+    message: `Se cerrará "${campaign.title}": se cobrará la comisión de plataforma y no se podrán agregar más compromisos.`,
+    confirmText: 'Cerrar campaña',
+    variant: 'warning',
+    onConfirm: async () => {
+      if (!(await closeCampaign(campaign.id))) return error.value ?? 'No se pudo cerrar la campaña'
+    },
+  })
 }
 
 async function handleCancel(campaign: GroupBuyingCampaign) {
-  if (!confirm(`¿Cancelar "${campaign.title}"? Esta acción no se puede deshacer.`)) return
-  await cancelCampaign(campaign.id)
+  await confirm({
+    title: 'Cancelar campaña',
+    message: `Se cancelará "${campaign.title}". Esta acción no se puede deshacer.`,
+    confirmText: 'Cancelar campaña',
+    cancelText: 'Volver',
+    variant: 'danger',
+    onConfirm: async () => {
+      if (!(await cancelCampaign(campaign.id))) return error.value ?? 'No se pudo cancelar la campaña'
+    },
+  })
 }
 
 function daysLeft(deadline: string) {

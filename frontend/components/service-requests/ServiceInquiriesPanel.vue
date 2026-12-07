@@ -146,6 +146,7 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref, watch } from 'vue'
 import { useApi } from '~/composables/core/useApi'
+import { useConfirm } from '~/composables/ui/useConfirm'
 import ConversationChat from '~/components/conversations/ConversationChat.vue'
 
 type Inquiry = {
@@ -170,6 +171,7 @@ function toggleConversation(inquiryId: string) {
   openConversationId.value = openConversationId.value === inquiryId ? '' : inquiryId
 }
 const { get, post, patch } = useApi()
+const { confirm } = useConfirm()
 const inquiries = ref<Inquiry[]>([])
 const loading = ref(false)
 const error = ref('')
@@ -259,10 +261,15 @@ async function convertInquiry(inquiry: Inquiry) {
 }
 
 async function changeStatus(inquiry: Inquiry, action: 'CANCEL' | 'CLOSE') {
-  const message = action === 'CANCEL'
-    ? '¿Quieres cancelar esta consulta? La conversación quedará en solo lectura.'
-    : '¿Quieres cerrar esta consulta? La conversación quedará en solo lectura.'
-  if (!window.confirm(message)) return
+  const isCancel = action === 'CANCEL'
+  const go = await confirm({
+    title: isCancel ? 'Cancelar consulta' : 'Cerrar consulta',
+    message: `¿Quieres ${isCancel ? 'cancelar' : 'cerrar'} esta consulta? La conversación quedará en solo lectura.`,
+    confirmText: isCancel ? 'Cancelar consulta' : 'Cerrar consulta',
+    cancelText: 'Volver',
+    variant: isCancel ? 'danger' : 'warning',
+  })
+  if (!go) return
 
   statusChangingId.value = inquiry.id
   error.value = ''
