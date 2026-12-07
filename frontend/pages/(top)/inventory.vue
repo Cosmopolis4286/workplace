@@ -79,6 +79,7 @@
           :status-badge-class="statusBadgeClass"
           :money="money"
           @create="openCreateProduct"
+          @recipe="recipeProduct = $event"
           @edit="openEditProduct"
           @delete="confirmDelete"
           @toggle-status="handleToggleStatus"
@@ -113,6 +114,8 @@
         @update:filter-category="filterCategory = $event"
       />
     </div>
+
+    <RecipeModal :product="recipeProduct" @close="recipeProduct = null" @saved="fetchWithFilters(currentPage)" />
 
     <!-- Delete confirm dialog -->
     <DeleteProductDialog
@@ -226,6 +229,7 @@ const selectedProduct = ref(null)
 const showCategoryModal = ref(false)
 const showStockReportModal = ref(false)
 const productToDelete = ref(null)
+const recipeProduct = ref(null)
 const deleting = ref(false)
 const savingStock = ref({})
 const toast = ref(null)

@@ -32,6 +32,7 @@ import { CreateProductDto } from './dto/create-product.dto';
 import { CreateBundleDto } from './dto/create-bundle.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 import { UpdateStockDto } from './dto/update-stock.dto';
+import { SetRecipeDto } from './dto/set-recipe.dto';
 import { QueryProductsDto } from './dto/query-products.dto';
 import {
   BulkProductIdsDto,
@@ -229,6 +230,22 @@ export class MenuController {
     @Body() dto: ReorderProductsDto
   ) {
     return this.menuService.reorderProducts(user.id, dto.productIds);
+  }
+
+  @Get('products/:id/recipe')
+  @RequirePermission('menu:view')
+  getRecipe(@CurrentUser() user: { id: string }, @Param('id') id: string) {
+    return this.menuService.getRecipe(user.id, id);
+  }
+
+  @Put('products/:id/recipe')
+  @RequirePermission('menu:edit')
+  setRecipe(
+    @CurrentUser() user: { id: string },
+    @Param('id') id: string,
+    @Body() dto: SetRecipeDto
+  ) {
+    return this.menuService.setRecipe(user.id, id, dto);
   }
 
   @Patch('products/:id/stock')

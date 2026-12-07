@@ -40,6 +40,12 @@ describe('MenuService', () => {
       count: jest.fn(),
     },
     productBundleItem: { count: jest.fn() },
+    productRecipeItem: {
+      count: jest.fn().mockResolvedValue(0),
+      findMany: jest.fn(),
+      deleteMany: jest.fn(),
+      createMany: jest.fn(),
+    },
     $queryRaw: jest.fn(),
     // $transaction(array) en los services reales ejecuta cada promesa y
     // devuelve sus resultados — el mock replica eso con Promise.all en vez
@@ -74,6 +80,8 @@ describe('MenuService', () => {
   beforeEach(async () => {
     jest.clearAllMocks();
     mockPrismaService.productBundleItem.count.mockResolvedValue(0);
+    mockPrismaService.productRecipeItem.count.mockResolvedValue(0);
+    mockPrismaService.productRecipeItem.findMany.mockResolvedValue([]);
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -570,6 +578,117 @@ describe('MenuService', () => {
         ).rejects.toBeInstanceOf(Error);
         expect(mockPrismaService.product.create).not.toHaveBeenCalled();
       });
+    });
+  });
+
+  describe('Recetas', () => {
+    const uid = '11111111-1111-4111-8111-111111111111';
+    beforeEach(() => {
+      mockPrismaService.commerce.findUnique.mockResolvedValue({
+        id: 'commerce-123',
+      });
+      mockPrismaService.product.findUnique.mockResolvedValue({
+        id: 'dish',
+        commerceId: 'commerce-123',
+        isBundle: false,
+      });
+      mockPrismaService.productRecipeItem.count.mockResolvedValue(0);
+      mockPrismaService.productRecipeItem.findMany.mockResolvedValue([]);
+    });
+
+    it('rechaza insumos de otro comercio', async () => {
+      mockPrismaService.product.findMany.mockResolvedValue([
+        { id: uid, commerceId: 'otro', isBundle: false, recipeItems: [] },
+      ]);
+      await expect(
+        service.setRecipe('u', 'dish', {
+          items: [{ ingredientProductId: uid, quantity: 1 }],
+        })
+      ).rejects.toBeInstanceOf(ForbiddenException);
+    });
+
+    it('rechaza insumos que ya son platos con receta (sin anidar)', async () => {
+      mockPrismaService.product.findMany.mockResolvedValue([
+        {
+          id: uid,
+          commerceId: 'commerce-123',
+          isBundle: false,
+          recipeItems: [{ id: 'r' }],
+        },
+      ]);
+      await expect(
+        service.setRecipe('u', 'dish', {
+          items: [{ ingredientProductId: uid, quantity: 1 }],
+        })
+      ).rejects.toBeInstanceOf(ConflictException);
+    });
+
+    it('rechaza repetir insumos y usar el propio plato', async () => {
+      await expect(
+        service.setRecipe('u', 'dish', {
+          items: [
+            { ingredientProductId: uid, quantity: 1 },
+            { ingredientProductId: uid, quantity: 2 },
+          ],
+        })
+      ).rejects.toBeInstanceOf(ConflictException);
+      await expect(
+        service.setRecipe('u', 'dish', {
+          items: [{ ingredientProductId: 'dish', quantity: 1 }],
+        })
+      ).rejects.toBeInstanceOf(ConflictException);
+    });
+
+    it('guarda la receta reemplazando la anterior', async () => {
+      mockPrismaService.product.findMany.mockResolvedValue([
+        {
+          id: uid,
+          commerceId: 'commerce-123',
+          isBundle: false,
+          recipeItems: [],
+        },
+      ]);
+      await service.setRecipe('u', 'dish', {
+        items: [{ ingredientProductId: uid, quantity: 3 }],
+      });
+      expect(mockPrismaService.productRecipeItem.deleteMany).toHaveBeenCalled();
+      expect(
+        mockPrismaService.productRecipeItem.createMany
+      ).toHaveBeenCalledWith({
+        data: [
+          { dishProductId: 'dish', ingredientProductId: uid, quantity: 3 },
+        ],
+      });
+    });
+
+    it('un plato con receta no pasa a OUT_OF_STOCK por su propio stock', async () => {
+      mockPrismaService.productRecipeItem.findMany.mockResolvedValue([
+        { dishProductId: 'dish' },
+      ]);
+      mockPrismaService.product.findUnique.mockResolvedValue({
+        id: 'dish',
+        commerceId: 'commerce-123',
+        isBundle: false,
+        stock: 0,
+        minStock: 5,
+        status: 'OUT_OF_STOCK',
+      });
+      mockPrismaService.product.updateMany.mockResolvedValue({ count: 1 });
+      mockPrismaService.product.update.mockImplementation(async (a: any) => ({
+        ...a.data,
+      }));
+      const r = await service.updateStock('u', 'dish', {
+        type: StockUpdateType.SET,
+        quantity: 0,
+      });
+      expect(r.status).toBe('AVAILABLE');
+    });
+
+    it('no deja borrar un insumo que está en una receta', async () => {
+      mockPrismaService.productRecipeItem.count.mockResolvedValue(1);
+      await expect(service.deleteProduct('u', 'dish')).rejects.toBeInstanceOf(
+        ConflictException
+      );
     });
   });
 

@@ -96,6 +96,14 @@
             <PencilIcon class="h-3.5 w-3.5" />
           </button>
           <button
+            v-if="!product.isBundle"
+            @click.stop="$emit('recipe', product)"
+            class="p-1 text-gray-500 hover:text-amber-600 transition-colors"
+            title="Receta"
+          >
+            <BeakerIcon class="h-3.5 w-3.5" />
+          </button>
+          <button
             @click.stop="$emit('toggle-status', product)"
             class="p-1 text-gray-500 hover:text-indigo-600 transition-colors"
             :title="product.status === 'AVAILABLE' ? 'Deshabilitar' : 'Habilitar'"
@@ -170,6 +178,9 @@
                 <button @click="$emit('edit', product)" class="text-gray-400 hover:text-blue-600 transition-colors" title="Editar">
                   <PencilIcon class="h-4 w-4" />
                 </button>
+                <button v-if="!product.isBundle" @click="$emit('recipe', product)" class="text-gray-400 hover:text-amber-600 transition-colors" title="Receta">
+                  <BeakerIcon class="h-4 w-4" />
+                </button>
                 <button @click="$emit('toggle-status', product)" class="text-gray-400 hover:text-indigo-600 transition-colors" :title="product.status === 'AVAILABLE' ? 'Deshabilitar' : 'Habilitar'">
                   <component :is="product.status === 'AVAILABLE' ? EyeSlashIcon : EyeIcon" class="h-4 w-4" />
                 </button>
@@ -186,7 +197,7 @@
 </template>
 
 <script setup>
-import { CubeIcon, PencilIcon, TrashIcon, EyeIcon, EyeSlashIcon } from '@heroicons/vue/24/outline'
+import { BeakerIcon, CubeIcon, PencilIcon, TrashIcon, EyeIcon, EyeSlashIcon } from '@heroicons/vue/24/outline'
 
 defineProps({
   products: { type: Array, default: () => [] },
@@ -199,5 +210,5 @@ defineProps({
   money: { type: Function, default: (n) => `$${Number(n).toFixed(2)}` },
 })
 
-defineEmits(['create', 'edit', 'delete', 'toggle-status', 'adjust-stock'])
+defineEmits(['create', 'recipe', 'edit', 'delete', 'toggle-status', 'adjust-stock'])
 </script>

@@ -16,6 +16,7 @@ import { CreateProductDto, ProductStatusDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 import { CreateBundleDto } from './dto/create-bundle.dto';
 import { UpdateStockDto, StockUpdateType } from './dto/update-stock.dto';
+import { SetRecipeDto } from './dto/set-recipe.dto';
 import { QueryProductsDto } from './dto/query-products.dto';
 import {
   PlanLimitsFacade,
@@ -402,10 +403,13 @@ export class MenuService {
       (dto.status === undefined &&
         current.status === ProductStatus.UNAVAILABLE);
     if (!current.isBundle && !staysPaused && (stockTouched || wantsActive)) {
-      rest.status = deriveStockStatus(
-        dto.stock ?? current.stock,
-        minStock
-      ) as unknown as typeof rest.status;
+      const isDish = (await this.recipeDishIds([productId])).has(productId);
+      rest.status = (isDish
+        ? ProductStatus.AVAILABLE
+        : deriveStockStatus(
+            dto.stock ?? current.stock,
+            minStock
+          )) as unknown as typeof rest.status;
     }
     return this.prisma.product.update({
       where: { id: productId },
@@ -425,6 +429,17 @@ export class MenuService {
     await this.prisma.product.delete({ where: { id: productId } });
   }
 
+  // Platos con receta: su disponibilidad la dan los insumos (al vender), no
+  // su propio stock, así que nunca se derivan LOW/OUT_OF_STOCK de él.
+  private async recipeDishIds(ids: string[]): Promise<Set<string>> {
+    const rows = await this.prisma.productRecipeItem.findMany({
+      where: { dishProductId: { in: ids } },
+      select: { dishProductId: true },
+      distinct: ['dishProductId'],
+    });
+    return new Set(rows.map((r) => r.dishProductId));
+  }
+
   // Un producto que integra un pack no se puede borrar (FK Restrict): antes
   // eso explotaba como 500; ahora es un 409 que dice qué hacer.
   private async assertNotBundleComponent(productIds: string[]) {
@@ -434,6 +449,14 @@ export class MenuService {
     if (used > 0) {
       throw new ConflictException(
         'No puedes eliminar un producto que forma parte de un pack. Quítalo del pack primero.'
+      );
+    }
+    const inRecipes = await this.prisma.productRecipeItem.count({
+      where: { ingredientProductId: { in: productIds } },
+    });
+    if (inRecipes > 0) {
+      throw new ConflictException(
+        'No puedes eliminar un producto que es insumo de una receta. Quítalo de la receta primero.'
       );
     }
   }
@@ -466,14 +489,16 @@ export class MenuService {
       where: { id: { in: productIds }, commerceId },
       select: { id: true, stock: true, minStock: true, isBundle: true },
     });
+    const dishes = await this.recipeDishIds(products.map((p) => p.id));
     await this.prisma.$transaction(
       products.map((p) =>
         this.prisma.product.update({
           where: { id: p.id },
           data: {
-            status: p.isBundle
-              ? ProductStatus.AVAILABLE
-              : deriveStockStatus(p.stock, p.minStock),
+            status:
+              p.isBundle || dishes.has(p.id)
+                ? ProductStatus.AVAILABLE
+                : deriveStockStatus(p.stock, p.minStock),
           },
         })
       )
@@ -572,6 +597,112 @@ export class MenuService {
     });
   }
 
+  // ─── Recetas (v1) ───────────────────────────────────────────────────────────
+
+  private recipeSelect = {
+    id: true,
+    quantity: true,
+    ingredientProduct: {
+      select: { id: true, name: true, unit: true, stock: true, image: true },
+    },
+  } as const;
+
+  async getRecipe(userId: string, productId: string) {
+    const commerceId = await this.getCommerceId(userId);
+    await this.assertProductOwnership(productId, commerceId);
+    const items = await this.prisma.productRecipeItem.findMany({
+      where: { dishProductId: productId },
+      select: this.recipeSelect,
+      orderBy: { id: 'asc' },
+    });
+    // Cuántos platos alcanzan con el stock actual de insumos.
+    const producible = items.length
+      ? Math.min(
+          ...items.map((i) =>
+            Math.floor(i.ingredientProduct.stock / i.quantity)
+          )
+        )
+      : null;
+    return { items, producible };
+  }
+
+  async setRecipe(userId: string, productId: string, dto: SetRecipeDto) {
+    const commerceId = await this.getCommerceId(userId);
+    const dish = await this.assertProductOwnership(productId, commerceId);
+    if (dish.isBundle) {
+      throw new ConflictException('Un pack no puede tener receta');
+    }
+    const ids = dto.items.map((i) => i.ingredientProductId);
+    if (new Set(ids).size !== ids.length) {
+      throw new ConflictException('No repitas un insumo en la receta');
+    }
+    if (ids.includes(productId)) {
+      throw new ConflictException('Un plato no puede ser su propio insumo');
+    }
+    if (ids.length) {
+      const ingredients = await this.prisma.product.findMany({
+        where: { id: { in: ids } },
+        select: {
+          id: true,
+          commerceId: true,
+          isBundle: true,
+          recipeItems: { select: { id: true }, take: 1 },
+        },
+      });
+      if (ingredients.length !== ids.length) {
+        throw new NotFoundException('Alguno de los insumos no existe');
+      }
+      for (const ing of ingredients) {
+        if (ing.commerceId !== commerceId) {
+          throw new ForbiddenException(
+            'Todos los insumos deben ser productos de tu propio comercio'
+          );
+        }
+        // Sin anidar: el descuento se resuelve en un solo nivel.
+        if (ing.isBundle || ing.recipeItems.length > 0) {
+          throw new ConflictException(
+            'Un insumo no puede ser un pack ni otro plato con receta'
+          );
+        }
+      }
+      // Un producto que ya es insumo de otra receta no puede tener receta.
+      const usedAsIngredient = await this.prisma.productRecipeItem.count({
+        where: { ingredientProductId: productId },
+      });
+      if (usedAsIngredient > 0) {
+        throw new ConflictException(
+          'Este producto es insumo de otra receta y no puede tener receta propia'
+        );
+      }
+    }
+    await this.prisma.$transaction([
+      this.prisma.productRecipeItem.deleteMany({
+        where: { dishProductId: productId },
+      }),
+      this.prisma.productRecipeItem.createMany({
+        data: dto.items.map((i) => ({
+          dishProductId: productId,
+          ingredientProductId: i.ingredientProductId,
+          quantity: i.quantity,
+        })),
+      }),
+    ]);
+    // El estado del plato deja de depender de su propio stock mientras tenga
+    // receta (y vuelve a depender de él si se la quitan). Un plato pausado
+    // (UNAVAILABLE) sigue pausado.
+    if (dish.status !== ProductStatus.UNAVAILABLE) {
+      await this.prisma.product.update({
+        where: { id: productId },
+        data: {
+          status: dto.items.length
+            ? ProductStatus.AVAILABLE
+            : deriveStockStatus(dish.stock, dish.minStock),
+        },
+      });
+    }
+    return this.getRecipe(userId, productId);
+  }
+
   async updateProductImage(userId: string, productId: string, image: string) {
     const commerceId = await this.getCommerceId(userId);
     await this.assertProductOwnership(productId, commerceId);
@@ -617,10 +748,13 @@ export class MenuService {
     const fresh = await this.assertProductOwnership(productId, commerceId);
     // Un producto pausado (UNAVAILABLE, a mano o por deuda) sigue pausado
     // aunque se reponga: reponer no puede saltarse la suspensión.
+    const isDish = (await this.recipeDishIds([productId])).has(productId);
     const newStatus =
       fresh.status === ProductStatus.UNAVAILABLE
         ? ProductStatus.UNAVAILABLE
-        : deriveStockStatus(fresh.stock, fresh.minStock);
+        : isDish
+          ? ProductStatus.AVAILABLE
+          : deriveStockStatus(fresh.stock, fresh.minStock);
 
     const updated = await this.prisma.product.update({
       where: { id: productId },
@@ -649,7 +783,8 @@ export class MenuService {
     // AVAILABLE al pulsar el interruptor.
     const newStatus: ProductStatus = !reactivating
       ? ProductStatus.UNAVAILABLE
-      : product.isBundle
+      : product.isBundle ||
+          (await this.recipeDishIds([productId])).has(productId)
         ? ProductStatus.AVAILABLE
         : deriveStockStatus(product.stock, product.minStock);
     if (reactivating) await this.assertOwnerCanPublish(commerceId);
