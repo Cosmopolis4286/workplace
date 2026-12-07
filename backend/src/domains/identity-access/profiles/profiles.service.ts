@@ -24,6 +24,10 @@ const AVG_RESPONSE_CACHE_TTL = 60 * 60; // 1h: cambia poco, no necesita estar si
 const avgResponseCacheKey = (providerId: string) =>
   `profile:avg-response:${providerId}`;
 
+// Topes de listas públicas (sin paginación en el cliente todavía).
+const MAX_FOLLOW_LIST = 200;
+const MAX_COMMENTS_PER_POST = 300;
+
 @Injectable()
 export class ProfilesService {
   constructor(
@@ -374,7 +378,10 @@ export class ProfilesService {
   async getFollowers(username: string) {
     const user = await this.findSocialUser(username);
     const followers = await this.prisma.follow.findMany({
-      where: { followingId: user.id },
+      // Solo cuentas activas y con tope: antes listaba también a los suspendidos
+      // y devolvía todo sin límite (un perfil con miles de seguidores = respuesta enorme).
+      where: { followingId: user.id, follower: { isActive: true } },
+      take: MAX_FOLLOW_LIST,
       include: {
         follower: {
           select: {
@@ -395,7 +402,8 @@ export class ProfilesService {
   async getFollowing(username: string) {
     const user = await this.findSocialUser(username);
     const following = await this.prisma.follow.findMany({
-      where: { followerId: user.id },
+      where: { followerId: user.id, following: { isActive: true } },
+      take: MAX_FOLLOW_LIST,
       include: {
         following: {
           select: {
@@ -415,8 +423,12 @@ export class ProfilesService {
 
   // ─── Reviews ──────────────────────────────────────────────────────────────
 
-  async getReviews(username: string, page = 1, limit = 10) {
+  async getReviews(username: string, rawPage = 1, rawLimit = 10) {
     const user = await this.findSocialUser(username);
+    // page/limit vienen del cliente: negativos daban error 500 y un límite
+    // enorme devolvía la tabla entera.
+    const page = Math.max(1, Math.floor(rawPage) || 1);
+    const limit = Math.min(50, Math.max(1, Math.floor(rawLimit) || 10));
     const skip = (page - 1) * limit;
     const where = { targetId: user.id, isHidden: false };
 
@@ -805,6 +817,7 @@ export class ProfilesService {
     const comments = await this.prisma.postComment.findMany({
       where: { postId },
       orderBy: { createdAt: 'asc' },
+      take: MAX_COMMENTS_PER_POST,
       include: {
         user: {
           select: {
