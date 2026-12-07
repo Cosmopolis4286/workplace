@@ -26,7 +26,8 @@ export interface Notification {
   color: NotificationColor
   link?: string | null
   metadata?: Record<string, any> | null
-  commerceId: string
+  commerceId?: string | null
+  userId?: string | null
   createdAt: string
 }
 
@@ -38,7 +39,8 @@ const error          = ref<string | null>(null)
 const totalCount     = ref(0)
 const unreadCount    = computed(() => notifications.value.filter(n => !n.read).length)
 
-let socketCommerceId: string | null = null
+// Clave de la conexión actual ('user' si la persona no tiene negocio).
+let socketKey: string | null = null
 
 // ─── Composable ───────────────────────────────────────────────────────────────
 
@@ -114,16 +116,19 @@ export const useNotifications = () => {
   }
 
   // ── WebSocket: connect usando plugin ─────────────────────────────────────
-  function connectWebSocket(commerceId: string) {
-    if (socketCommerceId === commerceId && $socketio.isNamespaceConnected('/notifications')) return
+  // El servidor une al socket a la sala de la persona y a la de su negocio (si
+  // tiene) según el token, así que commerceId es opcional.
+  function connectWebSocket(commerceId?: string) {
+    const key = commerceId ?? 'user'
+    if (socketKey === key && $socketio.isNamespaceConnected('/notifications')) return
 
     disconnectWebSocket()
-    socketCommerceId = commerceId
+    socketKey = key
 
     // Usar plugin Socket.IO
     const socket = $socketio.connect('/notifications', {
       token: token.value,
-      commerceId,
+      ...(commerceId ? { commerceId } : {}),
     })
 
     // Escuchar eventos específicos de notificaciones
@@ -144,11 +149,11 @@ export const useNotifications = () => {
 
   function disconnectWebSocket() {
     $socketio.disconnect('/notifications')
-    socketCommerceId = null
+    socketKey = null
   }
 
   // ── Init: fetch + connect ─────────────────────────────────────────────────
-  async function init(commerceId: string) {
+  async function init(commerceId?: string) {
     await fetchNotifications({ limit: 30 })
     connectWebSocket(commerceId)
   }

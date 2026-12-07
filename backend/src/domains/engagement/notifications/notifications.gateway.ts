@@ -76,6 +76,12 @@ export class NotificationsGateway
     @ConnectedSocket() client: Socket,
     @MessageBody() data: { commerceId: string }
   ) {
+    // Solo la sala del propio negocio: el servidor ya la une al conectar
+    // según la base de datos; aceptar cualquier commerceId dejaba escuchar
+    // en vivo los avisos de otros negocios.
+    if (!data?.commerceId || client.data.commerceId !== data.commerceId) {
+      return { event: 'error', data: { message: 'Sala no permitida' } };
+    }
     client.join(`commerce:${data.commerceId}`);
     return { event: 'joined', data: { commerceId: data.commerceId } };
   }

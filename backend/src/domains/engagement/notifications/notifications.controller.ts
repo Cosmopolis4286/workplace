@@ -15,10 +15,14 @@ import { NotificationsService } from './notifications.service';
 import { RegisterDeviceTokenDto } from './dto/register-device-token.dto';
 import { UpdateNotificationPreferencesDto } from './dto/update-notification-preferences.dto';
 
+// Un dueño de negocio recibe avisos del negocio (commerceId) y avisos
+// personales (userId: plan, depósitos, KYC, escrow...). Antes solo veía los
+// primeros y los personales nunca aparecían en su campana.
 function notifScope(user: any) {
-  return user?.commerce?.id
-    ? { commerceId: user.commerce.id }
-    : { userId: user?.sub ?? user?.id };
+  return {
+    commerceId: user?.commerce?.id as string | undefined,
+    userId: (user?.sub ?? user?.id) as string | undefined,
+  };
 }
 
 @UseGuards(JwtAuthGuard)
