@@ -779,7 +779,8 @@ export class WalletsService {
           clientExisting.amount.equals(toDecimal(amount)) &&
           systemExisting.amount.equals(toDecimal(amount))
         ) {
-          return { transaction: systemExisting };
+          // replayed: el dinero ya se había retenido con esta referencia.
+          return { transaction: systemExisting, replayed: true as const };
         }
         throw new ConflictException(
           'La retención existe parcialmente o con otro importe; requiere conciliación'

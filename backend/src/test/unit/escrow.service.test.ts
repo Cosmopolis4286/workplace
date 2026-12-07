@@ -146,6 +146,36 @@ describe('EscrowService', () => {
       );
     });
 
+    it('un reintento de una retención ya hecha no vuelve a sumar el monto a la fila Escrow', async () => {
+      mockWalletsService.holdEscrow.mockResolvedValue({
+        transaction: {},
+        replayed: true,
+      });
+      mockPrismaService.escrow.findUnique.mockResolvedValue({
+        id: 'e1',
+        entityType: 'SERVICE_REQUEST',
+        entityId: 'req-1',
+        payerId: 'client-1',
+        payeeId: 'provider-1',
+        status: 'HELD',
+        amount: 100,
+        heldAt: new Date(),
+        releasedAt: null,
+        refundedAt: null,
+      });
+      mockPrismaService.escrow.upsert.mockClear();
+
+      await service.hold({
+        entityType: 'SERVICE_REQUEST',
+        entityId: 'req-1',
+        payerId: 'client-1',
+        payeeId: 'provider-1',
+        deltaAmount: 100,
+      });
+
+      expect(mockPrismaService.escrow.upsert).not.toHaveBeenCalled();
+    });
+
     it('does not persist any Escrow row when WalletsService.holdEscrow throws', async () => {
       mockWalletsService.holdEscrow.mockRejectedValue(
         new Error('insufficient funds')

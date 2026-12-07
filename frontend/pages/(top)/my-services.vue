@@ -147,7 +147,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, nextTick } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   BriefcaseIcon,
@@ -333,6 +333,8 @@ function closeMetrics() {
   metricsData.value = null
   metricsError.value = null
 }
+
+onBeforeUnmount(() => clearTimeout(searchTimer))
 
 const route = useRoute()
 const router = useRouter()

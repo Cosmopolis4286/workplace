@@ -58,6 +58,9 @@ const currentPage = ref(1)
 // Contadores globales por status, independientes del filtro aplicado a `services`
 // (la lista puede estar filtrada/paginada y no reflejar los totales reales).
 const stats = ref({ total: 0, activos: 0, pausados: 0, inactivos: 0 })
+// Descarta respuestas viejas: al escribir en el buscador o cambiar el filtro
+// rápido, una respuesta lenta anterior no debe pisar la lista más reciente.
+let listRequestId = 0
 
 export function useMyServices() {
   const { get, post, put, patch, del } = useApi()
@@ -73,6 +76,7 @@ export function useMyServices() {
   // append: "Cargar más" agrega la página siguiente sin reemplazar la lista
   // ni mostrar el skeleton de carga completa.
   async function fetchServices(params: { search?: string; page?: number; status?: string; append?: boolean } = {}) {
+    const requestId = ++listRequestId
     if (!params.append) loading.value = true
     error.value = null
     try {
@@ -83,13 +87,15 @@ export function useMyServices() {
       query.set('limit', '48')
 
       const res = await get<{ data: Service[]; total: number; page: number }>(`/services/mine?${query}`)
+      if (requestId !== listRequestId) return
       services.value = params.append ? [...services.value, ...res.data] : res.data
       totalCount.value = res.total
       currentPage.value = res.page
     } catch (e: any) {
+      if (requestId !== listRequestId) return
       error.value = e?.message ?? 'Error al cargar servicios'
     } finally {
-      loading.value = false
+      if (requestId === listRequestId) loading.value = false
     }
   }
 
