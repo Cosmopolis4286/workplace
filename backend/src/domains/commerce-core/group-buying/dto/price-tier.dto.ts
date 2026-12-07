@@ -1,12 +1,14 @@
-import { IsInt, IsNumber, Min } from 'class-validator';
+import { IsInt, IsNumber, Min, Max } from 'class-validator';
 
 // Un escalón de precio por volumen total acumulado en la campaña.
 export class PriceTierDto {
   @IsInt()
   @Min(1)
+  @Max(1000000)
   minQuantity: number;
 
   @IsNumber()
   @Min(0)
+  @Max(1000000)
   unitPrice: number;
 }

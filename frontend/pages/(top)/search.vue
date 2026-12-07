@@ -213,7 +213,7 @@
           :jobs="jJobs"
           :search-input="searchInput"
           :is-own-job="isOwnJob"
-          :can-view-applications="!!user"
+          :can-view-applications="!!user && hasJobSeekerProfile"
           @open-my-applications="showMyApplications = true"
           @apply-sort="jApplySort"
           @reset-filters="jResetFilters"
@@ -387,6 +387,7 @@ import ProductDetailModal from '~/components/search/ProductDetailModal.vue'
 import ServiceDetailModal from '~/components/search/ServiceDetailModal.vue'
 import JobDetailModal from '~/components/search/JobDetailModal.vue'
 import JobApplyModal from '~/components/jobs/JobApplyModal.vue'
+import { useJobSeekerProfile } from '~/composables/jobs/useJobSeekerProfile'
 import MyApplicationsModal from '~/components/jobs/MyApplicationsModal.vue'
 import ReportProblemModal from '~/components/modals/ReportProblemModal.vue'
 
@@ -790,6 +791,7 @@ function isOwnService(srv: CatalogService): boolean {
 
 // ─── Postularse a un empleo ───────────────────────────────────────────────────
 const { applicationFor, fetchMyApplications } = useJobApplications()
+const { hasProfile: hasJobSeekerProfile, fetchMine: fetchMyProfiles, ensureActive: ensureJobSeeker } = useJobSeekerProfile()
 const toast = useToast()
 const showApplyModal = ref(false)
 const showMyApplications = ref(false)
@@ -799,17 +801,23 @@ const applyingJob = ref<Job | null>(null)
 watch(
   () => [activeTab.value, user.value?.id] as const,
   ([tab, userId]) => {
-    if (tab === 'empleos' && userId) fetchMyApplications().catch(() => {})
+    if (tab === 'empleos' && userId) {
+      fetchMyApplications().catch(() => {})
+      fetchMyProfiles().catch(() => {})
+    }
   },
   { immediate: true },
 )
 
-function startApplying(job: Job) {
+async function startApplying(job: Job) {
   if (!user.value) {
     // Sin sesión: se pide entrar y se vuelve a esta búsqueda.
     navigateTo(`/login?redirect=${encodeURIComponent(route.fullPath)}`)
     return
   }
+  // Postularse exige el perfil de Candidato: si falta, se ofrece activarlo aquí
+  // (un clic, sin aprobación) y se sigue al formulario.
+  if (!(await ensureJobSeeker())) return
   applyingJob.value = job
   showApplyModal.value = true
 }

@@ -1,4 +1,4 @@
-import { ForbiddenException } from '@nestjs/common';
+import { ConflictException, ForbiddenException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { MenuService } from '../../domains/commerce-core/menu/menu.service';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -39,6 +39,7 @@ describe('MenuService', () => {
       deleteMany: jest.fn(),
       count: jest.fn(),
     },
+    productBundleItem: { count: jest.fn() },
     $queryRaw: jest.fn(),
     // $transaction(array) en los services reales ejecuta cada promesa y
     // devuelve sus resultados — el mock replica eso con Promise.all en vez
@@ -72,6 +73,7 @@ describe('MenuService', () => {
 
   beforeEach(async () => {
     jest.clearAllMocks();
+    mockPrismaService.productBundleItem.count.mockResolvedValue(0);
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -366,6 +368,83 @@ describe('MenuService', () => {
 
         expect(result).toEqual(updatedProduct);
       });
+
+      describe('atomicidad y estado', () => {
+        const base = {
+          id: 'p-1',
+          commerceId: 'commerce-123',
+          name: 'P',
+          isBundle: false,
+          minStock: 10,
+        };
+        beforeEach(() => {
+          mockPrismaService.commerce.findUnique.mockResolvedValue({
+            id: 'commerce-123',
+          });
+          mockPrismaService.product.updateMany.mockResolvedValue({ count: 1 });
+          mockNotificationsService.notifyLowStock.mockResolvedValue(undefined);
+          mockPrismaService.product.update.mockImplementation(
+            async (a: any) => ({ ...base, ...a.data })
+          );
+        });
+
+        it('suma con increment atómico (sin leer-calcular-escribir)', async () => {
+          mockPrismaService.product.findUnique.mockResolvedValue({
+            ...base,
+            stock: 50,
+            status: 'AVAILABLE',
+          });
+          await service.updateStock('u', 'p-1', {
+            type: StockUpdateType.ADD,
+            quantity: 5,
+          });
+          expect(mockPrismaService.product.updateMany).toHaveBeenCalledWith({
+            where: { id: 'p-1', commerceId: 'commerce-123' },
+            data: { stock: { increment: 5 } },
+          });
+        });
+
+        it('un producto pausado sigue pausado al reponer stock', async () => {
+          mockPrismaService.product.findUnique.mockResolvedValue({
+            ...base,
+            stock: 50,
+            status: 'UNAVAILABLE',
+          });
+          const r = await service.updateStock('u', 'p-1', {
+            type: StockUpdateType.ADD,
+            quantity: 5,
+          });
+          expect(r.status).toBe('UNAVAILABLE');
+        });
+
+        it('stock en 0 queda OUT_OF_STOCK y bajo el mínimo LOW_STOCK', async () => {
+          mockPrismaService.product.findUnique.mockResolvedValue({
+            ...base,
+            stock: 0,
+            status: 'AVAILABLE',
+          });
+          const r = await service.updateStock('u', 'p-1', {
+            type: StockUpdateType.SET,
+            quantity: 0,
+          });
+          expect(r.status).toBe('OUT_OF_STOCK');
+        });
+
+        it('no permite ajustar el stock de un pack', async () => {
+          mockPrismaService.product.findUnique.mockResolvedValue({
+            ...base,
+            isBundle: true,
+            stock: 0,
+            status: 'AVAILABLE',
+          });
+          await expect(
+            service.updateStock('u', 'p-1', {
+              type: StockUpdateType.ADD,
+              quantity: 1,
+            })
+          ).rejects.toBeInstanceOf(ConflictException);
+        });
+      });
     });
 
     describe('createBundle', () => {
@@ -549,14 +628,23 @@ describe('MenuService', () => {
 
     describe('bulkToggleStatus', () => {
       it('sets AVAILABLE for all matching products when activating', async () => {
-        mockPrismaService.product.updateMany.mockResolvedValue({ count: 3 });
+        mockPrismaService.product.findMany.mockResolvedValue([
+          { id: 'prod-1', stock: 20, minStock: 5, isBundle: false },
+          { id: 'prod-2', stock: 0, minStock: 5, isBundle: false },
+          { id: 'prod-3', stock: 3, minStock: 5, isBundle: false },
+        ]);
 
         const result = await service.bulkToggleStatus(userId, productIds, true);
 
-        expect(mockPrismaService.product.updateMany).toHaveBeenCalledWith({
-          where: { id: { in: productIds }, commerceId: 'commerce-123' },
-          data: { status: 'AVAILABLE' },
-        });
+        // El estado sale del stock real, no se fuerza AVAILABLE.
+        const statuses = mockPrismaService.product.update.mock.calls.map(
+          (c) => [c[0].where.id, c[0].data.status]
+        );
+        expect(statuses).toEqual([
+          ['prod-1', 'AVAILABLE'],
+          ['prod-2', 'OUT_OF_STOCK'],
+          ['prod-3', 'LOW_STOCK'],
+        ]);
         expect(result).toEqual({ updated: 3 });
       });
 
@@ -581,7 +669,9 @@ describe('MenuService', () => {
         // el service): updateMany con commerceId en el where ya garantiza
         // que un id ajeno nunca matchea ninguna fila. count refleja cuántos
         // de los ids enviados realmente pertenecían al comercio.
-        mockPrismaService.product.updateMany.mockResolvedValue({ count: 1 });
+        mockPrismaService.product.findMany.mockResolvedValue([
+          { id: 'prod-1', stock: 20, minStock: 5, isBundle: false },
+        ]);
 
         const result = await service.bulkToggleStatus(
           userId,
@@ -603,6 +693,14 @@ describe('MenuService', () => {
           where: { id: { in: productIds }, commerceId: 'commerce-123' },
         });
         expect(result).toEqual({ deleted: 3 });
+      });
+
+      it('rechaza borrar productos que son componentes de un pack', async () => {
+        mockPrismaService.productBundleItem.count.mockResolvedValue(1);
+        await expect(
+          service.bulkDelete(userId, productIds)
+        ).rejects.toBeInstanceOf(ConflictException);
+        expect(mockPrismaService.product.deleteMany).not.toHaveBeenCalled();
       });
     });
 
