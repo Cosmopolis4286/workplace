@@ -10,6 +10,10 @@ import {
   PLATFORM_FEES_FACADE,
   PlatformFeesFacade,
 } from '../../money/platform-fees/platform-fees.facade';
+import {
+  NOTIFICATIONS_FACADE,
+  type NotificationsFacade,
+} from '../../engagement/notifications/notifications.facade';
 import { CreateCampaignDto } from './dto/create-campaign.dto';
 import { CreatePledgeDto } from './dto/create-pledge.dto';
 import { GroupBuyingCampaignStatus, FeeTransactionType } from '@prisma/client';
@@ -24,8 +28,17 @@ export class GroupBuyingService {
   constructor(
     private readonly prisma: PrismaService,
     @Inject(PLATFORM_FEES_FACADE)
-    private readonly platformFees: PlatformFeesFacade
+    private readonly platformFees: PlatformFeesFacade,
+    @Inject(NOTIFICATIONS_FACADE)
+    private readonly notifications: NotificationsFacade
   ) {}
+
+  // Avisar nunca debe romper la operación de la campaña.
+  private safeNotify(fn: () => Promise<unknown>) {
+    Promise.resolve()
+      .then(fn)
+      .catch(() => undefined);
+  }
 
   // ── Campañas ─────────────────────────────────────────────────────────────────
 
@@ -157,6 +170,17 @@ export class GroupBuyingService {
       );
     }
 
+    for (const pledge of campaign.pledges) {
+      this.safeNotify(() =>
+        this.notifications.notifyGroupBuyingClosed(
+          pledge.commerceId,
+          campaign.title,
+          tier ? tier.unitPrice : null,
+          pledge.quantity
+        )
+      );
+    }
+
     return this.getCampaign(id);
   }
 
@@ -175,10 +199,23 @@ export class GroupBuyingService {
         'Solo se puede cancelar una campaña abierta'
       );
     }
-    return this.prisma.groupBuyingCampaign.update({
+    const cancelled = await this.prisma.groupBuyingCampaign.update({
       where: { id },
       data: { status: GroupBuyingCampaignStatus.CANCELLED },
     });
+    const pledges = await this.prisma.pledge.findMany({
+      where: { campaignId: id, cancelled: false },
+      select: { commerceId: true },
+    });
+    for (const p of pledges) {
+      this.safeNotify(() =>
+        this.notifications.notifyGroupBuyingCancelled(
+          p.commerceId,
+          campaign.title
+        )
+      );
+    }
+    return cancelled;
   }
 
   // ── Pledges ──────────────────────────────────────────────────────────────────
@@ -206,16 +243,23 @@ export class GroupBuyingService {
       );
     }
 
-    if (existing) {
-      return this.prisma.pledge.update({
-        where: { id: existing.id },
-        data: { quantity: dto.quantity, cancelled: false },
-      });
-    }
-
-    return this.prisma.pledge.create({
-      data: { campaignId, commerceId, quantity: dto.quantity },
-    });
+    const saved = existing
+      ? await this.prisma.pledge.update({
+          where: { id: existing.id },
+          data: { quantity: dto.quantity, cancelled: false },
+        })
+      : await this.prisma.pledge.create({
+          data: { campaignId, commerceId, quantity: dto.quantity },
+        });
+    this.safeNotify(() =>
+      this.notifications.notifyGroupBuyingPledge(
+        campaign.organizerId,
+        campaign.title,
+        dto.quantity,
+        false
+      )
+    );
+    return saved;
   }
 
   async cancelPledge(campaignId: string, commerceId: string) {
@@ -237,10 +281,19 @@ export class GroupBuyingService {
         'No tienes un compromiso activo en esta campaña'
       );
 
-    return this.prisma.pledge.update({
+    const withdrawn = await this.prisma.pledge.update({
       where: { id: pledge.id },
       data: { cancelled: true },
     });
+    this.safeNotify(() =>
+      this.notifications.notifyGroupBuyingPledge(
+        campaign.organizerId,
+        campaign.title,
+        pledge.quantity,
+        true
+      )
+    );
+    return withdrawn;
   }
 
   // ── Helpers ──────────────────────────────────────────────────────────────────

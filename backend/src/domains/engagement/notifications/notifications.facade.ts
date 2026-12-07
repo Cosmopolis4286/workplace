@@ -29,6 +29,22 @@ export interface NotificationsFacade {
     endAt?: Date | null
   ): Promise<unknown>;
   notifyAdminsPendingReview(label: string, link: string): Promise<unknown>;
+  notifyGroupBuyingPledge(
+    organizerId: string,
+    title: string,
+    quantity: number,
+    withdrawn: boolean
+  ): Promise<unknown>;
+  notifyGroupBuyingClosed(
+    commerceId: string,
+    title: string,
+    unitPrice: number | null,
+    quantity: number
+  ): Promise<unknown>;
+  notifyGroupBuyingCancelled(
+    commerceId: string,
+    title: string
+  ): Promise<unknown>;
   notifyKycReviewed(
     userId: string,
     approved: boolean,
