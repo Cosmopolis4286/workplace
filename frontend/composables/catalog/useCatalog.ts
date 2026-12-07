@@ -39,11 +39,11 @@ export interface CatalogProductDetail extends CatalogProduct {
 
 export type CatalogSortBy = 'relevance' | 'price_asc' | 'price_desc' | 'name' | 'rating_desc' | 'best_seller' | 'newest'
 
-export type CatalogKind = '' | 'prepared' | 'grocery'
+export type CatalogPurchaseKind = '' | 'prepared' | 'grocery'
 
 export interface CatalogQuery {
   search: string
-  kind: CatalogKind
+  kind: CatalogPurchaseKind
   categoryName: string
   commerceId: string
   priceMin: number | null
@@ -212,7 +212,7 @@ export const useCatalog = () => {
 
   // Cambia entre comida preparada / mercado / todo. Las categorías y comercios
   // dependen del tipo, así que se recargan y se descartan las selecciones previas.
-  function setKind(kind: CatalogKind) {
+  function setKind(kind: CatalogPurchaseKind) {
     query.value.kind = kind
     query.value.categoryName = ''
     query.value.commerceId = ''
