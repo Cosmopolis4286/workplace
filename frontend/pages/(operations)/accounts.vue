@@ -177,9 +177,20 @@ const headerStats = computed(() => {
   const totalReceivableUsd = ledgerTotalUsd.value
   const totalPayableUsd = pendingPayables.reduce((sum, p) => sum + p.amountUsd, 0)
 
+  // "Vencida" la deriva el servidor (cuenta abierta con fecha anterior a hoy)
+  const overdueReceivables = receivables.value.filter(r => r.isOverdue).length
+  const overduePayables = payables.value.filter(p => p.isOverdue).length
+  const overdueTotal = overdueReceivables + overduePayables
+
   return [
     { label: 'Por cobrar (pendiente)', value: `$${totalReceivableUsd.toFixed(2)}`, change: `${pendingReceivables.length} cuenta(s)`, changeType: 'neutral' },
     { label: 'Por pagar (pendiente)', value: `$${totalPayableUsd.toFixed(2)}`, change: `${pendingPayables.length} cuenta(s)`, changeType: 'neutral' },
+    {
+      label: 'Vencidas',
+      value: String(overdueTotal),
+      change: `${overdueReceivables} por cobrar · ${overduePayables} por pagar`,
+      changeType: overdueTotal > 0 ? 'negative' : 'neutral',
+    },
   ]
 })
 

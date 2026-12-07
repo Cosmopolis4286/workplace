@@ -21,6 +21,9 @@ export interface Receivable {
   // Suma de abonos en la moneda de la cuenta; saldo = amount - paidAmount.
   paidAmount: number
   payments?: ReceivablePayment[]
+  // Derivado en el servidor: abierta y con fecha de vencimiento anterior a hoy
+  isOverdue?: boolean
+  daysOverdue?: number
   createdAt: string
 }
 
@@ -97,6 +100,8 @@ export interface Payable {
   supplierId?: string | null
   supplier?: { id: string; name: string } | null
   purchaseId?: string | null
+  isOverdue?: boolean
+  daysOverdue?: number
   createdAt: string
 }
 

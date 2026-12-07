@@ -2,8 +2,14 @@ import {
   Injectable,
   NotFoundException,
   BadRequestException,
+  ConflictException,
 } from '@nestjs/common';
 import { I18nService } from 'nestjs-i18n';
+import {
+  OPEN_ACCOUNT_STATUSES,
+  overdueInfo,
+  todayForDueDates,
+} from './account-overdue.util';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { ExchangeRatesService } from '../exchange-rates/exchange-rates.service';
 import { CreatePayableDto } from './dto/create-payable.dto';
@@ -36,6 +42,18 @@ export class AccountPayablesService {
         throw new NotFoundException(this.i18n.t('accounts.purchase_not_found'));
     }
 
+    if (dto.purchaseId) {
+      // Una compra tiene a lo sumo una cuenta por pagar (purchaseId es único).
+      const already = await this.prisma.accountPayable.findFirst({
+        where: { purchaseId: dto.purchaseId, commerceId },
+        select: { id: true },
+      });
+      if (already)
+        throw new ConflictException(
+          this.i18n.t('accounts.purchase_already_has_payable')
+        );
+    }
+
     const currencyCode = dto.currencyCode.toUpperCase();
     const resolved = await this.exchangeRates.resolveRateToUsd(currencyCode);
     if (!resolved) {
@@ -65,13 +83,21 @@ export class AccountPayablesService {
 
   async findAll(commerceId: string, query: QueryAccountsDto) {
     const where: any = { commerceId };
-    if (query.status) where.status = query.status;
+    if (query.status === AccountStatus.OVERDUE) {
+      // "Vencidas" = abiertas con fecha anterior a hoy (el estado OVERDUE no
+      // lo asigna nadie; ver account-overdue.util).
+      where.status = { in: OPEN_ACCOUNT_STATUSES };
+      where.dueDate = { lt: todayForDueDates() };
+    } else if (query.status) {
+      where.status = query.status;
+    }
 
-    return this.prisma.accountPayable.findMany({
+    const rows = await this.prisma.accountPayable.findMany({
       where,
       include: { supplier: { select: { id: true, name: true } } },
       orderBy: [{ status: 'asc' }, { dueDate: 'asc' }],
     });
+    return rows.map((r) => ({ ...r, ...overdueInfo(r) }));
   }
 
   async findOne(id: string, commerceId: string) {
@@ -85,7 +111,11 @@ export class AccountPayablesService {
   }
 
   async markAsPaid(id: string, commerceId: string) {
-    await this.findOne(id, commerceId);
+    const payable = await this.findOne(id, commerceId);
+    // Solo se paga lo abierto: antes se podía "pagar" una deuda cancelada o
+    // volver a pagar una ya pagada (pisando la fecha de pago).
+    if (!OPEN_ACCOUNT_STATUSES.includes(payable.status))
+      throw new BadRequestException(this.i18n.t('accounts.payable_not_open'));
     return this.prisma.accountPayable.update({
       where: { id },
       data: { status: AccountStatus.PAID, paidAt: new Date() },

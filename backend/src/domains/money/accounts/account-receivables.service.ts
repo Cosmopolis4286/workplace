@@ -5,6 +5,11 @@ import {
   ConflictException,
 } from '@nestjs/common';
 import { I18nService } from 'nestjs-i18n';
+import {
+  OPEN_ACCOUNT_STATUSES,
+  overdueInfo,
+  todayForDueDates,
+} from './account-overdue.util';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { ExchangeRatesService } from '../exchange-rates/exchange-rates.service';
 import { CreateReceivableDto } from './dto/create-receivable.dto';
@@ -169,13 +174,21 @@ export class AccountReceivablesService {
 
   async findAll(commerceId: string, query: QueryAccountsDto) {
     const where: any = { commerceId };
-    if (query.status) where.status = query.status;
+    if (query.status === AccountStatus.OVERDUE) {
+      // "Vencidas" = abiertas con fecha anterior a hoy (el estado OVERDUE no
+      // lo asigna nadie; ver account-overdue.util).
+      where.status = { in: OPEN_ACCOUNT_STATUSES };
+      where.dueDate = { lt: todayForDueDates() };
+    } else if (query.status) {
+      where.status = query.status;
+    }
 
-    return this.prisma.accountReceivable.findMany({
+    const rows = await this.prisma.accountReceivable.findMany({
       where,
       include: { customer: { select: { id: true, name: true } } },
       orderBy: [{ status: 'asc' }, { dueDate: 'asc' }],
     });
+    return rows.map((r) => ({ ...r, ...overdueInfo(r) }));
   }
 
   async findOne(id: string, commerceId: string) {

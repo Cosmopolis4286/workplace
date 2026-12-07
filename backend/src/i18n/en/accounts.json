@@ -13,5 +13,7 @@
   "receivable_closed": "This receivable is already paid or cancelled",
   "payment_exceeds_balance": "The payment ({applied}) exceeds the pending balance ({balance} {code})",
   "customer_name_required": "Customer name is required",
-  "payment_conflict": "The balance changed while recording the payment: check the account and try again"
+  "payment_conflict": "The balance changed while recording the payment: check the account and try again",
+  "payable_not_open": "Only an open account can be paid",
+  "purchase_already_has_payable": "That purchase already has an account payable"
 }
