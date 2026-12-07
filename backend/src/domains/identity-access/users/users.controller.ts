@@ -113,6 +113,26 @@ export class UsersController {
     });
   }
 
+  /** Tiendas y su visibilidad pública (solo lectura). */
+  @Get('admin-stores')
+  @Roles(Role.SUPERADMIN, Role.ADMIN)
+  async adminStores(
+    @Query('search') search?: string,
+    @Query('visibility') visibility?: string,
+    @Query('page') page = '1',
+    @Query('limit') limit = '20'
+  ) {
+    return this.usersService.findAdminStores({
+      search,
+      visibility:
+        visibility === 'PUBLIC' || visibility === 'HIDDEN'
+          ? visibility
+          : undefined,
+      page: parseInt(page) || 1,
+      limit: parseInt(limit) || 20,
+    });
+  }
+
   // ─── Categories endpoints ──────────────────────────────────────────────────
 
   @Get('categories')

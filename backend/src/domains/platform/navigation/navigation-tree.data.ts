@@ -485,6 +485,17 @@ export const NAVIGATION_TREE: NavSectionDef[] = [
           rolesOnly: [Role.SUPERADMIN, Role.ADMIN],
         },
       },
+      {
+        id: 'admin-stores',
+        to: '/stores-admin',
+        label: 'Tiendas y perfiles públicos',
+        icon: 'branches',
+        order: 3,
+        condition: {
+          permission: null,
+          rolesOnly: [Role.SUPERADMIN, Role.ADMIN],
+        },
+      },
     ],
   },
   {
