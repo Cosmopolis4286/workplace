@@ -10,9 +10,13 @@ describe('RideDriverProfilesService', () => {
     prisma = {
       rideDriverProfile: {
         findUnique: jest.fn().mockResolvedValue(null),
+        findFirst: jest.fn().mockResolvedValue(null),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        findUniqueOrThrow: jest.fn().mockResolvedValue({ id: 'p1' }),
         upsert: jest.fn(({ create }) => Promise.resolve(create)),
         update: jest.fn(({ data }) => Promise.resolve(data)),
       },
+      ride: { findFirst: jest.fn().mockResolvedValue(null) },
       user: {
         findUnique: jest.fn().mockResolvedValue({ kycStatus: 'APPROVED' }),
       },
@@ -82,5 +86,40 @@ describe('RideDriverProfilesService', () => {
       'REJECTED',
       'La licencia está vencida'
     );
+  });
+
+  const dto = {
+    vehicleType: RideVehicleType.MOTORCYCLE,
+    vehiclePlate: 'AB123CD',
+    vehicleModel: 'Bera',
+    licenseNumber: 'V12345678',
+  };
+
+  it('no cambia el vehículo con una corrida en curso', async () => {
+    prisma.ride.findFirst.mockResolvedValue({ id: 'r1' });
+    await expect(service.submit('u1', dto)).rejects.toThrow('corrida en curso');
+    expect(prisma.rideDriverProfile.upsert).not.toHaveBeenCalled();
+  });
+
+  it('no reutiliza una placa o licencia de otra cuenta', async () => {
+    prisma.rideDriverProfile.findFirst.mockResolvedValue({ id: 'otro' });
+    await expect(service.submit('u1', dto)).rejects.toThrow('otra cuenta');
+    expect(prisma.rideDriverProfile.upsert).not.toHaveBeenCalled();
+  });
+
+  it('dos admins a la vez: el segundo recibe conflicto', async () => {
+    prisma.rideDriverProfile.findUnique.mockResolvedValue({
+      id: 'p1',
+      userId: 'u1',
+      status: 'PENDING',
+      user: { kycStatus: 'APPROVED' },
+    });
+    prisma.rideDriverProfile.updateMany.mockResolvedValue({ count: 0 });
+    await expect(
+      service.review('admin2', 'p1', { status: 'APPROVED' })
+    ).rejects.toThrow('ya fue revisada');
+    expect(
+      notifications.notifyRideDriverProfileReviewed
+    ).not.toHaveBeenCalled();
   });
 });

@@ -5,7 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { KycStatus, RideDriverProfileStatus } from '@prisma/client';
+import { KycStatus, RideDriverProfileStatus, RideStatus } from '@prisma/client';
 import { PrismaService } from '../../../../prisma/prisma.service';
 import { NotificationsService } from '../../../engagement/notifications/notifications.service';
 import {
@@ -35,12 +35,43 @@ export class RideDriverProfilesService {
     if (existing?.status === RideDriverProfileStatus.PENDING) {
       throw new ConflictException('Tu solicitud ya está en revisión');
     }
+    // Cambiar de vehículo con una corrida en marcha dejaría al pasajero con
+    // un conductor que ya no coincide con lo aprobado.
+    const onTrip = await this.prisma.ride.findFirst({
+      where: {
+        driverId: userId,
+        status: { in: [RideStatus.ACCEPTED, RideStatus.IN_PROGRESS] },
+      },
+      select: { id: true },
+    });
+    if (onTrip) {
+      throw new ConflictException(
+        'Termina tu corrida en curso antes de cambiar tu vehículo o licencia'
+      );
+    }
+    const vehiclePlate = dto.vehiclePlate.toUpperCase().replace(/[\s-]/g, '');
+    const licenseNumber = dto.licenseNumber.toUpperCase().replace(/\s/g, '');
+    // Una placa o licencia ya registrada por otra cuenta no se reutiliza:
+    // evita cuentas múltiples sobre el mismo vehículo o documento.
+    const taken = await this.prisma.rideDriverProfile.findFirst({
+      where: {
+        userId: { not: userId },
+        status: { not: RideDriverProfileStatus.REJECTED },
+        OR: [{ vehiclePlate }, { licenseNumber }],
+      },
+      select: { id: true },
+    });
+    if (taken) {
+      throw new ConflictException(
+        'Esa placa o licencia ya está registrada en otra cuenta'
+      );
+    }
     const data = {
       vehicleType: dto.vehicleType,
-      vehiclePlate: dto.vehiclePlate.toUpperCase().replace(/[\s-]/g, ''),
+      vehiclePlate,
       vehicleModel: dto.vehicleModel.trim(),
       vehicleColor: dto.vehicleColor?.trim() || null,
-      licenseNumber: dto.licenseNumber.toUpperCase().replace(/\s/g, ''),
+      licenseNumber,
       // Cambiar vehículo o licencia vuelve a revisión, aunque estuviera aprobado.
       status: RideDriverProfileStatus.PENDING,
       rejectionReason: null,
@@ -125,14 +156,21 @@ export class RideDriverProfilesService {
         'El conductor debe tener su identidad verificada (KYC) antes de aprobarlo'
       );
     }
-    const updated = await this.prisma.rideDriverProfile.update({
-      where: { id },
+    // Condicionado a PENDING: dos admins revisando a la vez no se pisan.
+    const changed = await this.prisma.rideDriverProfile.updateMany({
+      where: { id, status: RideDriverProfileStatus.PENDING },
       data: {
         status: dto.status,
         rejectionReason: dto.status === 'REJECTED' ? reason : null,
         reviewedById: adminId,
         reviewedAt: new Date(),
       },
+    });
+    if (changed.count !== 1) {
+      throw new ConflictException('Esta solicitud ya fue revisada');
+    }
+    const updated = await this.prisma.rideDriverProfile.findUniqueOrThrow({
+      where: { id },
     });
     this.notifications
       .notifyRideDriverProfileReviewed(profile.userId, dto.status, reason)

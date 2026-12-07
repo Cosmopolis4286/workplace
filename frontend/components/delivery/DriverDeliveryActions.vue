@@ -21,7 +21,7 @@
     <form v-if="mode === 'deliver'" class="space-y-2 rounded-xl bg-gray-50 p-3" @submit.prevent="submitDeliver">
       <label v-if="delivery.hasDeliveryCode" class="block text-xs font-medium text-gray-700">
         Código que te da el cliente
-        <input v-model="code" inputmode="numeric" maxlength="4" class="input-field mt-1 font-mono tracking-[0.4em] text-center text-lg" placeholder="0000" />
+        <input v-model="code" inputmode="numeric" maxlength="4" autocomplete="one-time-code" @input="code = code.replace(/\D/g, '')" class="input-field mt-1 font-mono tracking-[0.4em] text-center text-lg" placeholder="0000" />
       </label>
       <div class="grid grid-cols-1 gap-1.5">
         <label v-for="(label, value) in DELIVERY_COLLECTION_LABELS" :key="value" class="flex items-center gap-2 text-sm">
