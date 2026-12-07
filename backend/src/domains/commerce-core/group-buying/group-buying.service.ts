@@ -53,6 +53,14 @@ export class GroupBuyingService {
         );
       }
     }
+    // Más volumen nunca debe costar más: el precio no puede subir entre tramos.
+    for (let i = 1; i < sortedTiers.length; i++) {
+      if (sortedTiers[i].unitPrice > sortedTiers[i - 1].unitPrice) {
+        throw new BadRequestException(
+          'El precio por unidad no puede subir al aumentar la cantidad mínima'
+        );
+      }
+    }
     if (new Date(dto.deadline) <= new Date()) {
       throw new BadRequestException('La fecha límite debe ser futura');
     }
@@ -86,7 +94,12 @@ export class GroupBuyingService {
     return campaigns.map((c) => this.withComputedFields(c));
   }
 
-  async getCampaign(id: string) {
+  // El organizador ve todos los compromisos; cualquier otro comercio solo el
+  // suyo (antes cualquier usuario veía nombre y cantidad de la competencia).
+  async getCampaign(
+    id: string,
+    viewer?: { userId: string; commerceId?: string }
+  ) {
     const campaign = await this.prisma.groupBuyingCampaign.findUnique({
       where: { id },
       include: {
@@ -98,7 +111,16 @@ export class GroupBuyingService {
       },
     });
     if (!campaign) throw new NotFoundException('Campaña no encontrada');
-    return this.withComputedFields(campaign);
+    const computed = this.withComputedFields(campaign);
+    if (viewer && campaign.organizerId !== viewer.userId) {
+      return {
+        ...computed,
+        pledges: computed.pledges.filter(
+          (p) => p.commerceId === viewer.commerceId
+        ),
+      };
+    }
+    return computed;
   }
 
   async close(id: string, organizerId: string) {
@@ -132,10 +154,16 @@ export class GroupBuyingService {
 
     let totalFee = 0;
     await this.prisma.$transaction(async (tx) => {
-      await tx.groupBuyingCampaign.update({
-        where: { id },
+      // Transición atómica: dos cierres simultáneos no cobran la comisión dos veces.
+      const moved = await tx.groupBuyingCampaign.updateMany({
+        where: { id, status: GroupBuyingCampaignStatus.OPEN },
         data: { status: GroupBuyingCampaignStatus.CLOSED },
       });
+      if (moved.count === 0) {
+        throw new BadRequestException(
+          'Solo se puede cerrar una campaña abierta'
+        );
+      }
 
       if (feeConfig && tier) {
         for (const pledge of campaign.pledges) {
@@ -181,7 +209,7 @@ export class GroupBuyingService {
       );
     }
 
-    return this.getCampaign(id);
+    return this.getCampaign(id, { userId: organizerId });
   }
 
   async cancel(id: string, organizerId: string) {
@@ -199,9 +227,17 @@ export class GroupBuyingService {
         'Solo se puede cancelar una campaña abierta'
       );
     }
-    const cancelled = await this.prisma.groupBuyingCampaign.update({
-      where: { id },
+    const moved = await this.prisma.groupBuyingCampaign.updateMany({
+      where: { id, status: GroupBuyingCampaignStatus.OPEN },
       data: { status: GroupBuyingCampaignStatus.CANCELLED },
+    });
+    if (moved.count === 0) {
+      throw new BadRequestException(
+        'Solo se puede cancelar una campaña abierta'
+      );
+    }
+    const cancelled = await this.prisma.groupBuyingCampaign.findUnique({
+      where: { id },
     });
     const pledges = await this.prisma.pledge.findMany({
       where: { campaignId: id, cancelled: false },
@@ -237,20 +273,29 @@ export class GroupBuyingService {
     const existing = await this.prisma.pledge.findUnique({
       where: { campaignId_commerceId: { campaignId, commerceId } },
     });
-    if (existing && !existing.cancelled) {
-      throw new BadRequestException(
-        'Ya tienes un compromiso activo en esta campaña — edítalo en vez de crear uno nuevo'
-      );
-    }
 
-    const saved = existing
-      ? await this.prisma.pledge.update({
-          where: { id: existing.id },
+    // Un compromiso activo se edita (POST idempotente: fija la cantidad).
+    let saved;
+    try {
+      saved = existing
+        ? await this.prisma.pledge.update({
+            where: { id: existing.id },
+            data: { quantity: dto.quantity, cancelled: false },
+          })
+        : await this.prisma.pledge.create({
+            data: { campaignId, commerceId, quantity: dto.quantity },
+          });
+    } catch (e: any) {
+      // Doble clic: la segunda creación choca con la clave única.
+      if (e?.code === 'P2002') {
+        saved = await this.prisma.pledge.update({
+          where: { campaignId_commerceId: { campaignId, commerceId } },
           data: { quantity: dto.quantity, cancelled: false },
-        })
-      : await this.prisma.pledge.create({
-          data: { campaignId, commerceId, quantity: dto.quantity },
         });
+      } else {
+        throw e;
+      }
+    }
     this.safeNotify(() =>
       this.notifications.notifyGroupBuyingPledge(
         campaign.organizerId,

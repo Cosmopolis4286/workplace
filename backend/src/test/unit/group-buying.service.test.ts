@@ -24,6 +24,7 @@ describe('GroupBuyingService', () => {
       findMany: jest.fn(),
       findUnique: jest.fn(),
       update: jest.fn(),
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
     pledge: {
       create: jest.fn(),
@@ -103,6 +104,21 @@ describe('GroupBuyingService', () => {
       ).rejects.toThrow(BadRequestException);
     });
 
+    it('rejects tiers whose price rises with volume', async () => {
+      await expect(
+        service.createCampaign(organizerId, {
+          title: 't',
+          unit: 'kg',
+          currencyCode: 'usd',
+          deadline: new Date(Date.now() + 86_400_000).toISOString(),
+          priceTiers: [
+            { minQuantity: 10, unitPrice: 3 },
+            { minQuantity: 20, unitPrice: 4 },
+          ],
+        } as any)
+      ).rejects.toThrow(BadRequestException);
+    });
+
     it('sorts tiers by minQuantity ascending before persisting', async () => {
       mockPrismaService.groupBuyingCampaign.create.mockResolvedValue({
         id: 'campaign-1',
@@ -160,7 +176,7 @@ describe('GroupBuyingService', () => {
       ).rejects.toThrow(BadRequestException);
     });
 
-    it('throws BadRequestException when the commerce already has an active pledge', async () => {
+    it('edits the quantity when the commerce already has an active pledge', async () => {
       mockPrismaService.groupBuyingCampaign.findUnique.mockResolvedValue({
         id: 'campaign-1',
         status: GroupBuyingCampaignStatus.OPEN,
@@ -170,10 +186,35 @@ describe('GroupBuyingService', () => {
         id: 'pledge-1',
         cancelled: false,
       });
+      mockPrismaService.pledge.update.mockResolvedValue({ id: 'pledge-1' });
 
-      await expect(
-        service.pledge('campaign-1', commerceId, { quantity: 50 })
-      ).rejects.toThrow(BadRequestException);
+      await service.pledge('campaign-1', commerceId, { quantity: 50 });
+
+      expect(mockPrismaService.pledge.update).toHaveBeenCalledWith({
+        where: { id: 'pledge-1' },
+        data: { quantity: 50, cancelled: false },
+      });
+      expect(mockPrismaService.pledge.create).not.toHaveBeenCalled();
+    });
+
+    it('recovers from a unique-key race by updating the pledge', async () => {
+      mockPrismaService.groupBuyingCampaign.findUnique.mockResolvedValue({
+        id: 'campaign-1',
+        status: GroupBuyingCampaignStatus.OPEN,
+        deadline: new Date(Date.now() + 86_400_000),
+      });
+      mockPrismaService.pledge.findUnique.mockResolvedValue(null);
+      mockPrismaService.pledge.create.mockRejectedValueOnce({ code: 'P2002' });
+      mockPrismaService.pledge.update.mockResolvedValue({ id: 'pledge-1' });
+
+      await service.pledge('campaign-1', commerceId, { quantity: 7 });
+
+      expect(mockPrismaService.pledge.update).toHaveBeenCalledWith({
+        where: {
+          campaignId_commerceId: { campaignId: 'campaign-1', commerceId },
+        },
+        data: { quantity: 7, cancelled: false },
+      });
     });
 
     it('reactivates a previously cancelled pledge instead of creating a duplicate', async () => {
@@ -312,12 +353,12 @@ describe('GroupBuyingService', () => {
 
       await service.close('campaign-1', organizerId);
 
-      expect(mockPrismaService.groupBuyingCampaign.update).toHaveBeenCalledWith(
-        {
-          where: { id: 'campaign-1' },
-          data: { status: GroupBuyingCampaignStatus.CLOSED },
-        }
-      );
+      expect(
+        mockPrismaService.groupBuyingCampaign.updateMany
+      ).toHaveBeenCalledWith({
+        where: { id: 'campaign-1', status: GroupBuyingCampaignStatus.OPEN },
+        data: { status: GroupBuyingCampaignStatus.CLOSED },
+      });
       expect(mockPlatformFeesFacade.calculateFee).toHaveBeenNthCalledWith(
         1,
         1200,
@@ -375,6 +416,36 @@ describe('GroupBuyingService', () => {
       expect(mockPlatformFeesFacade.calculateFee).not.toHaveBeenCalled();
       expect(mockPrismaService.pledge.update).not.toHaveBeenCalled();
       expect(mockPlatformFeesFacade.chargeProviderFee).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('getCampaign visibility', () => {
+    const base = {
+      id: 'campaign-1',
+      organizerId,
+      priceTiers,
+      pledges: [
+        { id: 'p1', commerceId: 'c1', quantity: 60, commerce: { name: 'A' } },
+        { id: 'p2', commerceId: 'c2', quantity: 50, commerce: { name: 'B' } },
+      ],
+    };
+
+    it('shows every pledge to the organizer', async () => {
+      mockPrismaService.groupBuyingCampaign.findUnique.mockResolvedValue(base);
+      const r = await service.getCampaign('campaign-1', {
+        userId: organizerId,
+      });
+      expect(r.pledges).toHaveLength(2);
+    });
+
+    it('shows other commerces only their own pledge but keeps the totals', async () => {
+      mockPrismaService.groupBuyingCampaign.findUnique.mockResolvedValue(base);
+      const r = await service.getCampaign('campaign-1', {
+        userId: 'someone',
+        commerceId: 'c2',
+      });
+      expect(r.pledges.map((p: any) => p.id)).toEqual(['p2']);
+      expect(r.totalQuantity).toBe(110);
     });
   });
 
