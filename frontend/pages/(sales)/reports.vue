@@ -109,6 +109,7 @@ const { hasCapability } = useProfileContext()
 // Admin que mira a un usuario concreto: la forma del reporte la decide el
 // backend (summary.isFreelancer), no el rol del admin.
 const targetUser = ref<PickedUser | null>(null)
+const route = useRoute()
 const viewedFreelancer = ref(false)
 const isFreelancer = computed(() =>
   isPlatformAdmin.value
@@ -287,5 +288,14 @@ async function refreshAll() {
   }
 }
 
-onMounted(refreshAll)
+onMounted(async () => {
+  // Llegando desde la ficha de un usuario (?userId=): admin viendo a esa persona.
+  const qid = route.query.userId
+  if (isPlatformAdmin.value && typeof qid === 'string' && qid) {
+    try {
+      targetUser.value = await get<PickedUser>(`/users/${encodeURIComponent(qid)}`)
+    } catch { /* si no existe, se muestra la vista de plataforma */ }
+  }
+  refreshAll()
+})
 </script>
