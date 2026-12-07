@@ -3,7 +3,7 @@ import { useApi } from '../core/useApi'
 
 export type NotificationChannel = 'push' | 'email' | 'telegram'
 export type NotificationKind =
-  | 'ORDER' | 'DELIVERY' | 'INVENTORY' | 'APPOINTMENT' | 'EXPENSE' | 'REVIEW' | 'SERVICE_REQUEST' | 'SYSTEM'
+  | 'ORDER' | 'DELIVERY' | 'INVENTORY' | 'APPOINTMENT' | 'EXPENSE' | 'REVIEW' | 'SERVICE_REQUEST' | 'SYSTEM' | 'ACTIVITY'
 
 export interface NotificationPreferences {
   channels: Record<NotificationChannel, boolean>

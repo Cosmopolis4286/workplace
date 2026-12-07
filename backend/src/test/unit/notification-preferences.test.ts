@@ -138,6 +138,15 @@ describe('Preferencias de notificación', () => {
       expect(telegram.notifyUser).not.toHaveBeenCalled();
     });
 
+    it('ACTIVITY (informativo) sí se puede silenciar, a diferencia de SYSTEM', async () => {
+      prisma.profileSettings.findUnique.mockResolvedValue({
+        notificationPrefs: { muted: ['ACTIVITY'] },
+      });
+      await service.createForUser('u1', dto(NotificationType.ACTIVITY));
+      expect(prisma.notification.create).toHaveBeenCalled();
+      expect(push.sendToUser).not.toHaveBeenCalled();
+    });
+
     it('push:false deja el aviso solo en la bandeja, sin vibrar el teléfono', async () => {
       await service.createForUser('u1', dto(NotificationType.SYSTEM), {
         push: false,

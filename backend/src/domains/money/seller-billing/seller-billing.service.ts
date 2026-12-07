@@ -222,6 +222,7 @@ export class SellerBillingService {
     await this.notify(
       input.sellerUserId,
       {
+        type: NotificationType.ACTIVITY,
         title: '🧾 Comisión registrada',
         message: input.collected
           ? `Se retuvo una comisión de $${amount.toFixed(2)} de la garantía de un ${label} completado.`
@@ -882,6 +883,7 @@ export class SellerBillingService {
   private async notify(
     userId: string,
     dto: {
+      type?: NotificationType;
       title: string;
       message: string;
       link?: string;
