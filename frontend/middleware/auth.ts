@@ -4,6 +4,7 @@ import { usePermissions } from '~/composables/users/usePermissions'
 import { useNavigation } from '~/composables/core/useNavigation'
 import { useProfileContext } from '~/composables/users/useProfileContext'
 import { isPublicRoute } from '~/utils/publicRoutes'
+import { matchesRoute } from '~/utils/routeMatch'
 
 type Role = 'SUPERADMIN' | 'ADMIN' | 'PROFESIONAL' | 'NORMAL'
 
@@ -140,7 +141,7 @@ export default defineNuxtRouteMiddleware(async (to: any) => {
   // servido por /navigation (routeCapabilities). Un profesional que vende
   // producto SÍ tiene Commerce ("opción 2"); uno de servicios no. Admins
   // quedan fuera por 4d/4e y por excludeRoles en el árbol del backend.
-  const requiredCapability = Object.entries(routeCapabilities.value).find(([r]) => path.startsWith(r))?.[1]
+  const requiredCapability = Object.entries(routeCapabilities.value).find(([r]) => matchesRoute(path, r))?.[1]
   if (requiredCapability && !ADMIN_ROLES.includes(role) && !hasCapability(requiredCapability)) {
     return navigateTo(defaultDest(role))
   }
@@ -148,20 +149,20 @@ export default defineNuxtRouteMiddleware(async (to: any) => {
   // ── 4c-4. Rutas que exigen al menos una capacidad alternativa ────────────
   // El sidebar ya evalúa requiresAnyCapability; el acceso directo también
   // debe respetar el mismo requisito (ej. /my-store: Commerce o perfil pro).
-  const requiredAnyCapabilities = Object.entries(routeAnyCapabilities.value).find(([r]) => path.startsWith(r))?.[1]
+  const requiredAnyCapabilities = Object.entries(routeAnyCapabilities.value).find(([r]) => matchesRoute(path, r))?.[1]
   if (requiredAnyCapabilities?.length && !requiredAnyCapabilities.some(hasCapability)) {
     return navigateTo(defaultDest(role))
   }
 
   // ── 4d. Rutas SUPERADMIN/ADMIN sin permission matrix propia ───────────────
-  if (ADMIN_ONLY_ROUTES.some(r => path.startsWith(r)) && !ADMIN_ROLES.includes(role)) {
+  if (ADMIN_ONLY_ROUTES.some(r => matchesRoute(path, r)) && !ADMIN_ROLES.includes(role)) {
     return navigateTo(defaultDest(role))
   }
 
   // ── 4e. Verificar permiso por ruta (usando routePermissions de /navigation) ─
   // Solo verificar si los permisos ya están inicializados (evitar falsos negativos)
   if (initialized.value) {
-    const matchedRoute = Object.keys(routePermissions.value).find(r => path.startsWith(r))
+    const matchedRoute = Object.keys(routePermissions.value).find(r => matchesRoute(path, r))
     if (matchedRoute) {
       const requiredPerm = routePermissions.value[matchedRoute]
       if (requiredPerm && !can(requiredPerm)) {

@@ -9,6 +9,7 @@ import { useAuth } from "~/composables/auth/useAuth"
 import { useModules } from "~/composables/commerce/useModules"
 import { useNavigation } from "~/composables/core/useNavigation"
 import { usePermissions } from "~/composables/users/usePermissions"
+import { matchesRoute } from "~/utils/routeMatch"
 
 // El mapa ruta→módulo requerido ahora viene de GET /navigation (backend),
 // vía useNavigation().routeModules — misma fuente que middleware/auth.ts y
@@ -32,7 +33,7 @@ export default defineNuxtRouteMiddleware(async (to: any) => {
   await loadNavigation()
 
   const matchRoute = <T>(map: Record<string, T>): T | undefined =>
-    Object.entries(map).find(([route]) => to.path.startsWith(route))?.[1]
+    Object.entries(map).find(([route]) => matchesRoute(to.path, route))?.[1]
 
   const requiredModule = matchRoute(routeModules.value)
   const anyModules = matchRoute(routeAnyModules.value)

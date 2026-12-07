@@ -93,6 +93,13 @@ const PERMISSIONS = [
   { key: 'plans:manage',             module: 'plans',         action: 'manage',         label: 'Gestionar Planes',            isSystem: true },
   { key: 'platform_fees:view',       module: 'platform_fees', action: 'view',           label: 'Ver Comisiones de Plataforma', isSystem: true },
   { key: 'platform_fees:manage',     module: 'platform_fees', action: 'manage',         label: 'Gestionar Comisiones de Plataforma', isSystem: true },
+  // Cobros y pagos (/billing-admin). Lectura separada de cada escritura: quien
+  // solo mira no mueve dinero, y cada acción con dinero real se concede por
+  // separado. ADMIN trae solo la lectura; las demás las concede un SUPERADMIN.
+  { key: 'billing_admin:view',             module: 'billing_admin', action: 'view',             label: 'Ver Cobros y Pagos', isSystem: true },
+  { key: 'billing_admin:confirm_payments', module: 'billing_admin', action: 'confirm_payments', label: 'Confirmar o Rechazar Pagos Recibidos', isSystem: true },
+  { key: 'billing_admin:pay_withdrawals',  module: 'billing_admin', action: 'pay_withdrawals',  label: 'Pagar o Rechazar Retiros', isSystem: true },
+  { key: 'billing_admin:manage_accounts',  module: 'billing_admin', action: 'manage_accounts',  label: 'Gestionar Cuentas de Cobro de la Plataforma', isSystem: true },
   { key: 'exchange_rates:view',      module: 'exchange_rates', action: 'view',          label: 'Ver Tasas de Cambio',         isSystem: true },
   { key: 'exchange_rates:manage',    module: 'exchange_rates', action: 'manage',        label: 'Gestionar Tasas de Cambio',   isSystem: true },
   { key: 'search:view',              module: 'search',         action: 'view',          label: 'Ver Búsqueda' },
@@ -253,6 +260,7 @@ const ROLE_DEFAULTS = {
     // aplica canAssignRole() y bloquea ADMIN/SUPERADMIN como destinos.
     'permissions:manage',
     'plans:view', 'exchange_rates:view', 'platform_fees:view',
+    'billing_admin:view',
     // Permisos para categorías globales
     'categories_global:view',
     'categories_global:create',

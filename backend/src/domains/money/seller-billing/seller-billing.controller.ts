@@ -19,6 +19,8 @@ import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { Roles } from '../../../common/decorators/roles.decorator';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../../common/guards/roles.guard';
+import { PermissionsGuard } from '../../../common/guards/permissions.guard';
+import { RequirePermission } from '../../../common/decorators/require-permission.decorator';
 import { RateLimit } from '../../../common/guards/rate-limit.guard';
 import { CreateSellerPaymentAccountDto } from '../payments/dto/seller-payment-account.dto';
 import {
@@ -67,15 +69,17 @@ export class SellerBillingController {
   // ─── Admin ────────────────────────────────────────────────────────────────
 
   @Get('admin/statements')
-  @UseGuards(RolesGuard)
+  @UseGuards(RolesGuard, PermissionsGuard)
   @Roles(Role.SUPERADMIN, Role.ADMIN)
+  @RequirePermission('billing_admin:view')
   statements(@Query('status') status?: string) {
     return this.billing.listStatements(pick(SellerStatementStatus, status));
   }
 
   @Get('admin/payments')
-  @UseGuards(RolesGuard)
+  @UseGuards(RolesGuard, PermissionsGuard)
   @Roles(Role.SUPERADMIN, Role.ADMIN)
+  @RequirePermission('billing_admin:view')
   payments(@Query('status') status?: string) {
     return this.billing.listPayments(pick(ManualPaymentReportStatus, status));
   }
@@ -83,8 +87,9 @@ export class SellerBillingController {
   // Confirmar dinero recibido por la plataforma: solo SUPERADMIN, igual que el
   // resto de operaciones de dinero con impacto real.
   @Post('admin/payments/:id/confirm')
-  @UseGuards(RolesGuard)
-  @Roles(Role.SUPERADMIN)
+  @UseGuards(RolesGuard, PermissionsGuard)
+  @Roles(Role.SUPERADMIN, Role.ADMIN)
+  @RequirePermission('billing_admin:confirm_payments')
   confirm(
     @CurrentUser() user: { id: string },
     @Param('id', ParseUUIDPipe) id: string
@@ -93,8 +98,9 @@ export class SellerBillingController {
   }
 
   @Post('admin/payments/:id/reject')
-  @UseGuards(RolesGuard)
-  @Roles(Role.SUPERADMIN)
+  @UseGuards(RolesGuard, PermissionsGuard)
+  @Roles(Role.SUPERADMIN, Role.ADMIN)
+  @RequirePermission('billing_admin:confirm_payments')
   reject(
     @CurrentUser() user: { id: string },
     @Param('id', ParseUUIDPipe) id: string,
@@ -104,15 +110,17 @@ export class SellerBillingController {
   }
 
   @Get('admin/collection-accounts')
-  @UseGuards(RolesGuard)
+  @UseGuards(RolesGuard, PermissionsGuard)
   @Roles(Role.SUPERADMIN, Role.ADMIN)
+  @RequirePermission('billing_admin:view')
   collectionAccounts() {
     return this.billing.listPlatformAccounts();
   }
 
   @Post('admin/collection-accounts')
-  @UseGuards(RolesGuard)
-  @Roles(Role.SUPERADMIN)
+  @UseGuards(RolesGuard, PermissionsGuard)
+  @Roles(Role.SUPERADMIN, Role.ADMIN)
+  @RequirePermission('billing_admin:manage_accounts')
   createCollectionAccount(
     @CurrentUser() user: { id: string },
     @Body() dto: CreateSellerPaymentAccountDto
@@ -121,8 +129,9 @@ export class SellerBillingController {
   }
 
   @Patch('admin/collection-accounts/:id')
-  @UseGuards(RolesGuard)
-  @Roles(Role.SUPERADMIN)
+  @UseGuards(RolesGuard, PermissionsGuard)
+  @Roles(Role.SUPERADMIN, Role.ADMIN)
+  @RequirePermission('billing_admin:manage_accounts')
   setCollectionAccountActive(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: SetActiveDto
@@ -131,8 +140,9 @@ export class SellerBillingController {
   }
 
   @Delete('admin/collection-accounts/:id')
-  @UseGuards(RolesGuard)
-  @Roles(Role.SUPERADMIN)
+  @UseGuards(RolesGuard, PermissionsGuard)
+  @Roles(Role.SUPERADMIN, Role.ADMIN)
+  @RequirePermission('billing_admin:manage_accounts')
   removeCollectionAccount(@Param('id', ParseUUIDPipe) id: string) {
     return this.billing.removePlatformAccount(id);
   }
