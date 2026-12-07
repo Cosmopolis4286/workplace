@@ -684,6 +684,24 @@ describe('MenuService', () => {
       expect(r.status).toBe('AVAILABLE');
     });
 
+    it('calcula el costo estimado y cuántos platos alcanzan', async () => {
+      mockPrismaService.productRecipeItem.findMany.mockResolvedValue([
+        {
+          id: 'r1',
+          quantity: 200,
+          ingredientProduct: { id: 'a', stock: 1000, cost: '0.004' },
+        },
+        {
+          id: 'r2',
+          quantity: 100,
+          ingredientProduct: { id: 'b', stock: 250, cost: '0.01' },
+        },
+      ]);
+      const r = await service.getRecipe('u', 'dish');
+      expect(r.estimatedCost).toBe(1.8);
+      expect(r.producible).toBe(2);
+    });
+
     it('no deja borrar un insumo que está en una receta', async () => {
       mockPrismaService.productRecipeItem.count.mockResolvedValue(1);
       await expect(service.deleteProduct('u', 'dish')).rejects.toBeInstanceOf(

@@ -32,6 +32,22 @@
               <option v-for="p in available" :key="p.id" :value="p.id">{{ p.name }} ({{ p.unit }})</option>
             </select>
 
+            <div v-if="rows.length && estimatedCost !== null" class="mt-3 rounded-lg bg-gray-50 p-3 text-sm">
+              <p class="text-gray-700">
+                Costo estimado: <strong>${{ estimatedCost.toFixed(2) }}</strong>
+                <template v-if="Number(product?.price) > 0">
+                  · Precio ${{ Number(product.price).toFixed(2) }}
+                  · Margen <strong :class="margin < 0 ? 'text-red-600' : 'text-green-700'">{{ margin.toFixed(0) }}%</strong>
+                </template>
+              </p>
+              <p v-if="!hasCosts" class="text-xs text-amber-600 mt-1">
+                Algún insumo no tiene costo cargado; el estimado es parcial.
+              </p>
+              <button class="mt-2 text-xs text-primary-600 hover:underline" :disabled="saving" @click="applyCost">
+                Usar como costo del plato
+              </button>
+            </div>
+
             <p v-if="rows.length" class="text-xs text-gray-500 mt-3">
               Alcanza para <strong>{{ producible }}</strong> {{ producible === 1 ? 'plato' : 'platos' }} con el stock actual.
             </p>
@@ -71,6 +87,29 @@ const available = computed(() =>
   ),
 )
 
+const estimatedCost = computed(() => {
+  if (!rows.value.length) return null
+  return Math.round(rows.value.reduce((a, r) => a + Number(r.cost || 0) * (r.quantity || 0), 0) * 100) / 100
+})
+const hasCosts = computed(() => rows.value.every(r => Number(r.cost) > 0))
+const margin = computed(() => {
+  const price = Number(props.product?.price) || 0
+  return price > 0 && estimatedCost.value !== null ? ((price - estimatedCost.value) / price) * 100 : 0
+})
+
+async function applyCost() {
+  saving.value = true
+  error.value = ''
+  try {
+    await put(`/menu/products/${props.product.id}`, { cost: estimatedCost.value })
+    emit('saved')
+  } catch (e) {
+    error.value = e?.data?.message || e?.message || 'No se pudo actualizar el costo'
+  } finally {
+    saving.value = false
+  }
+}
+
 const producible = computed(() => {
   const valid = rows.value.filter(r => r.quantity >= 1)
   if (!valid.length) return 0
@@ -81,7 +120,7 @@ function addIngredient() {
   const p = candidates.value.find(c => c.id === toAdd.value)
   toAdd.value = ''
   if (!p) return
-  rows.value.push({ ingredientProductId: p.id, name: p.name, unit: p.unit, stock: p.stock, quantity: 1 })
+  rows.value.push({ ingredientProductId: p.id, name: p.name, unit: p.unit, stock: p.stock, cost: Number(p.cost || 0), quantity: 1 })
 }
 
 watch(() => props.product?.id, async (id) => {
@@ -98,6 +137,7 @@ watch(() => props.product?.id, async (id) => {
       name: i.ingredientProduct.name,
       unit: i.ingredientProduct.unit,
       stock: i.ingredientProduct.stock,
+      cost: Number(i.ingredientProduct.cost),
       quantity: i.quantity,
     }))
     candidates.value = list

@@ -228,6 +228,7 @@ export class MenuService {
         id: true,
         name: true,
         price: true,
+        cost: true,
         stock: true,
         image: true,
         unit: true,
@@ -603,7 +604,14 @@ export class MenuService {
     id: true,
     quantity: true,
     ingredientProduct: {
-      select: { id: true, name: true, unit: true, stock: true, image: true },
+      select: {
+        id: true,
+        name: true,
+        unit: true,
+        stock: true,
+        image: true,
+        cost: true,
+      },
     },
   } as const;
 
@@ -623,7 +631,16 @@ export class MenuService {
           )
         )
       : null;
-    return { items, producible };
+    // Costo estimado del plato = Σ costo del insumo × cantidad por plato.
+    const estimatedCost = items.length
+      ? Math.round(
+          items.reduce(
+            (acc, i) => acc + Number(i.ingredientProduct.cost) * i.quantity,
+            0
+          ) * 100
+        ) / 100
+      : null;
+    return { items, producible, estimatedCost };
   }
 
   async setRecipe(userId: string, productId: string, dto: SetRecipeDto) {
