@@ -39,8 +39,14 @@ export class GroupBuyingController {
 
   @Get('campaigns/:id')
   @RequirePermission('purchases:view')
-  async getCampaign(@Param('id') id: string) {
-    return this.groupBuyingService.getCampaign(id);
+  async getCampaign(@Param('id') id: string, @CurrentUser() user: any) {
+    const commerceId = await this.commerceResolver
+      .resolve(user.id)
+      .catch(() => undefined);
+    return this.groupBuyingService.getCampaign(id, {
+      userId: user.id,
+      commerceId,
+    });
   }
 
   @Post('campaigns')
