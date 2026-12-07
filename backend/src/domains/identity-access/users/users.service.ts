@@ -17,6 +17,7 @@ import {
   ProfessionalSubtype,
   ProfileStatus,
   AccountSuspensionReason,
+  SubscriptionStatus,
 } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { UpdateProfileDto } from '../auth/dto/update-profile.dto';
@@ -298,6 +299,91 @@ export class UsersService {
       ];
     }
     return where;
+  }
+
+  /**
+   * Tiendas (Commerce) con su dueño, visibilidad pública y plan vigente, para
+   * que el admin vea de un vistazo qué hay publicado. Solo lectura.
+   */
+  async findAdminStores(options: {
+    search?: string;
+    visibility?: 'PUBLIC' | 'HIDDEN';
+    page: number;
+    limit: number;
+  }) {
+    const page = Math.max(1, options.page || 1);
+    const limit = Math.min(100, Math.max(1, options.limit || 20));
+    const search = options.search?.trim();
+    const where: Prisma.CommerceWhereInput = {
+      ...(options.visibility && { isPublic: options.visibility === 'PUBLIC' }),
+      ...(search && {
+        OR: [
+          { name: { contains: search, mode: 'insensitive' } },
+          { slug: { contains: search, mode: 'insensitive' } },
+          { user: { email: { contains: search, mode: 'insensitive' } } },
+          { user: { firstName: { contains: search, mode: 'insensitive' } } },
+          { user: { lastName: { contains: search, mode: 'insensitive' } } },
+        ],
+      }),
+    };
+
+    const [items, total, publicCount, hiddenCount] = await Promise.all([
+      this.prisma.commerce.findMany({
+        where,
+        skip: (page - 1) * limit,
+        take: limit,
+        orderBy: { createdAt: 'desc' },
+        select: {
+          id: true,
+          name: true,
+          slug: true,
+          isPublic: true,
+          city: true,
+          state: true,
+          avgRating: true,
+          reviewsCount: true,
+          createdAt: true,
+          _count: { select: { products: true } },
+          user: {
+            select: {
+              id: true,
+              firstName: true,
+              lastName: true,
+              username: true,
+              email: true,
+              isActive: true,
+              kycStatus: true,
+              subscriptions: {
+                where: { status: SubscriptionStatus.ACTIVE },
+                orderBy: { createdAt: 'desc' },
+                take: 1,
+                select: { plan: { select: { name: true } } },
+              },
+            },
+          },
+        },
+      }),
+      this.prisma.commerce.count({ where }),
+      this.prisma.commerce.count({ where: { isPublic: true } }),
+      this.prisma.commerce.count({ where: { isPublic: false } }),
+    ]);
+
+    return {
+      items: items.map(({ user, _count, ...c }) => {
+        const { subscriptions, ...owner } = user;
+        return {
+          ...c,
+          productsCount: _count.products,
+          owner,
+          planName: subscriptions[0]?.plan.name ?? null,
+        };
+      }),
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
+      stats: { public: publicCount, hidden: hiddenCount },
+    };
   }
 
   async findAllUsers(options: {
