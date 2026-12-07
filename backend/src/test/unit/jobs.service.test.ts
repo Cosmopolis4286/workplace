@@ -56,6 +56,7 @@ describe('JobsService', () => {
         findUnique: jest.fn(),
         findFirst: jest.fn(),
       },
+      userProfile: { findFirst: jest.fn().mockResolvedValue({ id: 'p-js' }) },
       jobApplication: {
         create: jest.fn(),
         findUnique: jest.fn(),
@@ -149,6 +150,28 @@ describe('JobsService', () => {
       await expect(
         service.createApplication(APPLICANT_ID, { jobId: JOB_ID })
       ).rejects.toBeInstanceOf(ForbiddenException);
+    });
+
+    it('exige el perfil de Candidato de empleo activo para postularse', async () => {
+      mockPrismaService.job.findUnique.mockResolvedValue(baseJob());
+      mockPrismaService.userProfile.findFirst.mockResolvedValue(null);
+
+      await expect(
+        service.createApplication(APPLICANT_ID, {
+          jobId: JOB_ID,
+          phone: '04141234567',
+        })
+      ).rejects.toThrow('Activa tu perfil de Candidato de empleo');
+      expect(mockPrismaService.jobApplication.create).not.toHaveBeenCalled();
+      expect(mockPrismaService.userProfile.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            userId: APPLICANT_ID,
+            type: 'JOB_SEEKER',
+            status: 'ACTIVE',
+          },
+        })
+      );
     });
 
     it('crea la aplicación y notifica al empleador', async () => {

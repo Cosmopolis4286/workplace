@@ -6,7 +6,7 @@ import {
   ConflictException,
   BadRequestException,
 } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma, ProfileStatus, ProfileType } from '@prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
 import type {
   Job,
@@ -544,6 +544,22 @@ export class JobsService {
     }
     if (job.employerId === userId)
       throw new ForbiddenException('No puedes aplicar a tu propio empleo');
+    // Postularse es una acción personal: exige el perfil de Candidato de
+    // empleo (se activa solo, sin aprobación; el frontend lo ofrece en el
+    // momento). Aplica igual a quien ya tiene perfil de Negocio o Profesional.
+    const candidate = await this.prisma.userProfile.findFirst({
+      where: {
+        userId,
+        type: ProfileType.JOB_SEEKER,
+        status: ProfileStatus.ACTIVE,
+      },
+      select: { id: true },
+    });
+    if (!candidate) {
+      throw new ForbiddenException(
+        'Activa tu perfil de Candidato de empleo para postularte'
+      );
+    }
     if (job.status !== 'ACTIVE')
       throw new ForbiddenException('Este empleo no está activo');
     // El empleador no ve el contacto de la cuenta: solo el que el candidato
