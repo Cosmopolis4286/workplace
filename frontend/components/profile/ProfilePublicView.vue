@@ -1583,12 +1583,17 @@ const serviceToast = ref('')
 async function fetchProfileServices() {
   if (!profile.value?.id) return
   servicesLoading.value = true
+  const ownerId = profile.value.id
   try {
     const { get } = useApi()
     const res = await get<{ data: any[] }>(
-      `/services/catalog?userId=${profile.value.id}&limit=20`,
+      `/services/catalog?userId=${encodeURIComponent(ownerId)}&limit=20`,
     )
-    profileServices.value = res.data
+    // Si mientras cargaba se navegó a otro perfil, se descarta.
+    if (profile.value?.id === ownerId) profileServices.value = res.data
+  } catch {
+    // Sin servicios visibles: la pestaña muestra su estado vacío en vez de
+    // dejar una promesa sin capturar.
   } finally {
     servicesLoading.value = false
   }
@@ -1935,6 +1940,14 @@ onMounted(async () => {
 
 watch(username, async (u) => {
   showReviewForm.value = false
+  // Al cambiar de perfil se limpia todo lo del anterior: reseñas, servicios y
+  // listas de seguidores se quedaban mostrando datos del perfil previo.
+  reviews.value = []
+  profileServices.value = []
+  followList.value = []
+  showFollowersModal.value = false
+  showFollowingModal.value = false
+  activeTab.value = 'posts'
   await fetchProfile(u)
   if (profile.value?.username) await fetchPosts(profile.value.username)
 })

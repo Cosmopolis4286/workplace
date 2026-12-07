@@ -88,16 +88,24 @@ export function useProfiles() {
 
   // ─── Profile ────────────────────────────────────────────────────────────
 
+  // Al navegar rápido entre perfiles, una respuesta lenta del anterior no
+  // debe pisar el perfil actual.
+  let profileRequestId = 0
+
   async function fetchProfile(username: string) {
+    const requestId = ++profileRequestId
     loading.value = true
     error.value = null
     try {
-      profile.value = await get<PublicProfile>(`/profiles/${username}`)
+      const res = await get<PublicProfile>(`/profiles/${encodeURIComponent(username)}`)
+      if (requestId !== profileRequestId) return
+      profile.value = res
     } catch (e: any) {
+      if (requestId !== profileRequestId) return
       error.value = e?.message ?? 'Perfil no encontrado'
       profile.value = null
     } finally {
-      loading.value = false
+      if (requestId === profileRequestId) loading.value = false
     }
   }
 

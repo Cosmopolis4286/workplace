@@ -100,6 +100,9 @@ export class OrdersService {
         id: true,
         isBundle: true,
         bundleItems: { select: { componentProductId: true, quantity: true } },
+        recipeItems: {
+          select: { ingredientProductId: true, quantity: true },
+        },
       },
     });
     const byId = new Map(products.map((p) => [p.id, p]));
@@ -113,6 +116,10 @@ export class OrdersService {
       if (product.isBundle) {
         for (const c of product.bundleItems)
           add(c.componentProductId, c.quantity * item.quantity);
+      } else if (product.recipeItems.length) {
+        // Plato con receta: mueve sus insumos, no su propio stock.
+        for (const r of product.recipeItems)
+          add(r.ingredientProductId, r.quantity * item.quantity);
       } else {
         add(product.id, item.quantity);
       }

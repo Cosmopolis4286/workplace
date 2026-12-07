@@ -94,6 +94,17 @@
                   </div>
 
                   <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Unidad de stock</label>
+                    <select v-model="form.unit" class="input-field">
+                      <option value="unidad">Unidad</option>
+                      <option value="g">Gramos (g)</option>
+                      <option value="ml">Mililitros (ml)</option>
+                      <option v-if="form.unit && !['unidad','g','ml'].includes(form.unit)" :value="form.unit">{{ form.unit }}</option>
+                    </select>
+                    <p class="text-xs text-gray-400 mt-1">Para insumos de recetas usa g o ml: así puedes escribir 0,25 kg o 0,5 L.</p>
+                  </div>
+
+                  <div>
                     <label class="block text-sm font-medium text-gray-700 mb-1">Stock Actual</label>
                     <input
                       v-model.number="form.stock"

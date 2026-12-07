@@ -749,6 +749,11 @@ model Product {
   isBundle        Boolean             @default(false)
   bundleItems     ProductBundleItem[] @relation("BundleComponents")
   partOfBundles   ProductBundleItem[] @relation("ComponentOf")
+  // Receta (v1): insumos que se descuentan al vender este plato. Un producto
+  // con receta descuenta sus insumos en vez de su propio stock; sin filas,
+  // todo funciona como siempre.
+  recipeItems     ProductRecipeItem[] @relation("RecipeDish")
+  usedInRecipes   ProductRecipeItem[] @relation("RecipeIngredient")
   purchases       Purchase[]
   supplierQuotes  SupplierQuote[]
   categoryId      String
@@ -783,6 +788,22 @@ model ProductBundleItem {
   @@unique([bundleProductId, componentProductId])
   @@index([componentProductId])
   @@map("product_bundle_items")
+}
+
+// Receta de un plato: dishProductId consume `quantity` unidades de
+// ingredientProductId (en la unidad de stock del insumo) por cada plato vendido.
+model ProductRecipeItem {
+  id                  String  @id @default(uuid())
+  dishProductId       String
+  dishProduct         Product @relation("RecipeDish", fields: [dishProductId], references: [id], onDelete: Cascade)
+  ingredientProductId String
+  // Restrict: no se borra un insumo que todavía forma parte de una receta.
+  ingredientProduct   Product @relation("RecipeIngredient", fields: [ingredientProductId], references: [id], onDelete: Restrict)
+  quantity            Int     @default(1)
+
+  @@unique([dishProductId, ingredientProductId])
+  @@index([ingredientProductId])
+  @@map("product_recipe_items")
 }
 
 // Snapshot diario del conteo de productos en LOW_STOCK por comercio.
