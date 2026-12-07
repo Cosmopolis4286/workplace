@@ -1189,6 +1189,7 @@
         </div>
       </Transition>
     </Teleport>
+  </div>
   <!-- CTA fijo en móvil: la acción principal siempre a mano para el visitante -->
   <div
     v-if="stickyCta"
