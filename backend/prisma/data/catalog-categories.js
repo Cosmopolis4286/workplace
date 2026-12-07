@@ -129,12 +129,12 @@ const USER_CATEGORIES = [
     icon: '🛠️',
     allowedModules: ['dashboard', 'profile', 'services', 'jobs', 'appointments', 'customers', 'service_requests', 'analytics', 'expenses', 'wallets', 'reports', 'sales'],
     subcategories: [
-      { name: 'Máquinas de Coser', icon: '🧵', description: 'Mantenimiento y reparación de máquinas de coser domésticas e industriales.' },
-      { name: 'Electrodomésticos', icon: '🔌', description: 'Reparación de neveras, lavadoras, cocinas y línea blanca.' },
-      { name: 'Electrónica y Equipos', icon: '📺', description: 'Reparación de televisores, audio y equipos electrónicos.' },
-      { name: 'Celulares y Computadoras', icon: '🔧', description: 'Reparación de celulares, laptops y computadoras.' },
+      { name: 'Máquinas de Coser', icon: '🧵', description: 'Mantenimiento y reparación de máquinas de coser domésticas e industriales.', allowedModules: withModules(SERVICE_RUBRO_MODULES, PRODUCT_SELLING) },
+      { name: 'Electrodomésticos', icon: '🔌', description: 'Reparación de neveras, lavadoras, cocinas y línea blanca.', allowedModules: withModules(SERVICE_RUBRO_MODULES, PRODUCT_SELLING) },
+      { name: 'Electrónica y Equipos', icon: '📺', description: 'Reparación de televisores, audio y equipos electrónicos.', allowedModules: withModules(SERVICE_RUBRO_MODULES, PRODUCT_SELLING) },
+      { name: 'Celulares y Computadoras', icon: '🔧', description: 'Reparación de celulares, laptops y computadoras.', allowedModules: withModules(SERVICE_RUBRO_MODULES, PRODUCT_SELLING) },
       { name: 'Relojería y Joyería', icon: '⌚', description: 'Reparación de relojes y arreglo de joyas.' },
-      { name: 'Bicicletas', icon: '🚲', description: 'Mantenimiento y reparación de bicicletas.' },
+      { name: 'Bicicletas', icon: '🚲', description: 'Mantenimiento y reparación de bicicletas.', allowedModules: withModules(SERVICE_RUBRO_MODULES, PRODUCT_SELLING) },
       { name: 'Tapicería', icon: '🛋️', description: 'Reparación y forrado de muebles y tapicería.' },
       { name: 'Calzado y Marroquinería', icon: '👞', description: 'Reparación de zapatos, carteras y artículos de cuero.' },
     ]

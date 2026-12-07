@@ -95,4 +95,19 @@ describe('catalog-categories.data — coherencia de seed', () => {
     const names = USER_CATEGORIES.map((c) => c.name);
     expect(names.length).toBe(new Set(names).size);
   });
+
+  // Un oficio que vende repuestos necesita tienda e inventario: el techo propio
+  // de la subcategoría es lo que dispara la creación de su Commerce.
+  it('Máquinas de Coser vende producto (inventario y pedidos) aunque el rubro sea de servicios', () => {
+    const rubro = USER_CATEGORIES.find(
+      (c) => c.name === 'Reparación y Oficios Técnicos'
+    );
+    const sub = rubro?.subcategories.find(
+      (s: { name: string }) => s.name === 'Máquinas de Coser'
+    );
+    expect(rubro?.allowedModules).not.toContain('inventory');
+    expect(sub?.allowedModules).toEqual(
+      expect.arrayContaining(['inventory', 'orders', 'menu', 'services'])
+    );
+  });
 });

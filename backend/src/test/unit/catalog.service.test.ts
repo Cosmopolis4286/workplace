@@ -1013,6 +1013,63 @@ describe('CatalogService', () => {
     });
   });
 
+  describe('tipo de compra (comida preparada / mercado)', () => {
+    beforeEach(() => {
+      mockPrismaService.product.findMany.mockReset();
+      mockPrismaService.product.findMany.mockResolvedValue([]);
+      mockPrismaService.product.count = jest.fn().mockResolvedValue(0);
+    });
+
+    it('prepared filtra productos con tiempo de preparación', async () => {
+      await service.getProducts({
+        page: 1,
+        limit: 10,
+        kind: 'prepared',
+      } as any);
+      const where = mockPrismaService.product.findMany.mock.calls[0][0].where;
+      expect(where.preparationTime).toEqual({ not: null });
+    });
+
+    it('grocery filtra productos sin tiempo de preparación', async () => {
+      await service.getProducts({ page: 1, limit: 10, kind: 'grocery' } as any);
+      const where = mockPrismaService.product.findMany.mock.calls[0][0].where;
+      expect(where.preparationTime).toBeNull();
+    });
+
+    it('sin kind no restringe por tiempo de preparación', async () => {
+      await service.getProducts({ page: 1, limit: 10 } as any);
+      const where = mockPrismaService.product.findMany.mock.calls[0][0].where;
+      expect(where).not.toHaveProperty('preparationTime');
+    });
+
+    it('getCategories unifica categorías con el mismo nombre y suma sus conteos', async () => {
+      mockPrismaService.category = {
+        findMany: jest.fn().mockResolvedValue([
+          { id: 'c1', name: 'Bebidas', color: '#111', _count: { products: 3 } },
+          {
+            id: 'c2',
+            name: 'bebidas ',
+            color: '#222',
+            _count: { products: 2 },
+          },
+          { id: 'c3', name: 'Platos', color: '#333', _count: { products: 4 } },
+        ]),
+      };
+      const res = await service.getCategories();
+      expect(res.data).toHaveLength(2);
+      expect(res.data[0]).toMatchObject({ name: 'Bebidas', productCount: 5 });
+    });
+
+    it('getKindCounts devuelve preparados, mercado y total', async () => {
+      mockPrismaService.product.count = jest
+        .fn()
+        .mockResolvedValueOnce(7)
+        .mockResolvedValueOnce(19);
+      const res = await service.getKindCounts();
+      expect(res.data).toEqual({ prepared: 7, grocery: 19, all: 26 });
+    });
+  });
+
   describe('cuentas suspendidas no aparecen en el catálogo público', () => {
     const OWNER_ACTIVE = {
       commerce: { user: { isActive: true }, isPublic: true },

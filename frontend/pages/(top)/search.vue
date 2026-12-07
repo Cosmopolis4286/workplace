@@ -24,6 +24,13 @@
       @remove-recent-search="removeRecentSearch"
     />
 
+    <KindSwitcher
+      v-if="activeTab === 'productos'"
+      :model-value="pQuery.kind"
+      :counts="pKindCounts"
+      @update:model-value="pSetKind"
+    />
+
     <CategoryTabsBar
       :active-tab="activeTab"
       :can-propose-category="canProposeCategory"
@@ -138,6 +145,9 @@
           :is-favorite="isFavorite"
           @apply-sort="pApplySort"
           @reset-filters="pResetFilters"
+          :active-kind="pQuery.kind"
+          @clear-kind="pSetKind('')"
+          @search-word="onSearchInputChange"
           @tag-click="tag => onTagClick('productos', tag)"
           @open-recently-viewed="openRecentlyViewed"
           @retry="pLoadProducts"
@@ -365,6 +375,7 @@ import { useConfirm } from '~/composables/ui/useConfirm'
 import SearchHero from '~/components/search/SearchHero.vue'
 import CrossTabHint from '~/components/search/CrossTabHint.vue'
 import { useCrossTabCounts } from '~/composables/search/useCrossTabCounts'
+import KindSwitcher from '~/components/search/KindSwitcher.vue'
 import CategoryTabsBar from '~/components/search/CategoryTabsBar.vue'
 import ProductsSidebar from '~/components/search/ProductsSidebar.vue'
 import ServicesSidebar from '~/components/search/ServicesSidebar.vue'
@@ -395,6 +406,7 @@ const {
   filterByPriceRange: pFilterByPriceRange,
   changePage: pChangePage, changeSort: pChangeSort, resetFilters: pResetFilters,
   filterByLocation: pFilterByLocation,
+  kindCounts: pKindCounts, loadKindCounts: pLoadKindCounts, setKind: pSetKind, restoreKind: pRestoreKind,
   toggleFavorite, isFavorite, favorites: pFavorites,
 } = useCatalog()
 
@@ -480,6 +492,7 @@ const sortOptions: { value: CatalogSortBy; label: string }[] = [
   { value: 'name', label: 'Nombre A-Z' },
   { value: 'rating_desc', label: 'Mejor calificados' },
   { value: 'best_seller', label: 'Más vendidos' },
+  { value: 'newest', label: 'Más recientes' },
 ]
 const serviceSortOptions: { value: ServiceSortBy; label: string }[] = [
   { value: 'relevance', label: 'Relevancia' },
@@ -973,8 +986,10 @@ function scrollToTop() { window.scrollTo({ top: 0, behavior: 'smooth' }) }
 // ─── Lifecycle ────────────────────────────────────────────────────────────────
 onMounted(async () => {
   window.addEventListener('scroll', handleScroll, { passive: true })
+  pRestoreKind()
   await Promise.all([
     loadSearchTabs(),
+    pLoadKindCounts(),
     pLoadCategories(), pLoadCommerces(), pLoadProducts(),
     sLoadCategories(), sLoadProviders(), sLoadServices(),
     jLoadCategories(), jLoadJobs(),

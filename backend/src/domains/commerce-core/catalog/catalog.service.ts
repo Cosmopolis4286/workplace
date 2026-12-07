@@ -13,7 +13,11 @@ import {
   Prisma,
   ProductStatus,
 } from '@prisma/client';
-import { QueryCatalogDto, CatalogSortBy } from './dto/query-catalog.dto';
+import {
+  QueryCatalogDto,
+  CatalogSortBy,
+  CatalogKind,
+} from './dto/query-catalog.dto';
 import { CreateCatalogOrderDto } from './dto/create-catalog-order.dto';
 import { NotificationsService } from '../../engagement/notifications/notifications.service';
 import { tagSearchCondition } from '../../../common/utils/tags.util';
@@ -154,6 +158,16 @@ function publicProductWhere(viewerId?: string) {
 }
 const PUBLIC_PRODUCT_FILTER = publicProductWhere();
 
+/**
+ * Filtro por tipo de compra. "Comida preparada" = producto con tiempo de
+ * preparación (lo que los vendedores ya cargan en sus platos); "mercado" = sin él.
+ */
+function kindWhere(kind?: CatalogKind): Record<string, unknown> {
+  if (kind === CatalogKind.PREPARED) return { preparationTime: { not: null } };
+  if (kind === CatalogKind.GROCERY) return { preparationTime: null };
+  return {};
+}
+
 @Injectable()
 export class CatalogService {
   private readonly logger = new Logger(CatalogService.name);
@@ -165,12 +179,13 @@ export class CatalogService {
     @Inject(PLATFORM_FEES_FACADE) private platformFees: PlatformFeesFacade
   ) {}
 
-  async getCategories() {
+  async getCategories(kind?: CatalogKind) {
     // Return distinct category names that have at least 1 AVAILABLE product for sale
+    const productFilter = { ...PUBLIC_PRODUCT_FILTER, ...kindWhere(kind) };
     const categories = await this.prisma.category.findMany({
       where: {
         products: {
-          some: PUBLIC_PRODUCT_FILTER,
+          some: productFilter,
         },
       },
       select: {
@@ -180,7 +195,7 @@ export class CatalogService {
         _count: {
           select: {
             products: {
-              where: PUBLIC_PRODUCT_FILTER,
+              where: productFilter,
             },
           },
         },
@@ -188,14 +203,40 @@ export class CatalogService {
       orderBy: { name: 'asc' },
     });
 
-    return {
-      data: categories.map((c) => ({
-        id: c.id,
-        name: c.name,
-        color: c.color,
-        productCount: c._count.products,
-      })),
-    };
+    // Varios comercios pueden tener su propia categoría con el mismo nombre
+    // ("Bebidas"); el filtro del catálogo es por nombre, así que se unifican
+    // para no mostrar chips duplicados.
+    const merged = new Map<
+      string,
+      { id: string; name: string; color: string; productCount: number }
+    >();
+    for (const c of categories) {
+      const key = c.name.trim().toLowerCase();
+      const prev = merged.get(key);
+      if (prev) prev.productCount += c._count.products;
+      else
+        merged.set(key, {
+          id: c.id,
+          name: c.name,
+          color: c.color,
+          productCount: c._count.products,
+        });
+    }
+
+    return { data: [...merged.values()] };
+  }
+
+  /** Cuántos productos en venta hay por tipo de compra (para el selector de /search). */
+  async getKindCounts() {
+    const [prepared, grocery] = await Promise.all([
+      this.prisma.product.count({
+        where: { ...PUBLIC_PRODUCT_FILTER, ...kindWhere(CatalogKind.PREPARED) },
+      }),
+      this.prisma.product.count({
+        where: { ...PUBLIC_PRODUCT_FILTER, ...kindWhere(CatalogKind.GROCERY) },
+      }),
+    ]);
+    return { data: { prepared, grocery, all: prepared + grocery } };
   }
 
   // Top tags reales (por frecuencia) entre productos en venta, opcionalmente
@@ -221,12 +262,13 @@ export class CatalogService {
       .map(([tag, count]) => ({ tag, count }));
   }
 
-  async getCommerces() {
+  async getCommerces(kind?: CatalogKind) {
+    const productFilter = { ...PUBLIC_PRODUCT_FILTER, ...kindWhere(kind) };
     const commerces = await this.prisma.commerce.findMany({
       where: {
         user: { isActive: true },
         products: {
-          some: PUBLIC_PRODUCT_FILTER,
+          some: productFilter,
         },
       },
       select: {
@@ -236,7 +278,7 @@ export class CatalogService {
         _count: {
           select: {
             products: {
-              where: PUBLIC_PRODUCT_FILTER,
+              where: productFilter,
             },
           },
         },
@@ -353,6 +395,7 @@ export class CatalogService {
       search,
       categoryName,
       commerceId,
+      kind,
       priceMin,
       priceMax,
       page = 1,
@@ -364,7 +407,10 @@ export class CatalogService {
     } = dto;
     const skip = (page - 1) * limit;
 
-    const where: Record<string, unknown> = { ...publicProductWhere(viewerId) };
+    const where: Record<string, unknown> = {
+      ...publicProductWhere(viewerId),
+      ...kindWhere(kind),
+    };
 
     // Cada palabra debe aparecer en algún campo (nombre, descripción,
     // categoría, comercio o etiquetas), en cualquier orden: "arepa queso"
@@ -421,7 +467,7 @@ export class CatalogService {
     if (sort === CatalogSortBy.PRICE_ASC) orderBy = { price: 'asc' };
     else if (sort === CatalogSortBy.PRICE_DESC) orderBy = { price: 'desc' };
     else if (sort === CatalogSortBy.NAME) orderBy = { name: 'asc' };
-    else orderBy = { createdAt: 'desc' }; // relevance = newest first
+    else orderBy = { createdAt: 'desc' }; // newest (y relevance sin texto)
 
     const [products, total] = await Promise.all([
       this.prisma.product.findMany({
