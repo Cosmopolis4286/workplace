@@ -332,7 +332,7 @@ export class PlansService {
         );
       }
 
-      return this.prisma.subscription.create({
+      const pending = await this.prisma.subscription.create({
         data: {
           userId,
           planId: dto.planId,
@@ -344,6 +344,13 @@ export class PlansService {
         },
         include: { plan: true },
       });
+      this.safeNotify(() =>
+        this.notifications.notifyAdminsPendingReview(
+          `plan ${plan.name}`,
+          '/plans'
+        )
+      );
+      return pending;
     }
 
     // Plan gratuito. Si hay un plan de pago vigente con plazo por delante, ese

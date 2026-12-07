@@ -10,6 +10,7 @@ import { CategoryScopeService } from '../../common/category-scope/category-scope
 import { NotFoundException, ConflictException } from '@nestjs/common';
 
 describe('PlansService', () => {
+  const mockNotifyAdmins = jest.fn().mockResolvedValue(undefined);
   let service: PlansService;
 
   const mockPrismaService = {
@@ -83,6 +84,7 @@ describe('PlansService', () => {
             notifyPlanApproved: jest.fn().mockResolvedValue(undefined),
             notifyPlanRejected: jest.fn().mockResolvedValue(undefined),
             notifyPlanAssigned: jest.fn().mockResolvedValue(undefined),
+            notifyAdminsPendingReview: mockNotifyAdmins,
           },
         },
         {
@@ -529,6 +531,11 @@ describe('PlansService', () => {
       // hace approveSubscription, no selfSubscribe.
       expect(mockPrismaService.subscription.updateMany).not.toHaveBeenCalled();
       expect(result.status).toBe('PENDING');
+      await new Promise((r) => setImmediate(r));
+      expect(mockNotifyAdmins).toHaveBeenCalledWith(
+        expect.stringContaining('plan'),
+        '/plans'
+      );
     });
 
     it('rechaza una nueva solicitud de plan pago si ya hay una PENDING', async () => {
