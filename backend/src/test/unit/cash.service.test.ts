@@ -231,6 +231,55 @@ describe('CashService', () => {
     });
   });
 
+  describe('arqueo y salidas', () => {
+    const open = {
+      id: 'session-1',
+      commerceId,
+      openingAmount: 100,
+      openedAt: new Date('2026-07-03T10:00:00Z'),
+    };
+
+    it('el efectivo esperado cuenta ventas ENTREGADAS durante la sesión, no pedidos pendientes', async () => {
+      mockPrismaService.cashSession.findFirst.mockResolvedValue({
+        ...open,
+        movements: [],
+      });
+      mockPrismaService.order.aggregate.mockResolvedValue({
+        _sum: { total: 0 },
+        _count: 0,
+      });
+      mockPrismaService.cashMovement.groupBy.mockResolvedValue([]);
+      await service.getCurrent(commerceId);
+      expect(mockPrismaService.order.aggregate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            paymentMethod: 'CASH',
+            status: 'DELIVERED',
+            completedAt: { gte: open.openedAt },
+          }),
+        })
+      );
+    });
+
+    it('rechaza una salida mayor al efectivo en caja', async () => {
+      mockPrismaService.cashSession.findFirst.mockResolvedValue(open);
+      mockPrismaService.order.aggregate.mockResolvedValue({
+        _sum: { total: 20 },
+        _count: 1,
+      });
+      mockPrismaService.cashMovement.groupBy.mockResolvedValue([]);
+      // en caja: 100 + 20 = 120
+      await expect(
+        service.addMovement(commerceId, {
+          type: 'WITHDRAWAL',
+          amount: 150,
+          reason: 'Pago proveedor',
+        })
+      ).rejects.toThrow('supera el efectivo');
+      expect(mockPrismaService.cashMovement.create).not.toHaveBeenCalled();
+    });
+  });
+
   describe('getCurrent', () => {
     it('returns null when there is no open session', async () => {
       mockPrismaService.cashSession.findFirst.mockResolvedValue(null);

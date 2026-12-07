@@ -2,5 +2,7 @@
   "not_found": "Agendamiento no encontrado",
   "customer_not_found": "Cliente no encontrado en este comercio",
   "table_overlap": "Ya existe otra reserva para esta mesa en ese horario",
-  "invalid_status_transition": "Ese cambio de estado no está permitido desde el estado actual"
+  "invalid_status_transition": "Ese cambio de estado no está permitido desde el estado actual",
+  "date_in_past": "La reserva no puede ser en un día pasado",
+  "finished_cannot_edit": "Una reserva terminada (completada, cancelada o no-show) no se puede reprogramar"
 }

@@ -1,4 +1,12 @@
-import { IsEnum, IsNumber, IsString, Min } from 'class-validator';
+import {
+  IsEnum,
+  IsNotEmpty,
+  IsNumber,
+  IsString,
+  Max,
+  MaxLength,
+  Min,
+} from 'class-validator';
 import { CashMovementType } from '@prisma/client';
 
 export class CreateMovementDto {
@@ -7,8 +15,11 @@ export class CreateMovementDto {
 
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0.01)
+  @Max(999999999999)
   amount: number;
 
   @IsString()
+  @IsNotEmpty()
+  @MaxLength(200)
   reason: string;
 }

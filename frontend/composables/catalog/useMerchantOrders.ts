@@ -175,8 +175,8 @@ export const NEXT_STATUS: Partial<Record<OrderStatus, OrderStatus[]>> = {
   PENDING:          ['CONFIRMED', 'CANCELLED'],
   CONFIRMED:        ['PREPARING', 'CANCELLED'],
   PREPARING:        ['READY', 'CANCELLED'],
-  READY:            ['OUT_FOR_DELIVERY', 'DELIVERED'],
-  OUT_FOR_DELIVERY: ['DELIVERED'],
+  READY:            ['OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED'],
+  OUT_FOR_DELIVERY: ['DELIVERED', 'CANCELLED'],
 }
 
 // ─── Active statuses (non-terminal) ──────────────────────────────────────────

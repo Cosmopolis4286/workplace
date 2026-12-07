@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -13,6 +14,10 @@ import {
   toNumber,
   type MoneyInput,
 } from '../../../common/money/money';
+import {
+  caracasDayEndOf,
+  caracasDayStartOf,
+} from '../../../common/utils/caracas-date.util';
 import { CommerceResolverService } from '../../../common/commerce-resolver/commerce-resolver.service';
 import { OpenSessionDto } from './dto/open-session.dto';
 import { CloseSessionDto } from './dto/close-session.dto';
@@ -131,6 +136,17 @@ export class CashService {
     if (!session)
       throw new NotFoundException(this.i18n.t('cash.session.no_open_session'));
 
+    // Una salida no puede ser mayor al efectivo que hay en caja: dejaría un
+    // saldo negativo imposible y descuadraría el arqueo.
+    if (dto.type === 'WITHDRAWAL') {
+      const { expectedAmount } = await this.getSummary(commerceId, session);
+      if (dto.amount > expectedAmount) {
+        throw new BadRequestException(
+          `La salida (${dto.amount.toFixed(2)}) supera el efectivo en caja (${expectedAmount.toFixed(2)})`
+        );
+      }
+    }
+
     return this.prisma.cashMovement.create({
       data: {
         commerceId,
@@ -151,8 +167,10 @@ export class CashService {
     if (status) where.status = status;
     if (dateFrom || dateTo) {
       where.openedAt = {};
-      if (dateFrom) where.openedAt.gte = new Date(dateFrom);
-      if (dateTo) where.openedAt.lte = new Date(dateTo + 'T23:59:59');
+      const from = dateFrom ? caracasDayStartOf(dateFrom) : null;
+      const to = dateTo ? caracasDayEndOf(dateTo) : null;
+      if (from) where.openedAt.gte = from;
+      if (to) where.openedAt.lte = to;
     }
 
     const [data, total] = await Promise.all([
@@ -187,11 +205,16 @@ export class CashService {
   ) {
     const [cashSales, movements] = await Promise.all([
       client.order.aggregate({
+        // El efectivo entra a la caja cuando la venta se completa (ver
+        // OrdersService.update: no se puede entregar una venta en efectivo
+        // sin caja abierta). Antes se contaban también los pedidos creados
+        // pero aún sin entregar, inflando el esperado del arqueo, y se
+        // omitían los creados antes de abrir pero entregados durante la sesión.
         where: {
           commerceId,
           paymentMethod: 'CASH',
-          status: { not: 'CANCELLED' },
-          createdAt: { gte: session.openedAt },
+          status: 'DELIVERED',
+          completedAt: { gte: session.openedAt },
         },
         _sum: { total: true },
         _count: true,
