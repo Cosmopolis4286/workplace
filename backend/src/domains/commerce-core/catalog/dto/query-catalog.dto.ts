@@ -16,6 +16,7 @@ export enum CatalogSortBy {
   NAME = 'name',
   RATING_DESC = 'rating_desc',
   BEST_SELLER = 'best_seller',
+  NEWEST = 'newest',
 }
 
 export class QueryCatalogDto {

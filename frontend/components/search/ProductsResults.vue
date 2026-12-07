@@ -77,8 +77,21 @@
         <span v-if="showFavoritesOnly">Aún no tienes productos favoritos</span>
         <span v-else>{{ searchInput ? `No hay productos para "${searchInput}"` : 'No hay productos con estos filtros' }}</span>
       </p>
+      <div v-if="!showFavoritesOnly && wordSuggestions.length" class="mb-6 px-4">
+        <p class="text-xs text-gray-400 mb-2">Prueba buscando solo una palabra:</p>
+        <div class="flex flex-wrap justify-center gap-2">
+          <button
+            v-for="w in wordSuggestions" :key="w"
+            class="px-3 py-1.5 text-xs font-semibold rounded-full border border-red-200 text-red-600 bg-red-50 hover:bg-red-100 transition-colors"
+            @click="$emit('search-word', w)"
+          >{{ w }}</button>
+        </div>
+      </div>
+      <p v-if="!showFavoritesOnly && activeChips.length" class="text-xs text-gray-400 mb-4 px-4">
+        Tienes {{ activeChips.length }} {{ activeChips.length === 1 ? 'filtro activo' : 'filtros activos' }}; quitarlos puede mostrar más resultados.
+      </p>
       <button v-if="showFavoritesOnly" class="px-5 py-2.5 bg-red-600 text-white text-sm font-bold rounded-xl hover:bg-red-700 transition-colors" @click="$emit('update:show-favorites-only', false)">Ver todos los productos</button>
-      <button v-else class="px-5 py-2.5 bg-red-600 text-white text-sm font-bold rounded-xl hover:bg-red-700 transition-colors" @click="$emit('reset-filters')">Ver todos los productos</button>
+      <button v-else class="px-5 py-2.5 bg-red-600 text-white text-sm font-bold rounded-xl hover:bg-red-700 transition-colors" @click="$emit('reset-filters')">{{ activeChips.length ? 'Quitar filtros' : 'Ver todos los productos' }}</button>
     </div>
 
     <!-- Grid -->
@@ -105,7 +118,7 @@ import type { CatalogProduct, CatalogCommerce, CatalogSortBy } from '~/composabl
 import type { FilterChip } from '~/composables/catalog/useCatalogFilters'
 import type { RecentlyViewedItem } from '~/composables/search/useRecentlyViewed'
 
-defineProps<{
+const props = defineProps<{
   loading: boolean
   error: string | null
   total: number
@@ -128,6 +141,7 @@ defineProps<{
 }>()
 
 defineEmits<{
+  'search-word': [word: string]
   'apply-sort': [value: string]
   'reset-filters': []
   'tag-click': [tag: string]
@@ -143,4 +157,13 @@ defineEmits<{
   'delete-product': [productId: string]
   'open-filters': []
 }>()
+
+// Con consultas de varias palabras sin resultados, ofrecer buscar cada palabra por separado
+const wordSuggestions = computed(() => {
+  const words = props.searchInput
+    .split(/\s+/)
+    .map(w => w.trim())
+    .filter(w => w.length >= 3)
+  return words.length > 1 ? [...new Set(words)].slice(0, 5) : []
+})
 </script>

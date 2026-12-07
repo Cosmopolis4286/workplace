@@ -37,7 +37,7 @@ export interface CatalogProductDetail extends CatalogProduct {
   commerce: { id: string; name: string; type: string | null; address?: string; phone?: string; user?: { username: string | null; rating: number | null; reviewsCount: number } }
 }
 
-export type CatalogSortBy = 'relevance' | 'price_asc' | 'price_desc' | 'name' | 'rating_desc' | 'best_seller'
+export type CatalogSortBy = 'relevance' | 'price_asc' | 'price_desc' | 'name' | 'rating_desc' | 'best_seller' | 'newest'
 
 export interface CatalogQuery {
   search: string

@@ -130,6 +130,7 @@
           :is-favorite="isFavorite"
           @apply-sort="pApplySort"
           @reset-filters="pResetFilters"
+          @search-word="onSearchInputChange"
           @tag-click="tag => onTagClick('productos', tag)"
           @open-recently-viewed="openRecentlyViewed"
           @retry="pLoadProducts"
@@ -470,6 +471,7 @@ const sortOptions: { value: CatalogSortBy; label: string }[] = [
   { value: 'name', label: 'Nombre A-Z' },
   { value: 'rating_desc', label: 'Mejor calificados' },
   { value: 'best_seller', label: 'Más vendidos' },
+  { value: 'newest', label: 'Más recientes' },
 ]
 const serviceSortOptions: { value: ServiceSortBy; label: string }[] = [
   { value: 'relevance', label: 'Relevancia' },

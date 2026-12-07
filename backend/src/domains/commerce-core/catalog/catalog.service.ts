@@ -421,7 +421,7 @@ export class CatalogService {
     if (sort === CatalogSortBy.PRICE_ASC) orderBy = { price: 'asc' };
     else if (sort === CatalogSortBy.PRICE_DESC) orderBy = { price: 'desc' };
     else if (sort === CatalogSortBy.NAME) orderBy = { name: 'asc' };
-    else orderBy = { createdAt: 'desc' }; // relevance = newest first
+    else orderBy = { createdAt: 'desc' }; // newest (y relevance sin texto)
 
     const [products, total] = await Promise.all([
       this.prisma.product.findMany({
