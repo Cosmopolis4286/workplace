@@ -26,6 +26,12 @@ describe('AdminQueueService', () => {
       rideDriverProfile: delegate(0),
       proposedCategory: delegate(4, '2026-12-04T00:00:00Z'),
       report: delegate(0),
+      externalPaymentWebhookEvent: {
+        count: jest.fn().mockResolvedValue(2),
+        findFirst: jest
+          .fn()
+          .mockResolvedValue({ receivedAt: new Date('2026-12-06T00:00:00Z') }),
+      },
       systemLog: delegate(5, '2026-12-05T00:00:00Z'),
     };
     permissions = { hasEffectivePermission: jest.fn().mockResolvedValue(true) };
@@ -85,6 +91,11 @@ describe('AdminQueueService', () => {
     expect(to('payments')).toBe('/billing-admin?tab=payments');
     expect(to('withdrawals')).toBe('/billing-admin?tab=withdrawals');
     expect(to('credits')).toBe('/billing-admin?tab=credits');
+    expect(to('webhooks')).toBe('/billing-admin?tab=webhooks');
+    expect(items.find((i) => i.key === 'webhooks')).toMatchObject({
+      count: 2,
+      oldestAt: '2026-12-06T00:00:00.000Z',
+    });
   });
 
   it('SUPERADMIN no consulta permisos', async () => {

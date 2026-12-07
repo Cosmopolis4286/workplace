@@ -361,8 +361,10 @@ export class TodayService {
     const active = items
       .filter((i) => i.count > 0)
       .sort((a, b) => rank[a.severity] - rank[b.severity]);
-    const reorder = await this.reorderItem(userId);
-    return reorder ? [...active, reorder] : active;
+    const shortcuts = (
+      await Promise.all([this.reorderItem(userId), this.rerequestItem(userId)])
+    ).filter((i): i is TodayItem => !!i);
+    return [...active, ...shortcuts];
   }
 
   /**
@@ -389,6 +391,39 @@ export class TodayService {
       count: 1,
       oldestAt: null,
       to: `/loja/${store.slug}`,
+      severity: 'normal',
+      waiting: false,
+      metric: '↻',
+    };
+  }
+
+  /**
+   * Atajo para pedir otra vez el último servicio: lleva a su página pública
+   * si el servicio sigue publicado y su proveedor activo.
+   */
+  private async rerequestItem(userId: string): Promise<TodayItem | null> {
+    const last = await this.prisma.serviceRequest.findFirst({
+      where: { requesterId: userId, status: { not: 'CANCELLED' } },
+      orderBy: { createdAt: 'desc' },
+      select: { serviceId: true, serviceName: true },
+    });
+    if (!last) return null;
+    const service = await this.prisma.service.findFirst({
+      where: {
+        id: last.serviceId,
+        status: 'ACTIVE',
+        user: { isActive: true },
+      },
+      select: { id: true },
+    });
+    if (!service) return null;
+    return {
+      key: 'rerequest',
+      label: 'Pedir el servicio otra vez',
+      hint: `Tu última solicitud fue «${last.serviceName}»`,
+      count: 1,
+      oldestAt: null,
+      to: `/servicio/${service.id}`,
       severity: 'normal',
       waiting: false,
       metric: '↻',

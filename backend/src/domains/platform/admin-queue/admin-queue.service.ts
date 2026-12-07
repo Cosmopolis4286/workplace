@@ -53,19 +53,23 @@ export class AdminQueueService {
       | 'proposedCategory'
       | 'escrowDispute'
       | 'report'
-      | 'systemLog',
+      | 'systemLog'
+      | 'externalPaymentWebhookEvent',
     where: Record<string, unknown>
   ) {
     const delegate = (this.prisma as any)[model];
+    // Los eventos de webhook se fechan por recepción, el resto por creación.
+    const dateField =
+      model === 'externalPaymentWebhookEvent' ? 'receivedAt' : 'createdAt';
     const [count, first] = await Promise.all([
       delegate.count({ where }),
       delegate.findFirst({
         where,
-        orderBy: { createdAt: 'asc' },
-        select: { createdAt: true },
+        orderBy: { [dateField]: 'asc' },
+        select: { [dateField]: true },
       }),
     ]);
-    return { count, oldest: (first?.createdAt as Date | undefined) ?? null };
+    return { count, oldest: (first?.[dateField] as Date | undefined) ?? null };
   }
 
   private sources(): Source[] {
@@ -107,6 +111,16 @@ export class AdminQueueService {
         enabled: appConfig.features.usageCredits,
         query: () =>
           this.pending('usageCreditPurchase', { status: 'SUBMITTED' }),
+      },
+      {
+        key: 'webhooks',
+        label: 'Eventos de pago fallidos',
+        hint: 'Notificaciones de proveedores de pago que no se pudieron procesar',
+        to: '/billing-admin?tab=webhooks',
+        permission: 'billing_admin:view',
+        enabled: appConfig.features.protectedPayments,
+        query: () =>
+          this.pending('externalPaymentWebhookEvent', { status: 'FAILED' }),
       },
       {
         key: 'disputes',

@@ -44,6 +44,7 @@ describe('TodayService', () => {
       sellerStatement: { findMany: jest.fn().mockResolvedValue([]) },
       catalogOrder: { findFirst: jest.fn().mockResolvedValue(null) },
       commerce: { findUnique: jest.fn().mockResolvedValue(null) },
+      service: { findFirst: jest.fn().mockResolvedValue(null) },
     };
     prisma.serviceRequest.findMany = jest.fn().mockResolvedValue([]);
     commerce = { find: jest.fn().mockResolvedValue('c1') };
@@ -209,6 +210,31 @@ describe('TodayService', () => {
       expect(
         prisma.catalogOrder.findFirst.mock.calls[0][0].where.requesterId
       ).toBe('n1');
+    });
+
+    it('ofrece pedir otra vez el último servicio si sigue publicado', async () => {
+      prisma.serviceRequest.findFirst = jest
+        .fn()
+        .mockResolvedValue({ serviceId: 's7', serviceName: 'Plomería' });
+      prisma.service = {
+        findFirst: jest.fn().mockResolvedValue({ id: 's7' }),
+      };
+      const items = await service.getToday(normal);
+      expect(items.find((i) => i.key === 'rerequest')).toMatchObject({
+        to: '/servicio/s7',
+      });
+      expect(prisma.service.findFirst.mock.calls[0][0].where).toMatchObject({
+        id: 's7',
+        status: 'ACTIVE',
+      });
+    });
+
+    it('si el servicio ya no está publicado no ofrece pedirlo', async () => {
+      prisma.serviceRequest.findFirst = jest
+        .fn()
+        .mockResolvedValue({ serviceId: 's7', serviceName: 'Plomería' });
+      prisma.service = { findFirst: jest.fn().mockResolvedValue(null) };
+      expect(keys(await service.getToday(normal))).not.toContain('rerequest');
     });
 
     it('sin tienda pública no ofrece repetir', async () => {

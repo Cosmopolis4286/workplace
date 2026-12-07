@@ -9,6 +9,7 @@ import {
   ExternalCommissionStatus,
   ExternalPaymentProvider,
   ExternalPaymentStatus,
+  ExternalWebhookStatus,
   ExternalSettlementMode,
   FeePayer,
   Prisma,
@@ -150,6 +151,29 @@ export class PaymentsService {
     });
     if (!intent) throw new NotFoundException('Pago no encontrado');
     return intent;
+  }
+
+  /**
+   * Eventos de proveedores de pago por estado (los más recientes primero).
+   * No devuelve el payload: puede traer datos del pagador y a quien revisa
+   * le basta el tipo, el proveedor y el error.
+   */
+  async listWebhookEvents(status: ExternalWebhookStatus, take = 100) {
+    return this.prisma.externalPaymentWebhookEvent.findMany({
+      where: { status },
+      orderBy: { receivedAt: 'desc' },
+      take,
+      select: {
+        id: true,
+        provider: true,
+        providerEventId: true,
+        eventType: true,
+        status: true,
+        processingError: true,
+        receivedAt: true,
+        processedAt: true,
+      },
+    });
   }
 
   /** Call only after a provider-specific adapter verifies the actual signature. */

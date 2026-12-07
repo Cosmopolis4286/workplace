@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { PrismaModule } from '../../../prisma/prisma.module';
 import { PaymentsController } from './payments.controller';
+import { WebhookEventsAdminController } from './webhook-events-admin.controller';
 import { PaymentsService } from './payments.service';
 import { PAYMENT_SOURCE_RESOLVERS } from './payment-source-resolver.interface';
 import { PaymentSourceResolverRegistry } from './payment-source-resolver.registry';
@@ -16,7 +17,11 @@ import { ManualPaymentsController } from './manual/manual-payments.controller';
 
 @Module({
   imports: [PrismaModule, NotificationsModule, ExchangeRatesModule],
-  controllers: [PaymentsController, ManualPaymentsController],
+  controllers: [
+    PaymentsController,
+    WebhookEventsAdminController,
+    ManualPaymentsController,
+  ],
   providers: [
     PaymentsService,
     PaymentSourceResolverRegistry,
