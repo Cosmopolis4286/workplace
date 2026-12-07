@@ -24,6 +24,13 @@
       @remove-recent-search="removeRecentSearch"
     />
 
+    <KindSwitcher
+      v-if="activeTab === 'productos'"
+      :model-value="pQuery.kind"
+      :counts="pKindCounts"
+      @update:model-value="pSetKind"
+    />
+
     <CategoryTabsBar
       :active-tab="activeTab"
       :can-propose-category="canProposeCategory"
@@ -130,6 +137,8 @@
           :is-favorite="isFavorite"
           @apply-sort="pApplySort"
           @reset-filters="pResetFilters"
+          :active-kind="pQuery.kind"
+          @clear-kind="pSetKind('')"
           @search-word="onSearchInputChange"
           @tag-click="tag => onTagClick('productos', tag)"
           @open-recently-viewed="openRecentlyViewed"
@@ -356,6 +365,7 @@ import { useMyServices } from '~/composables/services/useMyServices'
 import { useMenu } from '~/composables/catalog/useMenu'
 import { useConfirm } from '~/composables/ui/useConfirm'
 import SearchHero from '~/components/search/SearchHero.vue'
+import KindSwitcher from '~/components/search/KindSwitcher.vue'
 import CategoryTabsBar from '~/components/search/CategoryTabsBar.vue'
 import ProductsSidebar from '~/components/search/ProductsSidebar.vue'
 import ServicesSidebar from '~/components/search/ServicesSidebar.vue'
@@ -386,6 +396,7 @@ const {
   filterByPriceRange: pFilterByPriceRange,
   changePage: pChangePage, changeSort: pChangeSort, resetFilters: pResetFilters,
   filterByLocation: pFilterByLocation,
+  kindCounts: pKindCounts, loadKindCounts: pLoadKindCounts, setKind: pSetKind, restoreKind: pRestoreKind,
   toggleFavorite, isFavorite, favorites: pFavorites,
 } = useCatalog()
 
@@ -939,8 +950,10 @@ function scrollToTop() { window.scrollTo({ top: 0, behavior: 'smooth' }) }
 // ─── Lifecycle ────────────────────────────────────────────────────────────────
 onMounted(async () => {
   window.addEventListener('scroll', handleScroll, { passive: true })
+  pRestoreKind()
   await Promise.all([
     loadSearchTabs(),
+    pLoadKindCounts(),
     pLoadCategories(), pLoadCommerces(), pLoadProducts(),
     sLoadCategories(), sLoadProviders(), sLoadServices(),
     jLoadCategories(), jLoadJobs(),

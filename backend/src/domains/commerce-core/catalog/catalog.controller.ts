@@ -11,7 +11,7 @@ import {
 } from '@nestjs/common';
 import { CatalogService } from './catalog.service';
 import { RequireKycOperation } from '../../../common/decorators/require-kyc-operation.decorator';
-import { QueryCatalogDto } from './dto/query-catalog.dto';
+import { QueryCatalogDto, CatalogKind } from './dto/query-catalog.dto';
 import { CreateCatalogOrderDto } from './dto/create-catalog-order.dto';
 import { OptionalJwtAuthGuard } from '../../../common/guards/optional-jwt-auth.guard';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
@@ -24,6 +24,12 @@ import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { CatalogOrderStatus } from '@prisma/client';
 import { CommerceResolverService } from '../../../common/commerce-resolver/commerce-resolver.service';
 
+function parseKind(kind?: string): CatalogKind | undefined {
+  return kind === CatalogKind.PREPARED || kind === CatalogKind.GROCERY
+    ? kind
+    : undefined;
+}
+
 @Controller('catalog')
 export class CatalogController {
   constructor(
@@ -33,14 +39,20 @@ export class CatalogController {
 
   @Get('categories')
   @UseGuards(OptionalJwtAuthGuard)
-  getCategories() {
-    return this.catalogService.getCategories();
+  getCategories(@Query('kind') kind?: CatalogKind) {
+    return this.catalogService.getCategories(parseKind(kind));
   }
 
   @Get('commerces')
   @UseGuards(OptionalJwtAuthGuard)
-  getCommerces() {
-    return this.catalogService.getCommerces();
+  getCommerces(@Query('kind') kind?: CatalogKind) {
+    return this.catalogService.getCommerces(parseKind(kind));
+  }
+
+  @Get('kind-counts')
+  @UseGuards(OptionalJwtAuthGuard)
+  getKindCounts() {
+    return this.catalogService.getKindCounts();
   }
 
   @Get('store/:slug')

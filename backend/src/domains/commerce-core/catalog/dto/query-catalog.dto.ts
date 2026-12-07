@@ -19,7 +19,17 @@ export enum CatalogSortBy {
   NEWEST = 'newest',
 }
 
+/** Tipo de compra: comida preparada (con tiempo de preparación) o mercado/despensa. */
+export enum CatalogKind {
+  PREPARED = 'prepared',
+  GROCERY = 'grocery',
+}
+
 export class QueryCatalogDto {
+  @IsOptional()
+  @IsEnum(CatalogKind)
+  kind?: CatalogKind;
+
   @IsOptional()
   @IsString()
   search?: string;

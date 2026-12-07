@@ -87,6 +87,13 @@
           >{{ w }}</button>
         </div>
       </div>
+      <button
+        v-if="!showFavoritesOnly && activeKind"
+        class="mb-4 text-xs font-semibold text-red-600 underline underline-offset-2"
+        @click="$emit('clear-kind')"
+      >
+        Buscar también en {{ activeKind === 'prepared' ? 'mercado y despensa' : 'comida preparada' }} (ver todo)
+      </button>
       <p v-if="!showFavoritesOnly && activeChips.length" class="text-xs text-gray-400 mb-4 px-4">
         Tienes {{ activeChips.length }} {{ activeChips.length === 1 ? 'filtro activo' : 'filtros activos' }}; quitarlos puede mostrar más resultados.
       </p>
@@ -136,11 +143,13 @@ const props = defineProps<{
   visibleProducts: readonly CatalogProduct[]
   showFavoritesOnly: boolean
   searchInput: string
+  activeKind?: string
   isOwnProduct: (product: CatalogProduct) => boolean
   isFavorite: (id: string) => boolean
 }>()
 
 defineEmits<{
+  'clear-kind': []
   'search-word': [word: string]
   'apply-sort': [value: string]
   'reset-filters': []

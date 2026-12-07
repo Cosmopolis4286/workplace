@@ -39,8 +39,11 @@ export interface CatalogProductDetail extends CatalogProduct {
 
 export type CatalogSortBy = 'relevance' | 'price_asc' | 'price_desc' | 'name' | 'rating_desc' | 'best_seller' | 'newest'
 
+export type CatalogKind = '' | 'prepared' | 'grocery'
+
 export interface CatalogQuery {
   search: string
+  kind: CatalogKind
   categoryName: string
   commerceId: string
   priceMin: number | null
@@ -68,8 +71,10 @@ const error = ref<string | null>(null)
 const total = ref(0)
 const totalPages = ref(0)
 const locationTier = ref<LocationTier>(null)
+const kindCounts = ref<{ prepared: number; grocery: number; all: number } | null>(null)
 const query = ref<CatalogQuery>({
   search: '',
+  kind: '',
   categoryName: '',
   commerceId: '',
   priceMin: null,
@@ -98,6 +103,8 @@ function initFavorites() {
 
 if (process.client) initFavorites()
 
+const KIND_STORAGE_KEY = 'catalog_kind'
+
 let searchTimeout: ReturnType<typeof setTimeout> | null = null
 
 export const useCatalog = () => {
@@ -106,7 +113,8 @@ export const useCatalog = () => {
   async function loadCategories() {
     loadingCategories.value = true
     try {
-      const res = await get<{ data: CatalogCategory[] }>('/catalog/categories')
+      const kindQs = query.value.kind ? `?kind=${query.value.kind}` : ''
+      const res = await get<{ data: CatalogCategory[] }>(`/catalog/categories${kindQs}`)
       categories.value = res.data
     } catch {
       // non-fatal
@@ -117,8 +125,18 @@ export const useCatalog = () => {
 
   async function loadCommerces() {
     try {
-      const res = await get<{ data: CatalogCommerce[] }>('/catalog/commerces')
+      const kindQs = query.value.kind ? `?kind=${query.value.kind}` : ''
+      const res = await get<{ data: CatalogCommerce[] }>(`/catalog/commerces${kindQs}`)
       commerces.value = res.data
+    } catch {
+      // non-fatal
+    }
+  }
+
+  async function loadKindCounts() {
+    try {
+      const res = await get<{ data: { prepared: number; grocery: number; all: number } }>('/catalog/kind-counts')
+      kindCounts.value = res.data
     } catch {
       // non-fatal
     }
@@ -131,6 +149,7 @@ export const useCatalog = () => {
       const q = query.value
       const params = new URLSearchParams()
       if (q.search) params.set('search', q.search)
+      if (q.kind) params.set('kind', q.kind)
       if (q.categoryName) params.set('categoryName', q.categoryName)
       if (q.commerceId) params.set('commerceId', q.commerceId)
       if (q.priceMin !== null) params.set('priceMin', String(q.priceMin))
@@ -191,6 +210,27 @@ export const useCatalog = () => {
     searchTimeout = setTimeout(() => loadProducts(), 350)
   }
 
+  // Cambia entre comida preparada / mercado / todo. Las categorías y comercios
+  // dependen del tipo, así que se recargan y se descartan las selecciones previas.
+  function setKind(kind: CatalogKind) {
+    query.value.kind = kind
+    query.value.categoryName = ''
+    query.value.commerceId = ''
+    query.value.page = 1
+    if (process.client) {
+      try { localStorage.setItem(KIND_STORAGE_KEY, kind) } catch { /* sin storage */ }
+    }
+    return Promise.all([loadCategories(), loadCommerces(), loadProducts()])
+  }
+
+  function restoreKind() {
+    if (!process.client) return
+    try {
+      const saved = localStorage.getItem(KIND_STORAGE_KEY)
+      if (saved === 'prepared' || saved === 'grocery') query.value.kind = saved
+    } catch { /* sin storage */ }
+  }
+
   function filterByCategory(name: string) {
     query.value.categoryName = query.value.categoryName === name ? '' : name
     query.value.page = 1
@@ -224,7 +264,7 @@ export const useCatalog = () => {
 
   function resetFilters() {
     query.value = {
-      search: '', categoryName: '', commerceId: '', priceMin: null, priceMax: null,
+      search: '', kind: query.value.kind, categoryName: '', commerceId: '', priceMin: null, priceMax: null,
       page: 1, limit: 20, sort: 'relevance', nearMe: false,
       country: '', state: '', city: '',
     }
@@ -270,6 +310,10 @@ export const useCatalog = () => {
     // state
     products: readonly(products),
     categories: readonly(categories),
+    kindCounts: readonly(kindCounts),
+    loadKindCounts,
+    setKind,
+    restoreKind,
     commerces: readonly(commerces),
     loading: readonly(loading),
     loadingCategories: readonly(loadingCategories),
