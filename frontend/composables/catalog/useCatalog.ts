@@ -24,6 +24,8 @@ export interface CatalogProduct {
   status: string
   tags?: readonly string[]
   isBundle?: boolean
+  createdAt?: string
+  salesCount?: number
   category: { id: string; name: string; color: string }
   commerce: { id: string; name: string; type: string | null; country?: string | null; state?: string | null; city?: string | null; user?: { username: string | null; rating: number | null; reviewsCount: number } }
 }

@@ -17,6 +17,7 @@ import { QueryCatalogDto, CatalogSortBy } from './dto/query-catalog.dto';
 import { CreateCatalogOrderDto } from './dto/create-catalog-order.dto';
 import { NotificationsService } from '../../engagement/notifications/notifications.service';
 import { tagSearchCondition } from '../../../common/utils/tags.util';
+import { rankByRelevance, searchTokens } from './catalog-search.util';
 import { EscrowFacade, ESCROW_FACADE } from '../../money/escrow/escrow.facade';
 import {
   PlatformFeesFacade,
@@ -102,6 +103,9 @@ function withoutWhatsapp(links: Prisma.JsonValue | null) {
 
 // Plazo del comprador para confirmar o reportar tras "entregado".
 export const CATALOG_AUTO_CLOSE_HOURS = 72;
+
+// Cuántas coincidencias se puntúan por relevancia antes de paginar.
+const RELEVANCE_CANDIDATES = 300;
 
 function attachProductRating<
   T extends {
@@ -362,14 +366,20 @@ export class CatalogService {
 
     const where: Record<string, unknown> = { ...publicProductWhere(viewerId) };
 
-    if (search) {
-      where.OR = [
-        { name: { contains: search, mode: 'insensitive' } },
-        { description: { contains: search, mode: 'insensitive' } },
-        { category: { name: { contains: search, mode: 'insensitive' } } },
-        { commerce: { name: { contains: search, mode: 'insensitive' } } },
-        { tags: tagSearchCondition(search) },
-      ];
+    // Cada palabra debe aparecer en algún campo (nombre, descripción,
+    // categoría, comercio o etiquetas), en cualquier orden: "arepa queso"
+    // encuentra "Arepa de queso". Antes se buscaba la frase como un solo texto.
+    const tokens = search ? searchTokens(search) : [];
+    if (tokens.length) {
+      where.AND = tokens.map((token) => ({
+        OR: [
+          { name: { contains: token, mode: 'insensitive' } },
+          { description: { contains: token, mode: 'insensitive' } },
+          { category: { name: { contains: token, mode: 'insensitive' } } },
+          { commerce: { name: { contains: token, mode: 'insensitive' } } },
+          { tags: tagSearchCondition(token) },
+        ],
+      }));
     }
 
     if (categoryName) {
@@ -397,6 +407,9 @@ export class CatalogService {
       );
     }
 
+    if (tokens.length && sort === CatalogSortBy.RELEVANCE) {
+      return this.getProductsByRelevance(where, tokens, page, limit);
+    }
     if (sort === CatalogSortBy.RATING_DESC) {
       return this.getProductsSortedByRating(where, page, limit);
     }
@@ -428,6 +441,65 @@ export class CatalogService {
       limit,
       totalPages: Math.ceil(total / limit),
     };
+  }
+
+  /**
+   * Relevancia real para una búsqueda con texto: el nombre pesa más que la
+   * descripción, empezar una palabra pesa más que contenerla y, a igualdad,
+   * gana el más vendido. Se puntúan hasta RELEVANCE_CANDIDATES coincidencias
+   * (las más recientes) y se pagina sobre ese orden — suficiente para un
+   * catálogo de comercios pequeños sin depender de extensiones de Postgres.
+   */
+  private async getProductsByRelevance(
+    where: Record<string, unknown>,
+    tokens: string[],
+    page: number,
+    limit: number
+  ) {
+    const [candidates, total] = await Promise.all([
+      this.prisma.product.findMany({
+        where,
+        take: RELEVANCE_CANDIDATES,
+        orderBy: { createdAt: 'desc' },
+        select: {
+          id: true,
+          name: true,
+          description: true,
+          tags: true,
+          salesCount: true,
+          createdAt: true,
+          category: { select: { name: true } },
+          commerce: { select: { name: true } },
+        },
+      }),
+      this.prisma.product.count({ where }),
+    ]);
+
+    const ranked = rankByRelevance(
+      candidates.map((c) => ({
+        ...c,
+        categoryName: c.category?.name,
+        commerceName: c.commerce?.name,
+      })),
+      tokens
+    );
+    const pageIds = ranked
+      .slice((page - 1) * limit, page * limit)
+      .map((r) => r.id);
+
+    const full = pageIds.length
+      ? await this.prisma.product.findMany({
+          where: { id: { in: pageIds } },
+          select: this.productSelect,
+        })
+      : [];
+    const byId = new Map(full.map((p) => [p.id, p]));
+    const data = pageIds
+      .map((id) => byId.get(id))
+      .filter((p): p is NonNullable<typeof p> => !!p)
+      .map(attachProductRating);
+
+    return { data, total, page, limit, totalPages: Math.ceil(total / limit) };
   }
 
   /**
@@ -540,6 +612,9 @@ export class CatalogService {
     status: true,
     tags: true,
     isBundle: true,
+    // Para mostrar "Nuevo" y "Popular" con datos reales, no inventados.
+    createdAt: true,
+    salesCount: true,
     category: {
       select: { id: true, name: true, color: true },
     },

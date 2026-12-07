@@ -92,16 +92,17 @@
       </div>
 
       <!-- Rating + calorías -->
-      <div class="flex items-center gap-1 mb-3">
-        <div class="flex items-center gap-0.5">
+      <div class="flex items-center gap-1 mb-3 min-h-[16px]">
+        <div v-if="reviewsCount > 0" class="flex items-center gap-0.5">
           <template v-for="n in 5" :key="n">
             <svg class="w-3 h-3" :class="n <= Math.round(displayRating) ? 'text-amber-400' : 'text-gray-200'" viewBox="0 0 20 20" fill="currentColor">
               <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/>
             </svg>
           </template>
         </div>
-        <span class="text-[11px] font-semibold text-gray-600">{{ displayRating.toFixed(1) }}</span>
+        <span v-if="reviewsCount > 0" class="text-[11px] font-semibold text-gray-600">{{ displayRating.toFixed(1) }}</span>
         <span v-if="reviewsCount > 0" class="text-[10px] text-gray-400">({{ reviewsCount }})</span>
+        <span v-else class="text-[10px] text-gray-400">Sin reseñas todavía</span>
         <span v-if="product.calories" class="ml-auto flex items-center gap-0.5 text-[10px] text-gray-400">
           <svg class="w-2.5 h-2.5 text-orange-400" viewBox="0 0 24 24" fill="currentColor">
             <path d="M13.5.67s.74 2.65.74 4.8c0 2.06-1.35 3.73-3.41 3.73-2.07 0-3.63-1.67-3.63-3.73l.03-.36C5.21 7.51 4 10.62 4 14c0 4.42 3.58 8 8 8s8-3.58 8-8C20 8.61 17.41 3.8 13.5.67z"/>
@@ -110,43 +111,34 @@
         </span>
       </div>
 
-      <!-- Footer: precio + botones -->
-      <div class="mt-auto flex items-center justify-between gap-2">
-        <div>
-          <span class="text-base font-black text-red-600">${{ formatPrice(product.price) }}</span>
-          <span v-if="product.unit && product.unit !== 'unidad'" class="text-xs text-gray-400 ml-1">/ {{ product.unit }}</span>
-          <div v-if="convertedPrice && defaultRate" class="text-xs text-gray-500 mt-0.5">
-            {{ defaultRate.symbol }} {{ convertedPrice.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }}
-          </div>
+      <!-- Footer: precio arriba, acciones debajo (a ancho completo: en tarjetas
+           angostas el precio y los botones en una sola fila se cortaban) -->
+      <div class="mt-auto pt-1">
+        <div class="flex items-baseline gap-x-1 min-w-0">
+          <span class="text-base font-black text-red-600 whitespace-nowrap">${{ formatPrice(product.price) }}</span>
+          <span v-if="product.unit && product.unit !== 'unidad'" class="text-xs text-gray-400 truncate">/ {{ product.unit }}</span>
         </div>
-        <div class="flex items-center gap-1.5">
-          <!-- Ver detalle -->
-          <button
-            class="flex items-center justify-center w-8 h-8 text-gray-400 border border-gray-200 rounded-xl hover:bg-gray-50 hover:text-gray-600 transition-all duration-200 active:scale-95"
-            title="Ver detalle"
-            @click.stop="$emit('view', product)"
-          >
-            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
-            </svg>
-          </button>
+        <div v-if="convertedPrice && defaultRate" class="text-xs text-gray-500 whitespace-nowrap">
+          {{ defaultRate.symbol }} {{ convertedPrice.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }}
+        </div>
 
-          <!-- Controles de carrito -->
+        <div class="flex items-center gap-1.5 mt-2">
           <template v-if="!isOwner">
             <!-- Si ya está en carrito: controles +/- inline -->
             <div
               v-if="cartQty > 0"
-              class="flex items-center bg-red-600 rounded-xl overflow-hidden shadow-sm shadow-red-200"
+              class="flex flex-1 min-w-0 items-center justify-between bg-red-600 rounded-xl overflow-hidden shadow-sm shadow-red-200"
               @click.stop
             >
               <button
-                class="w-7 h-7 flex items-center justify-center text-white hover:bg-red-700 transition-colors font-bold text-base"
+                class="w-9 h-8 flex items-center justify-center text-white hover:bg-red-700 transition-colors font-bold text-base"
+                aria-label="Quitar uno"
                 @click.stop="handleDecrement"
               >−</button>
-              <span class="w-6 text-center text-xs font-black text-white">{{ cartQty }}</span>
+              <span class="text-xs font-black text-white">{{ cartQty }}</span>
               <button
-                class="w-7 h-7 flex items-center justify-center text-white hover:bg-red-700 transition-colors font-bold text-base"
+                class="w-9 h-8 flex items-center justify-center text-white hover:bg-red-700 transition-colors font-bold text-base"
+                aria-label="Agregar uno"
                 @click.stop="handleAdd"
               >+</button>
             </div>
@@ -154,18 +146,32 @@
             <!-- Si no está en carrito: botón añadir -->
             <button
               v-else
-              class="flex items-center gap-1 text-xs font-bold text-white bg-red-600 rounded-xl px-2.5 py-1.5
-                     hover:bg-red-700 transition-all duration-200 active:scale-95 shadow-sm shadow-red-200 relative overflow-hidden"
+              class="flex flex-1 min-w-0 items-center justify-center gap-1.5 h-8 text-xs font-bold text-white bg-red-600 rounded-xl px-2
+                     hover:bg-red-700 transition-all duration-200 active:scale-95 shadow-sm shadow-red-200"
               :class="{ 'scale-95': addedFlash }"
               @click.stop="handleAdd"
             >
-              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg class="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"
                   d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"/>
               </svg>
-              Añadir
+              <span class="truncate">Añadir</span>
             </button>
           </template>
+          <!-- Ver detalle -->
+          <button
+            class="flex items-center justify-center w-8 h-8 flex-shrink-0 text-gray-400 border border-gray-200 rounded-xl hover:bg-gray-50 hover:text-gray-600 transition-all duration-200 active:scale-95"
+            :class="{ 'flex-1 w-auto gap-1.5 text-xs font-semibold': isOwner }"
+            title="Ver detalle"
+            aria-label="Ver detalle"
+            @click.stop="$emit('view', product)"
+          >
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+            </svg>
+            <span v-if="isOwner">Ver</span>
+          </button>
         </div>
       </div>
 
@@ -214,21 +220,20 @@ function handleDecrement() {
 const imgError = ref(false)
 const { defaultRate } = useExchangeRates()
 
-// Rating real del proveedor, con fallback determinístico si aún no tiene reseñas
+// Solo datos reales: el rating sale de las reseñas del vendedor y los badges
+// de la fecha de creación y las ventas. Antes se inventaban a partir del ID
+// del producto (estrellas y "Nuevo"/"Popular" que no significaban nada).
 const reviewsCount = computed(() => props.product.commerce?.user?.reviewsCount ?? 0)
-const displayRating = computed(() => {
-  const real = props.product.commerce?.user?.rating
-  if (real != null) return real
-  // fallback visual basado en ID mientras no hay reseñas
-  const lastByte = parseInt(props.product.id.slice(-2), 16) || 0
-  return 3.8 + (lastByte % 13) * 0.1
-})
+const displayRating = computed(() => props.product.commerce?.user?.rating ?? 0)
 
-// Badge determinístico (sin campo en DB)
+const NEW_DAYS = 14
+const POPULAR_SALES = 5
 const badge = computed((): 'Nuevo' | 'Popular' | null => {
-  const code = (props.product.id.charCodeAt(0) || 0) + (props.product.id.charCodeAt(4) || 0)
-  if (code % 7 === 0) return 'Nuevo'
-  if (code % 5 === 0) return 'Popular'
+  if ((props.product.salesCount ?? 0) >= POPULAR_SALES) return 'Popular'
+  if (props.product.createdAt) {
+    const ageDays = (Date.now() - new Date(props.product.createdAt).getTime()) / 86_400_000
+    if (ageDays >= 0 && ageDays <= NEW_DAYS) return 'Nuevo'
+  }
   return null
 })
 
