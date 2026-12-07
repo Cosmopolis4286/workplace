@@ -117,6 +117,9 @@ const DEMO_USERS = [
     password: DEMO_PASSWORDS['costura@demo.com'],
     firstName: 'Ana',
     lastName: 'Rivas',
+    // Repara máquinas Y vende repuestos: su subcategoría tiene techo con
+    // venta de producto (inventario/pedidos), así que le corresponde tienda.
+    commerceName: 'Repuestos y Máquinas de Coser Rivas',
     categoryName: 'Reparación y Oficios Técnicos',
     subcategoryName: 'Máquinas de Coser',
     country: 'Venezuela', state: 'Táchira', municipality: 'San Cristóbal', city: 'San Cristóbal', parish: 'La Concordia',
@@ -1408,6 +1411,22 @@ async function main() {
           ...(demo.parish && { parish: demo.parish }),
         },
       })
+
+      // Un demo con tienda que se sembró antes sin ella (p. ej. un profesional
+      // cuya subcategoría pasó a vender producto) la recibe en el re-seed.
+      if (demo.commerceName) {
+        const hasCommerce = await prisma.commerce.findUnique({ where: { userId: existing.id }, select: { id: true } })
+        if (!hasCommerce) {
+          await prisma.commerce.create({
+            data: {
+              userId: existing.id,
+              name: demo.commerceName,
+              country: demo.country, state: demo.state, city: demo.city,
+              municipality: demo.municipality, parish: demo.parish,
+            },
+          })
+        }
+      }
 
       if (demo.commerceName) {
         await prisma.commerce.updateMany({
