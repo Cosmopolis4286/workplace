@@ -4,6 +4,7 @@ import {
   BadRequestException,
   ForbiddenException,
 } from '@nestjs/common';
+import { NOTIFICATIONS_FACADE } from '../../domains/engagement/notifications/notifications.facade';
 import { GroupBuyingService } from '../../domains/commerce-core/group-buying/group-buying.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { PLATFORM_FEES_FACADE } from '../../domains/money/platform-fees/platform-fees.facade';
@@ -11,6 +12,11 @@ import { GroupBuyingCampaignStatus } from '@prisma/client';
 
 describe('GroupBuyingService', () => {
   let service: GroupBuyingService;
+  const mockNotifications = {
+    notifyGroupBuyingPledge: jest.fn().mockResolvedValue(undefined),
+    notifyGroupBuyingClosed: jest.fn().mockResolvedValue(undefined),
+    notifyGroupBuyingCancelled: jest.fn().mockResolvedValue(undefined),
+  };
 
   const mockPrismaService: any = {
     groupBuyingCampaign: {
@@ -35,6 +41,10 @@ describe('GroupBuyingService', () => {
     chargeProviderFee: jest.fn(),
   };
 
+  beforeEach(() => {
+    Object.values(mockNotifications).forEach((m) => m.mockClear());
+  });
+
   const organizerId = 'organizer-1';
   const commerceId = 'commerce-1';
 
@@ -52,6 +62,7 @@ describe('GroupBuyingService', () => {
         GroupBuyingService,
         { provide: PrismaService, useValue: mockPrismaService },
         { provide: PLATFORM_FEES_FACADE, useValue: mockPlatformFeesFacade },
+        { provide: NOTIFICATIONS_FACADE, useValue: mockNotifications },
       ],
     }).compile();
 
@@ -204,6 +215,13 @@ describe('GroupBuyingService', () => {
       expect(mockPrismaService.pledge.create).toHaveBeenCalledWith({
         data: { campaignId: 'campaign-1', commerceId, quantity: 60 },
       });
+      await new Promise((r) => setImmediate(r));
+      expect(mockNotifications.notifyGroupBuyingPledge).toHaveBeenCalledWith(
+        undefined,
+        undefined,
+        60,
+        false
+      );
     });
   });
 
@@ -321,6 +339,17 @@ describe('GroupBuyingService', () => {
         110,
         'FEE-GB-campaign-1',
         { campaignId: 'campaign-1', pledges: 2 }
+      );
+      // Cada participante recibe el precio final del tramo alcanzado ($4).
+      await new Promise((r) => setImmediate(r));
+      expect(mockNotifications.notifyGroupBuyingClosed).toHaveBeenCalledTimes(
+        2
+      );
+      expect(mockNotifications.notifyGroupBuyingClosed).toHaveBeenCalledWith(
+        undefined,
+        undefined,
+        4,
+        300
       );
     });
 

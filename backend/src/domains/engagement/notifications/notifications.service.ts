@@ -907,6 +907,55 @@ export class NotificationsService {
     });
   }
 
+  // ── Compra grupal ─────────────────────────────────────────────────────────
+  async notifyGroupBuyingPledge(
+    organizerId: string,
+    title: string,
+    quantity: number,
+    withdrawn: boolean
+  ) {
+    return this.createForUser(organizerId, {
+      type: NotificationType.SYSTEM,
+      title: withdrawn
+        ? '↩️ Retiraron un compromiso'
+        : '🤝 Nuevo compromiso en tu compra grupal',
+      message: withdrawn
+        ? `Un comercio retiró su compromiso en "${title}".`
+        : `Un comercio se comprometió con ${quantity} en "${title}".`,
+      link: '/group-buying',
+      metadata: { title, quantity, withdrawn },
+    });
+  }
+
+  async notifyGroupBuyingClosed(
+    commerceId: string,
+    title: string,
+    unitPrice: number | null,
+    quantity: number
+  ) {
+    return this.create(commerceId, {
+      type: NotificationType.SYSTEM,
+      title: 'Compra grupal cerrada',
+      message:
+        unitPrice !== null
+          ? `"${title}" cerró con precio final de ${unitPrice.toFixed(2)} por unidad. Tu compromiso: ${quantity}.`
+          : `"${title}" cerró sin alcanzar un tramo de precio. Tu compromiso: ${quantity}.`,
+      link: '/group-buying',
+      metadata: { title, unitPrice, quantity },
+    });
+  }
+
+  async notifyGroupBuyingCancelled(commerceId: string, title: string) {
+    return this.create(commerceId, {
+      type: NotificationType.SYSTEM,
+      title: 'Compra grupal cancelada',
+      message: `El organizador canceló "${title}". Tu compromiso queda sin efecto.`,
+      color: 'red',
+      link: '/group-buying',
+      metadata: { title },
+    });
+  }
+
   async notifyLowStock(commerceId: string, productName: string, stock: number) {
     return this.create(commerceId, {
       type: NotificationType.INVENTORY,
