@@ -17,6 +17,7 @@ describe('AnalyticsService', () => {
   const mockPrismaService = {
     commerce: {
       findUnique: jest.fn(),
+      findMany: jest.fn(),
       count: jest.fn(),
     },
     commerceSettings: {
@@ -72,6 +73,7 @@ describe('AnalyticsService', () => {
     });
     mockPrismaService.order.count.mockResolvedValue(0);
     mockPrismaService.order.groupBy.mockResolvedValue([]);
+    mockPrismaService.commerce.findMany.mockResolvedValue([]);
     mockPrismaService.orderItem.groupBy.mockResolvedValue([]);
     mockPrismaService.customer.findMany.mockResolvedValue([]);
     mockPrismaService.customer.groupBy.mockResolvedValue([]);
@@ -414,6 +416,8 @@ describe('AnalyticsService', () => {
       expect(result.kpis.totalRevenue).toBe(500);
       expect(result.kpis.totalOrders).toBe(3);
       expect(result.kpis.newCustomers).toBe(7);
+      expect(result.performance.financial.activeCommerces).toBe(0);
+      expect(result.topCommerces).toEqual([]);
       // No debe haber intentado resolver un Commerce para este usuario.
       expect(mockPrismaService.commerce.findUnique).not.toHaveBeenCalled();
       // Las queries de plataforma no deben filtrar por commerceId.

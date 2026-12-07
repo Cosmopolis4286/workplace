@@ -56,10 +56,17 @@ export interface AnalyticsOverview {
       avgTicket: number;
       totalRevenue: number;
       totalOrders: number;
+      /** Solo en la vista de plataforma: comercios con pedidos en el período. */
+      activeCommerces?: number;
     };
-    /** Solo presente en la vista de plataforma (PlatformAnalyticsStrategy). */
-    activeCommerces?: number;
   };
+  /** Solo en la vista de plataforma: comercios con más ventas del período. */
+  topCommerces?: {
+    id: string;
+    name: string;
+    revenue: number;
+    orders: number;
+  }[];
 }
 
 /**
