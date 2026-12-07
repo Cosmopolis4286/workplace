@@ -13,6 +13,7 @@ export type NotificationType =
   | 'REVIEW'
   | 'SERVICE_REQUEST'
   | 'SYSTEM'
+  | 'ACTIVITY'
 export type NotificationColor = 'blue' | 'green' | 'yellow' | 'red' | 'purple' | 'gray' | 'amber'
 
 export interface Notification {

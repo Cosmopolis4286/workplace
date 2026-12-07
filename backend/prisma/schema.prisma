@@ -1206,6 +1206,9 @@ enum NotificationType {
   REVIEW
   SERVICE_REQUEST
   SYSTEM
+  // Avisos informativos y frecuentes (compras grupales, comisiones por venta,
+  // solicitudes pendientes para admins): a diferencia de SYSTEM, se pueden silenciar.
+  ACTIVITY
 }
 
 model Notification {

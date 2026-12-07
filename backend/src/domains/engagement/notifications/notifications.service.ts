@@ -917,7 +917,7 @@ export class NotificationsService {
     withdrawn: boolean
   ) {
     return this.createForUser(organizerId, {
-      type: NotificationType.SYSTEM,
+      type: NotificationType.ACTIVITY,
       title: withdrawn
         ? '↩️ Retiraron un compromiso'
         : '🤝 Nuevo compromiso en tu compra grupal',
@@ -936,7 +936,7 @@ export class NotificationsService {
     quantity: number
   ) {
     return this.create(commerceId, {
-      type: NotificationType.SYSTEM,
+      type: NotificationType.ACTIVITY,
       title: 'Compra grupal cerrada',
       message:
         unitPrice !== null
@@ -949,7 +949,7 @@ export class NotificationsService {
 
   async notifyGroupBuyingCancelled(commerceId: string, title: string) {
     return this.create(commerceId, {
-      type: NotificationType.SYSTEM,
+      type: NotificationType.ACTIVITY,
       title: 'Compra grupal cancelada',
       message: `El organizador canceló "${title}". Tu compromiso queda sin efecto.`,
       color: 'red',
@@ -1451,7 +1451,7 @@ export class NotificationsService {
    */
   async notifyAdminsPendingReview(label: string, link: string) {
     await this.notifyModerators({
-      type: NotificationType.SYSTEM,
+      type: NotificationType.ACTIVITY,
       title: `📥 Nueva solicitud pendiente: ${label}`,
       message: 'Espera tu revisión en el panel de administración.',
       link,
@@ -1599,6 +1599,7 @@ export class NotificationsService {
       REVIEW: 'StarIcon',
       SERVICE_REQUEST: 'ChatBubbleLeftRightIcon',
       SYSTEM: 'BellIcon',
+      ACTIVITY: 'BellIcon',
     };
     return map[type] ?? 'BellIcon';
   }
@@ -1613,6 +1614,7 @@ export class NotificationsService {
       REVIEW: 'amber',
       SERVICE_REQUEST: 'blue',
       SYSTEM: 'gray',
+      ACTIVITY: 'purple',
     };
     return map[type] ?? 'gray';
   }

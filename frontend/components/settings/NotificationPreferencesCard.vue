@@ -133,7 +133,8 @@ const KINDS: { kind: NotificationKind; title: string; description: string; selle
   { kind: 'INVENTORY', title: 'Inventario', description: 'Stock bajo y productos agotados.', seller: true },
   { kind: 'EXPENSE', title: 'Gastos', description: 'Vencimientos y alertas de gastos.', seller: true },
   { kind: 'APPOINTMENT', title: 'Citas y reservas', description: 'Nuevas citas y recordatorios.', seller: true },
-  { kind: 'SYSTEM', title: 'Cuenta y seguridad', description: 'Avisos importantes sobre tu cuenta.' },
+  { kind: 'ACTIVITY', title: 'Actividad y novedades', description: 'Compras grupales, comisiones por venta y solicitudes pendientes.' },
+  { kind: 'SYSTEM', title: 'Cuenta, pagos y planes', description: 'Avisos importantes: seguridad, depósitos, retiros, planes y estados de cuenta.' },
 ]
 const visibleKinds = computed(() => KINDS.filter(k => !k.seller || props.isSeller))
 </script>

@@ -53,6 +53,20 @@
           </div>
         </div>
 
+        <!-- Filtro -->
+        <div v-if="notifications.length > 0" class="px-4 py-2 border-b border-gray-100 flex gap-2 text-xs">
+          <button
+            v-for="f in filters"
+            :key="f.key"
+            type="button"
+            class="px-3 py-1 rounded-full font-medium transition-colors"
+            :class="filter === f.key ? 'bg-workplace-red text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'"
+            @click="filter = f.key"
+          >
+            {{ f.label }}
+          </button>
+        </div>
+
         <!-- WS offline warning -->
         <div v-if="wsOffline" class="px-4 py-2 bg-yellow-50 border-b border-yellow-100 flex items-center gap-2 text-xs text-yellow-700">
           <ExclamationTriangleIcon class="h-4 w-4 flex-shrink-0" />
@@ -80,9 +94,19 @@
             <p class="text-sm text-gray-500 mt-1">Te avisaremos cuando haya algo nuevo</p>
           </div>
 
-          <div v-else class="divide-y divide-gray-100">
+          <div v-else-if="groups.length === 0" class="p-8 text-center">
+            <p class="text-gray-600 font-medium">Estás al día</p>
+            <p class="text-sm text-gray-500 mt-1">No tienes avisos sin leer</p>
+          </div>
+
+          <div v-else>
+           <template v-for="group in groups" :key="group.label">
+            <p class="px-4 py-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500 bg-gray-50 sticky top-0 z-10">
+              {{ group.label }}
+            </p>
+            <div class="divide-y divide-gray-100">
             <div
-              v-for="notification in notifications"
+              v-for="notification in group.items"
               :key="notification.id"
               class="group relative hover:bg-gradient-to-r hover:from-gray-50 hover:to-red-50/30 transition-all duration-200"
               :class="{ 'bg-blue-50/30': !notification.read }"
@@ -124,6 +148,8 @@
                 </div>
               </div>
             </div>
+            </div>
+           </template>
           </div>
         </div>
 
@@ -152,7 +178,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, onBeforeUnmount, watch } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import {
   BellIcon,
   XMarkIcon,
@@ -166,7 +192,7 @@ import {
   BanknotesIcon,
   XCircleIcon,
 } from '@heroicons/vue/24/outline'
-import { formatDistanceToNow } from 'date-fns'
+import { formatDistanceToNow, isToday, isYesterday } from 'date-fns'
 import { es } from 'date-fns/locale'
 import { useNotifications } from '~/composables/notifications/useNotifications'
 import { useAuth } from '~/composables/auth/useAuth'
@@ -193,6 +219,36 @@ const isOpen             = ref(false)
 const wsOffline          = ref(false)
 const hasNewNotification = ref(false)
 const panelRef           = ref<HTMLElement | null>(null)
+
+// ── Filtro y agrupación por día ───────────────────────────────────────────────
+const filter = ref<'all' | 'unread'>('all')
+const filters = [
+  { key: 'all' as const, label: 'Todas' },
+  { key: 'unread' as const, label: 'No leídas' },
+]
+
+function dayLabel(timestamp: string): string {
+  const d = new Date(timestamp)
+  if (isNaN(d.getTime())) return 'Anteriores'
+  if (isToday(d)) return 'Hoy'
+  if (isYesterday(d)) return 'Ayer'
+  return 'Anteriores'
+}
+
+// Las más recientes primero; "Hoy", "Ayer" y "Anteriores" en ese orden.
+const groups = computed(() => {
+  const list = filter.value === 'unread'
+    ? notifications.value.filter(n => !n.read)
+    : notifications.value
+  const order = ['Hoy', 'Ayer', 'Anteriores']
+  const map = new Map<string, any[]>()
+  for (const n of list) {
+    const label = dayLabel(n.createdAt)
+    if (!map.has(label)) map.set(label, [])
+    map.get(label)!.push(n)
+  }
+  return order.filter(l => map.has(l)).map(label => ({ label, items: map.get(label)! }))
+})
 
 function togglePanel() {
   isOpen.value = !isOpen.value
