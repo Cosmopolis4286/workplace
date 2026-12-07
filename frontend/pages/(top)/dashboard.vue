@@ -3,6 +3,9 @@
     <!-- Hero Section - Personalizado por Rol -->
     <DashboardHero :config="personalizedHeroConfig" :role-label-override="hybridRoleLabel" />
 
+    <!-- Cola de trabajo del equipo de administración (solo SUPERADMIN/ADMIN) -->
+    <AdminQueueWidget v-if="isPlatformAdmin" />
+
     <!-- Quick Actions - Filtradas por rol -->
     <QuickActions :actions="quickActions" />
 
@@ -257,6 +260,7 @@ import { useDashboardLayout } from '~/composables/dashboard/useDashboardLayout'
 import { type Order, type OrderStatus } from '~/composables/catalog/useMerchantOrders'
 import DashboardHero from '~/components/dashboard/DashboardHero.vue'
 import DashboardAlerts from '~/components/dashboard/DashboardAlerts.vue'
+import AdminQueueWidget from '~/components/dashboard/AdminQueueWidget.vue'
 import BusinessHealthWidget from '~/components/dashboard/BusinessHealthWidget.vue'
 import PurchasingPowerWidget from '~/components/dashboard/PurchasingPowerWidget.vue'
 import DashboardCustomizePanel from '~/components/dashboard/DashboardCustomizePanel.vue'
