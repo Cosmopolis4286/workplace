@@ -23,7 +23,10 @@ import { diskStorage } from 'multer';
 import { extname, join, basename } from 'path';
 import { existsSync, mkdirSync } from 'fs';
 import { ProfileType, Role } from '@prisma/client';
-import { ServicesService } from './services.service';
+import {
+  ServicesService,
+  withClientContactForViewer,
+} from './services.service';
 import { CreateServiceDto } from './dto/create-service.dto';
 import { UpdateServiceDto } from './dto/update-service.dto';
 import { ImportServiceImageDto } from './dto/import-service-image.dto';
@@ -67,6 +70,12 @@ const ALLOWED_MEDIA_MIMETYPES = [
   'video/webm',
   'video/quicktime',
 ];
+
+// page/limit llegan como texto: "abc" o negativos producían NaN y un 500 en Prisma.
+function toPositiveInt(value: string | undefined, fallback: number): number {
+  const n = Number.parseInt(value ?? '', 10);
+  return Number.isFinite(n) && n >= 1 ? n : fallback;
+}
 
 @Controller('services')
 export class ServicesController {
@@ -524,9 +533,9 @@ export class ServicesController {
   ) {
     return this.servicesService.getMyServiceRequests(
       user.id,
-      parseInt(page ?? '1'),
-      parseInt(limit ?? '20'),
-      asRole ?? 'provider'
+      toPositiveInt(page, 1),
+      Math.min(toPositiveInt(limit, 20), 100),
+      asRole === 'client' ? 'client' : 'provider'
     );
   }
 
@@ -564,8 +573,8 @@ export class ServicesController {
   ) {
     return this.servicesService.getServiceRequestsAdmin(
       { status, providerId, requesterId, from, to },
-      parseInt(page ?? '1'),
-      parseInt(limit ?? '20')
+      toPositiveInt(page, 1),
+      Math.min(toPositiveInt(limit, 20), 100)
     );
   }
 
@@ -626,16 +635,26 @@ export class ServicesController {
 
   @Patch('requests/:id/confirm-completion')
   @UseGuards(JwtAuthGuard)
-  confirmCompletion(@Param('id') id: string, @CurrentUser() user: any) {
-    return this.servicesService.confirmServiceRequestCompletion(id, user.id);
+  async confirmCompletion(@Param('id') id: string, @CurrentUser() user: any) {
+    const result = await this.servicesService.confirmServiceRequestCompletion(
+      id,
+      user.id
+    );
+    return withClientContactForViewer(result as any, user.id);
   }
 
   // El proveedor avisa que terminó: el cliente tiene 72 h para confirmar o
   // reportar un problema; si no, se cierra solo.
   @Patch('requests/:id/mark-done')
   @UseGuards(JwtAuthGuard)
-  markDone(@Param('id') id: string, @CurrentUser() user: any) {
-    return this.servicesService.markServiceRequestDone(id, user.id);
+  async markDone(@Param('id') id: string, @CurrentUser() user: any) {
+    // Esta ruta devolvía la fila completa: el proveedor recibía teléfono y
+    // correo del cliente, que la plataforma le oculta en el resto de rutas.
+    const result = await this.servicesService.markServiceRequestDone(
+      id,
+      user.id
+    );
+    return withClientContactForViewer(result as any, user.id);
   }
 
   @Patch('requests/:id/cancel')

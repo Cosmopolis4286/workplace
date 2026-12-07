@@ -731,10 +731,20 @@ export class ServicesService {
   // ─── Service Requests ─────────────────────────────────────────────────────
 
   // Estados que cuentan como "trato abierto": el proveedor todavía no resolvió la solicitud.
+  // Todo lo que no es terminal: antes solo contaba PENDING/SEEN/CONTACTED, y en
+  // cuanto el proveedor pasaba el trabajo a "en curso" el cliente podía abrir
+  // solicitudes duplicadas y las estadísticas de activas lo subcontaban.
   private static readonly OPEN_REQUEST_STATUSES = [
     'PENDING',
     'SEEN',
     'CONTACTED',
+    'SCHEDULED',
+    'PREPARING',
+    'ON_THE_WAY',
+    'IN_PROGRESS',
+    'PAUSED',
+    'AWAITING_DELIVERY',
+    'COMPLETION_PENDING',
   ];
 
   // Consulta preliminar: no exige KYC, no crea ServiceRequest y no toca
@@ -1828,7 +1838,11 @@ export class ServicesService {
       // Con créditos de uso, aceptar es un paso aparte: el proveedor ve y
       // acepta el cargo por oportunidad (POST requests/:id/accept), que se
       // descuenta en la misma transacción que el cambio a CONTACTED.
-      if (data.status === 'CONTACTED' && this.leadFees.isEnabled()) {
+      if (
+        data.status === 'CONTACTED' &&
+        req.status !== 'CONTACTED' &&
+        this.leadFees.isEnabled()
+      ) {
         throw new BadRequestException({
           message:
             'Para aceptar esta solicitud revisa y acepta el cargo por oportunidad.',
@@ -3023,6 +3037,19 @@ export class ServicesService {
       );
     }
 
+    // Con la garantía pendiente de fondos o en disputa no se puede subir el
+    // precio: el aumento no quedaría respaldado por el monto retenido.
+    if (
+      req.escrowStatus === 'PENDING_FUNDS' ||
+      req.escrowStatus === 'DISPUTED'
+    ) {
+      throw new BadRequestException(
+        req.escrowStatus === 'DISPUTED'
+          ? 'Hay una disputa abierta: no se puede cambiar el precio'
+          : 'El cliente aún no fondea la garantía: no se puede cambiar el precio'
+      );
+    }
+
     const existingPending =
       await this.prisma.serviceRequestPriceChangeProposal.findFirst({
         where: { serviceRequestId, status: 'PENDING' },
@@ -3155,22 +3182,28 @@ export class ServicesService {
       } catch (err) {
         if (!(err instanceof InsufficientEscrowFundsError)) throw err;
 
-        await this.prisma.$transaction([
-          this.prisma.serviceRequestPriceChangeProposal.update({
-            where: { id: proposalId },
-            data: {
-              status: 'APPROVED_PENDING_FUNDS',
-              deltaAmount: deltaWithFee,
-              resolvedBy: clientUserId,
-              resolvedAt: new Date(),
-              escrowReference,
-            },
-          }),
-          this.prisma.serviceRequest.update({
+        await this.prisma.$transaction(async (tx) => {
+          // Reclamo atómico: doble clic / dos pestañas no resuelven dos veces.
+          const claimed = await tx.serviceRequestPriceChangeProposal.updateMany(
+            {
+              where: { id: proposalId, status: 'PENDING' },
+              data: {
+                status: 'APPROVED_PENDING_FUNDS',
+                deltaAmount: deltaWithFee,
+                resolvedBy: clientUserId,
+                resolvedAt: new Date(),
+                escrowReference,
+              },
+            }
+          );
+          if (claimed.count !== 1) {
+            throw new BadRequestException('Esta propuesta ya fue resuelta');
+          }
+          await tx.serviceRequest.update({
             where: { id: req.id },
             data: { escrowStatus: 'PENDING_FUNDS' },
-          }),
-        ]);
+          });
+        });
 
         this.notifications
           .notifyPriceChangeApprovedPendingFunds(
@@ -3196,8 +3229,23 @@ export class ServicesService {
     );
     let nextSortOrder = (existingMaxSortOrder._max.sortOrder ?? -1) + 1;
 
-    await this.prisma.$transaction([
-      this.prisma.serviceRequest.update({
+    await this.prisma.$transaction(async (tx) => {
+      // Reclamo atómico: sin esto, dos aprobaciones simultáneas duplicaban los
+      // ítems de la propuesta y un rechazo concurrente podía pisar la aprobación.
+      const claimed = await tx.serviceRequestPriceChangeProposal.updateMany({
+        where: { id: proposalId, status: 'PENDING' },
+        data: {
+          status: 'APPROVED',
+          deltaAmount: deltaWithFee,
+          resolvedBy: clientUserId,
+          resolvedAt: new Date(),
+          escrowReference,
+        },
+      });
+      if (claimed.count !== 1) {
+        throw new BadRequestException('Esta propuesta ya fue resuelta');
+      }
+      await tx.serviceRequest.update({
         where: { id: req.id },
         data: {
           price: add(req.price ?? 0, deltaWithFee),
@@ -3213,19 +3261,9 @@ export class ServicesService {
               }
             : {}),
         },
-      }),
-      this.prisma.serviceRequestPriceChangeProposal.update({
-        where: { id: proposalId },
-        data: {
-          status: 'APPROVED',
-          deltaAmount: deltaWithFee,
-          resolvedBy: clientUserId,
-          resolvedAt: new Date(),
-          escrowReference,
-        },
-      }),
-      ...proposal.items.map((item) =>
-        this.prisma.serviceRequestItem.create({
+      });
+      for (const item of proposal.items) {
+        await tx.serviceRequestItem.create({
           data: {
             serviceRequestId: req.id,
             fields: item.fields as any,
@@ -3234,9 +3272,9 @@ export class ServicesService {
             videos: item.videos,
             sortOrder: nextSortOrder++,
           },
-        })
-      ),
-    ]);
+        });
+      }
+    });
 
     this.notifications
       .notifyPriceChangeApproved(
@@ -3273,15 +3311,24 @@ export class ServicesService {
     if (req.requesterId !== clientUserId)
       throw new ForbiddenException('No tienes permiso');
 
-    const updated = await this.prisma.serviceRequestPriceChangeProposal.update({
-      where: { id: proposalId },
-      data: {
-        status: 'REJECTED',
-        resolvedBy: clientUserId,
-        resolvedAt: new Date(),
-        rejectionReason: reason,
-      },
-    });
+    // Atómico: un rechazo no puede pisar una aprobación que acaba de ocurrir.
+    const claimed =
+      await this.prisma.serviceRequestPriceChangeProposal.updateMany({
+        where: { id: proposalId, status: 'PENDING' },
+        data: {
+          status: 'REJECTED',
+          resolvedBy: clientUserId,
+          resolvedAt: new Date(),
+          rejectionReason: reason,
+        },
+      });
+    if (claimed.count !== 1) {
+      throw new BadRequestException('Esta propuesta ya fue resuelta');
+    }
+    const updated =
+      await this.prisma.serviceRequestPriceChangeProposal.findUniqueOrThrow({
+        where: { id: proposalId },
+      });
 
     this.notifications
       .notifyPriceChangeRejected(
@@ -3566,10 +3613,10 @@ export class ServicesService {
     const viewsByDay: Record<string, number> = {};
     for (let i = 6; i >= 0; i--) {
       const d = new Date(now.getTime() - i * 86400_000);
-      viewsByDay[d.toISOString().slice(0, 10)] = 0;
+      viewsByDay[caracasYmd(d)] = 0;
     }
     for (const ev of recentViewEvents) {
-      const day = ev.createdAt.toISOString().slice(0, 10);
+      const day = caracasYmd(ev.createdAt);
       if (day in viewsByDay) viewsByDay[day]++;
     }
 
