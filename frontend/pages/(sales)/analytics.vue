@@ -40,33 +40,7 @@
           </select>
         </div>
         <!-- Solo admins: ver las métricas de un usuario concreto -->
-        <div v-if="isPlatformAdmin" class="relative flex items-center gap-2">
-          <label class="text-sm font-medium text-gray-700">Ver:</label>
-          <span v-if="targetUser" class="badge bg-blue-50 text-blue-700 flex items-center gap-1">
-            {{ targetUser.firstName }} {{ targetUser.lastName }}
-            <button type="button" class="ml-1 font-bold" title="Volver a toda la plataforma" @click="clearTarget">×</button>
-          </span>
-          <template v-else>
-            <input
-              v-model="targetSearch"
-              type="search"
-              class="input-field w-56"
-              placeholder="Toda la plataforma · buscar usuario"
-              @input="onTargetSearch"
-            >
-            <ul
-              v-if="targetResults.length"
-              class="absolute left-12 top-full z-20 mt-1 w-72 bg-white border border-gray-200 rounded-xl shadow-lg max-h-64 overflow-auto"
-            >
-              <li v-for="u in targetResults" :key="u.id">
-                <button type="button" class="w-full text-left px-3 py-2 text-sm hover:bg-gray-50" @click="pickTarget(u)">
-                  <span class="font-medium text-gray-900">{{ u.firstName }} {{ u.lastName }}</span>
-                  <span class="block text-xs text-gray-500">{{ u.commerce?.name || u.email }}</span>
-                </button>
-              </li>
-            </ul>
-          </template>
-        </div>
+        <AdminUserPicker v-if="isPlatformAdmin" v-model="targetUser" @update:model-value="reload" />
         <div v-if="overview" class="ml-auto text-xs text-gray-400">
           {{ formatDateRange(overview.dateRange.from, overview.dateRange.to) }}
         </div>
@@ -334,6 +308,7 @@ import PageHeader from '~/components/ui/PageHeader.vue'
 import HeaderActionButton from '~/components/ui/HeaderActionButton.vue'
 import StatsCard from '~/components/shared/StatsCard.vue'
 import AnalyticsConfigModal from '~/components/modals/AnalyticsConfigModal.vue'
+import AdminUserPicker, { type PickedUser } from '~/components/admin/AdminUserPicker.vue'
 import type { AnalyticsPeriod, CompareWith } from '~/composables/dashboard/useAnalytics'
 import { useDateFormat } from '~/composables/core/useDateFormat'
 
@@ -430,38 +405,7 @@ function reload() {
 }
 
 // ─── Admin: ver un usuario concreto ──────────────────────────────────────────
-interface TargetUser { id: string; firstName: string; lastName: string; email: string; commerce?: { name: string } | null }
-const { get: apiGet } = useApi()
-const targetUser = ref<TargetUser | null>(null)
-const targetSearch = ref('')
-const targetResults = ref<TargetUser[]>([])
-let targetTimer: ReturnType<typeof setTimeout>
-
-function onTargetSearch() {
-  clearTimeout(targetTimer)
-  const q = targetSearch.value.trim()
-  if (q.length < 2) { targetResults.value = []; return }
-  targetTimer = setTimeout(async () => {
-    try {
-      const res = await apiGet<{ data: TargetUser[] }>(`/users?search=${encodeURIComponent(q)}&limit=8`)
-      targetResults.value = res.data ?? []
-    } catch {
-      targetResults.value = []
-    }
-  }, 300)
-}
-
-function pickTarget(u: TargetUser) {
-  targetUser.value = u
-  targetSearch.value = ''
-  targetResults.value = []
-  reload()
-}
-
-function clearTarget() {
-  targetUser.value = null
-  reload()
-}
+const targetUser = ref<PickedUser | null>(null)
 
 function saveAnalyticsConfig(config: unknown) {
   const saved = config as { period?: AnalyticsPeriod; compareWith?: CompareWith }

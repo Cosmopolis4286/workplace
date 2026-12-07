@@ -7,6 +7,7 @@ import { EMPLOYEES_FACADE } from '../../domains/commerce-core/employees/employee
 import { SERVICES_FACADE } from '../../domains/commerce-core/services/services.facade';
 import { CommerceResolverService } from '../../common/commerce-resolver/commerce-resolver.service';
 import { CapabilitiesService } from '../../common/capabilities/capabilities.service';
+import { PrismaService } from '../../prisma/prisma.service';
 import { PERMISSIONS_FACADE } from '../../domains/identity-access/permissions/permissions.facade';
 
 describe('BusinessReportsService', () => {
@@ -17,6 +18,7 @@ describe('BusinessReportsService', () => {
   let servicesService: { getMyServiceRequestsStats: jest.Mock };
   let permissionsFacade: { hasEffectivePermission: jest.Mock };
   let capabilities: { has: jest.Mock };
+  let prisma: { user: { findUnique: jest.Mock } };
 
   beforeEach(async () => {
     ordersService = {
@@ -38,6 +40,7 @@ describe('BusinessReportsService', () => {
       hasEffectivePermission: jest.fn().mockResolvedValue(true),
     };
     capabilities = { has: jest.fn().mockResolvedValue(true) }; // HAS_COMMERCE
+    prisma = { user: { findUnique: jest.fn() } };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -52,6 +55,7 @@ describe('BusinessReportsService', () => {
         },
         { provide: CapabilitiesService, useValue: capabilities },
         { provide: PERMISSIONS_FACADE, useValue: permissionsFacade },
+        { provide: PrismaService, useValue: prisma },
       ],
     }).compile();
 
@@ -106,6 +110,33 @@ describe('BusinessReportsService', () => {
       expect(ordersService.getStats).not.toHaveBeenCalled();
       expect(expensesService.getStats).not.toHaveBeenCalled();
       expect(employeesService.getStats).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('getSummaryForUser (vista de admin sobre un usuario)', () => {
+    it('devuelve el resumen del usuario elegido, con su propio rol', async () => {
+      prisma.user.findUnique.mockResolvedValue({
+        id: 'target-1',
+        role: Role.PROFESIONAL,
+      });
+
+      const result = await service.getSummaryForUser('target-1');
+
+      expect(capabilities.has).toHaveBeenCalledWith('target-1', 'HAS_COMMERCE');
+      expect(permissionsFacade.hasEffectivePermission).toHaveBeenCalledWith(
+        'target-1',
+        Role.PROFESIONAL,
+        'employees:view'
+      );
+      expect(result.orders).toEqual({ totalOrders: 10 });
+      expect(ordersService.getPlatformStats).not.toHaveBeenCalled();
+    });
+
+    it('lanza 404 si el usuario no existe', async () => {
+      prisma.user.findUnique.mockResolvedValue(null);
+      await expect(service.getSummaryForUser('nope')).rejects.toThrow(
+        'Usuario no encontrado'
+      );
     });
   });
 });

@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { Role } from '@prisma/client';
 import {
   ORDERS_FACADE,
@@ -16,6 +16,7 @@ import {
   SERVICES_FACADE,
   ServicesFacade,
 } from '../../commerce-core/services/services.facade';
+import { PrismaService } from '../../../prisma/prisma.service';
 import { CommerceResolverService } from '../../../common/commerce-resolver/commerce-resolver.service';
 import { CapabilitiesService } from '../../../common/capabilities/capabilities.service';
 import {
@@ -41,7 +42,8 @@ export class BusinessReportsService {
     @Inject(SERVICES_FACADE) private readonly servicesService: ServicesFacade,
     private readonly commerceResolver: CommerceResolverService,
     private readonly capabilities: CapabilitiesService,
-    @Inject(PERMISSIONS_FACADE) private readonly permissions: PermissionsFacade
+    @Inject(PERMISSIONS_FACADE) private readonly permissions: PermissionsFacade,
+    private readonly prisma: PrismaService
   ) {}
 
   async getSummary(userId: string, role: Role) {
@@ -71,6 +73,17 @@ export class BusinessReportsService {
     ]);
 
     return { isFreelancer: false, orders, expenses, employees };
+  }
+
+  // Solo admins (lo valida el controlador): el resumen de un usuario concreto,
+  // como lo vería él mismo (su comercio o sus solicitudes de servicio).
+  async getSummaryForUser(targetUserId: string) {
+    const target = await this.prisma.user.findUnique({
+      where: { id: targetUserId },
+      select: { id: true, role: true },
+    });
+    if (!target) throw new NotFoundException('Usuario no encontrado');
+    return this.getSummary(target.id, target.role);
   }
 
   // SUPERADMIN/ADMIN: mismo reporte pero agregado sobre TODA la plataforma
