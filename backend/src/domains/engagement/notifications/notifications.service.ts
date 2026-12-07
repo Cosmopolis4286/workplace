@@ -10,7 +10,9 @@ import { TelegramService } from '../telegram/telegram.service';
 
 // Notificaciones que además se mandan por email: las que exigen una acción
 // de la otra parte (sin push real, la app cerrada no se entera).
-type NotifyOptions = { email?: boolean };
+// push:false deja el aviso solo en la bandeja (avisos informativos y
+// frecuentes que no deben vibrar el teléfono).
+type NotifyOptions = { email?: boolean; push?: boolean };
 
 export type NotificationChannel = 'push' | 'email' | 'telegram';
 export type NotificationPreferences = {
@@ -118,7 +120,7 @@ export class NotificationsService {
     // La bandeja siempre guarda el aviso; push, correo y Telegram respetan
     // las preferencias del usuario.
     const prefs = await this.getPreferences(userId);
-    if (this.allows(prefs, 'push', dto.type)) {
+    if (options.push !== false && this.allows(prefs, 'push', dto.type)) {
       await this.sendPush(userId, notification);
     }
     if (options.email) {
@@ -954,28 +956,6 @@ export class NotificationsService {
       color: 'yellow',
       link: '/suppliers',
       metadata: { supplierName, productName, priceChangePct, lookbackDays },
-    });
-  }
-
-  async notifyPlatformFeeCharged(
-    userId: string,
-    type:
-      'ORDER' | 'SERVICE_REQUEST' | 'RIDE' | 'GROUP_BUYING' | 'CATALOG_ORDER',
-    feeAmount: number
-  ) {
-    const labels: Record<string, string> = {
-      ORDER: 'pedido',
-      SERVICE_REQUEST: 'servicio',
-      RIDE: 'viaje',
-      GROUP_BUYING: 'compra agrupada',
-      CATALOG_ORDER: 'pedido del catálogo',
-    };
-    return this.createForUser(userId, {
-      type: NotificationType.SYSTEM,
-      title: '💸 Comisión de plataforma cobrada',
-      message: `Se descontó una comisión de $${feeAmount.toFixed(2)} de tu billetera por un ${labels[type] ?? 'transacción'} completado`,
-      link: '/wallet',
-      metadata: { feeType: type, feeAmount },
     });
   }
 

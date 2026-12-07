@@ -138,6 +138,15 @@ describe('Preferencias de notificación', () => {
       expect(telegram.notifyUser).not.toHaveBeenCalled();
     });
 
+    it('push:false deja el aviso solo en la bandeja, sin vibrar el teléfono', async () => {
+      await service.createForUser('u1', dto(NotificationType.SYSTEM), {
+        push: false,
+      });
+      expect(prisma.notification.create).toHaveBeenCalled();
+      expect(gateway.broadcastToUser).toHaveBeenCalled();
+      expect(push.sendToUser).not.toHaveBeenCalled();
+    });
+
     it('SYSTEM llega siempre aunque esté en la lista guardada', async () => {
       prisma.profileSettings.findUnique.mockResolvedValue({
         notificationPrefs: { muted: ['SYSTEM'] },

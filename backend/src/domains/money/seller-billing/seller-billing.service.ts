@@ -61,6 +61,9 @@ const PAYABLE: SellerStatementStatus[] = [
   SellerStatementStatus.SUSPENDED,
 ];
 
+// Horas antes del vencimiento en que se recuerda el estado de cuenta.
+const DUE_REMINDER_HOURS = 48;
+
 const FEE_LABELS: Record<FeeTransactionType, string> = {
   ORDER: 'pedido',
   SERVICE_REQUEST: 'servicio',
@@ -216,14 +219,18 @@ export class SellerBillingService {
     if (!amount.gt(0)) return;
 
     const label = FEE_LABELS[input.type] ?? 'venta';
-    await this.notify(input.sellerUserId, {
-      title: '🧾 Comisión registrada',
-      message: input.collected
-        ? `Se retuvo una comisión de $${amount.toFixed(2)} de la garantía de un ${label} completado.`
-        : `Se sumó una comisión de $${amount.toFixed(2)} por un ${label} completado a tu estado de cuenta semanal.`,
-      link: '/billing',
-      metadata: { feeType: input.type, feeAmount: amount.toNumber() },
-    });
+    await this.notify(
+      input.sellerUserId,
+      {
+        title: '🧾 Comisión registrada',
+        message: input.collected
+          ? `Se retuvo una comisión de $${amount.toFixed(2)} de la garantía de un ${label} completado.`
+          : `Se sumó una comisión de $${amount.toFixed(2)} por un ${label} completado a tu estado de cuenta semanal.`,
+        link: '/billing',
+        metadata: { feeType: input.type, feeAmount: amount.toNumber() },
+      },
+      { push: false }
+    );
   }
 
   // ─── Emisión semanal ──────────────────────────────────────────────────────
@@ -328,12 +335,16 @@ export class SellerBillingService {
     });
 
     if (statement) {
-      await this.notify(sellerUserId, {
-        title: '🧾 Nuevo estado de cuenta',
-        message: `Tu estado de cuenta semanal es de $${statement.totalAmount.toFixed(2)} ($${statement.commissionsAmount.toFixed(2)} en comisiones${statement.vatAmount.gt(0) ? ` + IVA $${statement.vatAmount.toFixed(2)}` : ''}). Vence el ${this.formatDate(statement.dueAt)}.`,
-        link: '/billing',
-        metadata: { statementId: statement.id },
-      });
+      await this.notify(
+        sellerUserId,
+        {
+          title: '🧾 Nuevo estado de cuenta',
+          message: `Tu estado de cuenta semanal es de $${statement.totalAmount.toFixed(2)} ($${statement.commissionsAmount.toFixed(2)} en comisiones${statement.vatAmount.gt(0) ? ` + IVA $${statement.vatAmount.toFixed(2)}` : ''}). Vence el ${this.formatDate(statement.dueAt)}.`,
+          link: '/billing',
+          metadata: { statementId: statement.id },
+        },
+        { email: true }
+      );
     }
     return statement;
   }
@@ -355,12 +366,16 @@ export class SellerBillingService {
         data: { status: SellerStatementStatus.OVERDUE, overdueAt: now },
       });
       if (changed.count === 1) {
-        await this.notify(st.sellerUserId, {
-          title: '⚠️ Estado de cuenta vencido',
-          message: `Tu estado de cuenta de $${st.totalAmount.toFixed(2)} venció. No puedes publicar ni activar servicios o productos hasta pagarlo. Si en ${SUSPENSION_GRACE_HOURS} h sigue sin pagar, se pausará lo que tienes publicado.`,
-          link: '/billing',
-          metadata: { statementId: st.id },
-        });
+        await this.notify(
+          st.sellerUserId,
+          {
+            title: '⚠️ Estado de cuenta vencido',
+            message: `Tu estado de cuenta de $${st.totalAmount.toFixed(2)} venció. No puedes publicar ni activar servicios o productos hasta pagarlo. Si en ${SUSPENSION_GRACE_HOURS} h sigue sin pagar, se pausará lo que tienes publicado.`,
+            link: '/billing',
+            metadata: { statementId: st.id },
+          },
+          { email: true }
+        );
       }
     }
 
@@ -377,7 +392,42 @@ export class SellerBillingService {
       await this.suspend(st.id, st.sellerUserId, now);
     }
 
-    return { overdue: overdue.length, suspended: toSuspend.length };
+    const reminded = await this.remindDueSoon(now);
+
+    return {
+      overdue: overdue.length,
+      suspended: toSuspend.length,
+      reminded,
+    };
+  }
+
+  /**
+   * Recordatorio 2 días antes del vencimiento. El cron corre cada hora y la
+   * ventana mide una hora, así cada estado se recuerda una sola vez. Un pago
+   * ya reportado (PAYMENT_REPORTED) no se recuerda.
+   */
+  async remindDueSoon(now = new Date()) {
+    const upper = new Date(now.getTime() + DUE_REMINDER_HOURS * 60 * 60 * 1000);
+    const lower = new Date(upper.getTime() - 60 * 60 * 1000);
+    const dueSoon = await this.prisma.sellerStatement.findMany({
+      where: {
+        status: SellerStatementStatus.ISSUED,
+        dueAt: { gt: lower, lte: upper },
+      },
+    });
+    for (const st of dueSoon) {
+      await this.notify(
+        st.sellerUserId,
+        {
+          title: '⏳ Tu estado de cuenta vence pronto',
+          message: `Tu estado de cuenta de $${st.totalAmount.toFixed(2)} vence el ${this.formatDate(st.dueAt)}. Págalo a tiempo para no perder la posibilidad de publicar.`,
+          link: '/billing',
+          metadata: { statementId: st.id },
+        },
+        { email: true }
+      );
+    }
+    return dueSoon.length;
   }
 
   private async suspend(statementId: string, sellerUserId: string, now: Date) {
@@ -425,12 +475,16 @@ export class SellerBillingService {
     });
 
     if (result) {
-      await this.notify(sellerUserId, {
-        title: '⛔ Publicaciones pausadas',
-        message: `Por falta de pago de tu estado de cuenta se pausaron ${result.services} servicio(s) y ${result.products} producto(s). Se reactivan automáticamente al confirmarse el pago.`,
-        link: '/billing',
-        metadata: { statementId },
-      });
+      await this.notify(
+        sellerUserId,
+        {
+          title: '⛔ Publicaciones pausadas',
+          message: `Por falta de pago de tu estado de cuenta se pausaron ${result.services} servicio(s) y ${result.products} producto(s). Se reactivan automáticamente al confirmarse el pago.`,
+          link: '/billing',
+          metadata: { statementId },
+        },
+        { email: true }
+      );
     }
   }
 
@@ -832,13 +886,18 @@ export class SellerBillingService {
       message: string;
       link?: string;
       metadata?: Record<string, unknown>;
-    }
+    },
+    options?: { email?: boolean; push?: boolean }
   ) {
     try {
-      await this.notifications.createForUser(userId, {
-        type: NotificationType.SYSTEM,
-        ...dto,
-      });
+      await this.notifications.createForUser(
+        userId,
+        {
+          type: NotificationType.SYSTEM,
+          ...dto,
+        },
+        options
+      );
     } catch {
       // best-effort
     }
