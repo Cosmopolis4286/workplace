@@ -93,6 +93,9 @@ export function useRides() {
   // ─── Estado ─────────────────────────────────────────────────────────────────
   const corridas = ref<Ride[]>([])
   const myCorridas = ref<Ride[]>([])
+  // Corridas asignadas al conductor: lista propia, distinta de las disponibles
+  // (`corridas`) y de los viajes que pidió como pasajero (`myCorridas`).
+  const driverCorridas = ref<Ride[]>([])
   const activeCorrida = ref<Ride | null>(null)
   const loading = ref(false)
   const error = ref<string | null>(null)
@@ -171,7 +174,7 @@ export function useRides() {
     clearError()
     try {
       const data = await get<Ride[]>('/rides/driver')
-      corridas.value = data
+      driverCorridas.value = data
       return data
     } catch (e: any) {
       handleError(e)
@@ -214,8 +217,9 @@ export function useRides() {
     clearError()
     try {
       const data = await post<Ride>(`/rides/${corridaId}/accept`, {})
-      const idx = corridas.value.findIndex(c => c.id === corridaId)
-      if (idx >= 0) corridas.value[idx] = data
+      // Ya no está disponible: pasa a las asignaciones del conductor.
+      corridas.value = corridas.value.filter(c => c.id !== corridaId)
+      driverCorridas.value = [data, ...driverCorridas.value.filter(c => c.id !== corridaId)]
       activeCorrida.value = data
       return data
     } catch (e: any) {
@@ -242,8 +246,8 @@ export function useRides() {
     try {
       const data = await patch<Ride>(`/rides/${corridaId}/status`, { status, deliveryCode })
       // Actualizar en todas las listas
-      const idx1 = corridas.value.findIndex(c => c.id === corridaId)
-      if (idx1 >= 0) corridas.value[idx1] = data
+      const idx1 = driverCorridas.value.findIndex(c => c.id === corridaId)
+      if (idx1 >= 0) driverCorridas.value[idx1] = data
       const idx2 = myCorridas.value.findIndex(c => c.id === corridaId)
       if (idx2 >= 0) myCorridas.value[idx2] = data
       if (activeCorrida.value?.id === corridaId) {
@@ -267,8 +271,8 @@ export function useRides() {
     try {
       await post(`/rides/${corridaId}/cancel`, { reason })
       // Actualizar estado localmente
-      const idx1 = corridas.value.findIndex(c => c.id === corridaId)
-      if (idx1 >= 0) corridas.value[idx1].status = 'CANCELLED'
+      const idx1 = driverCorridas.value.findIndex(c => c.id === corridaId)
+      if (idx1 >= 0) driverCorridas.value[idx1].status = 'CANCELLED'
       const idx2 = myCorridas.value.findIndex(c => c.id === corridaId)
       if (idx2 >= 0) myCorridas.value[idx2].status = 'CANCELLED'
       if (activeCorrida.value?.id === corridaId) {
@@ -357,6 +361,7 @@ export function useRides() {
     // Estado
     corridas,
     myCorridas,
+    driverCorridas,
     activeCorrida,
     loading,
     error,
