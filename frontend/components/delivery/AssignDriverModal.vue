@@ -12,9 +12,10 @@
           <p class="text-sm text-gray-500 mb-4">Orden <strong>{{ delivery?.orderNumber }}</strong> → {{ delivery?.customerName }}</p>
           <div class="space-y-2 mb-4 max-h-60 overflow-y-auto">
             <button
-              v-for="driver in drivers"
+              v-for="driver in sortedDrivers"
               :key="driver.id"
-              class="w-full flex items-center gap-3 p-3 border border-gray-100 rounded-xl hover:border-red-300 hover:bg-red-50 transition-colors text-left"
+              :disabled="driver.isAssignable === false"
+              class="w-full flex items-center gap-3 p-3 border border-gray-100 rounded-xl hover:border-red-300 hover:bg-red-50 transition-colors text-left disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:border-gray-100 disabled:hover:bg-transparent"
               @click="$emit('assign', driver.id)"
             >
               <div class="h-9 w-9 rounded-full bg-red-100 flex items-center justify-center font-bold text-sm text-red-700 flex-shrink-0">
@@ -23,6 +24,7 @@
               <div>
                 <p class="text-sm font-medium text-gray-900">{{ driver.name }}</p>
                 <p class="text-xs text-gray-500">{{ VEHICLE_LABELS[driver.vehicleType] }} · <span class="badge px-1" :class="DRIVER_STATUS_CLASSES[driver.status]">{{ DRIVER_STATUS_LABELS[driver.status] }}</span></p>
+                <p v-if="driver.isAssignable === false" class="text-[11px] text-red-600 mt-0.5">No puede recibir entregas (verificación pendiente)</p>
               </div>
             </button>
             <p v-if="drivers.length === 0" class="text-center text-sm text-gray-400 py-4">No hay repartidores disponibles</p>
@@ -41,11 +43,17 @@ import {
   type Driver, type Delivery,
 } from '~/composables/delivery/useDelivery'
 
-defineProps<{
+const props = defineProps<{
   show: boolean
   delivery: Delivery | null
   drivers: Driver[]
 }>()
+
+// Primero los disponibles; los que no pueden recibir entregas, al final.
+const sortedDrivers = computed(() => {
+  const rank = (d: Driver) => (d.isAssignable === false ? 2 : d.status === 'AVAILABLE' ? 0 : 1)
+  return [...props.drivers].sort((a, b) => rank(a) - rank(b))
+})
 
 defineEmits<{
   close: []

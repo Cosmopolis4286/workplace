@@ -279,9 +279,12 @@ export const useDelivery = () => {
 
   // ─── Load deliveries ───────────────────────────────────────────────────────
 
-  async function loadDeliveries(filters: DeliveryFilters = {}) {
-    loading.value = true
-    error.value = null
+  // silent: refresco en segundo plano (sin esqueleto ni borrar el error visible).
+  async function loadDeliveries(filters: DeliveryFilters = {}, opts: { silent?: boolean } = {}) {
+    if (!opts.silent) {
+      loading.value = true
+      error.value = null
+    }
     try {
       const params = new URLSearchParams()
       if (filters.status) params.set('status', filters.status)
@@ -300,9 +303,9 @@ export const useDelivery = () => {
       totalCount.value = page.total
       stats.value = statsData
     } catch (err) {
-      error.value = extractMessage(err, 'Error al cargar las entregas')
+      if (!opts.silent) error.value = extractMessage(err, 'Error al cargar las entregas')
     } finally {
-      loading.value = false
+      if (!opts.silent) loading.value = false
     }
   }
 

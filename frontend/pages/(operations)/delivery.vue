@@ -47,14 +47,14 @@
     </div>
 
     <DeliveryListSection
-      :deliveries="filteredDeliveries"
+      :deliveries="deliveries"
       :loading="loading"
       :status-filter="statusFilter"
       :changing-status-id="changingStatusId"
       :total-count="totalCount"
       :page-size="pageSize"
       :current-page="currentPage"
-      @update:status-filter="statusFilter = $event"
+      @update:status-filter="onStatusFilter"
       @new="openNewDelivery"
       @assign="openAssign"
       @edit="openEditDelivery"
@@ -111,7 +111,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { TruckIcon, PlusIcon, UserPlusIcon, ArrowPathIcon, XMarkIcon } from '@heroicons/vue/24/outline'
 import PageHeader from '~/components/ui/PageHeader.vue'
 import HeaderActionButton from '~/components/ui/HeaderActionButton.vue'
@@ -148,15 +148,19 @@ const statusFilter = ref<string>('')
 const currentPage  = ref(1)
 const pageSize     = 18
 
-const filteredDeliveries = computed(() =>
-  statusFilter.value ? deliveries.value.filter(d => d.status === statusFilter.value) : deliveries.value
-)
+// El filtro se aplica en el servidor: filtrar solo la página cargada ocultaba
+// entregas de otras páginas y dejaba el contador y la paginación incoherentes.
+async function onStatusFilter(value: string) {
+  statusFilter.value = value
+  currentPage.value = 1
+  await loadDeliveries({ status: (value as DeliveryStatus) || undefined, page: 1, limit: pageSize })
+}
 
 const headerStats = computed(() => [
-  { label: 'Activas',          value: String(stats.value.activeDeliveries)  },
-  { label: 'Repartidores',     value: String(stats.value.onlineDrivers)     },
-  { label: 'Entregados hoy',   value: String(stats.value.deliveredToday)    },
-  { label: 'Total hoy',        value: String(stats.value.todayDeliveries)   },
+  { label: 'Por asignar',      value: String(stats.value.pendingDeliveries) },
+  { label: 'En curso',         value: String(stats.value.activeDeliveries)  },
+  { label: 'Disponibles',      value: String(stats.value.onlineDrivers)     },
+  { label: 'Entregadas hoy',   value: String(stats.value.deliveredToday)    },
 ])
 
 async function goPage(page: number) {
@@ -176,6 +180,16 @@ const { isRefreshing, pullDistance, isPulling } = usePullToRefresh(refreshAll)
 const changingStatusId = ref<string | null>(null)
 async function changeStatus(id: string, status: DeliveryStatus) {
   if (changingStatusId.value) return
+  if (status === 'CANCELLED') {
+    const ok = await confirm({
+      title: 'Cancelar entrega',
+      message: 'Se cancelará la entrega y se avisará al cliente. ¿Continuar?',
+      confirmText: 'Sí, cancelar',
+      cancelText: 'No',
+      variant: 'danger',
+    })
+    if (!ok) return
+  }
   changingStatusId.value = id
   try {
     await updateDeliveryStatus(id, status)
@@ -306,7 +320,26 @@ async function handleCancelInvitation(id: string) {
   if (ok) await cancelInvitation(id)
 }
 
+// Los repartidores cambian el estado desde su celular: se refresca cada 30 s
+// en segundo plano (solo con la pestaña visible y sin formularios abiertos).
+const anyModalOpen = computed(() =>
+  showDeliveryModal.value || showDriverModal.value || showInviteModal.value || showAssignModal.value,
+)
+let refreshTimer: ReturnType<typeof setInterval> | undefined
+async function silentRefresh() {
+  if (document.hidden || anyModalOpen.value || changingStatusId.value) return
+  await Promise.all([
+    loadDeliveries(
+      { status: (statusFilter.value as DeliveryStatus) || undefined, page: currentPage.value, limit: pageSize },
+      { silent: true },
+    ),
+    loadDrivers(),
+  ])
+}
+
 onMounted(async () => {
   await Promise.all([loadDeliveries({ limit: pageSize }), loadDrivers(), loadInvitations(), fetchMyKycStatus()])
+  refreshTimer = setInterval(silentRefresh, 30_000)
 })
+onBeforeUnmount(() => { if (refreshTimer) clearInterval(refreshTimer) })
 </script>
