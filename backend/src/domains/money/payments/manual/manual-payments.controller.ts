@@ -128,6 +128,12 @@ export class ManualPaymentsController {
     return this.manual.listIncoming(user.id, valid ? status : undefined);
   }
 
+  // Declarada antes de ':id/...' para que "summary" nunca se confunda con un id.
+  @Get('manual/reports/incoming/summary')
+  incomingSummary(@CurrentUser() user: { id: string }) {
+    return this.manual.incomingSummary(user.id);
+  }
+
   @Post('manual/reports/:id/confirm')
   confirm(
     @CurrentUser() user: { id: string },

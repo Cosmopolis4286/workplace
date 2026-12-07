@@ -69,7 +69,18 @@ export interface DirectPaymentSession {
 
 export interface IncomingPaymentReport extends DirectPaymentReport {
   payerName: string | null
+  // Solo en reportes pendientes: horas esperando respuesta del vendedor.
+  waitingHours?: number | null
+  isStale?: boolean
   paymentIntent: DirectPaymentIntent & { metadata?: { description?: string } | null }
+}
+
+export interface IncomingSummary {
+  pending: number
+  stale: number
+  oldestWaitingHours: number | null
+  confirmedThisMonth: { currency: string; amount: string; count: number }[]
+  rejectedThisMonth: number
 }
 
 export const DIRECT_PAYMENT_METHOD_LABELS: Record<DirectPaymentMethod, string> = {
@@ -116,6 +127,7 @@ export function useDirectPayments() {
   // ─── Vendedor: confirmación ──────────────────────────────────────────────
   const listIncoming = (status?: DirectPaymentReportStatus) =>
     get<IncomingPaymentReport[]>(`/payments/manual/reports/incoming${status ? `?status=${status}` : ''}`)
+  const incomingSummary = () => get<IncomingSummary>('/payments/manual/reports/incoming/summary')
   const confirmReport = (id: string) => post<DirectPaymentReport>(`/payments/manual/reports/${id}/confirm`, {})
   const rejectReport = (id: string, reason: string) =>
     post<DirectPaymentReport>(`/payments/manual/reports/${id}/reject`, { reason })
@@ -130,6 +142,7 @@ export function useDirectPayments() {
     startPayment,
     reportPayment,
     listIncoming,
+    incomingSummary,
     confirmReport,
     rejectReport,
   }

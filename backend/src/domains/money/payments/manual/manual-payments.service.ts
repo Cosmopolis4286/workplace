@@ -22,6 +22,7 @@ import {
   SellerPaymentMethod,
 } from '@prisma/client';
 import { PrismaService } from '../../../../prisma/prisma.service';
+import { caracasMonthStart } from '../../../../common/utils/caracas-date.util';
 import { NotificationsService } from '../../../engagement/notifications/notifications.service';
 import {
   EXCHANGE_RATES_FACADE,
@@ -52,6 +53,9 @@ const REPORTABLE: ExternalPaymentStatus[] = [
   ExternalPaymentStatus.REQUIRES_ACTION,
   ExternalPaymentStatus.REQUIRES_RECONCILIATION,
 ];
+
+// Horas sin responder a partir de las cuales un reporte se marca como atrasado.
+const STALE_REPORT_HOURS = 24;
 
 const PAYER_LINK: Record<string, string> = {
   SERVICE_REQUEST: '/service-requests',
@@ -397,10 +401,84 @@ export class ManualPaymentsService {
         `${p.firstName ?? ''} ${p.lastName ?? ''}`.trim(),
       ])
     );
-    return reports.map((r) => ({
-      ...r,
-      payerName: names.get(r.payerUserId) ?? null,
-    }));
+    const now = Date.now();
+    return reports.map((r) => {
+      const waitingHours =
+        r.status === ManualPaymentReportStatus.SUBMITTED
+          ? Math.floor((now - r.createdAt.getTime()) / 3_600_000)
+          : null;
+      return {
+        ...r,
+        payerName: names.get(r.payerUserId) ?? null,
+        waitingHours,
+        // Un cliente esperando más de un día sin respuesta es lo primero que
+        // el vendedor debería atender.
+        isStale: waitingHours !== null && waitingHours >= STALE_REPORT_HOURS,
+      };
+    });
+  }
+
+  /**
+   * Resumen para el encabezado de "Pagos recibidos". Antes la pantalla bajaba
+   * la lista completa (tope 100) solo para contar los pendientes.
+   */
+  async incomingSummary(sellerUserId: string) {
+    const monthStart = caracasMonthStart();
+    const staleBefore = new Date(Date.now() - STALE_REPORT_HOURS * 3_600_000);
+    const [pending, stale, oldest, confirmed, rejectedMonth] =
+      await Promise.all([
+        this.prisma.manualPaymentReport.count({
+          where: {
+            sellerUserId,
+            status: ManualPaymentReportStatus.SUBMITTED,
+          },
+        }),
+        this.prisma.manualPaymentReport.count({
+          where: {
+            sellerUserId,
+            status: ManualPaymentReportStatus.SUBMITTED,
+            createdAt: { lt: staleBefore },
+          },
+        }),
+        this.prisma.manualPaymentReport.findFirst({
+          where: {
+            sellerUserId,
+            status: ManualPaymentReportStatus.SUBMITTED,
+          },
+          orderBy: { createdAt: 'asc' },
+          select: { createdAt: true },
+        }),
+        this.prisma.manualPaymentReport.groupBy({
+          by: ['paidCurrency'],
+          where: {
+            sellerUserId,
+            status: ManualPaymentReportStatus.CONFIRMED,
+            reviewedAt: { gte: monthStart },
+          },
+          _sum: { paidAmount: true },
+          _count: { _all: true },
+        }),
+        this.prisma.manualPaymentReport.count({
+          where: {
+            sellerUserId,
+            status: ManualPaymentReportStatus.REJECTED,
+            reviewedAt: { gte: monthStart },
+          },
+        }),
+      ]);
+    return {
+      pending,
+      stale,
+      oldestWaitingHours: oldest
+        ? Math.floor((Date.now() - oldest.createdAt.getTime()) / 3_600_000)
+        : null,
+      confirmedThisMonth: confirmed.map((c) => ({
+        currency: c.paidCurrency,
+        amount: (c._sum.paidAmount ?? new Prisma.Decimal(0)).toFixed(2),
+        count: c._count._all,
+      })),
+      rejectedThisMonth: rejectedMonth,
+    };
   }
 
   // ─── Helpers ──────────────────────────────────────────────────────────────
