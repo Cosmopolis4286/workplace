@@ -3,7 +3,7 @@
     <div class="px-5 py-4 border-b border-gray-100 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
       <div class="flex items-center gap-2">
         <MapPinIcon class="h-4 w-4 text-red-500" />
-        <h2 class="text-sm font-semibold text-gray-900">Entregas en Curso</h2>
+        <h2 class="text-sm font-semibold text-gray-900">Entregas</h2>
       </div>
       <div class="flex items-center gap-2">
         <select :value="statusFilter" class="input-field text-sm w-auto py-1.5" @change="$emit('update:statusFilter', ($event.target as HTMLSelectElement).value)">
@@ -34,6 +34,7 @@
         v-for="delivery in deliveries"
         :key="delivery.id"
         class="card p-4 space-y-3 hover:shadow-md transition-shadow"
+        :class="!delivery.driverId && delivery.status === 'PENDING' ? 'ring-2 ring-amber-300' : ''"
       >
         <!-- Header: conductor + estado -->
         <div class="flex items-center justify-between">
@@ -71,6 +72,13 @@
           <div class="flex items-center gap-1.5">
             <UserIcon class="h-3.5 w-3.5 text-gray-400 flex-shrink-0" />
             <span>{{ delivery.customerName }}</span>
+            <a
+              v-if="whatsappLink(delivery.customerPhone) && !['DELIVERED','CANCELLED','FAILED'].includes(delivery.status)"
+              :href="whatsappLink(delivery.customerPhone)!"
+              target="_blank"
+              rel="noopener"
+              class="ml-auto text-green-600 hover:text-green-700 font-medium"
+            >WhatsApp</a>
           </div>
           <div class="flex items-center justify-between">
             <span class="flex items-center gap-1">
@@ -142,6 +150,14 @@ import {
   DELIVERY_STATUS_LABELS, DELIVERY_STATUS_CLASSES, VEHICLE_LABELS, DELIVERY_COLLECTION_LABELS,
   type Delivery, type DeliveryStatus,
 } from '~/composables/delivery/useDelivery'
+
+// Enlace de WhatsApp desde el teléfono del cliente; 0412… se asume Venezuela (58).
+function whatsappLink(phone?: string | null): string | null {
+  if (!phone) return null
+  let digits = phone.replace(/\D/g, '')
+  if (digits.startsWith('0')) digits = `58${digits.slice(1)}`
+  return digits.length >= 10 ? `https://wa.me/${digits}` : null
+}
 
 defineProps<{
   deliveries: Delivery[]
