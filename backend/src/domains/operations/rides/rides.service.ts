@@ -422,9 +422,17 @@ export class RidesService {
       }
     }
 
-    const updated = await this.prisma.ride.update({
-      where: { id: rideId },
+    // Condicionado al estado leído y al conductor: dos PATCH simultáneos, o un
+    // PATCH que cruza con una cancelación, no pueden pisarse.
+    const changed = await this.prisma.ride.updateMany({
+      where: { id: rideId, status: ride.status, driverId: userId },
       data: { status, ...extra },
+    });
+    if (changed.count !== 1) {
+      throw new BadRequestException('La corrida cambió de estado; recarga');
+    }
+    const updated = await this.prisma.ride.findUniqueOrThrow({
+      where: { id: rideId },
       select: RIDE_SELECT,
     });
     const formatted = formatRide(updated);

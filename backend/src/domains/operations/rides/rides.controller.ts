@@ -133,9 +133,12 @@ export class RidesController {
   @Patch(':id/status')
   @RequirePermission('corridas:manage')
   @RateLimit({
-    windowMs: 60_000,
-    maxRequests: 20,
-    keyGenerator: (req) => `rides:status:${(req as any).user?.id}`,
+    // Por usuario Y corrida: el código de entrega son 4 dígitos, y un límite
+    // global por usuario dejaba adivinarlo en minutos.
+    windowMs: 10 * 60_000,
+    maxRequests: 12,
+    keyGenerator: (req) =>
+      `rides:status:${(req as any).user?.id}:${(req as any).params?.id}`,
   })
   updateStatus(
     @CurrentUser() user: { id: string },
