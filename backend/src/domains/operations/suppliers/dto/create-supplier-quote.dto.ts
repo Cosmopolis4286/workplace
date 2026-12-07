@@ -5,6 +5,8 @@ import {
   IsBoolean,
   IsInt,
   IsDateString,
+  Max,
+  MaxLength,
   Min,
 } from 'class-validator';
 
@@ -14,15 +16,18 @@ export class CreateSupplierQuoteDto {
 
   @IsNumber({ maxDecimalPlaces: 8 })
   @Min(0)
+  @Max(999999999999)
   price: number;
 
   // Código de ExchangeRate, ej. "USD", "VES". Mismo criterio que Purchase.
   @IsString()
+  @MaxLength(10)
   currencyCode: string;
 
   @IsOptional()
   @IsInt()
   @Min(0)
+  @Max(365)
   leadTimeDays?: number;
 
   @IsOptional()
@@ -31,6 +36,7 @@ export class CreateSupplierQuoteDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(500)
   notes?: string;
 
   @IsOptional()

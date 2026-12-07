@@ -26,6 +26,11 @@ describe('SuppliersService', () => {
     product: {
       findFirst: jest.fn(),
     },
+    purchase: { findMany: jest.fn().mockResolvedValue([]) },
+    accountPayable: {
+      count: jest.fn().mockResolvedValue(0),
+      groupBy: jest.fn().mockResolvedValue([]),
+    },
     supplierQuote: {
       create: jest.fn(),
       findMany: jest.fn(),
@@ -104,6 +109,59 @@ describe('SuppliersService', () => {
     });
   });
 
+  describe('directorio con cifras', () => {
+    it('agrega compras de 12 meses y deuda pendiente por proveedor', async () => {
+      mockPrismaService.supplier.findMany.mockResolvedValue([
+        { id: 'sup-1', name: 'A', commerceId },
+        { id: 'sup-2', name: 'B', commerceId },
+      ]);
+      mockPrismaService.purchase.findMany.mockResolvedValue([
+        {
+          supplierId: 'sup-1',
+          quantity: 10,
+          unitCostUsd: 2,
+          purchasedAt: new Date('2026-11-01'),
+        },
+        {
+          supplierId: 'sup-1',
+          quantity: 5,
+          unitCostUsd: 4,
+          purchasedAt: new Date('2026-12-01'),
+        },
+      ]);
+      mockPrismaService.accountPayable.groupBy.mockResolvedValue([
+        { supplierId: 'sup-2', _sum: { amountUsd: 75 }, _count: { _all: 1 } },
+      ]);
+
+      const result = await service.findAll(commerceId);
+
+      expect(result[0].stats).toMatchObject({
+        purchasesCount12m: 2,
+        totalPurchasedUsd12m: 40,
+        pendingPayablesUsd: 0,
+      });
+      expect(result[0].stats.lastPurchaseAt).toEqual(new Date('2026-12-01'));
+      expect(result[1].stats).toMatchObject({
+        purchasesCount12m: 0,
+        pendingPayablesUsd: 75,
+        pendingPayablesCount: 1,
+      });
+    });
+
+    it('nombre duplicado se compara sin distinguir mayúsculas', async () => {
+      mockPrismaService.supplier.findFirst.mockResolvedValue({ id: 'otro' });
+      await expect(
+        service.create(commerceId, { name: '  distribuidora abc ' } as any)
+      ).rejects.toThrow('suppliers.name_taken');
+      expect(mockPrismaService.supplier.findFirst).toHaveBeenCalledWith({
+        where: {
+          name: { equals: 'distribuidora abc', mode: 'insensitive' },
+          commerceId,
+        },
+      });
+    });
+  });
+
   describe('findOne / remove', () => {
     it('throws NotFoundException when the supplier does not belong to the commerce', async () => {
       mockPrismaService.supplier.findFirst.mockResolvedValue(null);
@@ -111,6 +169,21 @@ describe('SuppliersService', () => {
       await expect(service.findOne('sup-1', commerceId)).rejects.toThrow(
         NotFoundException
       );
+    });
+
+    it('no elimina un proveedor al que todavía se le debe', async () => {
+      mockPrismaService.supplier.findFirst.mockResolvedValue({
+        id: 'sup-1',
+        commerceId,
+        name: 'Distribuidora ABC',
+      });
+      mockPrismaService.accountPayable.count.mockResolvedValueOnce(2);
+      mockPrismaService.supplier.delete.mockClear();
+
+      await expect(service.remove('sup-1', commerceId)).rejects.toThrow(
+        'suppliers.has_pending_payables'
+      );
+      expect(mockPrismaService.supplier.delete).not.toHaveBeenCalled();
     });
 
     it('deletes only after confirming ownership', async () => {
@@ -366,6 +439,38 @@ describe('SuppliersService', () => {
         'sup-1',
       ]);
       expect(result.cheapestSupplierId).toBe('sup-2');
+    });
+
+    it('el más barato recomendado tiene que estar disponible', async () => {
+      mockPrismaService.product.findFirst.mockResolvedValue({
+        id: 'prod-1',
+        name: 'Aceite 1L',
+      });
+      mockPrismaService.supplierQuote.findMany.mockResolvedValue([
+        {
+          id: 'q1',
+          supplierId: 'sup-1',
+          priceUsd: 5,
+          leadTimeDays: 1,
+          available: false,
+          quotedAt: new Date(),
+          supplier: { id: 'sup-1', name: 'Agotado' },
+        },
+        {
+          id: 'q2',
+          supplierId: 'sup-2',
+          priceUsd: 9,
+          leadTimeDays: 3,
+          available: true,
+          quotedAt: new Date(),
+          supplier: { id: 'sup-2', name: 'Con stock' },
+        },
+      ]);
+
+      const result = await service.compareForProduct('prod-1', commerceId);
+
+      expect(result.cheapestSupplierId).toBe('sup-2');
+      expect(result.quotes[0].supplierId).toBe('sup-2');
     });
 
     it('computes the price change % against the previous quote within the lookback window', async () => {
