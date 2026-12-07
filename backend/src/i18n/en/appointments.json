@@ -2,5 +2,7 @@
   "not_found": "Appointment not found",
   "customer_not_found": "Customer not found in this commerce",
   "table_overlap": "There is already another booking for this table at that time",
-  "invalid_status_transition": "This status change is not allowed from the current status"
+  "invalid_status_transition": "This status change is not allowed from the current status",
+  "date_in_past": "The booking cannot be on a past day",
+  "finished_cannot_edit": "A finished booking (completed, cancelled or no-show) cannot be rescheduled"
 }

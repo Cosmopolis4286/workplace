@@ -946,9 +946,11 @@ describe('OrdersService', () => {
           where: expect.objectContaining({
             commerceId,
             status: 'CONFIRMED',
-            createdAt: expect.objectContaining({
-              gte: new Date('2024-01-01'),
-            }),
+            // Los filtros de fecha son días de Caracas (UTC-4), no del servidor
+            createdAt: {
+              gte: new Date('2024-01-01T00:00:00-04:00'),
+              lte: new Date('2024-01-31T23:59:59.999-04:00'),
+            },
           }),
           skip: 0,
           take: 10,

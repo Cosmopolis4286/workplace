@@ -11,12 +11,20 @@ import { CreateAppointmentDto } from './dto/create-appointment.dto';
 import { UpdateAppointmentDto } from './dto/update-appointment.dto';
 import { QueryAppointmentsDto } from './dto/query-appointments.dto';
 import { AppointmentStatus } from '@prisma/client';
+import {
+  caracasDayEndOf,
+  caracasDayStart,
+  caracasDayStartOf,
+  isTodayOrFutureInCaracas,
+} from '../../../common/utils/caracas-date.util';
 
+// Días de calendario en hora de Caracas (el servidor corre en UTC): "citas de
+// hoy" no debe cambiar de día a las 8 pm del negocio.
 function startOfDay(d: Date) {
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0, 0);
+  return caracasDayStart(d);
 }
 function endOfDay(d: Date) {
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59, 999);
+  return new Date(caracasDayStart(d, 1).getTime() - 1);
 }
 
 // Ventana de bloqueo por mesa: dos citas no pueden solaparse dentro de este
@@ -136,14 +144,10 @@ export class AppointmentsService {
 
     if (dateFrom || dateTo) {
       where.date = {};
-      if (dateFrom)
-        (where.date as Record<string, unknown>).gte = startOfDay(
-          new Date(dateFrom)
-        );
-      if (dateTo)
-        (where.date as Record<string, unknown>).lte = endOfDay(
-          new Date(dateTo)
-        );
+      const from = dateFrom ? caracasDayStartOf(dateFrom) : null;
+      const to = dateTo ? caracasDayEndOf(dateTo) : null;
+      if (from) (where.date as Record<string, unknown>).gte = from;
+      if (to) (where.date as Record<string, unknown>).lte = to;
     }
 
     const [items, count] = await Promise.all([
@@ -189,6 +193,21 @@ export class AppointmentsService {
         );
     }
 
+    // Una reserva nueva nace PENDING o CONFIRMED: crearla ya completada o
+    // cancelada saltaría el flujo de estados (y los conteos).
+    if (
+      dto.status &&
+      dto.status !== AppointmentStatus.PENDING &&
+      dto.status !== AppointmentStatus.CONFIRMED
+    ) {
+      throw new BadRequestException(
+        this.i18n.t('appointments.invalid_status_transition')
+      );
+    }
+    if (!isTodayOrFutureInCaracas(dto.date)) {
+      throw new BadRequestException(this.i18n.t('appointments.date_in_past'));
+    }
+
     const date = new Date(dto.date);
     await this.assertNoTableOverlap(commerceId, dto.tableNumber, date);
 
@@ -213,6 +232,31 @@ export class AppointmentsService {
   ) {
     const commerceId = await this.getCommerceId(userId);
     const existing = await this.assertOwnership(appointmentId, commerceId);
+
+    // El estado solo cambia por PATCH :id/status, que valida las transiciones:
+    // por aquí se podía reabrir una cita cancelada o completar una sin sentar.
+    const { status: _ignoredStatus, ...changes } = dto;
+    dto = changes;
+
+    // Una cita terminada (completada, cancelada, no-show) no se reprograma.
+    const isTerminal: AppointmentStatus[] = [
+      AppointmentStatus.COMPLETED,
+      AppointmentStatus.CANCELLED,
+      AppointmentStatus.NO_SHOW,
+    ];
+    if (
+      isTerminal.includes(existing.status) &&
+      (dto.date !== undefined ||
+        dto.tableNumber !== undefined ||
+        dto.partySize !== undefined)
+    ) {
+      throw new BadRequestException(
+        this.i18n.t('appointments.finished_cannot_edit')
+      );
+    }
+    if (dto.date !== undefined && !isTodayOrFutureInCaracas(dto.date)) {
+      throw new BadRequestException(this.i18n.t('appointments.date_in_past'));
+    }
 
     if (dto.customerId) {
       const customer = await this.prisma.customer.findUnique({

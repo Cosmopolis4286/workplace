@@ -14,6 +14,10 @@ import {
   toNumber,
   type MoneyInput,
 } from '../../../common/money/money';
+import {
+  caracasDayEndOf,
+  caracasDayStartOf,
+} from '../../../common/utils/caracas-date.util';
 import { CommerceResolverService } from '../../../common/commerce-resolver/commerce-resolver.service';
 import { OpenSessionDto } from './dto/open-session.dto';
 import { CloseSessionDto } from './dto/close-session.dto';
@@ -163,8 +167,10 @@ export class CashService {
     if (status) where.status = status;
     if (dateFrom || dateTo) {
       where.openedAt = {};
-      if (dateFrom) where.openedAt.gte = new Date(dateFrom);
-      if (dateTo) where.openedAt.lte = new Date(dateTo + 'T23:59:59');
+      const from = dateFrom ? caracasDayStartOf(dateFrom) : null;
+      const to = dateTo ? caracasDayEndOf(dateTo) : null;
+      if (from) where.openedAt.gte = from;
+      if (to) where.openedAt.lte = to;
     }
 
     const [data, total] = await Promise.all([

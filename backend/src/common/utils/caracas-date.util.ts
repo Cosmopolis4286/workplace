@@ -83,3 +83,22 @@ export function caracasMonthStart(
 export function caracasHour(instant: Date): number {
   return new Date(instant.getTime() - CARACAS_OFFSET_MS).getUTCHours();
 }
+
+/**
+ * Inicio (00:00) del día de Caracas que corresponde a `value` (`YYYY-MM-DD`
+ * o fecha ISO). `null` si no es una fecha válida. Para filtros "desde".
+ */
+export function caracasDayStartOf(value: string): Date | null {
+  const ymd = caracasYmdOf(value);
+  return ymd ? caracasDateTime(ymd) : null;
+}
+
+/**
+ * Último instante (23:59:59.999) del día de Caracas de `value`. Para filtros
+ * "hasta": `dateTo + 'T23:59:59'` (hora del servidor, UTC) cortaba 4 horas
+ * antes de que terminara el día del negocio.
+ */
+export function caracasDayEndOf(value: string): Date | null {
+  const start = caracasDayStartOf(value);
+  return start ? new Date(start.getTime() + 24 * 60 * 60 * 1000 - 1) : null;
+}

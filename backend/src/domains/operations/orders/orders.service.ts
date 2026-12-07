@@ -25,6 +25,8 @@ import { ReceiptsService } from '../receipts/receipts.service';
 import { CashService } from '../cash/cash.service';
 import {
   CARACAS_TIME_ZONE,
+  caracasDayEndOf,
+  caracasDayStartOf,
   caracasMonthStart,
 } from '../../../common/utils/caracas-date.util';
 import {
@@ -355,9 +357,10 @@ export class OrdersService {
     }
     if (query.dateFrom || query.dateTo) {
       where.createdAt = {};
-      if (query.dateFrom) where.createdAt.gte = new Date(query.dateFrom);
-      if (query.dateTo)
-        where.createdAt.lte = new Date(query.dateTo + 'T23:59:59Z');
+      const from = query.dateFrom ? caracasDayStartOf(query.dateFrom) : null;
+      const to = query.dateTo ? caracasDayEndOf(query.dateTo) : null;
+      if (from) where.createdAt.gte = from;
+      if (to) where.createdAt.lte = to;
     }
 
     const [data, total] = await Promise.all([
