@@ -1,5 +1,7 @@
 import {
+  IsBoolean,
   IsInt,
+  IsUUID,
   IsString,
   IsNumber,
   Max,
@@ -10,11 +12,11 @@ import {
 } from 'class-validator';
 
 export class CreatePurchaseDto {
-  @IsString()
+  @IsUUID()
   productId: string;
 
   @IsOptional()
-  @IsString()
+  @IsUUID()
   supplierId?: string;
 
   // Entero: el stock es entero (con decimales la base rechazaba la compra).
@@ -42,4 +44,10 @@ export class CreatePurchaseDto {
   @IsString()
   @MaxLength(500)
   notes?: string;
+
+  // Si es true, el costo del producto (Product.cost, en USD) se actualiza al
+  // costo unitario de esta compra.
+  @IsOptional()
+  @IsBoolean()
+  updateProductCost?: boolean;
 }

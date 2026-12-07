@@ -46,6 +46,14 @@
       </button>
     </div>
 
+    <div v-if="activeTab === 'history' && suppliers.length" class="mb-3 flex items-center gap-2 text-sm">
+      <label class="text-gray-500" for="supplier-filter">Proveedor:</label>
+      <select id="supplier-filter" v-model="supplierFilter" class="input w-56 text-sm" @change="loadHistory(1)">
+        <option value="">Todos</option>
+        <option v-for="s in suppliers" :key="s.id" :value="s.id">{{ s.name }}</option>
+      </select>
+    </div>
+
     <!-- ─── Historial ─────────────────────────────────────────────────────── -->
     <div v-if="activeTab === 'history'" class="card divide-y divide-gray-100">
       <div v-if="loading" class="p-4 space-y-3">
@@ -80,6 +88,16 @@
         >
           <TrashIcon class="h-4 w-4" />
         </button>
+      </div>
+    </div>
+
+    <!-- Paginación del historial -->
+    <div v-if="activeTab === 'history' && totalPages > 1" class="flex items-center justify-between mt-3">
+      <p class="text-sm text-gray-500">{{ totalCount }} compras</p>
+      <div class="flex gap-2">
+        <button class="btn-secondary text-sm px-3 py-1" :disabled="currentPage <= 1" @click="loadHistory(currentPage - 1)">Anterior</button>
+        <span class="text-sm text-gray-600 px-2 py-1">{{ currentPage }} / {{ totalPages }}</span>
+        <button class="btn-secondary text-sm px-3 py-1" :disabled="currentPage >= totalPages" @click="loadHistory(currentPage + 1)">Siguiente</button>
       </div>
     </div>
 
@@ -198,9 +216,11 @@ import { usePurchases, type Purchase } from '~/composables/commerce/usePurchases
 import { useMenu, type ProductSelectorItem } from '~/composables/catalog/useMenu'
 import { useDateFormat } from '~/composables/core/useDateFormat'
 import { useDataExport } from '~/composables/core/useDataExport'
+import { useConfirm } from '~/composables/ui/useConfirm'
+import { useSuppliers } from '~/composables/commerce/useSuppliers'
 
 const {
-  purchases, loading, error, loadPurchases, deletePurchase,
+  purchases, loading, error, loadPurchases, deletePurchase, totalCount, currentPage,
   marginReport, marginReportLoading, marginReportTotal, marginReportPage, marginReportTotalPages, loadMarginReport,
 } = usePurchases()
 // Selector "¿qué producto compraste?" necesita TODO el catálogo, no una
@@ -208,6 +228,17 @@ const {
 const { fetchProductsForSelector } = useMenu()
 const products = ref<ProductSelectorItem[]>([])
 const { formatDate } = useDateFormat()
+const { confirm } = useConfirm()
+const { suppliers, loadSuppliers } = useSuppliers()
+const route = useRoute()
+
+const PAGE_SIZE = 20
+const supplierFilter = ref(typeof route.query.supplierId === 'string' ? route.query.supplierId : '')
+const totalPages = computed(() => Math.max(1, Math.ceil(totalCount.value / PAGE_SIZE)))
+
+function loadHistory(page = 1) {
+  return loadPurchases({ page, limit: PAGE_SIZE, supplierId: supplierFilter.value || undefined })
+}
 const { exportCSV } = useDataExport()
 
 const breadcrumbItems = [
@@ -241,14 +272,22 @@ function openPurchaseModal() {
 }
 
 async function confirmDelete(purchase: Purchase) {
-  if (!confirm('¿Eliminar esta compra? El costo de reposición se recalculará sin ella.')) return
-  await deletePurchase(purchase.id)
+  const ok = await confirm({
+    title: 'Eliminar compra',
+    message: `Se eliminará la compra de ${purchase.quantity} unid. de "${purchase.product?.name ?? 'producto'}". Se devolverá esa cantidad al inventario (sin bajar de 0) y el costo de reposición se recalculará sin ella.`,
+    confirmText: 'Eliminar compra',
+    variant: 'danger',
+    onConfirm: async () => {
+      if (!(await deletePurchase(purchase.id))) return error.value ?? 'No se pudo eliminar la compra'
+    },
+  })
+  if (ok) await loadHistory(currentPage.value)
 }
 
 // Una compra nueva puede cambiar el margen de reposición del producto — si
 // el usuario ya vio el reporte, refrescarlo para no dejarlo desactualizado.
 function onPurchaseSaved() {
-  loadPurchases()
+  loadHistory(currentPage.value)
   if (marginReportLoaded) loadMarginReport(marginReportPage.value)
 }
 
@@ -276,7 +315,7 @@ function exportMarginReport() {
 }
 
 onMounted(async () => {
-  await Promise.all([loadPurchases(), fetchProductsForSelector().then(p => { products.value = p })])
+  await Promise.all([loadHistory(1), loadSuppliers(), fetchProductsForSelector().then(p => { products.value = p })])
 })
 </script>
 

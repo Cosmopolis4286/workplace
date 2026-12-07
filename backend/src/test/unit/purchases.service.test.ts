@@ -288,6 +288,24 @@ describe('PurchasesService', () => {
       ).rejects.toThrow('purchases.date_in_future');
     });
 
+    it('con updateProductCost deja el costo del producto igual al de la compra', async () => {
+      mockPrismaService.product.findFirst.mockResolvedValue({
+        id: 'prod-1',
+        commerceId,
+        stock: 1,
+        minStock: 1,
+      });
+      mockPrismaService.purchase.create.mockResolvedValue({ id: 'purchase-1' });
+      await service.create(commerceId, userId, {
+        ...dto,
+        updateProductCost: true,
+      } as any);
+      const costCall = mockPrismaService.product.update.mock.calls.find(
+        ([a]: any[]) => a.data?.cost !== undefined
+      );
+      expect(costCall).toBeDefined();
+    });
+
     it('throws BadRequestException when the resolved exchange rate is invalid', async () => {
       mockPrismaService.product.findFirst.mockResolvedValue({
         id: 'prod-1',
