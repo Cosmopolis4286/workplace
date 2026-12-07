@@ -604,12 +604,15 @@ export class DeliveryService {
       where: {
         email: { equals: email.trim(), mode: 'insensitive' },
         isActive: true,
+        // Solo una cuenta con el correo verificado: si no, quien se registre
+        // con el correo de otra persona recibiría su entrega y su código.
+        emailVerified: true,
       },
       select: { id: true },
     });
     if (!user) {
       throw new BadRequestException(
-        'No hay una cuenta de WorkPlace con ese correo. Deja el campo vacío si el cliente no tiene cuenta.'
+        'No hay una cuenta de WorkPlace con ese correo verificado. Deja el campo vacío si el cliente no tiene cuenta.'
       );
     }
     return user.id;

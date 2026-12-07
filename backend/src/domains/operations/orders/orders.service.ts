@@ -646,8 +646,23 @@ export class OrdersService {
   // ──────────────────────────────────────────────────────────────────────────
   // My Orders stats (for customers)
   // ──────────────────────────────────────────────────────────────────────────
-  async getMyOrdersStats(userEmail: string) {
-    const where = { customerEmail: userEmail };
+  async getMyOrdersStats(userEmail: string, emailVerified = false) {
+    // "Mis pedidos" se enlazan por correo: sin verificarlo, cualquiera que se
+    // registre con el correo de otra persona vería sus pedidos (nombre,
+    // dirección, teléfono, total).
+    const where = {
+      customerEmail: { equals: userEmail, mode: 'insensitive' as const },
+    };
+    if (!emailVerified) {
+      return {
+        totalOrders: 0,
+        pendingOrders: 0,
+        processingOrders: 0,
+        completedOrders: 0,
+        cancelledOrders: 0,
+        totalSpent: 0,
+      };
+    }
 
     const [total, byStatus, totalSpent] = await Promise.all([
       this.prisma.order.count({ where }),
@@ -689,9 +704,21 @@ export class OrdersService {
   // ──────────────────────────────────────────────────────────────────────────
   // My Orders (for customers)
   // ──────────────────────────────────────────────────────────────────────────
-  async getMyOrders(userEmail: string, page = 1, limit = 20, status?: string) {
+  async getMyOrders(
+    userEmail: string,
+    emailVerified = false,
+    page = 1,
+    limit = 20,
+    status?: string
+  ) {
+    // Ver getMyOrdersStats: sin correo verificado no se listan pedidos ajenos.
+    if (!emailVerified) {
+      return { data: [], total: 0, page, limit, totalPages: 0 };
+    }
     const skip = (page - 1) * limit;
-    const where: any = { customerEmail: userEmail };
+    const where: any = {
+      customerEmail: { equals: userEmail, mode: 'insensitive' },
+    };
     if (status) where.status = status;
 
     const [data, total] = await Promise.all([

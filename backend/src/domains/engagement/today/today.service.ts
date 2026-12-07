@@ -86,9 +86,10 @@ export class TodayService {
   }
 
   async getToday(user: { id: string; role: Role }): Promise<TodayItem[]> {
-    // SUPERADMIN/ADMIN no operan un comercio (su cola es /admin-queue) y un
-    // usuario NORMAL no vende: su resumen personal es otro.
-    if (user.role !== Role.PROFESIONAL) return [];
+    // SUPERADMIN/ADMIN no operan un comercio: su cola es /admin-queue.
+    if (user.role === Role.SUPERADMIN || user.role === Role.ADMIN) return [];
+    // Un usuario NORMAL no vende: ve lo suyo (compras, envíos, carreras).
+    if (user.role === Role.NORMAL) return this.getPersonal(user.id);
 
     const commerceId = await this.commerce.find(user.id);
     const startOfDay = new Date();
@@ -208,6 +209,151 @@ export class TodayService {
       if (!a.count !== !b.count) return a.count ? -1 : 1;
       return rank[a.severity] - rank[b.severity];
     });
+  }
+
+  /**
+   * Lo que el usuario tiene en marcha como cliente: pedidos y entregas en
+   * camino, carrera en curso y solicitudes de servicio (con la confirmación
+   * final que solo él puede dar). Todo es suyo, así que no pide permisos.
+   */
+  async getPersonal(userId: string): Promise<TodayItem[]> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { email: true, emailVerified: true },
+    });
+
+    const [orders, deliveries, rides, requests, completion] = await Promise.all(
+      [
+        // Los pedidos se enlazan por correo: solo si lo tiene verificado.
+        user?.email && user.emailVerified
+          ? this.prisma.order.count({
+              where: {
+                customerEmail: { equals: user.email, mode: 'insensitive' },
+                status: {
+                  in: [
+                    'PENDING',
+                    'CONFIRMED',
+                    'PREPARING',
+                    'READY',
+                    'OUT_FOR_DELIVERY',
+                  ],
+                },
+              },
+            })
+          : Promise.resolve(0),
+        this.prisma.delivery.findMany({
+          where: {
+            customerUserId: userId,
+            status: { in: ['ASSIGNED', 'PICKING_UP', 'IN_TRANSIT'] },
+          },
+          select: { id: true },
+          take: 5,
+        }),
+        this.prisma.ride.findMany({
+          where: {
+            passengerId: userId,
+            status: { in: ['PENDING', 'ACCEPTED', 'IN_PROGRESS'] },
+          },
+          select: { id: true, serviceType: true },
+          take: 5,
+        }),
+        this.prisma.serviceRequest.count({
+          where: {
+            requesterId: userId,
+            status: {
+              in: [
+                'SEEN',
+                'CONTACTED',
+                'SCHEDULED',
+                'PREPARING',
+                'ON_THE_WAY',
+                'IN_PROGRESS',
+                'PAUSED',
+                'AWAITING_DELIVERY',
+              ],
+            },
+          },
+        }),
+        this.oldestOf(
+          'serviceRequest',
+          { requesterId: userId, status: 'COMPLETION_PENDING' },
+          'updatedAt'
+        ),
+      ]
+    );
+
+    const item = (
+      key: string,
+      label: string,
+      hint: string,
+      count: number,
+      to: string,
+      extra: Partial<TodayItem> = {}
+    ): TodayItem => ({
+      key,
+      label,
+      hint,
+      count,
+      oldestAt: null,
+      to,
+      severity: 'normal',
+      waiting: false,
+      ...extra,
+    });
+
+    const items: TodayItem[] = [
+      item(
+        'orders',
+        'Pedidos en curso',
+        'Compras que todavía no llegan',
+        orders,
+        '/my-orders'
+      ),
+      item(
+        'deliveries',
+        'Entregas en camino',
+        'Ten a la mano tu código de entrega',
+        deliveries.length,
+        deliveries.length === 1
+          ? `/delivery-tracking/${deliveries[0].id}`
+          : '/my-orders'
+      ),
+      item(
+        'rides',
+        'Carrera en curso',
+        rides.some((r) => r.serviceType === 'FREIGHT')
+          ? 'Tu código de entrega del envío está en Carreras'
+          : 'Sigue tu viaje en Carreras',
+        rides.length,
+        '/rides'
+      ),
+      item(
+        'requests',
+        'Solicitudes de servicio en marcha',
+        'Proveedores atendiendo lo que pediste',
+        requests,
+        '/service-requests'
+      ),
+      item(
+        'completion',
+        'Confirma que te cumplieron',
+        'El proveedor marcó el trabajo como terminado y espera tu confirmación',
+        completion.count,
+        '/service-requests',
+        {
+          oldestAt: completion.oldest?.toISOString() ?? null,
+          waiting: true,
+          severity: ageSeverity(completion.oldest, DAY, 3 * DAY),
+        }
+      ),
+    ];
+
+    const rank = { overdue: 0, late: 1, normal: 2 } as const;
+    // Solo lo que tiene algo en marcha: un cliente sin actividad no necesita
+    // una lista de ceros.
+    return items
+      .filter((i) => i.count > 0)
+      .sort((a, b) => rank[a.severity] - rank[b.severity]);
   }
 
   /** Estado de cuenta semanal: lo que debe a la plataforma y cuándo vence. */

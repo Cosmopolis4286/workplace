@@ -766,6 +766,38 @@ describe('OrdersService', () => {
     });
   });
 
+  describe('mis pedidos (cliente, enlazados por correo)', () => {
+    beforeEach(() => {
+      mockPrismaService.order.findMany.mockReset().mockResolvedValue([]);
+      mockPrismaService.order.count.mockReset().mockResolvedValue(0);
+      mockPrismaService.order.groupBy.mockReset().mockResolvedValue([]);
+      mockPrismaService.order.aggregate
+        .mockReset()
+        .mockResolvedValue({ _sum: { total: 0 } });
+    });
+
+    it('con el correo sin verificar no consulta ni devuelve pedidos ajenos', async () => {
+      const res = await service.getMyOrders('victima@correo.com', false);
+      expect(res).toMatchObject({ data: [], total: 0 });
+      expect(mockPrismaService.order.findMany).not.toHaveBeenCalled();
+
+      const stats = await service.getMyOrdersStats('victima@correo.com', false);
+      expect(stats.totalOrders).toBe(0);
+      expect(mockPrismaService.order.count).not.toHaveBeenCalled();
+    });
+
+    it('con el correo verificado compara sin distinguir mayúsculas', async () => {
+      await service.getMyOrders('Ana@Correo.com', true);
+      expect(mockPrismaService.order.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            customerEmail: { equals: 'Ana@Correo.com', mode: 'insensitive' },
+          },
+        })
+      );
+    });
+  });
+
   describe('sin comisión en ventas del POS', () => {
     it('el total no suma comisión y al entregar no se registra ningún cargo', async () => {
       mockPlanLimitsService.assertOrderLimit.mockResolvedValue(undefined);

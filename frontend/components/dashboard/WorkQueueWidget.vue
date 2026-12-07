@@ -1,5 +1,5 @@
 <template>
-  <section class="bg-white rounded-2xl border border-gray-100 p-5 sm:p-6">
+  <section v-if="visible" class="bg-white rounded-2xl border border-gray-100 p-5 sm:p-6">
     <div class="flex items-center justify-between gap-3 mb-4">
       <div>
         <h2 class="text-sm sm:text-base font-semibold text-gray-900">{{ title }}</h2>
@@ -42,12 +42,15 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useWorkQueue, waitingLabel, itemSeverity, type WorkQueueItem, type WorkQueueSource } from '~/composables/dashboard/useWorkQueue'
 
-const props = defineProps<{ source: WorkQueueSource; title: string }>()
+// hideWhenEmpty: un cliente sin nada en marcha no necesita una tarjeta vacía.
+const props = defineProps<{ source: WorkQueueSource; title: string; hideWhenEmpty?: boolean }>()
 
 const { items, loading, error, load } = useWorkQueue(props.source)
+const loaded = ref(false)
+const visible = computed(() => !(props.hideWhenEmpty && loaded.value && !error.value && !items.value.length))
 const totalPending = computed(() => items.value.reduce((n, i) => n + i.count, 0))
 
 function rowText(item: WorkQueueItem) {
@@ -75,7 +78,7 @@ function severityText(item: WorkQueueItem) {
 // pendientes ya resueltos.
 let timer: ReturnType<typeof setInterval>
 onMounted(() => {
-  load()
+  load().finally(() => { loaded.value = true })
   timer = setInterval(() => { if (!document.hidden) load() }, 60_000)
 })
 onUnmounted(() => clearInterval(timer))

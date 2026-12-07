@@ -9,6 +9,9 @@
     <!-- Qué hacer hoy: lo que espera una acción del vendedor (PROFESIONAL) -->
     <WorkQueueWidget ref="todayQueue" v-else-if="userRole === 'PROFESIONAL'" source="today" title="Qué hacer hoy" />
 
+    <!-- Lo que el cliente tiene en marcha: pedidos, entregas, carreras, solicitudes (NORMAL) -->
+    <WorkQueueWidget v-else-if="userRole === 'NORMAL'" source="today" title="Lo que tienes en marcha" hide-when-empty />
+
     <!-- Quick Actions - Filtradas por rol -->
     <QuickActions :actions="quickActions" />
 
