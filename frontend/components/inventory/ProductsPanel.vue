@@ -61,8 +61,8 @@
         <!-- Price / Cost / Stock -->
         <div class="flex items-end justify-between">
           <div>
-            <p class="text-lg font-bold text-gray-900">${{ product.price.toFixed(2) }}</p>
-            <p v-if="product.cost" class="text-xs text-gray-400">Costo: ${{ product.cost.toFixed(2) }}</p>
+            <p class="text-lg font-bold text-gray-900">{{ money(product.price) }}</p>
+            <p v-if="product.cost" class="text-xs text-gray-400">Costo: {{ money(product.cost) }}</p>
           </div>
           <div class="text-right">
             <!-- Inline stock adjust -->
@@ -140,8 +140,8 @@
               </div>
               <span v-else class="text-gray-400">—</span>
             </td>
-            <td class="px-4 py-3 text-right text-gray-900 font-medium">${{ product.price.toFixed(2) }}</td>
-            <td class="px-4 py-3 text-right text-gray-500">${{ product.cost.toFixed(2) }}</td>
+            <td class="px-4 py-3 text-right text-gray-900 font-medium">{{ money(product.price) }}</td>
+            <td class="px-4 py-3 text-right text-gray-500">{{ money(product.cost) }}</td>
             <td class="px-4 py-3">
               <div class="flex items-center justify-center gap-1.5">
                 <button
@@ -196,6 +196,7 @@ defineProps({
   hasAnyProducts: Boolean,
   statusLabel: { type: Function, required: true },
   statusBadgeClass: { type: Function, required: true },
+  money: { type: Function, default: (n) => `$${Number(n).toFixed(2)}` },
 })
 
 defineEmits(['create', 'edit', 'delete', 'toggle-status', 'adjust-stock'])

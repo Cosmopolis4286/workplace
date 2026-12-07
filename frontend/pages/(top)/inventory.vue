@@ -37,6 +37,26 @@
     <div class="grid grid-cols-1 lg:grid-cols-4 gap-6">
       <!-- Main content -->
       <div class="lg:col-span-3 space-y-4">
+        <div class="flex items-center justify-end gap-2 text-sm">
+          <span class="text-gray-500">Moneda:</span>
+          <div class="inline-flex rounded-lg border border-gray-200 overflow-hidden">
+            <button
+              type="button"
+              class="px-3 py-1"
+              :class="currency === 'USD' ? 'bg-primary-600 text-white' : 'bg-white text-gray-600'"
+              @click="currency = 'USD'"
+            >USD</button>
+            <button
+              type="button"
+              class="px-3 py-1 disabled:opacity-40 disabled:cursor-not-allowed"
+              :class="currency === 'VES' ? 'bg-primary-600 text-white' : 'bg-white text-gray-600'"
+              :disabled="!vesPerUsd"
+              :title="vesPerUsd ? `Tasa: ${vesPerUsd} Bs/USD` : 'Tasa no disponible'"
+              @click="currency = 'VES'"
+            >Bs</button>
+          </div>
+        </div>
+
         <InventoryFiltersBar
           :search="search"
           :filter-category="filterCategory"
@@ -57,6 +77,7 @@
           :has-any-products="stats.total > 0"
           :status-label="statusLabel"
           :status-badge-class="statusBadgeClass"
+          :money="money"
           @create="openCreateProduct"
           @edit="openEditProduct"
           @delete="confirmDelete"
@@ -176,6 +197,21 @@ const {
   toggleProductStatus,
 } = useMenu()
 const { exportCSV: downloadCSV } = useDataExport()
+const { loadRate, vesPerUsd } = useDualPrice()
+
+// Los precios se guardan en USD; el interruptor sólo cambia cómo se ven
+// (tasa BCV vigente). Se recuerda la preferencia en este navegador.
+const currency = ref('USD')
+function money(amount) {
+  const n = Number(amount) || 0
+  if (currency.value === 'VES' && vesPerUsd.value) {
+    return `Bs ${new Intl.NumberFormat('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n * vesPerUsd.value)}`
+  }
+  return `$${n.toFixed(2)}`
+}
+watch(currency, (v) => {
+  try { localStorage.setItem('inventory.currency', v) } catch { /* sin storage */ }
+})
 
 // ─── Local state ────────────────────────────────────────────────────────────
 
@@ -209,7 +245,7 @@ const categoryBreakdown = computed(() =>
 
 const headerStats = computed(() => [
   { label: 'Total Productos', value: stats.value.total.toString(), change: '', changeType: 'neutral' },
-  { label: 'Valor Inventario', value: `$${stats.value.totalValue.toFixed(2)}`, change: '', changeType: 'neutral' },
+  { label: 'Valor Inventario', value: money(stats.value.totalValue), change: '', changeType: 'neutral' },
   { label: 'Bajo Stock', value: stats.value.lowStock.toString(), change: '', changeType: stats.value.lowStock > 0 ? 'decrease' : 'neutral' },
   { label: 'Agotados', value: stats.value.outOfStock.toString(), change: '', changeType: stats.value.outOfStock > 0 ? 'decrease' : 'neutral' },
 ])
@@ -239,6 +275,11 @@ function goToPage(page) {
 // ─── Lifecycle ───────────────────────────────────────────────────────────────
 
 onMounted(() => {
+  loadRate().then(() => {
+    try {
+      if (localStorage.getItem('inventory.currency') === 'VES' && vesPerUsd.value) currency.value = 'VES'
+    } catch { /* sin storage */ }
+  })
   fetchWithFilters(1)
   loadCategories()
   loadStats()
