@@ -26,11 +26,21 @@
     <template v-else-if="overview?.user">
       <section class="card p-6 space-y-4">
         <div class="flex flex-wrap items-start justify-between gap-4">
-          <div><h2 class="text-xl font-bold text-gray-900">{{ overview.user.firstName }} {{ overview.user.lastName }}</h2><p class="text-sm text-gray-500">{{ overview.user.email }} · {{ overview.user.username ? '@' + overview.user.username : 'Sin username' }}</p><p class="text-xs text-gray-400 mt-1">ID: {{ overview.user.id }}</p></div>
+          <div class="flex items-center gap-4">
+            <img v-if="overview.user.avatar" :src="overview.user.avatar" alt="" class="h-14 w-14 rounded-full object-cover bg-gray-100">
+            <div v-else class="h-14 w-14 rounded-full bg-gray-100 text-gray-500 flex items-center justify-center text-lg font-bold">{{ initials }}</div>
+            <div>
+              <h2 class="text-xl font-bold text-gray-900">{{ overview.user.firstName }} {{ overview.user.lastName }}</h2>
+              <p class="text-sm text-gray-500">{{ overview.user.email }} · {{ overview.user.username ? '@' + overview.user.username : 'Sin username' }}</p>
+              <p class="text-xs text-gray-400 mt-1">ID: {{ overview.user.id }}</p>
+            </div>
+          </div>
           <div class="flex flex-wrap gap-2">
             <span class="badge" :class="overview.user.isActive ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'">{{ overview.user.isActive ? 'Cuenta activa' : 'Cuenta suspendida' }}</span>
             <span class="badge" :class="kycClass(overview.user.kycStatus)">KYC: {{ kycLabel(overview.user.kycStatus) }}</span>
             <span class="badge" :class="overview.user.emailVerified ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'">{{ overview.user.emailVerified ? 'Correo verificado' : 'Correo sin verificar' }}</span>
+            <span v-if="overview.user.commerce" class="badge" :class="storeVisibility.class">{{ storeVisibility.label }}</span>
+            <span v-if="overview.plan?.current" class="badge bg-blue-50 text-blue-700">Plan {{ overview.plan.current.name }}</span>
           </div>
         </div>
         <div v-if="!overview.user.isActive" class="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
@@ -41,12 +51,18 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-sm">
           <div><p class="text-gray-400">Rol de acceso</p><p class="font-semibold">{{ ROLE_LABELS[overview.user.role] ?? overview.user.role }}</p></div>
           <div><p class="text-gray-400">2FA</p><p class="font-semibold">{{ overview.user.twoFactorEnabled ? 'Activado' : 'Desactivado' }}</p></div>
-          <div><p class="text-gray-400">Teléfono</p><p class="font-semibold">{{ overview.user.phone || '—' }}</p></div>
+          <div><p class="text-gray-400">Teléfono</p><p class="font-semibold">{{ overview.user.phone || '—' }}<span v-if="overview.user.phone" class="ml-1 text-xs font-normal" :class="overview.user.phoneVerifiedAt ? 'text-green-600' : 'text-amber-600'">{{ overview.user.phoneVerifiedAt ? '✓ verificado' : 'sin verificar' }}</span></p></div>
           <div><p class="text-gray-400">Registro</p><p class="font-semibold">{{ formatDate(overview.user.createdAt) }}</p></div>
           <div><p class="text-gray-400">Ubicación</p><p class="font-semibold">{{ [overview.user.city, overview.user.state, overview.user.country].filter(Boolean).join(', ') || '—' }}</p></div>
           <div><p class="text-gray-400">Categoría</p><p class="font-semibold">{{ overview.user.category?.name || '—' }}</p></div>
           <div><p class="text-gray-400">Subcategoría</p><p class="font-semibold">{{ overview.user.subcategory?.name || '—' }}</p></div>
-          <div><p class="text-gray-400">Comercio</p><p class="font-semibold">{{ overview.user.commerce?.name || '—' }}</p></div>
+          <div><p class="text-gray-400">Tienda</p><p class="font-semibold">{{ overview.user.commerce?.name || 'No tiene' }}</p></div>
+          <div>
+            <p class="text-gray-400">Plan</p>
+            <p class="font-semibold">{{ overview.plan?.current?.name || 'Sin plan de pago' }}</p>
+            <p v-if="overview.plan?.current?.endAt" class="text-xs text-gray-400">vence {{ formatDay(overview.plan.current.endAt) }}</p>
+            <p v-if="overview.plan?.scheduled" class="text-xs text-blue-600">luego: {{ overview.plan.scheduled.name }} ({{ formatDay(overview.plan.scheduled.startAt) }})</p>
+          </div>
         </div>
       </section>
       <section v-if="attention.length" class="rounded-2xl border border-amber-200 bg-amber-50 p-5 space-y-2" aria-label="Señales de atención">
@@ -66,6 +82,35 @@
             <p class="text-xs text-gray-500">{{ m.label }}</p>
           </div>
         </div>
+      </section>
+      <section class="card p-6 space-y-4">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h3 class="font-semibold text-gray-900">Tienda</h3>
+            <p class="text-xs text-gray-500">Lo que el usuario publica como negocio.</p>
+          </div>
+          <div class="flex flex-wrap gap-3 text-sm">
+            <NuxtLink :to="`/analytics?userId=${overview.user.id}`" class="text-blue-600 hover:underline">Ver Analytics</NuxtLink>
+            <NuxtLink :to="`/reports?userId=${overview.user.id}`" class="text-blue-600 hover:underline">Ver Reportes</NuxtLink>
+            <a v-if="overview.user.username" :href="`/p/${overview.user.username}`" target="_blank" rel="noopener" class="text-blue-600 hover:underline">Perfil público</a>
+          </div>
+        </div>
+        <template v-if="overview.user.commerce">
+          <div class="flex flex-wrap items-center gap-2">
+            <p class="text-lg font-bold text-gray-900">{{ overview.user.commerce.name }}</p>
+            <span class="badge" :class="storeVisibility.class">{{ storeVisibility.label }}</span>
+            <a v-if="overview.user.commerce.slug && storeVisibility.visible" :href="`/loja/${overview.user.commerce.slug}`" target="_blank" rel="noopener" class="text-sm text-blue-600 hover:underline">/loja/{{ overview.user.commerce.slug }}</a>
+            <span v-else-if="!overview.user.commerce.slug" class="text-xs text-gray-400">Sin enlace público elegido</span>
+          </div>
+          <p class="text-xs text-gray-500">{{ [overview.user.commerce.city, overview.user.commerce.state].filter(Boolean).join(', ') || 'Sin ubicación' }}<span v-if="overview.user.commerce.createdAt"> · creada {{ formatDay(overview.user.commerce.createdAt) }}</span></p>
+          <div v-if="overview.store" class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div class="rounded-xl border border-gray-100 bg-gray-50 px-4 py-3"><p class="text-2xl font-black tabular-nums">{{ overview.store.productsCount }}</p><p class="text-xs text-gray-500">Productos</p></div>
+            <div class="rounded-xl border border-gray-100 bg-gray-50 px-4 py-3"><p class="text-2xl font-black tabular-nums">{{ overview.store.ordersTotal }}</p><p class="text-xs text-gray-500">Pedidos recibidos</p></div>
+            <div class="rounded-xl border border-gray-100 bg-gray-50 px-4 py-3"><p class="text-2xl font-black tabular-nums">{{ overview.store.orders30d }}</p><p class="text-xs text-gray-500">Pedidos (30 días)</p></div>
+            <div class="rounded-xl border border-gray-100 bg-gray-50 px-4 py-3"><p class="text-2xl font-black tabular-nums">{{ overview.user.commerce.reviewsCount ? (overview.user.commerce.avgRating ?? 0).toFixed(1) : '—' }}</p><p class="text-xs text-gray-500">Valoración ({{ overview.user.commerce.reviewsCount ?? 0 }})</p></div>
+          </div>
+        </template>
+        <p v-else class="text-sm text-gray-400">Este usuario no tiene una tienda.</p>
       </section>
       <section class="card p-6 space-y-4">
         <div><h3 class="font-semibold text-gray-900">Perfiles funcionales</h3><p class="text-xs text-gray-500">Separados del rol RBAC de la cuenta</p></div>
@@ -140,6 +185,8 @@ const attention = computed(() => {
   if (sg?.statementsOverdue) out.push({ text: `${plural(sg.statementsOverdue, 'estado de cuenta vencido o suspendido', 'estados de cuenta vencidos o suspendidos')}`, to: '/billing-admin?tab=statements', cta: 'Ver cobros' })
   if (u.kycStatus === 'PENDING') out.push({ text: 'Tiene documentos de identidad esperando revisión', to: '/kyc-admin', cta: 'Abrir bandeja KYC' })
   if (!u.emailVerified) out.push({ text: 'Correo sin verificar: no puede crear pedidos ni entregas' })
+  if (u.commerce && !u.isActive && u.commerce.isPublic) out.push({ text: 'La cuenta está suspendida: su tienda no se muestra al público mientras tanto' })
+  if (u.commerce?.isPublic && u.isActive && overview.value?.store && overview.value.store.productsCount === 0) out.push({ text: 'Tienda pública sin productos', to: '/stores-admin', cta: 'Ver tiendas' })
   return out
 })
 const metrics = computed(() => {
@@ -179,6 +226,19 @@ const SUSPENSION_LABELS: Record<AccountSuspensionReason, string> = {
   OTHER: 'Otro motivo',
 }
 function suspensionLabel(value: AccountSuspensionReason) { return SUSPENSION_LABELS[value] ?? value }
+const initials = computed(() => {
+  const u = overview.value?.user
+  return u ? `${u.firstName?.[0] ?? ''}${u.lastName?.[0] ?? ''}`.toUpperCase() || '?' : '?'
+})
+// Una tienda se ve en /loja solo si el dueño la dejó pública Y la cuenta está activa.
+const storeVisibility = computed(() => {
+  const u = overview.value?.user
+  if (!u?.commerce) return { label: '', class: '', visible: false }
+  if (!u.commerce.isPublic) return { label: 'Tienda oculta (por el dueño)', class: 'bg-gray-100 text-gray-600', visible: false }
+  if (!u.isActive) return { label: 'Tienda oculta (cuenta suspendida)', class: 'bg-red-100 text-red-700', visible: false }
+  return { label: 'Tienda pública', class: 'bg-green-100 text-green-700', visible: true }
+})
+function formatDay(value: string) { return new Intl.DateTimeFormat('es-VE', { dateStyle: 'medium' }).format(new Date(value)) }
 function formatDate(value: string) { return new Intl.DateTimeFormat('es-VE', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) }
 function kycLabel(value: string) { return ({ NONE: 'Sin verificar', PENDING: 'Pendiente', APPROVED: 'Aprobado', REJECTED: 'Rechazado' } as Record<string, string>)[value] || value }
 function kycClass(value: string) { return value === 'APPROVED' ? 'bg-green-100 text-green-700' : value === 'PENDING' ? 'bg-amber-100 text-amber-700' : value === 'REJECTED' ? 'bg-red-100 text-red-700' : 'bg-gray-100 text-gray-600' }

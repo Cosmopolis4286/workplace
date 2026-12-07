@@ -32,7 +32,12 @@ describe('UsersService', () => {
       findMany: jest.fn().mockResolvedValue([]),
       count: jest.fn().mockResolvedValue(0),
     },
-    product: { findMany: jest.fn().mockResolvedValue([]) },
+    product: {
+      findMany: jest.fn().mockResolvedValue([]),
+      count: jest.fn().mockResolvedValue(0),
+    },
+    order: { count: jest.fn().mockResolvedValue(0) },
+    subscription: { findMany: jest.fn().mockResolvedValue([]) },
     serviceRequest: { count: jest.fn().mockResolvedValue(0) },
     catalogOrder: { count: jest.fn().mockResolvedValue(0) },
     report: { count: jest.fn().mockResolvedValue(0) },
@@ -292,6 +297,66 @@ describe('UsersService', () => {
           take: 30,
         })
       );
+    });
+
+    it('incluye la tienda (conteos) y el plan vigente y programado', async () => {
+      mockPrismaService.user.findUnique.mockResolvedValue({
+        id: 'u-shop',
+        commerce: { id: 'c9', name: 'Tienda', isPublic: true, slug: 'tienda' },
+        identityVerifications: [],
+        profiles: [],
+      });
+      mockPrismaService.auditLog.findMany.mockResolvedValue([]);
+      mockPrismaService.product.count.mockResolvedValueOnce(12);
+      mockPrismaService.order.count
+        .mockResolvedValueOnce(40) // total
+        .mockResolvedValueOnce(5); // últimos 30 días
+      mockPrismaService.subscription.findMany.mockResolvedValueOnce([
+        {
+          status: 'SCHEDULED',
+          startAt: new Date('2027-01-01'),
+          endAt: null,
+          plan: { name: 'Gratis' },
+        },
+        {
+          status: 'ACTIVE',
+          startAt: new Date('2026-12-01'),
+          endAt: new Date('2027-01-01'),
+          plan: { name: 'Pro' },
+        },
+      ]);
+
+      const result = await service.getAdminOverview('u-shop');
+
+      expect(result.store).toEqual({
+        productsCount: 12,
+        ordersTotal: 40,
+        orders30d: 5,
+      });
+      expect(result.plan.current).toMatchObject({
+        name: 'Pro',
+        status: 'ACTIVE',
+      });
+      expect(result.plan.scheduled).toMatchObject({ name: 'Gratis' });
+    });
+
+    it('sin tienda no consulta productos ni pedidos', async () => {
+      mockPrismaService.user.findUnique.mockResolvedValue({
+        id: 'u-none',
+        commerce: null,
+        identityVerifications: [],
+        profiles: [],
+      });
+      mockPrismaService.auditLog.findMany.mockResolvedValue([]);
+      mockPrismaService.product.count.mockClear();
+      mockPrismaService.order.count.mockClear();
+
+      const result = await service.getAdminOverview('u-none');
+
+      expect(result.store).toBeNull();
+      expect(result.plan.current).toBeNull();
+      expect(mockPrismaService.product.count).not.toHaveBeenCalled();
+      expect(mockPrismaService.order.count).not.toHaveBeenCalled();
     });
 
     it('incluye señales operativas: reportes recibidos de lo publicado y pendientes', async () => {

@@ -1092,7 +1092,21 @@ export class UsersService {
         twoFactorEnabled: true,
         category: { select: { id: true, name: true } },
         subcategory: { select: { id: true, name: true } },
-        commerce: { select: { id: true, name: true, isPublic: true } },
+        phoneVerifiedAt: true,
+        avatar: true,
+        commerce: {
+          select: {
+            id: true,
+            name: true,
+            isPublic: true,
+            slug: true,
+            city: true,
+            state: true,
+            avgRating: true,
+            reviewsCount: true,
+            createdAt: true,
+          },
+        },
         profiles: {
           orderBy: { createdAt: 'desc' },
           select: {
@@ -1150,10 +1164,16 @@ export class UsersService {
       },
     });
 
-    const signals = await this.getAdminSignals(id, user.commerce?.id ?? null);
+    const [signals, store, plan] = await Promise.all([
+      this.getAdminSignals(id, user.commerce?.id ?? null),
+      this.getAdminStoreSummary(user.commerce?.id ?? null),
+      this.getAdminPlan(id),
+    ]);
 
     return {
       signals,
+      store,
+      plan,
       user: {
         ...user,
         identityVerifications: user.identityVerifications.map((item) => ({
@@ -1165,6 +1185,63 @@ export class UsersService {
         })),
       },
       activity,
+    };
+  }
+
+  /**
+   * Resumen de la tienda del usuario para la ficha (solo conteos): cuánto
+   * catálogo tiene y cuánta actividad como vendedor. null si no tiene tienda.
+   */
+  private async getAdminStoreSummary(commerceId: string | null) {
+    if (!commerceId) return null;
+    const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    const [productsCount, ordersTotal, orders30d] = await Promise.all([
+      this.prisma.product.count({ where: { commerceId } }),
+      this.prisma.order.count({ where: { commerceId } }),
+      this.prisma.order.count({
+        where: { commerceId, createdAt: { gte: since } },
+      }),
+    ]);
+    return { productsCount, ordersTotal, orders30d };
+  }
+
+  /** Plan vigente del usuario (y el programado, si lo hay). */
+  private async getAdminPlan(userId: string) {
+    const subs = await this.prisma.subscription.findMany({
+      where: {
+        userId,
+        status: {
+          in: [
+            SubscriptionStatus.ACTIVE,
+            SubscriptionStatus.TRIAL,
+            SubscriptionStatus.SCHEDULED,
+          ],
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 3,
+      select: {
+        status: true,
+        startAt: true,
+        endAt: true,
+        plan: { select: { name: true } },
+      },
+    });
+    const current = subs.find((x) => x.status !== SubscriptionStatus.SCHEDULED);
+    const scheduled = subs.find(
+      (x) => x.status === SubscriptionStatus.SCHEDULED
+    );
+    return {
+      current: current
+        ? {
+            name: current.plan.name,
+            status: current.status,
+            endAt: current.endAt,
+          }
+        : null,
+      scheduled: scheduled
+        ? { name: scheduled.plan.name, startAt: scheduled.startAt }
+        : null,
     };
   }
 

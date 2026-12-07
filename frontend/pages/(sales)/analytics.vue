@@ -406,6 +406,8 @@ function reload() {
 
 // ─── Admin: ver un usuario concreto ──────────────────────────────────────────
 const targetUser = ref<PickedUser | null>(null)
+const route = useRoute()
+const { get: apiGet } = useApi()
 
 function saveAnalyticsConfig(config: unknown) {
   const saved = config as { period?: AnalyticsPeriod; compareWith?: CompareWith }
@@ -416,7 +418,14 @@ function saveAnalyticsConfig(config: unknown) {
 
 // ─── Init ─────────────────────────────────────────────────────────────────────
 
-onMounted(() => {
-  loadOverview(selectedPeriod.value, compareWith.value)
+onMounted(async () => {
+  // Llegando desde la ficha de un usuario (?userId=): admin viendo a esa persona.
+  const qid = route.query.userId
+  if (isPlatformAdmin.value && typeof qid === 'string' && qid) {
+    try {
+      targetUser.value = await apiGet<PickedUser>(`/users/${encodeURIComponent(qid)}`)
+    } catch { /* si no existe, se muestra la vista de plataforma */ }
+  }
+  reload()
 })
 </script>

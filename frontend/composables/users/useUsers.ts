@@ -54,6 +54,12 @@ export interface UserAdminSignals {
 
 export interface UserAdminOverview {
   signals?: UserAdminSignals
+  // Solo conteos; null si el usuario no tiene tienda.
+  store?: { productsCount: number; ordersTotal: number; orders30d: number } | null
+  plan?: {
+    current: { name: string; status: string; endAt?: string | null } | null
+    scheduled: { name: string; startAt: string } | null
+  }
   user: {
     id: string; email: string; username?: string | null
     firstName: string; lastName: string; phone?: string | null
@@ -66,9 +72,15 @@ export interface UserAdminOverview {
     country?: string | null; state?: string | null; city?: string | null
     municipality?: string | null; parish?: string | null
     twoFactorEnabled: boolean
+    phoneVerifiedAt?: string | null
+    avatar?: string | null
     category?: { id: string; name: string } | null
     subcategory?: { id: string; name: string } | null
-    commerce?: { id: string; name: string; isPublic: boolean } | null
+    commerce?: {
+      id: string; name: string; isPublic: boolean; slug?: string | null
+      city?: string | null; state?: string | null
+      avgRating?: number | null; reviewsCount?: number; createdAt?: string
+    } | null
     profiles: Array<{
       id: string; type: string; subtype?: string | null; status: string
       rejectionReason?: string | null; reviewedAt?: string | null; createdAt: string
