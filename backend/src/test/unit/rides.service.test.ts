@@ -264,7 +264,7 @@ describe('RidesService', () => {
       mockPrismaService.ride.findUnique.mockResolvedValue(
         baseRide({ status: RideStatus.ACCEPTED, driverId: DRIVER_ID })
       );
-      mockPrismaService.ride.update.mockResolvedValue(
+      mockPrismaService.ride.findUniqueOrThrow.mockResolvedValue(
         baseRide({
           status: RideStatus.IN_PROGRESS,
           driverId: DRIVER_ID,
@@ -309,7 +309,7 @@ describe('RidesService', () => {
       (mockPlatformFees.calculateFee as jest.Mock).mockReturnValue({
         feeAmount: 5,
       });
-      mockPrismaService.ride.update.mockResolvedValue(
+      mockPrismaService.ride.findUniqueOrThrow.mockResolvedValue(
         baseRide({
           status: RideStatus.COMPLETED,
           driverId: DRIVER_ID,
@@ -339,7 +339,7 @@ describe('RidesService', () => {
           platformFeeAmount: 5,
         })
       );
-      mockPrismaService.ride.update.mockResolvedValue(
+      mockPrismaService.ride.findUniqueOrThrow.mockResolvedValue(
         baseRide({ status: RideStatus.COMPLETED, driverId: DRIVER_ID })
       );
 
@@ -354,6 +354,26 @@ describe('RidesService', () => {
       );
     });
 
+    it('si la corrida cambió de estado entre la lectura y la escritura, no pisa', async () => {
+      mockPrismaService.ride.findUnique.mockResolvedValue(
+        baseRide({ status: RideStatus.ACCEPTED, driverId: DRIVER_ID })
+      );
+      mockPrismaService.ride.updateMany.mockResolvedValue({ count: 0 });
+
+      await expect(
+        service.updateStatus(DRIVER_ID, RIDE_ID, RideStatus.IN_PROGRESS)
+      ).rejects.toThrow('cambió de estado');
+      expect(mockPrismaService.ride.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            id: RIDE_ID,
+            status: RideStatus.ACCEPTED,
+            driverId: DRIVER_ID,
+          },
+        })
+      );
+    });
+
     it('no vuelve a cobrar comisión si ya se cobró al conductor', async () => {
       mockPrismaService.ride.findUnique.mockResolvedValue(
         baseRide({
@@ -363,7 +383,7 @@ describe('RidesService', () => {
           platformFeePayer: 'PROVIDER',
         })
       );
-      mockPrismaService.ride.update.mockResolvedValue(
+      mockPrismaService.ride.findUniqueOrThrow.mockResolvedValue(
         baseRide({ status: RideStatus.COMPLETED, driverId: DRIVER_ID })
       );
 
@@ -510,7 +530,7 @@ describe('RidesService', () => {
       await expect(
         service.updateStatus(DRIVER_ID, RIDE_ID, RideStatus.COMPLETED, '9999')
       ).rejects.toThrow('código de entrega no coincide');
-      expect(mockPrismaService.ride.update).not.toHaveBeenCalled();
+      expect(mockPrismaService.ride.updateMany).not.toHaveBeenCalled();
     });
   });
 
