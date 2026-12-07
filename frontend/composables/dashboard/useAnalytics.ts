@@ -257,6 +257,7 @@ export const useAnalytics = () => {
     compareWith: CompareWith = 'previous',
     dateFrom?: string,
     dateTo?: string,
+    userId?: string,
   ) {
     loading.value = true
     error.value = null
@@ -266,6 +267,8 @@ export const useAnalytics = () => {
         params.set('dateFrom', dateFrom)
         params.set('dateTo', dateTo)
       }
+      // Solo admins: ver a un usuario concreto (el backend lo ignora para el resto).
+      if (userId) params.set('userId', userId)
       const data = await get<AnalyticsOverview>(`/analytics/overview?${params.toString()}`)
       overview.value = data
     } catch (err: any) {
