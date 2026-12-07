@@ -13,5 +13,7 @@
   "receivable_closed": "Esta cuenta ya está cobrada o cancelada",
   "payment_exceeds_balance": "El abono ({applied}) supera el saldo pendiente ({balance} {code})",
   "customer_name_required": "Indica el nombre del cliente",
-  "payment_conflict": "El saldo cambió mientras registrabas el abono: revisa la cuenta y vuelve a intentar"
+  "payment_conflict": "El saldo cambió mientras registrabas el abono: revisa la cuenta y vuelve a intentar",
+  "payable_not_open": "Solo se puede pagar una cuenta pendiente",
+  "purchase_already_has_payable": "Esa compra ya tiene una cuenta por pagar"
 }

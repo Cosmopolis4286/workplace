@@ -1,6 +1,8 @@
 import {
+  IsNotEmpty,
   IsString,
   IsNumber,
+  Max,
   IsOptional,
   IsDateString,
   Min,
@@ -10,13 +12,18 @@ import {
 
 export class CreateReceivableDto {
   @IsString()
+  @IsNotEmpty()
+  @MaxLength(200)
   description: string;
 
   @IsNumber({ maxDecimalPlaces: 2 })
-  @Min(0)
+  // Una deuda de 0 no tiene sentido (y rompía el cálculo del saldo).
+  @Min(0.01)
+  @Max(999999999999)
   amount: number;
 
   @IsString()
+  @MaxLength(10)
   currencyCode: string;
 
   @IsOptional()

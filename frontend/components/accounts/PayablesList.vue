@@ -24,7 +24,12 @@
             </p>
           </div>
 
-          <span class="badge" :class="statusClasses[payable.status]">{{ statusLabels[payable.status] }}</span>
+          <span
+            v-if="payable.isOverdue"
+            class="badge bg-red-100 text-red-700"
+            :title="`Venció hace ${payable.daysOverdue} día(s)`"
+          >Vencida · {{ payable.daysOverdue }} d</span>
+          <span v-else class="badge" :class="statusClasses[payable.status]">{{ statusLabels[payable.status] }}</span>
 
           <div class="text-right flex-shrink-0">
             <p class="font-semibold text-gray-900">
