@@ -289,6 +289,33 @@ describe('NotificationsService', () => {
         take: 10,
       });
     });
+
+    it('un dueño de negocio ve los avisos del negocio y los personales', async () => {
+      const scope = { commerceId: 'commerce-123', userId: 'user-123' };
+      mockPrismaService.notification.findMany.mockResolvedValue([]);
+      mockPrismaService.notification.count.mockResolvedValue(0);
+
+      await service.findAll(scope, {});
+
+      expect(mockPrismaService.notification.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            OR: [{ commerceId: 'commerce-123' }, { userId: 'user-123' }],
+          },
+        })
+      );
+    });
+
+    it('sin negocio ni persona no coincide con ningún aviso', async () => {
+      mockPrismaService.notification.findMany.mockResolvedValue([]);
+      mockPrismaService.notification.count.mockResolvedValue(0);
+
+      await service.findAll({}, {});
+
+      expect(mockPrismaService.notification.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: '__none__' } })
+      );
+    });
   });
 
   describe('markAsRead', () => {

@@ -1470,10 +1470,14 @@ export class NotificationsService {
   }
 
   // ── REST handlers ─────────────────────────────────────────────────────────
+  // Avisos del negocio y/o de la persona, según lo que tenga el usuario.
   private scopeWhere(scope: { commerceId?: string; userId?: string }) {
-    return scope.commerceId
-      ? { commerceId: scope.commerceId }
-      : { userId: scope.userId };
+    const owners: Array<{ commerceId: string } | { userId: string }> = [];
+    if (scope.commerceId) owners.push({ commerceId: scope.commerceId });
+    if (scope.userId) owners.push({ userId: scope.userId });
+    // Sin ninguno no debe coincidir con nada (nunca con avisos de otros).
+    if (owners.length === 0) return { id: '__none__' };
+    return owners.length === 1 ? owners[0] : { OR: owners };
   }
 
   async findAll(

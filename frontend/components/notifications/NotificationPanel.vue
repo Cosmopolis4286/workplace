@@ -187,7 +187,7 @@ const {
   disconnectWebSocket,
 } = useNotifications()
 
-const { commerce } = useAuth()
+const { commerce, isAuthenticated } = useAuth()
 
 const isOpen             = ref(false)
 const wsOffline          = ref(false)
@@ -278,32 +278,34 @@ function formatTime(timestamp: string): string {
 // ── Lifecycle ─────────────────────────────────────────────────────────────────
 let stopWatch: (() => void) | null = null
 
+// Carga para cualquier usuario autenticado, tenga o no negocio: los avisos
+// personales (plan, depósitos, verificación...) existen aunque no haya negocio.
+async function startNotifications() {
+  try {
+    await init(commerce.value?.id)
+    wsOffline.value = false
+  } catch {
+    wsOffline.value = true
+    await fetchNotifications({ limit: 30 })
+  }
+}
+
 onMounted(async () => {
   document.addEventListener('click', handleClickOutside)
 
-  const commerceId = commerce.value?.id
-  if (commerceId) {
-    try {
-      await init(commerceId)
-      wsOffline.value = false
-    } catch {
-      wsOffline.value = true
-      await fetchNotifications({ limit: 30 })
-    }
-  } else {
-    stopWatch = watch(commerce, async (r) => {
-      if (r?.id) {
-        stopWatch?.()
-        try {
-          await init(r.id)
-          wsOffline.value = false
-        } catch {
-          wsOffline.value = true
-          await fetchNotifications({ limit: 30 })
-        }
+  if (isAuthenticated.value) await startNotifications()
+
+  // Sesión que se inicia después, o negocio que se crea/cambia: reconectar.
+  stopWatch = watch(
+    () => [isAuthenticated.value, commerce.value?.id] as const,
+    async ([authed], [wasAuthed]) => {
+      if (!authed) {
+        disconnectWebSocket()
+        return
       }
-    })
-  }
+      if (authed !== wasAuthed || commerce.value?.id) await startNotifications()
+    }
+  )
 })
 
 onBeforeUnmount(() => {
