@@ -19,9 +19,12 @@
             <ul class="space-y-2 mb-3">
               <li v-for="(row, i) in rows" :key="row.ingredientProductId" class="flex items-center gap-2">
                 <span class="flex-1 text-sm text-gray-800 truncate">
-                  {{ row.name }} <span class="text-gray-400">({{ row.unit }}, stock {{ row.stock }})</span>
+                  {{ row.name }} <span class="text-gray-400">(stock {{ formatBase(row.stock, row.unit) }})</span>
                 </span>
-                <input v-model.number="row.quantity" type="number" min="1" step="1" class="input w-24 text-sm" />
+                <input v-model.number="row.amount" type="number" min="0" step="any" class="input w-24 text-sm" />
+                <select v-model="row.unitChoice" class="input w-20 text-sm">
+                  <option v-for="o in unitOptions(row.unit)" :key="o.value" :value="o.value">{{ o.label }}</option>
+                </select>
                 <button class="text-gray-400 hover:text-red-600 text-sm" title="Quitar" @click="rows.splice(i, 1)">✕</button>
               </li>
               <li v-if="!rows.length" class="text-sm text-gray-400">Sin receta.</li>
@@ -67,6 +70,7 @@
 
 <script setup>
 import { ref, computed, watch } from 'vue'
+import { toBase, unitOptions, formatBase } from '~/utils/recipeUnits'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
 
 const props = defineProps({ product: Object })
@@ -81,6 +85,26 @@ const loading = ref(false)
 const saving = ref(false)
 const error = ref('')
 
+// Cantidad en unidad base (entera) de una fila, o null si no es exacta.
+function rowBase(r) {
+  const opt = unitOptions(r.unit).find(o => o.value === r.unitChoice) ?? unitOptions(r.unit)[0]
+  return toBase(Number(r.amount), opt.factor)
+}
+
+function newRow(ing, base) {
+  const opts = unitOptions(ing.unit)
+  const big = opts.length > 1 && base >= 1000 ? opts[1] : opts[0]
+  return {
+    ingredientProductId: ing.id,
+    name: ing.name,
+    unit: ing.unit,
+    stock: ing.stock,
+    cost: Number(ing.cost || 0),
+    amount: base / big.factor,
+    unitChoice: big.value,
+  }
+}
+
 const available = computed(() =>
   candidates.value.filter(
     p => p.id !== props.product?.id && !rows.value.some(r => r.ingredientProductId === p.id),
@@ -89,7 +113,7 @@ const available = computed(() =>
 
 const estimatedCost = computed(() => {
   if (!rows.value.length) return null
-  return Math.round(rows.value.reduce((a, r) => a + Number(r.cost || 0) * (r.quantity || 0), 0) * 100) / 100
+  return Math.round(rows.value.reduce((a, r) => a + Number(r.cost || 0) * (rowBase(r) || 0), 0) * 100) / 100
 })
 const hasCosts = computed(() => rows.value.every(r => Number(r.cost) > 0))
 const margin = computed(() => {
@@ -111,16 +135,16 @@ async function applyCost() {
 }
 
 const producible = computed(() => {
-  const valid = rows.value.filter(r => r.quantity >= 1)
+  const valid = rows.value.map(r => ({ r, q: rowBase(r) })).filter(x => x.q)
   if (!valid.length) return 0
-  return Math.min(...valid.map(r => Math.floor(r.stock / r.quantity)))
+  return Math.min(...valid.map(x => Math.floor(x.r.stock / x.q)))
 })
 
 function addIngredient() {
   const p = candidates.value.find(c => c.id === toAdd.value)
   toAdd.value = ''
   if (!p) return
-  rows.value.push({ ingredientProductId: p.id, name: p.name, unit: p.unit, stock: p.stock, cost: Number(p.cost || 0), quantity: 1 })
+  rows.value.push(newRow(p, 1))
 }
 
 watch(() => props.product?.id, async (id) => {
@@ -132,14 +156,7 @@ watch(() => props.product?.id, async (id) => {
       get(`/menu/products/${id}/recipe`),
       get('/menu/products/selector'),
     ])
-    rows.value = recipe.items.map(i => ({
-      ingredientProductId: i.ingredientProduct.id,
-      name: i.ingredientProduct.name,
-      unit: i.ingredientProduct.unit,
-      stock: i.ingredientProduct.stock,
-      cost: Number(i.ingredientProduct.cost),
-      quantity: i.quantity,
-    }))
+    rows.value = recipe.items.map(i => newRow(i.ingredientProduct, i.quantity))
     candidates.value = list
   } catch (e) {
     error.value = e?.data?.message || e?.message || 'No se pudo cargar la receta'
@@ -149,15 +166,16 @@ watch(() => props.product?.id, async (id) => {
 }, { immediate: true })
 
 async function save() {
-  if (rows.value.some(r => !Number.isInteger(r.quantity) || r.quantity < 1)) {
-    error.value = 'Cada cantidad debe ser un entero de 1 o más'
+  const bad = rows.value.find(r => rowBase(r) === null)
+  if (bad) {
+    error.value = `La cantidad de "${bad.name}" debe ser exacta en su unidad base (${bad.unit || 'unidad'}); usa una unidad menor`
     return
   }
   saving.value = true
   error.value = ''
   try {
     await put(`/menu/products/${props.product.id}/recipe`, {
-      items: rows.value.map(r => ({ ingredientProductId: r.ingredientProductId, quantity: r.quantity })),
+      items: rows.value.map(r => ({ ingredientProductId: r.ingredientProductId, quantity: rowBase(r) })),
     })
     emit('saved')
     emit('close')
