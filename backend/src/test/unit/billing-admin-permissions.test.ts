@@ -9,6 +9,7 @@ import { ROLES_KEY } from '../../common/decorators/roles.decorator';
 import { SellerBillingController } from '../../domains/money/seller-billing/seller-billing.controller';
 import { EscrowFundingController } from '../../domains/money/escrow-funding/escrow-funding.controller';
 import { WalletWithdrawalsController } from '../../domains/money/wallet-withdrawals/wallet-withdrawals.controller';
+import { WebhookEventsAdminController } from '../../domains/money/payments/webhook-events-admin.controller';
 import { UsageCreditsController } from '../../domains/money/usage-credits/usage-credits.controller';
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
@@ -22,6 +23,7 @@ const A = 'billing_admin:manage_accounts';
 
 const expected: [any, string, string][] = [
   [SellerBillingController, 'statements', V],
+  [WebhookEventsAdminController, 'list', V],
   [SellerBillingController, 'payments', V],
   [SellerBillingController, 'confirm', C],
   [SellerBillingController, 'reject', C],

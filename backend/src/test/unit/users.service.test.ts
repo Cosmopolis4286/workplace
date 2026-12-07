@@ -28,6 +28,16 @@ describe('UsersService', () => {
       findUniqueOrThrow: jest.fn(),
     },
     refreshToken: { updateMany: jest.fn() },
+    service: {
+      findMany: jest.fn().mockResolvedValue([]),
+      count: jest.fn().mockResolvedValue(0),
+    },
+    product: { findMany: jest.fn().mockResolvedValue([]) },
+    serviceRequest: { count: jest.fn().mockResolvedValue(0) },
+    catalogOrder: { count: jest.fn().mockResolvedValue(0) },
+    report: { count: jest.fn().mockResolvedValue(0) },
+    escrowDispute: { count: jest.fn().mockResolvedValue(0) },
+    sellerStatement: { count: jest.fn().mockResolvedValue(0) },
     auditLog: { findMany: jest.fn() },
     userProfile: {
       create: jest.fn(),
@@ -282,6 +292,61 @@ describe('UsersService', () => {
           take: 30,
         })
       );
+    });
+
+    it('incluye señales operativas: reportes recibidos de lo publicado y pendientes', async () => {
+      mockPrismaService.user.findUnique.mockResolvedValue({
+        id: 'u-pro',
+        commerce: { id: 'c1' },
+        identityVerifications: [],
+        profiles: [],
+      });
+      mockPrismaService.auditLog.findMany.mockResolvedValue([]);
+      mockPrismaService.service.findMany.mockResolvedValue([{ id: 's1' }]);
+      mockPrismaService.product.findMany.mockResolvedValue([{ id: 'p1' }]);
+      mockPrismaService.report.count.mockClear();
+      mockPrismaService.report.count
+        .mockResolvedValueOnce(2) // reportsFiled
+        .mockResolvedValueOnce(1) // against open
+        .mockResolvedValueOnce(3); // against total
+      mockPrismaService.escrowDispute.count.mockResolvedValue(1);
+      mockPrismaService.sellerStatement.count.mockResolvedValue(1);
+
+      const { signals } = await service.getAdminOverview('u-pro');
+
+      expect(signals).toMatchObject({
+        reportsFiled: 2,
+        reportsAgainstOpen: 1,
+        reportsAgainstTotal: 3,
+        disputesOpen: 1,
+        statementsOverdue: 1,
+      });
+      const against = mockPrismaService.report.count.mock.calls[1][0].where;
+      expect(against.OR).toEqual(
+        expect.arrayContaining([
+          { entityType: 'SERVICE', entityId: 's1' },
+          { entityType: 'PRODUCT', entityId: 'p1' },
+          { entityType: 'COMMERCE', entityId: 'c1' },
+        ])
+      );
+    });
+
+    it('sin nada publicado no consulta reportes recibidos', async () => {
+      mockPrismaService.user.findUnique.mockResolvedValue({
+        id: 'u-new',
+        identityVerifications: [],
+        profiles: [],
+      });
+      mockPrismaService.auditLog.findMany.mockResolvedValue([]);
+      mockPrismaService.service.findMany.mockResolvedValue([]);
+      mockPrismaService.product.findMany.mockResolvedValue([]);
+      mockPrismaService.report.count.mockClear();
+
+      const { signals } = await service.getAdminOverview('u-new');
+
+      expect(signals.reportsAgainstTotal).toBe(0);
+      // Solo los reportes que el propio usuario presentó.
+      expect(mockPrismaService.report.count).toHaveBeenCalledTimes(1);
     });
 
     it('does not return a full document number when it is short', async () => {

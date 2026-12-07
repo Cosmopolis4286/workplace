@@ -16,6 +16,7 @@ import {
   ProfileType,
   ProfessionalSubtype,
   ProfileStatus,
+  ReportEntityType,
   AccountSuspensionReason,
   SubscriptionStatus,
 } from '@prisma/client';
@@ -1149,7 +1150,10 @@ export class UsersService {
       },
     });
 
+    const signals = await this.getAdminSignals(id, user.commerce?.id ?? null);
+
     return {
+      signals,
       user: {
         ...user,
         identityVerifications: user.identityVerifications.map((item) => ({
@@ -1161,6 +1165,99 @@ export class UsersService {
         })),
       },
       activity,
+    };
+  }
+
+  /**
+   * Señales operativas de una cuenta para la ficha de administración: qué
+   * hace en la plataforma y qué pendientes la rodean. Solo conteos (sin montos
+   * ni datos de terceros). Los reportes recibidos cubren lo publicado por el
+   * usuario (sus servicios, su comercio y los productos de este).
+   */
+  private async getAdminSignals(userId: string, commerceId: string | null) {
+    const OPEN = ['PENDING', 'IN_REVIEW'] as const;
+    const [serviceIds, productIds] = await Promise.all([
+      this.prisma.service.findMany({
+        where: { userId },
+        select: { id: true },
+        take: 500,
+      }),
+      commerceId
+        ? this.prisma.product.findMany({
+            where: { commerceId },
+            select: { id: true },
+            take: 500,
+          })
+        : Promise.resolve([] as { id: string }[]),
+    ]);
+    const targets: { entityType: ReportEntityType; entityId: string }[] = [
+      ...serviceIds.map((x) => ({
+        entityType: 'SERVICE' as const,
+        entityId: x.id,
+      })),
+      ...productIds.map((x) => ({
+        entityType: 'PRODUCT' as const,
+        entityId: x.id,
+      })),
+      ...(commerceId
+        ? [{ entityType: 'COMMERCE' as const, entityId: commerceId }]
+        : []),
+    ];
+    const againstWhere = targets.length ? { OR: targets } : null;
+
+    const [
+      servicesActive,
+      requestsAsProvider,
+      requestsPending,
+      requestsAsRequester,
+      ordersAsBuyer,
+      reportsFiled,
+      reportsAgainstOpen,
+      reportsAgainstTotal,
+      disputesOpen,
+      statementsOverdue,
+    ] = await Promise.all([
+      this.prisma.service.count({ where: { userId, status: 'ACTIVE' } }),
+      this.prisma.serviceRequest.count({ where: { providerId: userId } }),
+      this.prisma.serviceRequest.count({
+        where: { providerId: userId, status: 'PENDING' },
+      }),
+      this.prisma.serviceRequest.count({ where: { requesterId: userId } }),
+      this.prisma.catalogOrder.count({ where: { requesterId: userId } }),
+      this.prisma.report.count({ where: { reporterId: userId } }),
+      againstWhere
+        ? this.prisma.report.count({
+            where: { ...againstWhere, status: { in: [...OPEN] } },
+          })
+        : Promise.resolve(0),
+      againstWhere
+        ? this.prisma.report.count({ where: againstWhere })
+        : Promise.resolve(0),
+      this.prisma.escrowDispute.count({
+        where: {
+          status: 'OPEN',
+          escrow: { OR: [{ payerId: userId }, { payeeId: userId }] },
+        },
+      }),
+      this.prisma.sellerStatement.count({
+        where: {
+          sellerUserId: userId,
+          status: { in: ['OVERDUE', 'SUSPENDED'] },
+        },
+      }),
+    ]);
+
+    return {
+      servicesActive,
+      requestsAsProvider,
+      requestsPending,
+      requestsAsRequester,
+      ordersAsBuyer,
+      reportsFiled,
+      reportsAgainstOpen,
+      reportsAgainstTotal,
+      disputesOpen,
+      statementsOverdue,
     };
   }
 

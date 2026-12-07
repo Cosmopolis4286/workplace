@@ -139,6 +139,19 @@
       </ul>
     </template>
 
+    <!-- Eventos de proveedores de pago que fallaron (solo lectura) -->
+    <template v-else-if="tab === 'webhooks'">
+      <div v-if="loading" class="card p-6 animate-pulse h-24" />
+      <div v-else-if="webhookEvents.length === 0" class="card p-10 text-center text-sm text-gray-500">No hay eventos fallidos.</div>
+      <ul v-else class="space-y-3">
+        <li v-for="ev in webhookEvents" :key="ev.id" class="card p-5">
+          <p class="text-sm font-semibold text-gray-900">{{ ev.provider }} · {{ ev.eventType }}</p>
+          <p class="text-xs text-gray-500 mt-0.5">Recibido {{ formatDate(ev.receivedAt) }} · <span class="font-mono">{{ ev.providerEventId }}</span></p>
+          <p class="mt-2 text-sm text-red-700 break-words">{{ ev.processingError || 'Sin detalle del error' }}</p>
+        </li>
+      </ul>
+    </template>
+
     <!-- Compras de créditos de uso -->
     <AdminCreditPurchasesQueue v-else-if="tab === 'credits'" :can-act="canConfirm" />
 
@@ -212,17 +225,19 @@ import { DIRECT_PAYMENT_METHOD_LABELS, formatPaymentAmount } from '~/composables
 import { useEscrowFunding, type AdminEscrowFundingReport } from '~/composables/payments/useEscrowFunding'
 import { useWalletWithdrawals, type AdminWalletWithdrawal } from '~/composables/wallets/useWalletWithdrawals'
 import { useAuth } from '~/composables/auth/useAuth'
+import { useApi } from '~/composables/core/useApi'
 import { useConfirm } from '~/composables/ui/useConfirm'
 import { getApiErrorMessage } from '~/composables/core/useApiErrors'
 
 definePageMeta({ middleware: 'auth' })
 
-type Tab = 'payments' | 'escrow' | 'withdrawals' | 'credits' | 'statements' | 'accounts'
+type Tab = 'payments' | 'escrow' | 'withdrawals' | 'credits' | 'webhooks' | 'statements' | 'accounts'
 const TABS: { value: Tab; label: string }[] = [
   { value: 'payments', label: 'Comisiones por verificar' },
   { value: 'escrow', label: 'Garantías por verificar' },
   { value: 'withdrawals', label: 'Retiros por pagar' },
   { value: 'credits', label: 'Compras de créditos' },
+  { value: 'webhooks', label: 'Eventos fallidos' },
   { value: 'statements', label: 'Estados de cuenta' },
   { value: 'accounts', label: 'Cuentas de cobro' },
 ]
@@ -240,7 +255,7 @@ const { features } = useFeatures()
 // plataforma no custodia fondos ni hay billetera de la que retirar).
 const visibleTabs = computed(() => TABS.filter((t) => {
   if (t.value === 'credits') return features.value.usageCredits
-  if (t.value === 'escrow' || t.value === 'withdrawals') return features.value.protectedPayments
+  if (t.value === 'escrow' || t.value === 'withdrawals' || t.value === 'webhooks') return features.value.protectedPayments
   return true
 }))
 // Lectura y cada escritura son permisos distintos (billing_admin:*). SUPERADMIN
@@ -252,7 +267,25 @@ const canView = computed(() => has('billing_admin:view'))
 const canConfirm = computed(() => has('billing_admin:confirm_payments'))
 const canPayout = computed(() => has('billing_admin:pay_withdrawals'))
 const canManageAccounts = computed(() => has('billing_admin:manage_accounts'))
-const tab = ref<Tab>('payments')
+const route = useRoute()
+// Los enlaces de la cola del dashboard llegan con ?tab=; se ignora si esa
+// pestaña no existe (interruptor apagado) para no dejar la pantalla vacía.
+const initialTab = (): Tab => {
+  const q = route.query.tab
+  const wanted = Array.isArray(q) ? q[0] : q
+  return visibleTabs.value.some((t) => t.value === wanted) ? (wanted as Tab) : 'payments'
+}
+const tab = ref<Tab>(initialTab())
+interface WebhookEventRow {
+  id: string
+  provider: string
+  providerEventId: string
+  eventType: string
+  processingError: string | null
+  receivedAt: string
+}
+const { get: apiGet } = useApi()
+const webhookEvents = ref<WebhookEventRow[]>([])
 const payments = ref<AdminStatementPayment[]>([])
 const statements = ref<AdminStatement[]>([])
 const statementFilter = ref<SellerStatementStatus | ''>('')
@@ -273,6 +306,7 @@ const formatDate = (iso: string) =>
   new Date(iso).toLocaleDateString('es-VE', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'America/Caracas' })
 const headerStats = computed(() => {
   if (tab.value === 'escrow') return [{ label: 'Garantías por verificar', value: String(escrowReports.value.length) }]
+  if (tab.value === 'webhooks') return [{ label: 'Eventos fallidos', value: String(webhookEvents.value.length) }]
   if (tab.value === 'withdrawals') return [{ label: 'Retiros por pagar', value: String(withdrawals.value.length) }]
   return [{ label: 'Comisiones por verificar', value: String(payments.value.length) }]
 })
@@ -285,6 +319,7 @@ async function load() {
     if (tab.value === 'payments') payments.value = await listPayments('SUBMITTED')
     else if (tab.value === 'escrow') escrowReports.value = await escrowFunding.listReports('SUBMITTED')
     else if (tab.value === 'withdrawals') withdrawals.value = await walletWithdrawals.listAll('PENDING')
+    else if (tab.value === 'webhooks') webhookEvents.value = await apiGet<WebhookEventRow[]>('/payments/admin/webhook-events?status=FAILED')
     else statements.value = await listStatements(statementFilter.value || undefined)
   } catch (e) {
     error.value = getApiErrorMessage(e, 'No se pudo cargar la información')

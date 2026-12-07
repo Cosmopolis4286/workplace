@@ -1,3 +1,4 @@
+import { EmailVerifiedGuard } from '../../../common/guards/email-verified.guard';
 import {
   Controller,
   Get,
@@ -70,7 +71,7 @@ export class CatalogController {
   // umbral (ManualPaymentsService.assertBuyerKyc).
   @Post('orders')
   @RequireKycOperation('catalog.order')
-  @UseGuards(JwtAuthGuard, KycApprovedGuard)
+  @UseGuards(JwtAuthGuard, EmailVerifiedGuard, KycApprovedGuard)
   createOrder(@Body() dto: CreateCatalogOrderDto, @CurrentUser() user: any) {
     return this.catalogService.createOrder(dto, user.id);
   }

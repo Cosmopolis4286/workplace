@@ -13,6 +13,7 @@ export function isPublicRoute(path: string): boolean {
     PUBLIC_ROUTES.some(r => path === r) ||
     path.startsWith('/p/') ||
     path.startsWith('/loja/') ||
+    path.startsWith('/servicio/') ||
     path.startsWith('/pro/')
   )
 }

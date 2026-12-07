@@ -170,7 +170,15 @@ const currentPage = ref(1)
 const logStats = ref<any>(null)
 const selectedLog = ref<any>(null)
 
-const filters = ref({ search: '', level: '', dateFrom: '', dateTo: '' })
+// El dashboard enlaza con ?level=ERROR; se ignora cualquier otro valor.
+const route = useRoute()
+const queryLevel = Array.isArray(route.query.level) ? route.query.level[0] : route.query.level
+const filters = ref({
+  search: '',
+  level: ['ERROR', 'WARN', 'INFO', 'DEBUG'].includes(String(queryLevel)) ? String(queryLevel) : '',
+  dateFrom: '',
+  dateTo: '',
+})
 
 // ─── Load ─────────────────────────────────────────────────────────────────────
 

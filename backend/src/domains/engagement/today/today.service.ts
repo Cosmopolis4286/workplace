@@ -20,6 +20,8 @@ export interface TodayItem {
   severity: TodaySeverity;
   /** true = `oldestAt` es desde cuándo espera (se muestra "hace N días"). */
   waiting: boolean;
+  /** Indicador en lugar del conteo (p. ej. "4 h"); no es un pendiente. */
+  metric?: string;
 }
 
 interface Measured {
@@ -201,6 +203,11 @@ export class TodayService {
       });
     }
 
+    if (await this.can(user, 'service_requests:view')) {
+      const response = await this.responseTimeItem(user.id);
+      if (response) items.push(response);
+    }
+
     const billing = await this.billingItem(user.id);
     if (billing) items.push(billing);
 
@@ -351,9 +358,127 @@ export class TodayService {
     const rank = { overdue: 0, late: 1, normal: 2 } as const;
     // Solo lo que tiene algo en marcha: un cliente sin actividad no necesita
     // una lista de ceros.
-    return items
+    const active = items
       .filter((i) => i.count > 0)
       .sort((a, b) => rank[a.severity] - rank[b.severity]);
+    const shortcuts = (
+      await Promise.all([this.reorderItem(userId), this.rerequestItem(userId)])
+    ).filter((i): i is TodayItem => !!i);
+    return [...active, ...shortcuts];
+  }
+
+  /**
+   * Atajo para repetir la última compra: lleva a la tienda del comercio al
+   * que le compró (solo si ese comercio tiene tienda pública y el pedido no
+   * se canceló).
+   */
+  private async reorderItem(userId: string): Promise<TodayItem | null> {
+    const last = await this.prisma.catalogOrder.findFirst({
+      where: { requesterId: userId, status: { not: 'CANCELLED' } },
+      orderBy: { createdAt: 'desc' },
+      select: { commerceId: true, commerceName: true },
+    });
+    if (!last) return null;
+    const store = await this.prisma.commerce.findUnique({
+      where: { id: last.commerceId },
+      select: { slug: true },
+    });
+    if (!store?.slug) return null;
+    return {
+      key: 'reorder',
+      label: 'Pedir de nuevo',
+      hint: `Tu última compra fue en ${last.commerceName}`,
+      count: 1,
+      oldestAt: null,
+      to: `/loja/${store.slug}`,
+      severity: 'normal',
+      waiting: false,
+      metric: '↻',
+    };
+  }
+
+  /**
+   * Atajo para pedir otra vez el último servicio: lleva a su página pública
+   * si el servicio sigue publicado y su proveedor activo.
+   */
+  private async rerequestItem(userId: string): Promise<TodayItem | null> {
+    const last = await this.prisma.serviceRequest.findFirst({
+      where: { requesterId: userId, status: { not: 'CANCELLED' } },
+      orderBy: { createdAt: 'desc' },
+      select: { serviceId: true, serviceName: true },
+    });
+    if (!last) return null;
+    const service = await this.prisma.service.findFirst({
+      where: {
+        id: last.serviceId,
+        status: 'ACTIVE',
+        user: { isActive: true },
+      },
+      select: { id: true },
+    });
+    if (!service) return null;
+    return {
+      key: 'rerequest',
+      label: 'Pedir el servicio otra vez',
+      hint: `Tu última solicitud fue «${last.serviceName}»`,
+      count: 1,
+      oldestAt: null,
+      to: `/servicio/${service.id}`,
+      severity: 'normal',
+      waiting: false,
+      metric: '↻',
+    };
+  }
+
+  /**
+   * Cuánto tarda el proveedor en atender una solicitud nueva (promedio de sus
+   * últimas respuestas de los últimos 30 días). Es aproximado: toma la última
+   * actualización de estado de solicitudes que siguen en la etapa de primer
+   * contacto. Sin datos suficientes no se muestra: un promedio de una sola
+   * solicitud engaña.
+   */
+  private async responseTimeItem(userId: string): Promise<TodayItem | null> {
+    const since = new Date(Date.now() - 30 * DAY);
+    const rows = await this.prisma.serviceRequest.findMany({
+      where: {
+        providerId: userId,
+        createdAt: { gte: since },
+        status: { in: ['SEEN', 'CONTACTED'] },
+        statusUpdatedAt: { not: null },
+      },
+      select: { createdAt: true, statusUpdatedAt: true },
+      orderBy: { createdAt: 'desc' },
+      take: 20,
+    });
+    if (rows.length < 3) return null;
+    const avgMs =
+      rows.reduce(
+        (sum, r) =>
+          sum +
+          Math.max(0, r.statusUpdatedAt!.getTime() - r.createdAt.getTime()),
+        0
+      ) / rows.length;
+    const hours = avgMs / HOUR;
+    const metric =
+      hours < 1
+        ? `${Math.max(1, Math.round(avgMs / 60_000))} min`
+        : hours < 48
+          ? `${Math.round(hours)} h`
+          : `${Math.round(hours / 24)} d`;
+    return {
+      key: 'responseTime',
+      label: 'Tu tiempo de respuesta',
+      hint:
+        hours >= 12
+          ? 'Respondes tarde: los clientes eligen a quien contesta primero'
+          : `Promedio de tus últimas ${rows.length} solicitudes`,
+      count: rows.length,
+      oldestAt: null,
+      to: '/service-requests',
+      severity: ageSeverity(new Date(Date.now() - avgMs), 12 * HOUR, 2 * DAY),
+      waiting: false,
+      metric,
+    };
   }
 
   /** Estado de cuenta semanal: lo que debe a la plataforma y cuándo vence. */
