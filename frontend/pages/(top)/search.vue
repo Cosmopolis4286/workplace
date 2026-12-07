@@ -55,6 +55,14 @@
 
     <!-- ─── CUERPO PRINCIPAL ────────────────────────────────────────────────── -->
     <div class="max-w-6xl mx-auto px-4 sm:px-6 py-6">
+      <CrossTabHint
+        v-if="showCrossTabHint"
+        :term="searchInput.trim()"
+        :active-tab="activeTab"
+        :counts="crossTabCounts"
+        :tab-labels="tabLabels"
+        @go="goToTabKeepingQuery"
+      />
       <div class="flex gap-6 items-start">
 
         <ProductsSidebar
@@ -355,6 +363,8 @@ import { useMyServices } from '~/composables/services/useMyServices'
 import { useMenu } from '~/composables/catalog/useMenu'
 import { useConfirm } from '~/composables/ui/useConfirm'
 import SearchHero from '~/components/search/SearchHero.vue'
+import CrossTabHint from '~/components/search/CrossTabHint.vue'
+import { useCrossTabCounts } from '~/composables/search/useCrossTabCounts'
 import CategoryTabsBar from '~/components/search/CategoryTabsBar.vue'
 import ProductsSidebar from '~/components/search/ProductsSidebar.vue'
 import ServicesSidebar from '~/components/search/ServicesSidebar.vue'
@@ -661,6 +671,32 @@ function formatPrice(price: number): string {
 }
 
 // ─── Acciones ─────────────────────────────────────────────────────────────────
+// ─── Resultados en otras pestañas ─────────────────────────────────────────────
+const { counts: crossTabCounts, request: requestCrossTabCounts } = useCrossTabCounts()
+const tabLabels = computed<Record<string, string>>(() => {
+  const fallback: Record<string, string> = { productos: 'Productos', servicios: 'Servicios', empleos: 'Empleos' }
+  for (const t of searchTabs.value) fallback[t.key] = t.label
+  return fallback
+})
+const activeTabTotal = computed(() =>
+  activeTab.value === 'productos' ? pTotal.value : activeTab.value === 'servicios' ? sTotal.value : jTotal.value,
+)
+const activeTabLoading = computed(() =>
+  activeTab.value === 'productos' ? pLoading.value : activeTab.value === 'servicios' ? sLoading.value : jLoading.value,
+)
+const showCrossTabHint = computed(() =>
+  searchInput.value.trim().length >= 2 && !activeTabLoading.value && activeTabTotal.value === 0,
+)
+watch(searchInput, v => requestCrossTabCounts(v))
+
+// Cambia de pestaña conservando lo que la persona buscó (setTab limpia el texto)
+function goToTabKeepingQuery(tab: string) {
+  const term = searchInput.value
+  setTab(tab)
+  searchInput.value = term
+  onSearchInputChange(term)
+}
+
 function setTab(tab: string) {
   activeTab.value = tab
   searchInput.value = ''
