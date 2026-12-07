@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { matchesRoute } from '~/utils/routeMatch'
+import { matchesRoute } from '../../utils/routeMatch'
 
 describe('matchesRoute', () => {
   it('casa la ruta exacta y sus subrutas', () => {
