@@ -495,6 +495,18 @@ describe('JobsService', () => {
       );
       expect(call.take).toBe(48);
     });
+
+    it('la búsqueda exige cada palabra en algún campo (AND de ORs)', async () => {
+      mockPrismaService.job.findMany = jest.fn().mockResolvedValue([]);
+      mockPrismaService.job.count = jest.fn().mockResolvedValue(0);
+      await service.getCatalogJobs({ search: 'cajero caracas' } as any);
+      const where = mockPrismaService.job.findMany.mock.calls[0][0].where;
+      expect(where.AND).toHaveLength(2);
+      expect(where.AND[1].OR).toContainEqual({
+        location: { contains: 'caracas', mode: 'insensitive' },
+      });
+      expect(where.OR).toBeUndefined();
+    });
   });
 
   describe('postulaciones: contacto y avisos', () => {
