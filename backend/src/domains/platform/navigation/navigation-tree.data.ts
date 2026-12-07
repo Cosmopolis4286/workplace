@@ -474,6 +474,17 @@ export const NAVIGATION_TREE: NavSectionDef[] = [
           rolesOnly: [Role.SUPERADMIN, Role.ADMIN],
         },
       },
+      {
+        id: 'admin-profile-activations',
+        to: '/profile-activations-admin',
+        label: 'Solicitudes de perfil',
+        icon: 'kyc',
+        order: 2,
+        condition: {
+          permission: null,
+          rolesOnly: [Role.SUPERADMIN, Role.ADMIN],
+        },
+      },
     ],
   },
   {
