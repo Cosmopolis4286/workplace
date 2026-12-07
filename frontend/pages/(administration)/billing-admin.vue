@@ -8,6 +8,10 @@
       :stats="headerStats"
     />
 
+    <div v-if="!canView" class="card p-10 text-center text-sm text-gray-500">
+      No tienes permiso para ver Cobros y pagos. Pídele a un SUPERADMIN el permiso «Ver Cobros y Pagos».
+    </div>
+    <div v-else>
     <div class="flex flex-wrap gap-2 mb-5">
       <button
         v-for="t in visibleTabs"
@@ -39,11 +43,11 @@
                 · pagado el {{ formatDate(p.paidAt) }} · reportado {{ formatDate(p.createdAt) }}
               </p>
             </div>
-            <div v-if="isSuperAdmin" class="flex gap-2 flex-shrink-0">
+            <div v-if="canConfirm" class="flex gap-2 flex-shrink-0">
               <button class="btn-secondary text-sm" :disabled="busyId === p.id" @click="askReject('statement', p.id, p.reference, p.sellerName || p.sellerEmail || 'Vendedor')">No llegó</button>
               <button class="btn-primary text-sm" :disabled="busyId === p.id" @click="askConfirm(p)">Confirmar</button>
             </div>
-            <span v-else class="text-xs text-gray-400">Solo SUPERADMIN confirma pagos</span>
+            <span v-else class="text-xs text-gray-400">Solo lectura: te falta el permiso para confirmar pagos</span>
           </div>
         </li>
       </ul>
@@ -99,11 +103,11 @@
                 · pagado el {{ formatDate(r.paidAt) }} · reportado {{ formatDate(r.createdAt) }}
               </p>
             </div>
-            <div v-if="isSuperAdmin" class="flex gap-2 flex-shrink-0">
+            <div v-if="canConfirm" class="flex gap-2 flex-shrink-0">
               <button class="btn-secondary text-sm" :disabled="busyId === r.id" @click="askReject('escrow', r.id, r.reference, r.payerName || r.payerEmail)">No llegó</button>
               <button class="btn-primary text-sm" :disabled="busyId === r.id" @click="askConfirmEscrow(r)">Confirmar</button>
             </div>
-            <span v-else class="text-xs text-gray-400">Solo SUPERADMIN confirma pagos</span>
+            <span v-else class="text-xs text-gray-400">Solo lectura: te falta el permiso para confirmar pagos</span>
           </div>
         </li>
       </ul>
@@ -125,21 +129,23 @@
                 <dt class="text-gray-400">Destino</dt><dd class="font-mono">{{ w.destination.phone || w.destination.accountNumber || w.destination.email }}</dd>
               </dl>
             </div>
-            <div v-if="isSuperAdmin" class="flex gap-2 flex-shrink-0">
+            <div v-if="canPayout" class="flex gap-2 flex-shrink-0">
               <button class="btn-secondary text-sm" :disabled="busyId === w.id" @click="askReject('withdrawal', w.id, null, w.userName || w.userEmail)">Rechazar</button>
               <button class="btn-primary text-sm" :disabled="busyId === w.id" @click="askPaid(w)">Ya pagué</button>
             </div>
-            <span v-else class="text-xs text-gray-400">Solo SUPERADMIN paga retiros</span>
+            <span v-else class="text-xs text-gray-400">Solo lectura: te falta el permiso para pagar retiros</span>
           </div>
         </li>
       </ul>
     </template>
 
     <!-- Compras de créditos de uso -->
-    <AdminCreditPurchasesQueue v-else-if="tab === 'credits'" />
+    <AdminCreditPurchasesQueue v-else-if="tab === 'credits'" :can-act="canConfirm" />
 
     <!-- Cuentas de la plataforma -->
-    <SellerPaymentAccountsCard v-else scope="platform" @saved="() => {}" />
+    <SellerPaymentAccountsCard v-else scope="platform" :readonly="!canManageAccounts" @saved="() => {}" />
+
+    </div>
 
     <!-- Rechazo con motivo -->
     <Teleport to="body">
@@ -193,6 +199,7 @@ import PageHeader from '~/components/ui/PageHeader.vue'
 import SellerPaymentAccountsCard from '~/components/settings/SellerPaymentAccountsCard.vue'
 import AdminCreditPurchasesQueue from '~/components/payments/AdminCreditPurchasesQueue.vue'
 import { useFeatures } from '~/composables/core/useFeatures'
+import { usePermissions } from '~/composables/users/usePermissions'
 import {
   useSellerBilling,
   STATEMENT_STATUS_CLASSES,
@@ -236,7 +243,15 @@ const visibleTabs = computed(() => TABS.filter((t) => {
   if (t.value === 'escrow' || t.value === 'withdrawals') return features.value.protectedPayments
   return true
 }))
+// Lectura y cada escritura son permisos distintos (billing_admin:*). SUPERADMIN
+// los tiene todos; un ADMIN trae solo la lectura salvo que se le concedan.
+const { can } = usePermissions()
 const isSuperAdmin = computed(() => user.value?.role === 'SUPERADMIN')
+const has = (key: string) => isSuperAdmin.value || can(key)
+const canView = computed(() => has('billing_admin:view'))
+const canConfirm = computed(() => has('billing_admin:confirm_payments'))
+const canPayout = computed(() => has('billing_admin:pay_withdrawals'))
+const canManageAccounts = computed(() => has('billing_admin:manage_accounts'))
 const tab = ref<Tab>('payments')
 const payments = ref<AdminStatementPayment[]>([])
 const statements = ref<AdminStatement[]>([])
@@ -371,5 +386,5 @@ async function submitReject() {
   }
 }
 
-onMounted(load)
+onMounted(() => { if (canView.value) load() })
 </script>

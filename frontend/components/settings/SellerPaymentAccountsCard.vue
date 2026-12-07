@@ -11,7 +11,7 @@
         </div>
       </div>
       <button
-        v-if="!showForm && (scope === 'platform' || activeCount < MAX_ACTIVE)"
+        v-if="!readonly && !showForm && (scope === 'platform' || activeCount < MAX_ACTIVE)"
         type="button"
         class="btn-secondary text-sm flex items-center gap-1.5 flex-shrink-0"
         @click="openForm"
@@ -135,7 +135,7 @@
             {{ acc.holderName }} · {{ acc.holderDocument }} · {{ accountDetail(acc) }}
           </p>
         </div>
-        <div class="flex items-center gap-1 flex-shrink-0">
+        <div v-if="!readonly" class="flex items-center gap-1 flex-shrink-0">
           <button
             type="button"
             class="text-xs font-semibold px-2 py-1 rounded-lg hover:bg-gray-100"
@@ -175,7 +175,9 @@ import { getApiErrorMessage } from '~/composables/core/useApiErrors'
 
 // scope="platform": cuentas donde la PLATAFORMA cobra los estados de cuenta
 // de los vendedores (admin). Mismo formulario y validaciones, otros endpoints.
-const props = withDefaults(defineProps<{ scope?: 'seller' | 'platform' }>(), { scope: 'seller' })
+// readonly: solo lectura (un admin con billing_admin:view pero sin
+// billing_admin:manage_accounts ve las cuentas, no las cambia).
+const props = withDefaults(defineProps<{ scope?: 'seller' | 'platform'; readonly?: boolean }>(), { scope: 'seller', readonly: false })
 const emit = defineEmits<{ saved: [message: string] }>()
 
 const COPY = {

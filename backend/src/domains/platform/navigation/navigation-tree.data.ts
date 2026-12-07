@@ -575,7 +575,7 @@ export const NAVIGATION_TREE: NavSectionDef[] = [
         icon: 'billing',
         order: 3,
         condition: {
-          permission: null,
+          permission: 'billing_admin:view',
           rolesOnly: [Role.SUPERADMIN, Role.ADMIN],
         },
       },

@@ -74,7 +74,7 @@
                     </div>
                     <ul v-if="r.payments?.length" class="mt-2 space-y-0.5 border-t border-gray-50 pt-2">
                       <li v-for="p in r.payments" :key="p.id" class="flex justify-between text-xs text-gray-500">
-                        <span>Abono {{ formatDate(p.createdAt) }}<template v-if="p.method"> · {{ PAYMENT_METHOD_LABELS[p.method] }}</template></span>
+                        <span>Abono {{ formatDate(p.createdAt) }}<template v-if="p.method"> · {{ ACCOUNT_PAYMENT_METHOD_LABELS[p.method] }}</template></span>
                         <span>{{ money(p.amount, p.currencyCode) }}</span>
                       </li>
                     </ul>
@@ -99,7 +99,7 @@ import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } fro
 import { ChatBubbleLeftEllipsisIcon } from '@heroicons/vue/24/outline'
 import {
   useAccounts,
-  PAYMENT_METHOD_LABELS,
+  ACCOUNT_PAYMENT_METHOD_LABELS,
   type CustomerLedger,
   type Receivable,
 } from '~/composables/commerce/useAccounts'

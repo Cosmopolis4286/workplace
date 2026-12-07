@@ -26,7 +26,7 @@ export interface Receivable {
 
 export type PaymentMethod = 'CASH' | 'PAGO_MOVIL' | 'TRANSFER' | 'OTHER'
 
-export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
+export const ACCOUNT_PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
   CASH: 'Efectivo',
   PAGO_MOVIL: 'Pago Móvil',
   TRANSFER: 'Transferencia',

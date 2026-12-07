@@ -68,6 +68,7 @@ export class WalletWithdrawalsController {
 
   @Get('admin')
   @Roles(Role.SUPERADMIN, Role.ADMIN)
+  @RequirePermission('billing_admin:view')
   list(@Query('status') status?: string) {
     const valid = Object.values(WithdrawalStatus).includes(
       status as WithdrawalStatus
@@ -79,7 +80,8 @@ export class WalletWithdrawalsController {
 
   // Pagar o devolver dinero real: solo SUPERADMIN.
   @Post('admin/:id/paid')
-  @Roles(Role.SUPERADMIN)
+  @Roles(Role.SUPERADMIN, Role.ADMIN)
+  @RequirePermission('billing_admin:pay_withdrawals')
   markPaid(
     @CurrentUser() user: { id: string },
     @Param('id', ParseUUIDPipe) id: string,
@@ -89,7 +91,8 @@ export class WalletWithdrawalsController {
   }
 
   @Post('admin/:id/reject')
-  @Roles(Role.SUPERADMIN)
+  @Roles(Role.SUPERADMIN, Role.ADMIN)
+  @RequirePermission('billing_admin:pay_withdrawals')
   reject(
     @CurrentUser() user: { id: string },
     @Param('id', ParseUUIDPipe) id: string,

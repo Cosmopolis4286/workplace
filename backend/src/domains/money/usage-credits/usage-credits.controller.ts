@@ -12,6 +12,8 @@ import { ManualPaymentReportStatus, Role } from '@prisma/client';
 import { RequireKycOperation } from '../../../common/decorators/require-kyc-operation.decorator';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../../common/guards/roles.guard';
+import { PermissionsGuard } from '../../../common/guards/permissions.guard';
+import { RequirePermission } from '../../../common/decorators/require-permission.decorator';
 import { KycApprovedGuard } from '../../../common/guards/kyc-approved.guard';
 import { Roles } from '../../../common/decorators/roles.decorator';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
@@ -27,7 +29,7 @@ import {
 
 // Todas las rutas responden 404 mientras USAGE_CREDITS_ENABLED esté apagado.
 @Controller('usage-credits')
-@UseGuards(JwtAuthGuard, RolesGuard, RateLimitGuard)
+@UseGuards(JwtAuthGuard, RolesGuard, PermissionsGuard, RateLimitGuard)
 export class UsageCreditsController {
   constructor(private readonly credits: UsageCreditsService) {}
 
@@ -61,6 +63,7 @@ export class UsageCreditsController {
 
   @Get('admin/purchases')
   @Roles(Role.SUPERADMIN, Role.ADMIN)
+  @RequirePermission('billing_admin:view')
   list(@Query('status') status?: ManualPaymentReportStatus) {
     const valid = Object.values(ManualPaymentReportStatus).includes(
       status as ManualPaymentReportStatus
@@ -70,6 +73,7 @@ export class UsageCreditsController {
 
   @Post('admin/purchases/:id/confirm')
   @Roles(Role.SUPERADMIN, Role.ADMIN)
+  @RequirePermission('billing_admin:confirm_payments')
   confirm(
     @CurrentUser() user: { id: string },
     @Param('id', ParseUUIDPipe) id: string
@@ -79,6 +83,7 @@ export class UsageCreditsController {
 
   @Post('admin/purchases/:id/reject')
   @Roles(Role.SUPERADMIN, Role.ADMIN)
+  @RequirePermission('billing_admin:confirm_payments')
   reject(
     @CurrentUser() user: { id: string },
     @Param('id', ParseUUIDPipe) id: string,

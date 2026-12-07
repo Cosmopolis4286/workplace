@@ -53,7 +53,7 @@
                 <div>
                   <label class="block text-sm font-medium text-gray-700 mb-1">Cómo pagó</label>
                   <select v-model="form.method" class="input-field">
-                    <option v-for="(label, key) in PAYMENT_METHOD_LABELS" :key="key" :value="key">{{ label }}</option>
+                    <option v-for="(label, key) in ACCOUNT_PAYMENT_METHOD_LABELS" :key="key" :value="key">{{ label }}</option>
                   </select>
                 </div>
 
@@ -86,7 +86,7 @@ import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } fro
 import {
   useAccounts,
   receivableBalance,
-  PAYMENT_METHOD_LABELS,
+  ACCOUNT_PAYMENT_METHOD_LABELS,
   type PaymentMethod,
   type Receivable,
 } from '~/composables/commerce/useAccounts'
