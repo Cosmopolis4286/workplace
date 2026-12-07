@@ -932,30 +932,12 @@ describe('CatalogService', () => {
       expect((result.data as any).userId).toBeUndefined();
     });
 
-    it('expone professionalSlug cuando el dueño tiene FreelancerSettings con slug ("opción 2")', async () => {
-      mockPrismaService.commerce.findUnique.mockResolvedValue(
-        baseCommerce({
-          user: {
-            isActive: true,
-            username: 'ana',
-            avatar: null,
-            coverImage: null,
-            freelancerSettings: { slug: 'maria-cocina' },
-          },
-        })
-      );
-
-      const result = await service.getStoreBySlug('mi-tienda');
-
-      expect((result.data as any).professionalSlug).toBe('maria-cocina');
-    });
-
-    it('professionalSlug es null cuando el dueño no tiene perfil profesional con slug', async () => {
+    it('la tienda enlaza al perfil solo por username (una sola dirección de perfil)', async () => {
       mockPrismaService.commerce.findUnique.mockResolvedValue(baseCommerce());
 
       const result = await service.getStoreBySlug('mi-tienda');
 
-      expect((result.data as any).professionalSlug).toBeNull();
+      expect(result.data).not.toHaveProperty('professionalSlug');
       expect((result.data as any).user).toEqual({
         username: 'ana',
         avatar: null,

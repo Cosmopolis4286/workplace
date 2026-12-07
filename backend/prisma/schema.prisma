@@ -517,11 +517,10 @@ model FreelancerSettings {
   // el resto de la app sigue usando firstName+lastName como hoy.
   professionalName String?
 
-  // URL pública del perfil profesional (/pro/:slug), independiente del
-  // username del usuario (ver User.username) y del slug de tienda de
-  // Commerce (ver Commerce.slug) — mismo patrón (regex, cooldown de 30 días)
-  // pero con su propio namespace: un freelancer puede querer una marca
-  // profesional distinta de su username de red social.
+  // LEGADO: antigua URL del perfil profesional (/pro/:slug). Ya no se puede
+  // crear ni cambiar: el perfil es /p/:username (ver User.username) y la tienda
+  // /loja/:slug (ver Commerce.slug). Se conserva solo para que los enlaces
+  // /pro/ ya compartidos redirijan al perfil.
   slug          String?   @unique
   slugUpdatedAt DateTime?
 
@@ -531,7 +530,7 @@ model FreelancerSettings {
   latitude  Float?
   longitude Float?
 
-  // Contenido de la página pública del perfil profesional (/pro/:slug) —
+  // Contenido del perfil profesional que se muestra en /p/:username —
   // mismo patrón que Commerce.description/socialLinks. Sin esto un
   // FREELANCER puro quedaba con un perfil público más pobre que un
   // comercio (sin bio ni redes), pese a compartir la misma vista

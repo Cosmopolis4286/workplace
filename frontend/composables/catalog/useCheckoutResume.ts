@@ -1,5 +1,5 @@
 // Redirect-and-resume: un visitante sin sesión que intenta pedir/solicitar
-// algo en una página pública (/loja/:slug, /p/:username, /pro/:slug) se
+// algo en una página pública (/loja/:slug, /p/:username) se
 // redirige a /login?redirect=...&intent=checkout en vez de recibir un 401
 // silencioso — el checkout NO se vuelve guest (el backend sigue exigiendo
 // JwtAuthGuard+KycApprovedGuard en /catalog/orders y /services/requests, ver

@@ -73,8 +73,7 @@
                   Reportar este comercio
                 </button>
                 <p v-if="store.type" class="text-sm text-gray-500 mt-0.5">{{ store.type }}</p>
-                <!-- Un solo enlace al perfil: /pro/:slug y /p/:username muestran el
-                     mismo perfil; se prefiere la dirección profesional si existe. -->
+                <!-- Perfil = quién eres; esta página es la tienda (dónde compras). -->
                 <NuxtLink
                   v-if="profileLink"
                   :to="profileLink.to"
@@ -182,10 +181,6 @@ interface PublicStore {
   socialLinks: { instagram?: string; facebook?: string; whatsapp?: string; tiktok?: string } | null
   user: { username: string | null; avatar: string | null; coverImage: string | null }
   settings: { avgPrepTime: number | null; avgDeliveryTime: number | null; deliveryFee: number | null; freeDeliveryMinimum: number | null; currency?: string | null; deliveryZones?: { name: string; fee: number }[]; pickupEnabled?: boolean } | null
-  // Solo presente si el dueño tiene FreelancerSettings con slug propio —
-  // un Commerce puede pertenecer a un PROFESIONAL que también cotiza
-  // trabajos a medida ("opción 2"), ver ProfilesService.getStoreBySlug.
-  professionalSlug: string | null
   isPublic?: boolean
 }
 
@@ -209,8 +204,7 @@ const error = ref(false)
 const profileLink = computed(() => {
   const st = store.value
   if (!st) return null
-  if (st.professionalSlug) return { to: `/pro/${st.professionalSlug}`, label: 'Ver perfil profesional →' }
-  if (st.user.username) return { to: `/p/${st.user.username}`, label: 'Ver perfil público →' }
+  if (st.user.username) return { to: `/p/${st.user.username}`, label: 'Ver perfil →' }
   return null
 })
 

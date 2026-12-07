@@ -93,9 +93,8 @@
 import { ref, computed, watch } from 'vue'
 import { LinkIcon } from '@heroicons/vue/24/outline'
 
-// slugOwner: objeto mínimo compartido por CommerceInfo (/loja/:slug) y
-// FreelancerSettingsData (/pro/:slug) — mismo cooldown/validación en ambos,
-// solo cambia el prefijo de URL y el modelo detrás en el backend.
+// slugOwner: el comercio (/loja/:slug). El perfil ya no tiene slug propio: se
+// identifica por username (/p/:username).
 interface SlugOwner {
   slug?: string | null
   slugUpdatedAt?: string | null

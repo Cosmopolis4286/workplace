@@ -286,17 +286,15 @@ export class CatalogService {
             pickupEnabled: true,
           },
         },
-        // username/freelancerSettings.slug: para el link "Ver perfil
-        // profesional" en /loja/:slug — un Commerce puede pertenecer a un
-        // PROFESIONAL que también vende servicios ("opción 2"), no solo a un
-        // perfil BUSINESS puro. null si nunca activó perfil profesional.
+        // username: para el enlace "Ver perfil" (/p/:username) de /loja/:slug.
+        // Perfil = quién eres, tienda = dónde compras: una sola dirección de
+        // perfil por persona.
         user: {
           select: {
             isActive: true,
             avatar: true,
             coverImage: true,
             username: true,
-            freelancerSettings: { select: { slug: true } },
           },
         },
         _count: {
@@ -342,9 +340,6 @@ export class CatalogService {
           coverImage: user.coverImage,
         },
         productCount: _count.products,
-        // Solo se expone si el dueño tiene perfil profesional activo con
-        // slug propio — ver ProfilePublicView.vue, que arma /pro/:slug.
-        professionalSlug: user.freelancerSettings?.slug ?? null,
       },
     };
   }

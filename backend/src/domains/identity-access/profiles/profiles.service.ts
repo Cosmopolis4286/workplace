@@ -49,9 +49,9 @@ export class ProfilesService {
 
   // ─── Public profile ───────────────────────────────────────────────────────
 
-  // Resuelve /pro/:slug (FreelancerSettings.slug, ver CommerceSettingsStrategy
-  // para el mismo patrón del lado de Commerce) al username real y delega en
-  // getPublicProfile — evita duplicar el payload/reglas del perfil público.
+  // LEGADO: /pro/:slug ya no se crea ni se cambia (el perfil es /p/:username).
+  // Se mantiene solo para que los enlaces antiguos sigan resolviendo: la página
+  // /pro/:slug redirige al username real. Delega en getPublicProfile.
   async getPublicProfileBySlug(slug: string, currentUserId?: string) {
     const freelancerSettings = await this.prisma.freelancerSettings.findUnique({
       where: { slug: slug.toLowerCase() },
