@@ -503,7 +503,8 @@ describe('UsersService', () => {
       expect(result).toEqual(updatedUser);
       expect(mockPrismaService.user.update).toHaveBeenCalledWith({
         where: { id: '1' },
-        data: updateUserDto,
+        // El correo cambió, así que pierde la verificación.
+        data: { ...updateUserDto, emailVerified: false },
         include: expect.any(Object),
       });
     });
