@@ -110,4 +110,39 @@ describe('ReportsService — productos y comercios', () => {
     expect(prisma.report.create).not.toHaveBeenCalled();
     expect(notifications.notifyReportFiled).not.toHaveBeenCalled();
   });
+
+  describe('pedidos (el cliente se identifica por correo)', () => {
+    const order = {
+      id: 'order-1',
+      customerEmail: 'Ana@Correo.com',
+      commerce: { userId: 'owner-1' },
+    };
+    const report = () =>
+      service.create('u1', {
+        entityType: 'ORDER',
+        entityId: 'order-1',
+        reason: 'No llegó',
+      });
+
+    beforeEach(() => {
+      prisma.order = { findUnique: jest.fn().mockResolvedValue(order) };
+      prisma.user = { findUnique: jest.fn() };
+    });
+
+    it('el cliente con el correo verificado puede reportar', async () => {
+      prisma.user.findUnique.mockResolvedValue({
+        email: 'ana@correo.com',
+        emailVerified: true,
+      });
+      await expect(report()).resolves.toMatchObject({ entityType: 'ORDER' });
+    });
+
+    it('con el mismo correo pero sin verificar, no', async () => {
+      prisma.user.findUnique.mockResolvedValue({
+        email: 'ana@correo.com',
+        emailVerified: false,
+      });
+      await expect(report()).rejects.toBeInstanceOf(ForbiddenException);
+    });
+  });
 });

@@ -48,6 +48,7 @@ export class OrdersController {
   ) {
     return this.ordersService.getMyOrders(
       user.email,
+      !!user.emailVerified,
       parseInt(page ?? '1'),
       parseInt(limit ?? '20'),
       status
@@ -57,7 +58,10 @@ export class OrdersController {
   @Get('stats/mine')
   @RequirePermission('orders:view')
   getMyOrdersStats(@CurrentUser() user: any) {
-    return this.ordersService.getMyOrdersStats(user.email);
+    return this.ordersService.getMyOrdersStats(
+      user.email,
+      !!user.emailVerified
+    );
   }
 
   @Get('stats')

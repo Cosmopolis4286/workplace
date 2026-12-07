@@ -72,6 +72,8 @@ import { BusinessReportsModule } from './domains/platform/reports/business-repor
 import { LocationsModule } from './domains/platform/locations/locations.module';
 import { BnplModule } from './domains/money/bnpl/bnpl.module';
 import { NavigationModule } from './domains/platform/navigation/navigation.module';
+import { TodayModule } from './domains/engagement/today/today.module';
+import { AdminQueueModule } from './domains/platform/admin-queue/admin-queue.module';
 import { AiOrchestratorModule } from './domains/platform/ai-orchestrator/ai-orchestrator.module';
 import { GroupBuyingModule } from './domains/commerce-core/group-buying/group-buying.module';
 import { MatchingModule } from './domains/commerce-core/matching/matching.module';
@@ -138,6 +140,8 @@ import { appConfig } from './config/app-config';
     PermissionsModule,
     SystemModulesModule,
     NavigationModule,
+    AdminQueueModule,
+    TodayModule,
     ProfilesModule,
     KycModule,
     FreelancerApplicationsModule,

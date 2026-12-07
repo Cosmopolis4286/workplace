@@ -182,6 +182,11 @@ export function useDashboard() {
 
       trends.value = trendsRes.status === 'fulfilled' ? trendsRes.value : null
 
+      // Antes un fallo de /orders dejaba la lista vacía sin avisar: el vendedor
+      // creía no tener pedidos activos cuando en realidad no se cargaron.
+      if (ordersRes.status === 'rejected') {
+        error.value = 'No se pudieron cargar los pedidos activos'
+      }
       const allActive: Order[] = ordersRes.status === 'fulfilled' ? (ordersRes.value?.data ?? []) : []
 
       // Sort by createdAt desc

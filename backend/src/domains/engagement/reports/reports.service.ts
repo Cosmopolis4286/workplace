@@ -269,10 +269,12 @@ export class ReportsService {
       // igual que OrdersService.getMyOrders() ya hace para listar "mis pedidos".
       const user = await this.prisma.user.findUnique({
         where: { id: userId },
-        select: { email: true },
+        select: { email: true, emailVerified: true },
       });
+      // Sin correo verificado, coincidir con el de un pedido no prueba nada.
       const isCustomer =
         !!user?.email &&
+        !!user.emailVerified &&
         !!order.customerEmail &&
         order.customerEmail.toLowerCase() === user.email.toLowerCase();
 

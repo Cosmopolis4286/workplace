@@ -485,6 +485,7 @@ describe('DeliveryService — driver invitations & assignability', () => {
         where: {
           email: { equals: 'Ana@Correo.com', mode: 'insensitive' },
           isActive: true,
+          emailVerified: true,
         },
         select: { id: true },
       });
