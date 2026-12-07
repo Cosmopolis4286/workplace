@@ -25,18 +25,18 @@
 </template>
 
 <script setup lang="ts">
-import type { CatalogKind } from '~/composables/catalog/useCatalog'
+import type { CatalogPurchaseKind } from '~/composables/catalog/useCatalog'
 
 const props = defineProps<{
-  modelValue: CatalogKind
+  modelValue: CatalogPurchaseKind
   counts: { prepared: number; grocery: number; all: number } | null
 }>()
 
-defineEmits<{ 'update:modelValue': [value: CatalogKind] }>()
+defineEmits<{ 'update:modelValue': [value: CatalogPurchaseKind] }>()
 
 const options = computed(() => [
-  { value: '' as CatalogKind, emoji: '🛍️', label: 'Todo', count: props.counts?.all ?? null },
-  { value: 'prepared' as CatalogKind, emoji: '🍽️', label: 'Comida preparada', count: props.counts?.prepared ?? null },
-  { value: 'grocery' as CatalogKind, emoji: '🛒', label: 'Mercado y despensa', count: props.counts?.grocery ?? null },
+  { value: '' as CatalogPurchaseKind, emoji: '🛍️', label: 'Todo', count: props.counts?.all ?? null },
+  { value: 'prepared' as CatalogPurchaseKind, emoji: '🍽️', label: 'Comida preparada', count: props.counts?.prepared ?? null },
+  { value: 'grocery' as CatalogPurchaseKind, emoji: '🛒', label: 'Mercado y despensa', count: props.counts?.grocery ?? null },
 ])
 </script>
