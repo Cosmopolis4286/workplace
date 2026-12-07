@@ -3,5 +3,6 @@
   "deleted": "Compra eliminada correctamente",
   "product_not_found": "Producto no encontrado",
   "supplier_not_found": "Proveedor no encontrado",
-  "invalid_exchange_rate": "No hay una tasa de cambio válida para la moneda {code}"
+  "invalid_exchange_rate": "No hay una tasa de cambio válida para la moneda {code}",
+  "date_in_future": "La fecha de la compra no puede ser futura"
 }

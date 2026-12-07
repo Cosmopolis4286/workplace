@@ -3,5 +3,7 @@
   "name_taken": "A supplier with that name already exists",
   "deleted": "Supplier deleted successfully",
   "product_not_found": "Product not found",
-  "invalid_exchange_rate": "No valid exchange rate found for currency {code}"
+  "invalid_exchange_rate": "No valid exchange rate found for currency {code}",
+  "has_pending_payables": "Cannot delete: you still have {count} account(s) payable with this supplier. Pay them or deactivate it.",
+  "date_in_future": "The quote date cannot be in the future"
 }

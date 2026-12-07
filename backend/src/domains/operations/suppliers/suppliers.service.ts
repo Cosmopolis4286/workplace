@@ -18,8 +18,10 @@ import { UpdateSupplierDto } from './dto/update-supplier.dto';
 import { CreateSupplierQuoteDto } from './dto/create-supplier-quote.dto';
 import { AlertType } from '@prisma/client';
 import {
+  add,
   div,
   isPositive,
+  mul,
   percentChange,
   RATE_SCALE,
   roundRate,
@@ -46,9 +48,74 @@ export class SuppliersService {
   // ── Suppliers CRUD ─────────────────────────────────────────────────────────
 
   async findAll(commerceId: string) {
-    return this.prisma.supplier.findMany({
+    const suppliers = await this.prisma.supplier.findMany({
       where: { commerceId },
       orderBy: { name: 'asc' },
+    });
+    if (suppliers.length === 0) return [];
+
+    // Cifras por proveedor para que el directorio sea útil de un vistazo:
+    // cuánto se le ha comprado, cuándo fue la última compra y cuánto se le
+    // debe. Todo scoped al comercio.
+    const since = new Date(Date.now() - 365 * 24 * 60 * 60 * 1000);
+    const [purchases, payables] = await Promise.all([
+      this.prisma.purchase.findMany({
+        where: {
+          commerceId,
+          supplierId: { not: null },
+          purchasedAt: { gte: since },
+        },
+        select: {
+          supplierId: true,
+          quantity: true,
+          unitCostUsd: true,
+          purchasedAt: true,
+        },
+      }),
+      this.prisma.accountPayable.groupBy({
+        by: ['supplierId'],
+        where: {
+          commerceId,
+          supplierId: { not: null },
+          status: { in: ['PENDING', 'OVERDUE'] },
+        },
+        _sum: { amountUsd: true },
+        _count: { _all: true },
+      }),
+    ]);
+
+    const stats = new Map<
+      string,
+      { count: number; total: MoneyInput; last: Date | null }
+    >();
+    for (const p of purchases) {
+      const key = p.supplierId as string;
+      const cur = stats.get(key) ?? { count: 0, total: 0, last: null };
+      cur.count += 1;
+      cur.total = add(cur.total, mul(p.unitCostUsd, p.quantity));
+      if (!cur.last || p.purchasedAt > cur.last) cur.last = p.purchasedAt;
+      stats.set(key, cur);
+    }
+    const owed = new Map(
+      payables.map((g) => [
+        g.supplierId as string,
+        { amount: g._sum.amountUsd ?? 0, count: g._count._all },
+      ])
+    );
+
+    return suppliers.map((s) => {
+      const st = stats.get(s.id);
+      const debt = owed.get(s.id);
+      return {
+        ...s,
+        stats: {
+          purchasesCount12m: st?.count ?? 0,
+          totalPurchasedUsd12m: toNumber(st?.total ?? 0),
+          lastPurchaseAt: st?.last ?? null,
+          pendingPayablesUsd: toNumber(debt?.amount ?? 0),
+          pendingPayablesCount: debt?.count ?? 0,
+        },
+      };
     });
   }
 
@@ -62,8 +129,9 @@ export class SuppliersService {
   }
 
   async create(commerceId: string, dto: CreateSupplierDto) {
+    dto.name = dto.name.trim();
     const existing = await this.prisma.supplier.findFirst({
-      where: { name: dto.name, commerceId },
+      where: { name: { equals: dto.name, mode: 'insensitive' }, commerceId },
     });
     if (existing)
       throw new ConflictException(this.i18n.t('suppliers.name_taken'));
@@ -75,8 +143,13 @@ export class SuppliersService {
     await this.findOne(id, commerceId);
 
     if (dto.name) {
+      dto.name = dto.name.trim();
       const existing = await this.prisma.supplier.findFirst({
-        where: { name: dto.name, commerceId, id: { not: id } },
+        where: {
+          name: { equals: dto.name, mode: 'insensitive' },
+          commerceId,
+          id: { not: id },
+        },
       });
       if (existing)
         throw new ConflictException(this.i18n.t('suppliers.name_taken'));
@@ -87,6 +160,21 @@ export class SuppliersService {
 
   async remove(id: string, commerceId: string) {
     await this.findOne(id, commerceId);
+    // Borrar un proveedor al que todavía se le debe dejaría esa deuda
+    // huérfana (sin saber a quién se paga): primero se salda o se desactiva.
+    const pending = await this.prisma.accountPayable.count({
+      where: {
+        supplierId: id,
+        commerceId,
+        status: { in: ['PENDING', 'OVERDUE'] },
+      },
+    });
+    if (pending > 0)
+      throw new ConflictException(
+        this.i18n.t('suppliers.has_pending_payables', {
+          args: { count: pending },
+        })
+      );
     await this.prisma.supplier.delete({ where: { id } });
     return { message: this.i18n.t('suppliers.deleted') };
   }
@@ -105,6 +193,13 @@ export class SuppliersService {
     });
     if (!product)
       throw new NotFoundException(this.i18n.t('suppliers.product_not_found'));
+
+    if (
+      dto.quotedAt &&
+      new Date(dto.quotedAt).getTime() > Date.now() + 3600000
+    ) {
+      throw new BadRequestException(this.i18n.t('suppliers.date_in_future'));
+    }
 
     const currencyCode = dto.currencyCode.toUpperCase();
     const resolved = await this.exchangeRates.resolveRateToUsd(currencyCode);
@@ -262,13 +357,19 @@ export class SuppliersService {
       })
     );
 
-    comparison.sort((a, b) => a.priceUsd - b.priceUsd);
+    // Los proveedores sin disponibilidad van al final: el "más barato" que se
+    // recomienda tiene que poder surtir (antes podía salir uno agotado).
+    comparison.sort(
+      (a, b) =>
+        Number(b.available) - Number(a.available) || a.priceUsd - b.priceUsd
+    );
+    const cheapestAvailable = comparison.find((c) => c.available);
 
     return {
       productId,
       productName: product.name,
       quotes: comparison,
-      cheapestSupplierId: comparison[0]?.supplierId ?? null,
+      cheapestSupplierId: cheapestAvailable?.supplierId ?? null,
     };
   }
 }

@@ -16,6 +16,8 @@ describe('PurchasesService', () => {
     product: {
       findFirst: jest.fn(),
       findMany: jest.fn(),
+      findUnique: jest.fn(),
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       update: jest.fn(),
     },
     supplier: {
@@ -202,7 +204,7 @@ describe('PurchasesService', () => {
       expect(data.unitCostUsd.toString()).toBe('0.02739726');
     });
 
-    it('repone stock del producto y recalcula status tras registrar la compra', async () => {
+    it('repone stock de forma atómica y recalcula status tras registrar la compra', async () => {
       mockPrismaService.product.findFirst.mockResolvedValue({
         id: 'prod-1',
         commerceId,
@@ -210,13 +212,22 @@ describe('PurchasesService', () => {
         minStock: 5,
       });
       mockPrismaService.purchase.create.mockResolvedValue({ id: 'purchase-1' });
+      // tras el increment la base devuelve 12 (> minStock=5) con estado viejo LOW_STOCK
+      mockPrismaService.product.findUnique.mockResolvedValue({
+        stock: 12,
+        minStock: 5,
+        status: 'LOW_STOCK',
+      });
 
       await service.create(commerceId, userId, { ...dto, quantity: 10 } as any);
 
-      // stock 2 + 10 comprados = 12, por encima de minStock=5 -> AVAILABLE
+      expect(mockPrismaService.product.updateMany).toHaveBeenCalledWith({
+        where: { id: 'prod-1', commerceId },
+        data: { stock: { increment: 10 } },
+      });
       expect(mockPrismaService.product.update).toHaveBeenCalledWith({
         where: { id: 'prod-1' },
-        data: { stock: 12, status: 'AVAILABLE' },
+        data: { status: 'AVAILABLE' },
       });
     });
 
@@ -228,13 +239,53 @@ describe('PurchasesService', () => {
         minStock: 10,
       });
       mockPrismaService.purchase.create.mockResolvedValue({ id: 'purchase-1' });
+      mockPrismaService.product.findUnique.mockResolvedValue({
+        stock: 3,
+        minStock: 10,
+        status: 'OUT_OF_STOCK',
+      });
 
       await service.create(commerceId, userId, { ...dto, quantity: 3 } as any);
 
       expect(mockPrismaService.product.update).toHaveBeenCalledWith({
         where: { id: 'prod-1' },
-        data: { stock: 3, status: 'LOW_STOCK' },
+        data: { status: 'LOW_STOCK' },
       });
+    });
+
+    it('no pisa el UNAVAILABLE que decidió el comercio', async () => {
+      mockPrismaService.product.findFirst.mockResolvedValue({
+        id: 'prod-1',
+        commerceId,
+        stock: 0,
+        minStock: 1,
+      });
+      mockPrismaService.purchase.create.mockResolvedValue({ id: 'purchase-1' });
+      mockPrismaService.product.findUnique.mockResolvedValue({
+        stock: 5,
+        minStock: 1,
+        status: 'UNAVAILABLE',
+      });
+      mockPrismaService.product.update.mockClear();
+
+      await service.create(commerceId, userId, { ...dto, quantity: 5 } as any);
+
+      expect(mockPrismaService.product.update).not.toHaveBeenCalled();
+    });
+
+    it('rechaza una compra fechada en el futuro', async () => {
+      mockPrismaService.product.findFirst.mockResolvedValue({
+        id: 'prod-1',
+        commerceId,
+        stock: 0,
+        minStock: 1,
+      });
+      await expect(
+        service.create(commerceId, userId, {
+          ...dto,
+          purchasedAt: '2099-01-01T00:00:00Z',
+        } as any)
+      ).rejects.toThrow('purchases.date_in_future');
     });
 
     it('throws BadRequestException when the resolved exchange rate is invalid', async () => {
@@ -442,6 +493,34 @@ describe('PurchasesService', () => {
           where: { commerceId, purchases: { some: {} } },
         })
       );
+    });
+  });
+
+  describe('remove', () => {
+    it('anular una compra devuelve el stock que había repuesto', async () => {
+      mockPrismaService.purchase.findFirst = jest.fn().mockResolvedValue({
+        id: 'purchase-1',
+        commerceId,
+        productId: 'prod-1',
+        quantity: 4,
+      });
+      mockPrismaService.purchase.delete = jest.fn().mockResolvedValue({});
+      mockPrismaService.product.updateMany.mockClear();
+      mockPrismaService.product.findUnique.mockResolvedValue({
+        stock: 1,
+        minStock: 2,
+        status: 'AVAILABLE',
+      });
+
+      await service.remove('purchase-1', commerceId);
+
+      expect(mockPrismaService.purchase.delete).toHaveBeenCalledWith({
+        where: { id: 'purchase-1' },
+      });
+      expect(mockPrismaService.product.updateMany).toHaveBeenCalledWith({
+        where: { id: 'prod-1', commerceId, stock: { gte: 4 } },
+        data: { stock: { decrement: 4 } },
+      });
     });
   });
 });
