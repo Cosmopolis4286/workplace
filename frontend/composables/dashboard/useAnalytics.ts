@@ -72,6 +72,8 @@ export interface AnalyticsOverview {
   currency?: string
   /** Qué se cuenta: pedidos (comercio/plataforma) o solicitudes de servicio. */
   kind?: 'orders' | 'requests'
+  /** Solo vista de plataforma (admins): comercios con más ventas del período. */
+  topCommerces?: { id: string; name: string; revenue: number; orders: number }[]
 }
 
 // ─── Global reactive state ────────────────────────────────────────────────────

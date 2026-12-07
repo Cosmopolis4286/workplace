@@ -147,6 +147,20 @@
           <EmptyChart v-else label="Sin clientes registrados" />
         </div>
       </div>
+
+      <!-- Solo admins: comercios con más ventas del período -->
+      <div v-if="isPlatformAdmin && overview?.topCommerces?.length" class="card p-4 sm:p-6 lg:col-span-2">
+        <h3 class="text-lg font-medium text-gray-900 mb-4">Comercios con más ventas</h3>
+        <ol class="divide-y divide-gray-100">
+          <li v-for="(c, i) in overview.topCommerces" :key="c.id" class="py-2.5 flex items-center justify-between gap-3 text-sm">
+            <span class="truncate"><span class="text-gray-400 mr-2">{{ i + 1 }}.</span>{{ c.name }}</span>
+            <span class="shrink-0 text-gray-500">
+              {{ c.orders }} pedido{{ c.orders === 1 ? '' : 's' }}
+              · <span class="font-semibold text-gray-900">{{ formatCurrency(c.revenue) }}</span>
+            </span>
+          </li>
+        </ol>
+      </div>
     </div>
 
     <!-- Detailed Analytics -->

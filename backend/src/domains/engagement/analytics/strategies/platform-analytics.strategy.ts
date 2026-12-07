@@ -47,6 +47,7 @@ export class PlatformAnalyticsStrategy implements AnalyticsAccountStrategy {
       topProducts,
       customerSegments,
       performance,
+      commerceActivity,
     ] = await Promise.all([
       this.getKpis(current.from, current.to),
       previous ? this.getKpis(previous.from, previous.to) : null,
@@ -55,6 +56,7 @@ export class PlatformAnalyticsStrategy implements AnalyticsAccountStrategy {
       this.getTopProducts(current.from, current.to),
       this.getCustomerSegments(),
       this.getPerformanceMetrics(current.from, current.to),
+      this.getCommerceActivity(current.from, current.to),
     ]);
 
     return {
@@ -89,7 +91,49 @@ export class PlatformAnalyticsStrategy implements AnalyticsAccountStrategy {
       ordersByHour,
       topProducts,
       customerSegments,
-      performance,
+      performance: {
+        ...performance,
+        financial: {
+          ...performance.financial,
+          activeCommerces: commerceActivity.activeCommerces,
+        },
+      },
+      topCommerces: commerceActivity.topCommerces,
+    };
+  }
+
+  // ─── Comercios activos y ranking del período ──────────────────────────────
+
+  private async getCommerceActivity(from: Date, to: Date) {
+    const [withOrders, ranking] = await Promise.all([
+      this.prisma.order.groupBy({
+        by: ['commerceId'],
+        where: { createdAt: { gte: from, lte: to } },
+      }),
+      this.prisma.order.groupBy({
+        by: ['commerceId'],
+        where: { status: 'DELIVERED', createdAt: { gte: from, lte: to } },
+        _sum: { total: true },
+        _count: { id: true },
+        orderBy: { _sum: { total: 'desc' } },
+        take: 5,
+      }),
+    ]);
+
+    const commerces = await this.prisma.commerce.findMany({
+      where: { id: { in: ranking.map((r) => r.commerceId) } },
+      select: { id: true, name: true },
+    });
+    const names = new Map(commerces.map((c) => [c.id, c.name]));
+
+    return {
+      activeCommerces: withOrders.length,
+      topCommerces: ranking.map((r) => ({
+        id: r.commerceId,
+        name: names.get(r.commerceId) ?? 'Comercio',
+        revenue: toNumber(r._sum.total ?? 0),
+        orders: r._count.id,
+      })),
     };
   }
 
@@ -357,24 +401,22 @@ export class PlatformAnalyticsStrategy implements AnalyticsAccountStrategy {
   // ─── Performance metrics (promedios/sumas entre toda la plataforma) ───────
 
   private async getPerformanceMetrics(from: Date, to: Date) {
-    const [settingsAgg, customersAgg, appointments, activeCommerces] =
-      await Promise.all([
-        this.prisma.commerceSettings.aggregate({
-          _avg: { avgPrepTime: true, avgDeliveryTime: true },
-        }),
-        this.prisma.customer.aggregate({
-          where: { isActive: true },
-          _avg: { totalSpent: true },
-          _count: { id: true },
-          _sum: { totalSpent: true, totalOrders: true },
-        }),
-        this.prisma.appointment.groupBy({
-          by: ['status'],
-          where: { date: { gte: from, lte: to } },
-          _count: { id: true },
-        }),
-        this.prisma.commerce.count(),
-      ]);
+    const [settingsAgg, customersAgg, appointments] = await Promise.all([
+      this.prisma.commerceSettings.aggregate({
+        _avg: { avgPrepTime: true, avgDeliveryTime: true },
+      }),
+      this.prisma.customer.aggregate({
+        where: { isActive: true },
+        _avg: { totalSpent: true },
+        _count: { id: true },
+        _sum: { totalSpent: true, totalOrders: true },
+      }),
+      this.prisma.appointment.groupBy({
+        by: ['status'],
+        where: { date: { gte: from, lte: to } },
+        _count: { id: true },
+      }),
+    ]);
 
     const totalInPeriod = appointments.reduce((sum, a) => sum + a._count.id, 0);
     const cancelled =
@@ -444,10 +486,6 @@ export class PlatformAnalyticsStrategy implements AnalyticsAccountStrategy {
         totalRevenue,
         totalOrders,
       },
-      // Campo extra informativo para la vista de plataforma — no rompe el
-      // contrato porque el frontend accede a los campos existentes por
-      // nombre, no valida shape estricto.
-      activeCommerces,
     };
   }
 }
