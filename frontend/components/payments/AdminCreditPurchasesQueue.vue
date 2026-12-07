@@ -18,8 +18,9 @@
           </p>
         </div>
       </div>
-      <p class="text-xs text-gray-500">Verifica el pago en la cuenta de la plataforma antes de acreditar.</p>
-      <div class="flex flex-wrap gap-2">
+      <p v-if="!canAct" class="text-xs text-gray-400">Solo lectura: te falta el permiso para confirmar pagos</p>
+      <p v-else class="text-xs text-gray-500">Verifica el pago en la cuenta de la plataforma antes de acreditar.</p>
+      <div v-if="canAct" class="flex flex-wrap gap-2">
         <button class="btn-primary text-sm" :disabled="busyId === p.id" @click="confirmOne(p)">Acreditar</button>
         <input v-model="reasons[p.id]" class="input flex-1 min-w-[12rem]" placeholder="Motivo del rechazo">
         <button class="btn-secondary text-sm" :disabled="busyId === p.id || (reasons[p.id] ?? '').trim().length < 5" @click="rejectOne(p)">
@@ -34,6 +35,9 @@
 import { onMounted, reactive, ref } from 'vue'
 import { getApiErrorMessage } from '~/composables/core/useApiErrors'
 import { useUsageCredits, type UsageCreditPurchase } from '~/composables/payments/useUsageCredits'
+
+// canAct: false = solo lectura (sin billing_admin:confirm_payments).
+withDefaults(defineProps<{ canAct?: boolean }>(), { canAct: true })
 
 const credits = useUsageCredits()
 const items = ref<UsageCreditPurchase[]>([])

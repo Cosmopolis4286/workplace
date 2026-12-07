@@ -17,6 +17,8 @@ import {
   RateLimitGuard,
 } from '../../../common/guards/rate-limit.guard';
 import { RolesGuard } from '../../../common/guards/roles.guard';
+import { PermissionsGuard } from '../../../common/guards/permissions.guard';
+import { RequirePermission } from '../../../common/decorators/require-permission.decorator';
 import {
   RejectEscrowFundingDto,
   ReportEscrowFundingDto,
@@ -25,7 +27,7 @@ import { EscrowFundingService } from './escrow-funding.service';
 
 /** Pago de la garantía (Pago Protegido) de una operación a la plataforma. */
 @Controller('escrow-funding')
-@UseGuards(JwtAuthGuard, RolesGuard, RateLimitGuard)
+@UseGuards(JwtAuthGuard, RolesGuard, PermissionsGuard, RateLimitGuard)
 export class EscrowFundingController {
   constructor(private readonly funding: EscrowFundingService) {}
 
@@ -55,6 +57,7 @@ export class EscrowFundingController {
 
   @Get('admin/reports')
   @Roles(Role.SUPERADMIN, Role.ADMIN)
+  @RequirePermission('billing_admin:view')
   list(@Query('status') status?: string) {
     const valid = Object.values(ManualPaymentReportStatus).includes(
       status as ManualPaymentReportStatus
@@ -66,7 +69,8 @@ export class EscrowFundingController {
 
   // Confirmar dinero recibido por la plataforma: solo SUPERADMIN.
   @Post('admin/reports/:id/confirm')
-  @Roles(Role.SUPERADMIN)
+  @Roles(Role.SUPERADMIN, Role.ADMIN)
+  @RequirePermission('billing_admin:confirm_payments')
   confirm(
     @CurrentUser() user: { id: string },
     @Param('id', ParseUUIDPipe) id: string
@@ -75,7 +79,8 @@ export class EscrowFundingController {
   }
 
   @Post('admin/reports/:id/reject')
-  @Roles(Role.SUPERADMIN)
+  @Roles(Role.SUPERADMIN, Role.ADMIN)
+  @RequirePermission('billing_admin:confirm_payments')
   reject(
     @CurrentUser() user: { id: string },
     @Param('id', ParseUUIDPipe) id: string,
