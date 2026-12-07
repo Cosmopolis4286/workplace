@@ -2,7 +2,7 @@
   <div>
     <PageHeader
       title="Reportes del Negocio"
-      :description="isPlatformAdmin
+      :description="platformView
         ? 'Resumen ejecutivo agregado de toda la plataforma: ventas, gastos y equipo de todos los comercios'
         : isFreelancer ? 'Resumen ejecutivo de tus solicitudes de servicio' : 'Resumen ejecutivo de ventas, gastos y equipo'"
       :icon="DocumentChartBarIcon"
@@ -10,6 +10,7 @@
       :stats="headerStats"
     >
       <template #actions>
+        <AdminUserPicker v-if="isPlatformAdmin" v-model="targetUser" @update:model-value="refreshAll" />
         <HeaderActionButton :icon="ArrowPathIcon" :loading="anyLoading" :disabled="anyLoading" @click="refreshAll">
           Actualizar
         </HeaderActionButton>
@@ -86,6 +87,7 @@ import SalesReportCard from '~/components/reports/SalesReportCard.vue'
 import ExpensesReportCard from '~/components/reports/ExpensesReportCard.vue'
 import EmployeesReportCard from '~/components/reports/EmployeesReportCard.vue'
 import FinancialHealthCard from '~/components/reports/FinancialHealthCard.vue'
+import AdminUserPicker, { type PickedUser } from '~/components/admin/AdminUserPicker.vue'
 import { useApi } from '~/composables/core/useApi'
 import { getApiErrorMessage } from '~/composables/core/useApiErrors'
 import { useDataExport } from '~/composables/core/useDataExport'
@@ -104,13 +106,23 @@ const { user } = useAuth()
 // backend elige la estrategia de datos (HAS_COMMERCE). Un profesional que
 // vende producto ("opción 2") tiene Commerce y recibe datos de pedidos.
 const { hasCapability } = useProfileContext()
-const isFreelancer = computed(() => user.value?.role === 'PROFESIONAL' && !hasCapability('HAS_COMMERCE'))
+// Admin que mira a un usuario concreto: la forma del reporte la decide el
+// backend (summary.isFreelancer), no el rol del admin.
+const targetUser = ref<PickedUser | null>(null)
+const viewedFreelancer = ref(false)
+const isFreelancer = computed(() =>
+  isPlatformAdmin.value
+    ? viewedFreelancer.value
+    : user.value?.role === 'PROFESIONAL' && !hasCapability('HAS_COMMERCE'),
+)
 
 // SUPERADMIN/ADMIN no tienen un Commerce propio — GET /reports/summary ya
 // les devuelve el mismo contrato pero agregado sobre TODA la plataforma
 // (ver BusinessReportsService.getPlatformSummary). Acá solo se ajustan los
 // textos para reflejar que son cifras de toda la plataforma, no de "tu negocio".
 const isPlatformAdmin = computed(() => user.value?.role === 'SUPERADMIN' || user.value?.role === 'ADMIN')
+// Vista de toda la plataforma: admin sin un usuario concreto elegido.
+const platformView = computed(() => isPlatformAdmin.value && !targetUser.value)
 
 const loadingOrders    = ref(false)
 const loadingExpenses  = ref(false)
@@ -259,7 +271,9 @@ async function refreshAll() {
   loadingExpenses.value = true
   loadingEmployees.value = true
   try {
-    const summary = await get<ReportsSummary>('/reports/summary')
+    const query = targetUser.value ? `?userId=${encodeURIComponent(targetUser.value.id)}` : ''
+    const summary = await get<ReportsSummary>(`/reports/summary${query}`)
+    viewedFreelancer.value = summary.isFreelancer
     orderStats.value = normalizeOrderStats(summary.orders)
     expenseStats.value = summary.expenses
     employeeStats.value = summary.employees
