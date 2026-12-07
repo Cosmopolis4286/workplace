@@ -20,13 +20,20 @@
       </button>
     </div>
 
+    <input
+      v-model="search"
+      type="search"
+      class="input-field mb-4 max-w-sm"
+      placeholder="Buscar por cliente, referencia o concepto"
+    >
+
     <div v-if="error" class="mb-4 p-4 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">{{ error }}</div>
 
     <div v-if="loading" class="space-y-3">
       <div v-for="i in 3" :key="i" class="card p-5 animate-pulse h-24" />
     </div>
 
-    <div v-else-if="reports.length === 0" class="card p-10 text-center">
+    <div v-else-if="visibleReports.length === 0" class="card p-10 text-center">
       <BanknotesIcon class="h-12 w-12 text-gray-300 mx-auto mb-3" />
       <p class="text-gray-900 font-medium">{{ activeTab === 'SUBMITTED' ? 'No tienes pagos por confirmar' : 'Sin pagos en esta lista' }}</p>
       <p class="text-sm text-gray-500 mt-1">
@@ -36,7 +43,7 @@
     </div>
 
     <ul v-else class="space-y-3">
-      <li v-for="r in reports" :key="r.id" class="card p-5">
+      <li v-for="r in visibleReports" :key="r.id" class="card p-5">
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div class="min-w-0">
             <p class="text-lg font-black text-gray-900">{{ formatPaymentAmount(r.paidAmount, r.paidCurrency) }}</p>
@@ -54,6 +61,13 @@
               <span v-if="r.paymentIntent.currency !== r.paidCurrency">
                 · equivale a {{ formatPaymentAmount(r.paymentIntent.amount, r.paymentIntent.currency) }}
               </span>
+            </p>
+            <p
+              v-if="r.status === 'SUBMITTED' && r.waitingHours != null"
+              class="text-xs mt-1"
+              :class="r.isStale ? 'text-red-600 font-semibold' : 'text-gray-400'"
+            >
+              {{ r.isStale ? '⏰ Cliente esperando · ' : 'Reportado ' }}{{ waitingLabel(r.waitingHours) }}
             </p>
             <p v-if="r.status === 'REJECTED'" class="text-xs text-red-600 mt-1">Rechazado: "{{ r.rejectionReason }}"</p>
           </div>
@@ -107,6 +121,7 @@ import {
   DIRECT_PAYMENT_METHOD_LABELS,
   type DirectPaymentReportStatus,
   type IncomingPaymentReport,
+  type IncomingSummary,
   type DirectPaymentMethod,
 } from '~/composables/payments/useDirectPayments'
 import { useConfirm } from '~/composables/ui/useConfirm'
@@ -125,11 +140,12 @@ const SOURCE_LABELS: Record<string, string> = {
   CATALOG_ORDER: 'Pedido de catálogo',
 }
 
-const { listIncoming, confirmReport, rejectReport } = useDirectPayments()
+const { listIncoming, incomingSummary, confirmReport, rejectReport } = useDirectPayments()
 const { confirm } = useConfirm()
 
 const reports = ref<IncomingPaymentReport[]>([])
-const pendingCount = ref(0)
+const summary = ref<IncomingSummary | null>(null)
+const search = ref('')
 const activeTab = ref<DirectPaymentReportStatus | ''>('SUBMITTED')
 const loading = ref(true)
 const error = ref<string | null>(null)
@@ -138,7 +154,36 @@ const rejecting = ref<IncomingPaymentReport | null>(null)
 const rejectReason = ref('')
 const rejectError = ref<string | null>(null)
 
-const headerStats = computed(() => [{ label: 'Por confirmar', value: String(pendingCount.value) }])
+const headerStats = computed(() => {
+  const sm = summary.value
+  const month = sm?.confirmedThisMonth.map(c => formatPaymentAmount(Number(c.amount), c.currency)).join(' + ') || '—'
+  return [
+    {
+      label: 'Por confirmar',
+      value: String(sm?.pending ?? 0),
+      change: sm?.stale ? `${sm.stale} con más de 24 h` : undefined,
+      changeType: sm?.stale ? 'negative' : 'neutral',
+    },
+    { label: 'Confirmado este mes', value: month, change: `${sm?.rejectedThisMonth ?? 0} rechazado(s)`, changeType: 'neutral' },
+  ]
+})
+
+// Búsqueda local por cliente, referencia o concepto.
+const visibleReports = computed(() => {
+  const q = search.value.trim().toLowerCase()
+  if (!q) return reports.value
+  return reports.value.filter(r =>
+    [r.payerName, r.reference, r.paymentIntent.metadata?.description]
+      .some(v => v?.toLowerCase().includes(q)),
+  )
+})
+
+function waitingLabel(hours?: number | null) {
+  if (hours == null) return ''
+  if (hours < 1) return 'hace menos de 1 h'
+  if (hours < 24) return `hace ${hours} h`
+  return `hace ${Math.floor(hours / 24)} d`
+}
 
 const formatDate = (iso: string) =>
   new Date(iso).toLocaleDateString('es-VE', { day: '2-digit', month: 'short', year: 'numeric' })
@@ -147,12 +192,12 @@ async function load() {
   loading.value = true
   error.value = null
   try {
-    const [list, pending] = await Promise.all([
+    const [list, sm] = await Promise.all([
       listIncoming(activeTab.value || undefined),
-      activeTab.value === 'SUBMITTED' ? Promise.resolve(null) : listIncoming('SUBMITTED'),
+      incomingSummary().catch(() => null),
     ])
     reports.value = list
-    pendingCount.value = (pending ?? list).length
+    summary.value = sm
   } catch (e) {
     error.value = getApiErrorMessage(e, 'No se pudieron cargar los pagos')
   } finally {
