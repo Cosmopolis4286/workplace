@@ -946,6 +946,73 @@ describe('CatalogService', () => {
     });
   });
 
+  describe('búsqueda por varias palabras y relevancia', () => {
+    it('cada palabra debe aparecer en algún campo (AND de ORs)', async () => {
+      mockPrismaService.product.findMany.mockResolvedValue([]);
+      mockPrismaService.product.count = jest.fn().mockResolvedValue(0);
+      mockPrismaService.product.findMany.mockClear();
+      await service.getProducts({
+        page: 1,
+        limit: 10,
+        search: 'arepa queso',
+        sort: 'price_asc',
+      } as any);
+      const where = mockPrismaService.product.findMany.mock.calls[0][0].where;
+      expect(where.AND).toHaveLength(2);
+      expect(where.AND[0].OR[0]).toEqual({
+        name: { contains: 'arepa', mode: 'insensitive' },
+      });
+    });
+
+    it('con texto y relevancia ordena por puntaje, no por fecha', async () => {
+      mockPrismaService.product.count = jest.fn().mockResolvedValue(2);
+      mockPrismaService.product.findMany.mockReset();
+      mockPrismaService.product.findMany
+        .mockResolvedValueOnce([
+          {
+            id: 'p-desc',
+            name: 'Desayuno',
+            description: 'con arepa',
+            tags: [],
+            salesCount: 0,
+            createdAt: new Date('2026-12-01'),
+            category: { name: 'Comida' },
+            commerce: { name: 'Tienda' },
+          },
+          {
+            id: 'p-name',
+            name: 'Arepa reina',
+            description: null,
+            tags: [],
+            salesCount: 0,
+            createdAt: new Date('2026-01-01'),
+            category: { name: 'Comida' },
+            commerce: { name: 'Tienda' },
+          },
+        ])
+        .mockResolvedValueOnce([
+          {
+            id: 'p-desc',
+            commerce: { user: { reviewsReceived: [] } },
+          },
+          {
+            id: 'p-name',
+            commerce: { user: { reviewsReceived: [] } },
+          },
+        ]);
+
+      const result = await service.getProducts({
+        page: 1,
+        limit: 10,
+        search: 'arepa',
+        sort: 'relevance',
+      } as any);
+
+      expect(result.data.map((p: any) => p.id)).toEqual(['p-name', 'p-desc']);
+      expect(result.total).toBe(2);
+    });
+  });
+
   describe('cuentas suspendidas no aparecen en el catálogo público', () => {
     const OWNER_ACTIVE = {
       commerce: { user: { isActive: true }, isPublic: true },
