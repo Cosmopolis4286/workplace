@@ -87,7 +87,7 @@ import {
   useAccounts,
   receivableBalance,
   ACCOUNT_PAYMENT_METHOD_LABELS,
-  type PaymentMethod,
+  type AccountPaymentMethod,
   type Receivable,
 } from '~/composables/commerce/useAccounts'
 import { useDualPrice } from '~/composables/catalog/useDualPrice'
@@ -99,7 +99,7 @@ const { addPayment, error } = useAccounts()
 const { loadRate, vesPerUsd } = useDualPrice()
 
 const saving = ref(false)
-const form = ref({ amount: 0, currencyCode: 'USD', method: 'CASH' as PaymentMethod, note: '' })
+const form = ref({ amount: 0, currencyCode: 'USD', method: 'CASH' as AccountPaymentMethod, note: '' })
 
 const balance = computed(() => (props.receivable ? receivableBalance(props.receivable) : 0))
 

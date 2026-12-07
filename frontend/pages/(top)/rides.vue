@@ -25,7 +25,13 @@
             class="px-4 py-2 rounded-lg text-sm font-semibold transition-all"
             :class="activeTab === 'history' ? 'bg-red-600 text-white shadow-sm' : 'text-gray-500 hover:bg-gray-50'"
             @click="activeTab = 'history'"
-          >{{ canManageCorridas ? 'Mis Asignaciones' : 'Mis Viajes' }}</button>
+          >Mis Viajes</button>
+          <button
+            v-if="isApprovedDriver"
+            class="px-4 py-2 rounded-lg text-sm font-semibold transition-all"
+            :class="activeTab === 'assignments' ? 'bg-red-600 text-white shadow-sm' : 'text-gray-500 hover:bg-gray-50'"
+            @click="activeTab = 'assignments'"
+          >Mis Asignaciones</button>
         </div>
       </template>
     </PageHeader>
@@ -97,12 +103,12 @@
       @accept="handleAccept"
     />
 
-    <!-- TAB: Historial / Mis Asignaciones -->
+    <!-- TAB: Mis Viajes (como pasajero) y Mis Asignaciones (solo conductor aprobado) -->
     <RideHistoryTab
-      v-if="activeTab === 'history'"
+      v-if="activeTab === 'history' || (activeTab === 'assignments' && isApprovedDriver)"
       :rides="historyList"
       :loading="loading"
-      :is-driver="canManageCorridas"
+      :is-driver="activeTab === 'assignments'"
       :subtitle="historySubtitle"
       :updating-id="updatingId"
       @refresh="refreshHistory"
@@ -199,11 +205,11 @@ import { useRideHelpers } from '~/composables/delivery/useRideHelpers'
 definePageMeta({ middleware: 'auth' })
 
 const {
-  corridas, myCorridas, activeCorrida, loading, error,
+  corridas, myCorridas, driverCorridas, activeCorrida, loading, error,
   hasActiveCorrida, canRequestCorrida, canManageCorridas,
   fetchAvailableCorridas, fetchMyCorridas, fetchDriverCorridas,
   createCorrida, acceptCorrida, updateCorridaStatus, cancelCorrida, driverCancelCorrida,
-  calculatePrice, clearError,
+  calculatePrice, clearError, getDriverProfile,
 } = useRides()
 
 const { myStatus: myKycStatus, fetchMyStatus: fetchMyKycStatus } = useKyc()
@@ -288,16 +294,20 @@ const canViewAvailableCorridas = computed(() =>
 )
 
 const availableCorridas = computed(() => corridas.value.filter((c: Ride) => c.status === 'PENDING'))
-const historyList       = computed(() => canManageCorridas.value ? corridas.value : myCorridas.value)
+// Conductor = permiso de gestionar corridas Y perfil aprobado por un admin.
+// El permiso solo (lo trae todo PROFESIONAL) no basta: sin perfil aprobado no
+// hay asignaciones, y sus viajes como pasajero siguen siendo "Mis Viajes".
+const isApprovedDriver = computed(() => canManageCorridas.value && driverStatus.value === 'APPROVED')
+const historyList       = computed(() => activeTab.value === 'assignments' && isApprovedDriver.value ? driverCorridas.value : myCorridas.value)
 
 const subtitleText = computed(() => {
-  if (canManageCorridas.value && canRequestCorrida.value) return 'Solicita viajes, fletes o acepta corridas como conductor'
-  if (canManageCorridas.value) return 'Gestiona corridas y fletes como conductor'
+  if (isApprovedDriver.value && canRequestCorrida.value) return 'Solicita viajes, fletes o acepta corridas como conductor'
+  if (isApprovedDriver.value) return 'Gestiona corridas y fletes como conductor'
   return 'Solicita viajes y fletes rápidos y seguros'
 })
 
 const historySubtitle = computed(() =>
-  canManageCorridas.value ? 'Tus asignaciones como conductor' : 'Tus viajes solicitados'
+  activeTab.value === 'assignments' ? 'Tus asignaciones como conductor' : 'Tus viajes solicitados'
 )
 
 const totalEarnings = computed(() =>
@@ -310,7 +320,7 @@ const headerStats = computed(() => {
     { label: 'Total viajes',   value: String(list.length) },
     { label: 'Completados',    value: String(list.filter((c: Ride) => c.status === 'COMPLETED').length) },
     { label: 'Cancelados',     value: String(list.filter((c: Ride) => c.status === 'CANCELLED').length) },
-    { label: canManageCorridas.value ? 'Ingresos' : 'Gastado',
+    { label: activeTab.value === 'assignments' ? 'Ingresos' : 'Gastado',
       value: `$${formatPrice(totalEarnings.value)}` },
   ]
 })
@@ -401,7 +411,8 @@ async function handleAccept(id: string) {
   try {
     await acceptCorrida(id)
     await refreshAvailable()
-    activeTab.value = 'history'
+    await refreshHistory()
+    activeTab.value = 'assignments'
   } finally { acceptingId.value = null }
 }
 
@@ -465,14 +476,22 @@ async function refreshAvailable() { try { await fetchAvailableCorridas() } catch
 
 async function refreshHistory() {
   try {
-    if (canManageCorridas.value) await fetchDriverCorridas()
-    else await fetchMyCorridas()
+    // Los viajes propios los puede tener cualquiera; las asignaciones, solo
+    // un conductor aprobado (si no, /rides/driver ni se consulta).
+    const jobs: Promise<unknown>[] = [fetchMyCorridas()]
+    if (isApprovedDriver.value) jobs.push(fetchDriverCorridas())
+    await Promise.all(jobs)
   } catch {}
 }
 
 // ─── Ciclo de vida ────────────────────────────────────────────────────────────
 onMounted(async () => {
   await reloadPermissions()
+  // El estado del perfil decide si hay "Mis Asignaciones": se consulta aquí y
+  // no solo desde la tarjeta de la pestaña Disponibles.
+  if (canManageCorridas.value) {
+    try { driverStatus.value = (await getDriverProfile())?.status ?? null } catch { driverStatus.value = null }
+  }
   await refreshHistory()
   if (!canRequestCorrida.value && canViewAvailableCorridas.value) activeTab.value = 'available'
   else if (!canRequestCorrida.value) activeTab.value = 'history'

@@ -24,9 +24,9 @@ export interface Receivable {
   createdAt: string
 }
 
-export type PaymentMethod = 'CASH' | 'PAGO_MOVIL' | 'TRANSFER' | 'OTHER'
+export type AccountPaymentMethod = 'CASH' | 'PAGO_MOVIL' | 'TRANSFER' | 'OTHER'
 
-export const ACCOUNT_PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
+export const ACCOUNT_PAYMENT_METHOD_LABELS: Record<AccountPaymentMethod, string> = {
   CASH: 'Efectivo',
   PAGO_MOVIL: 'Pago Móvil',
   TRANSFER: 'Transferencia',
@@ -39,7 +39,7 @@ export interface ReceivablePayment {
   currencyCode: string
   amountUsd: number
   appliedAmount: number
-  method?: PaymentMethod | null
+  method?: AccountPaymentMethod | null
   note?: string | null
   createdAt: string
 }
@@ -75,7 +75,7 @@ export interface CustomerLedger {
 export interface CreatePaymentPayload {
   amount: number
   currencyCode: string
-  method?: PaymentMethod
+  method?: AccountPaymentMethod
   note?: string
 }
 
@@ -246,7 +246,7 @@ export function useAccounts() {
     }
   }
 
-  async function markReceivableAsPaid(id: string, method?: PaymentMethod): Promise<boolean> {
+  async function markReceivableAsPaid(id: string, method?: AccountPaymentMethod): Promise<boolean> {
     try {
       const updated = await patch<Receivable>(`/accounts/receivables/${id}/paid`, method ? { method } : {})
       const idx = receivables.value.findIndex(r => r.id === id)
