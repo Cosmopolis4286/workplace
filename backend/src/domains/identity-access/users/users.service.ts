@@ -431,8 +431,13 @@ export class UsersService {
       user = await this.prisma.$transaction(async (tx) => {
         const currentUser = await tx.user.findUnique({
           where: { id },
-          select: { phone: true },
+          select: { phone: true, email: true },
         });
+        // Un correo nuevo no está verificado: conservar emailVerified=true
+        // dejaba una dirección sin comprobar con la insignia de verificada.
+        const emailChanged =
+          dto.email !== undefined &&
+          dto.email.toLowerCase() !== (currentUser?.email ?? '').toLowerCase();
         const phoneChanged =
           dto.phone !== undefined &&
           (dto.phone || null) !== (currentUser?.phone ?? null);
@@ -442,6 +447,7 @@ export class UsersService {
             ...(dto.firstName !== undefined && { firstName: dto.firstName }),
             ...(dto.lastName !== undefined && { lastName: dto.lastName }),
             ...(dto.email !== undefined && { email: dto.email }),
+            ...(emailChanged && { emailVerified: false }),
             ...(dto.phone !== undefined && { phone: dto.phone || null }),
             ...(phoneChanged && { phoneVerifiedAt: null }),
             ...(dto.role !== undefined && { role: dto.role }),

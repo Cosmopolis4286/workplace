@@ -296,7 +296,7 @@ export class ProfileActivationsService {
     const needsApproval = REQUIRES_APPROVAL.includes(dto.type);
 
     try {
-      return await this.prisma.userProfile.create({
+      const created = await this.prisma.userProfile.create({
         data: {
           userId,
           type: dto.type,
@@ -312,6 +312,18 @@ export class ProfileActivationsService {
           status: needsApproval ? ProfileStatus.PENDING : ProfileStatus.ACTIVE,
         },
       });
+      // Avisa a los admins para que la solicitud no espere sin que nadie la vea.
+      if (needsApproval) {
+        void Promise.resolve()
+          .then(() =>
+            this.notifications.notifyAdminsPendingReview(
+              `perfil de ${TYPE_LABEL[dto.type]}`,
+              '/profile-activations-admin'
+            )
+          )
+          .catch(() => undefined);
+      }
+      return created;
     } catch (error) {
       // The pre-checks above improve the error message in the normal path,
       // but only PostgreSQL can close the race between two concurrent
