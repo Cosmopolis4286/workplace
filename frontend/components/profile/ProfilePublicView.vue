@@ -217,6 +217,10 @@
           @click="activeTab = tab.key"
         >
           {{ tab.label }}
+          <span
+            v-if="tabCount(tab.key) !== null"
+            class="ml-1.5 rounded-full bg-gray-100 px-1.5 py-0.5 text-[11px] font-bold text-gray-600"
+          >{{ tabCount(tab.key) }}</span>
         </button>
       </div>
 
@@ -517,6 +521,13 @@
         <div v-else-if="reviews.length === 0" class="text-center py-12 text-gray-400">
           <div class="text-4xl mb-2">⭐</div>
           <p class="font-medium">Sin reseñas todavía</p>
+          <p v-if="profile?.canReview && !profile.hasReviewed" class="mt-1 text-sm">Cuéntale a otros cómo fue tu experiencia.</p>
+          <button
+            v-if="profile?.canReview && !profile.hasReviewed"
+            class="mt-3 rounded-xl bg-workplace-red px-4 py-2 text-sm font-semibold text-white"
+            @click="openReviewForm"
+          >Sé el primero en reseñar</button>
+          <p v-else-if="!isOwnProfile" class="mt-1 text-sm">Las reseñas las dejan quienes ya contrataron o compraron.</p>
         </div>
 
         <div v-else class="space-y-4">
@@ -1372,6 +1383,15 @@ const stickyCta = computed(() => {
   if (tabs.value.some(t => t.key === 'catalog')) return { tab: 'catalog' as ProfileTab, label: 'Ver catálogo' }
   return null
 })
+
+// Contador de cada pestaña: solo donde ya se conoce sin pedir más datos.
+function tabCount(key: ProfileTab): number | null {
+  if (!profile.value) return null
+  if (key === 'posts') return profile.value.postsCount
+  if (key === 'reviews') return profile.value.reviewsCount
+  if (key === 'services' && profileServices.value.length > 0) return profileServices.value.length
+  return null
+}
 
 async function goToTab(tab: ProfileTab) {
   activeTab.value = tab
