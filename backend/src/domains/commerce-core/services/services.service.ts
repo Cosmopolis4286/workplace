@@ -48,6 +48,7 @@ import {
   normalizeTags,
   tagSearchCondition,
 } from '../../../common/utils/tags.util';
+import { searchTokens } from '../../../common/utils/search-tokens.util';
 import { fetchImageFromUrlSafely } from '../../../common/utils/safe-url-image-fetch.util';
 import { writeFile, mkdir } from 'fs/promises';
 import { existsSync } from 'fs';
@@ -299,12 +300,21 @@ export class ServicesService {
       user: { isActive: true },
     };
 
-    if (dto.search) {
-      where.OR = [
-        { name: { contains: dto.search, mode: 'insensitive' } },
-        { description: { contains: dto.search, mode: 'insensitive' } },
-        { tags: tagSearchCondition(dto.search) },
-      ];
+    // Cada palabra debe aparecer en algún campo, en cualquier orden.
+    const tokens = dto.search ? searchTokens(dto.search) : [];
+    if (tokens.length) {
+      where.AND = tokens.map((token) => ({
+        OR: [
+          { name: { contains: token, mode: 'insensitive' as const } },
+          { description: { contains: token, mode: 'insensitive' as const } },
+          {
+            category: {
+              name: { contains: token, mode: 'insensitive' as const },
+            },
+          },
+          { tags: tagSearchCondition(token) },
+        ],
+      }));
     }
     if (dto.categoryId) where.categoryId = dto.categoryId;
     if (dto.userId) where.userId = dto.userId;

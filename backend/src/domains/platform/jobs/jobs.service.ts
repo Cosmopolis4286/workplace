@@ -20,6 +20,7 @@ import {
   normalizeTags,
   tagSearchCondition,
 } from '../../../common/utils/tags.util';
+import { searchTokens } from '../../../common/utils/search-tokens.util';
 import {
   PlanLimitsFacade,
   PLAN_LIMITS_FACADE,
@@ -323,13 +324,18 @@ export class JobsService {
     // en la consulta se ignora (antes cualquiera listaba pausados y cerrados).
     const where: any = { status: 'ACTIVE', employer: { isActive: true } };
 
-    if (search) {
-      where.OR = [
-        { title: { contains: search, mode: 'insensitive' } },
-        { description: { contains: search, mode: 'insensitive' } },
-        { tags: tagSearchCondition(search) },
-        { location: { contains: search, mode: 'insensitive' } },
-      ];
+    // Cada palabra debe aparecer en algún campo, en cualquier orden:
+    // "cajero caracas" encuentra "Cajero" ubicado en "Caracas".
+    const tokens = search ? searchTokens(search) : [];
+    if (tokens.length) {
+      where.AND = tokens.map((token) => ({
+        OR: [
+          { title: { contains: token, mode: 'insensitive' } },
+          { description: { contains: token, mode: 'insensitive' } },
+          { tags: tagSearchCondition(token) },
+          { location: { contains: token, mode: 'insensitive' } },
+        ],
+      }));
     }
 
     if (categoryId) where.categoryId = categoryId;

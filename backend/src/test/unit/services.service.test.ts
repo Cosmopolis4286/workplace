@@ -526,6 +526,18 @@ describe('ServicesService — service request status transitions', () => {
           })
         );
       });
+
+      it('la búsqueda exige cada palabra en algún campo (AND de ORs)', async () => {
+        mockPrismaService.service.findMany = jest.fn().mockResolvedValue([]);
+        mockPrismaService.service.count = jest.fn().mockResolvedValue(0);
+        await service.getCatalogServices({ search: 'plomero urgente' } as any);
+        const where = mockPrismaService.service.findMany.mock.calls[0][0].where;
+        expect(where.AND).toHaveLength(2);
+        expect(where.AND[0].OR[0]).toEqual({
+          name: { contains: 'plomero', mode: 'insensitive' },
+        });
+        expect(where.OR).toBeUndefined();
+      });
     });
 
     it('crea consulta y oculta el teléfono al prestador', async () => {
