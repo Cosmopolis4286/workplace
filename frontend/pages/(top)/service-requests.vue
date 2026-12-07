@@ -229,7 +229,11 @@ async function refreshUnreadByRequest() {
   }
 }
 
+// Descarta respuestas viejas al cambiar rápido entre Recibidas/Enviadas.
+let fetchRequestId = 0
+
 async function fetchRequests() {
+  const requestId = ++fetchRequestId
   loading.value = true
   error.value = null
   requests.value = []
@@ -237,14 +241,16 @@ async function fetchRequests() {
     const res = await get<{ data: ServiceRequest[]; total: number }>(
       `/services/requests/mine?as=${viewAs.value}`,
     )
+    if (requestId !== fetchRequestId) return
     requests.value = res.data
     total.value = res.total
   } catch (e: any) {
+    if (requestId !== fetchRequestId) return
     error.value = e?.message ?? 'Error al cargar solicitudes'
   } finally {
-    loading.value = false
+    if (requestId === fetchRequestId) loading.value = false
   }
-  refreshUnreadByRequest()
+  if (requestId === fetchRequestId) refreshUnreadByRequest()
 }
 
 // El modal ya llama markRead() internamente al abrir el chat — reflejamos eso
