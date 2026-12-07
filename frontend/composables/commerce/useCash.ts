@@ -41,6 +41,7 @@ export interface CashSessionSummary extends CashSession {
   cashSalesCount: number
   manualIncome: number
   manualWithdrawals: number
+  otherSales?: { method: string; total: number; count: number }[]
 }
 
 export interface CashSessionFilters {
@@ -167,6 +168,16 @@ export function useCash() {
     }
   }
 
+  /** Detalle de una sesión (con sus movimientos), p. ej. un cierre del historial. */
+  async function loadSession(id: string): Promise<CashSession | null> {
+    try {
+      return await get<CashSession>(`/cash/sessions/${id}`)
+    } catch (e: any) {
+      error.value = e?.message
+      return null
+    }
+  }
+
   return {
     // state
     current,
@@ -186,5 +197,6 @@ export function useCash() {
     closeSession,
     addMovement,
     loadSessions,
+    loadSession,
   }
 }

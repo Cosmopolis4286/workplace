@@ -38,6 +38,13 @@ export class CashService {
     return this.commerceResolver.resolve(userId);
   }
 
+  // Bloquea la fila de la sesión hasta el fin de la transacción: cierre y
+  // movimientos se serializan, así una salida concurrente no puede pasar el
+  // chequeo de saldo dos veces ni colarse en una sesión que se está cerrando.
+  private async lockSession(tx: Prisma.TransactionClient, sessionId: string) {
+    await tx.$queryRaw`SELECT id FROM cash_sessions WHERE id = ${sessionId} FOR UPDATE`;
+  }
+
   // ── Sesión activa ──────────────────────────────────────────────────────────
 
   async hasOpenSession(commerceId: string): Promise<boolean> {
@@ -101,8 +108,17 @@ export class CashService {
     // el momento real del cierre — el "arqueo" quedaría mal calculado sin
     // que nada lo señale.
     return this.prisma.$transaction(async (tx) => {
-      const session = await tx.cashSession.findFirst({
+      const found = await tx.cashSession.findFirst({
         where: { commerceId, status: 'OPEN' },
+      });
+      if (!found)
+        throw new NotFoundException(
+          this.i18n.t('cash.session.no_open_session')
+        );
+      await this.lockSession(tx, found.id);
+      // Releída ya con el lock: otro cierre pudo ganar la carrera.
+      const session = await tx.cashSession.findFirst({
+        where: { id: found.id, status: 'OPEN' },
       });
       if (!session)
         throw new NotFoundException(
@@ -130,31 +146,47 @@ export class CashService {
   // ── Movimientos manuales ────────────────────────────────────────────────────
 
   async addMovement(commerceId: string, dto: CreateMovementDto) {
-    const session = await this.prisma.cashSession.findFirst({
-      where: { commerceId, status: 'OPEN' },
-    });
-    if (!session)
-      throw new NotFoundException(this.i18n.t('cash.session.no_open_session'));
-
-    // Una salida no puede ser mayor al efectivo que hay en caja: dejaría un
-    // saldo negativo imposible y descuadraría el arqueo.
-    if (dto.type === 'WITHDRAWAL') {
-      const { expectedAmount } = await this.getSummary(commerceId, session);
-      if (dto.amount > expectedAmount) {
-        throw new BadRequestException(
-          `La salida (${dto.amount.toFixed(2)}) supera el efectivo en caja (${expectedAmount.toFixed(2)})`
+    return this.prisma.$transaction(async (tx) => {
+      const found = await tx.cashSession.findFirst({
+        where: { commerceId, status: 'OPEN' },
+      });
+      if (!found)
+        throw new NotFoundException(
+          this.i18n.t('cash.session.no_open_session')
         );
-      }
-    }
+      await this.lockSession(tx, found.id);
+      const session = await tx.cashSession.findFirst({
+        where: { id: found.id, status: 'OPEN' },
+      });
+      if (!session)
+        throw new NotFoundException(
+          this.i18n.t('cash.session.no_open_session')
+        );
 
-    return this.prisma.cashMovement.create({
-      data: {
-        commerceId,
-        sessionId: session.id,
-        type: dto.type,
-        amount: dto.amount,
-        reason: dto.reason,
-      },
+      // Una salida no puede ser mayor al efectivo que hay en caja: dejaría un
+      // saldo negativo imposible y descuadraría el arqueo.
+      if (dto.type === 'WITHDRAWAL') {
+        const { expectedAmount } = await this.getSummary(
+          commerceId,
+          session,
+          tx
+        );
+        if (dto.amount > expectedAmount) {
+          throw new BadRequestException(
+            `La salida (${dto.amount.toFixed(2)}) supera el efectivo en caja (${expectedAmount.toFixed(2)})`
+          );
+        }
+      }
+
+      return tx.cashMovement.create({
+        data: {
+          commerceId,
+          sessionId: session.id,
+          type: dto.type,
+          amount: dto.amount,
+          reason: dto.reason,
+        },
+      });
     });
   }
 
@@ -203,7 +235,7 @@ export class CashService {
     session: { id: string; openingAmount: MoneyInput; openedAt: Date },
     client: Prisma.TransactionClient | PrismaService = this.prisma
   ) {
-    const [cashSales, movements] = await Promise.all([
+    const [cashSales, movements, otherSales] = await Promise.all([
       client.order.aggregate({
         // El efectivo entra a la caja cuando la venta se completa (ver
         // OrdersService.update: no se puede entregar una venta en efectivo
@@ -223,6 +255,19 @@ export class CashService {
         by: ['type'],
         where: { sessionId: session.id },
         _sum: { amount: true },
+      }),
+      // Informativo para el cierre: lo vendido por otros medios en el turno
+      // (no entra al efectivo esperado).
+      client.order.groupBy({
+        by: ['paymentMethod'],
+        where: {
+          commerceId,
+          paymentMethod: { not: 'CASH' },
+          status: 'DELIVERED',
+          completedAt: { gte: session.openedAt },
+        },
+        _sum: { total: true },
+        _count: true,
       }),
     ]);
 
@@ -245,6 +290,11 @@ export class CashService {
       manualIncome: toNumber(movementsByType.INCOME),
       manualWithdrawals: toNumber(movementsByType.WITHDRAWAL),
       expectedAmount: toNumber(expectedAmount),
+      otherSales: (otherSales ?? []).map((o) => ({
+        method: o.paymentMethod,
+        total: toNumber(o._sum.total ?? 0),
+        count: o._count,
+      })),
     };
   }
 }

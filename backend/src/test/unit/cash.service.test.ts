@@ -23,7 +23,9 @@ describe('CashService', () => {
     },
     order: {
       aggregate: jest.fn(),
+      groupBy: jest.fn().mockResolvedValue([]),
     },
+    $queryRaw: jest.fn().mockResolvedValue([]),
     $transaction: jest.fn((callback: (tx: any) => unknown) =>
       callback(mockPrismaService)
     ),
@@ -277,6 +279,52 @@ describe('CashService', () => {
         })
       ).rejects.toThrow('supera el efectivo');
       expect(mockPrismaService.cashMovement.create).not.toHaveBeenCalled();
+    });
+
+    it('bloquea la fila de la sesión antes de validar y registrar la salida', async () => {
+      mockPrismaService.cashSession.findFirst.mockResolvedValue(open);
+      mockPrismaService.order.aggregate.mockResolvedValue({
+        _sum: { total: 0 },
+        _count: 0,
+      });
+      mockPrismaService.cashMovement.groupBy.mockResolvedValue([]);
+      mockPrismaService.cashMovement.create.mockResolvedValue({ id: 'm1' });
+      await service.addMovement(commerceId, {
+        type: 'WITHDRAWAL',
+        amount: 10,
+        reason: 'Hielo',
+      });
+      expect(mockPrismaService.$queryRaw).toHaveBeenCalled();
+      expect(mockPrismaService.cashMovement.create).toHaveBeenCalled();
+    });
+
+    it('si la sesión se cerró mientras esperaba el bloqueo, no registra el movimiento', async () => {
+      mockPrismaService.cashSession.findFirst
+        .mockResolvedValueOnce(open)
+        .mockResolvedValueOnce(null);
+      await expect(
+        service.addMovement(commerceId, {
+          type: 'INCOME',
+          amount: 10,
+          reason: 'Cambio',
+        })
+      ).rejects.toThrow('No hay una sesión de caja abierta');
+      expect(mockPrismaService.cashMovement.create).not.toHaveBeenCalled();
+    });
+
+    it('el resumen informa lo vendido por otros medios sin sumarlo al efectivo', async () => {
+      mockPrismaService.cashSession.findFirst.mockResolvedValue(open);
+      mockPrismaService.order.aggregate.mockResolvedValue({
+        _sum: { total: 0 },
+        _count: 0,
+      });
+      mockPrismaService.cashMovement.groupBy.mockResolvedValue([]);
+      mockPrismaService.order.groupBy.mockResolvedValueOnce([
+        { paymentMethod: 'CARD', _sum: { total: 55 }, _count: 2 },
+      ]);
+      const r = await service.getCurrent(commerceId);
+      expect(r?.otherSales).toEqual([{ method: 'CARD', total: 55, count: 2 }]);
+      expect(r?.expectedAmount).toBe(100);
     });
   });
 
