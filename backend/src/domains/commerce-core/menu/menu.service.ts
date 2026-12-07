@@ -12,7 +12,7 @@ import { CommerceResolverService } from '../../../common/commerce-resolver/comme
 import { NotificationsService } from '../../engagement/notifications/notifications.service';
 import { CreateCategoryDto } from './dto/create-category.dto';
 import { UpdateCategoryDto } from './dto/update-category.dto';
-import { CreateProductDto } from './dto/create-product.dto';
+import { CreateProductDto, ProductStatusDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 import { CreateBundleDto } from './dto/create-bundle.dto';
 import { UpdateStockDto, StockUpdateType } from './dto/update-stock.dto';
@@ -22,6 +22,18 @@ import {
   PLAN_LIMITS_FACADE,
 } from '../../money/plans/plan-limits.facade';
 import { normalizeTags } from '../../../common/utils/tags.util';
+
+// Estado derivado del stock: lo único que decide si un producto con
+// existencias es AVAILABLE o LOW_STOCK. UNAVAILABLE (pausado a mano o por
+// deuda) NO se deriva nunca de aquí — sólo lo cambia quien pausa/reactiva.
+export function deriveStockStatus(
+  stock: number,
+  minStock: number
+): ProductStatus {
+  if (stock <= 0) return ProductStatus.OUT_OF_STOCK;
+  if (stock <= minStock) return ProductStatus.LOW_STOCK;
+  return ProductStatus.AVAILABLE;
+}
 
 @Injectable()
 export class MenuService {
@@ -288,6 +300,17 @@ export class MenuService {
     });
 
     const { categoryId, ...rest } = dto;
+    if ((dto.maxStock ?? 100) < (dto.minStock ?? 5)) {
+      throw new ConflictException(
+        'El stock máximo no puede ser menor que el stock mínimo'
+      );
+    }
+    if (dto.status !== ProductStatusDto.UNAVAILABLE) {
+      rest.status = deriveStockStatus(
+        dto.stock ?? 0,
+        dto.minStock ?? 5
+      ) as unknown as typeof rest.status;
+    }
     return this.prisma.product.create({
       data: {
         ...rest,
@@ -342,7 +365,23 @@ export class MenuService {
     dto: UpdateProductDto
   ) {
     const commerceId = await this.getCommerceId(userId);
-    await this.assertProductOwnership(productId, commerceId);
+    const current = await this.assertProductOwnership(productId, commerceId);
+
+    if (
+      current.isBundle &&
+      (dto.stock !== undefined || dto.cost !== undefined)
+    ) {
+      throw new ConflictException(
+        'El stock y el costo de un pack se resuelven desde sus componentes'
+      );
+    }
+    const minStock = dto.minStock ?? current.minStock;
+    const maxStock = dto.maxStock ?? current.maxStock;
+    if (maxStock < minStock) {
+      throw new ConflictException(
+        'El stock máximo no puede ser menor que el stock mínimo'
+      );
+    }
 
     if (dto.categoryId) {
       await this.assertCategoryOwnership(dto.categoryId, commerceId);
@@ -353,6 +392,21 @@ export class MenuService {
     }
 
     const { categoryId, ...rest } = dto;
+    // Si cambia stock/mínimo o se reactiva, el estado se recalcula: no se
+    // acepta AVAILABLE a mano sobre un producto sin existencias.
+    const stockTouched = dto.stock !== undefined || dto.minStock !== undefined;
+    const wantsActive =
+      dto.status !== undefined && dto.status !== ProductStatus.UNAVAILABLE;
+    const staysPaused =
+      dto.status === ProductStatus.UNAVAILABLE ||
+      (dto.status === undefined &&
+        current.status === ProductStatus.UNAVAILABLE);
+    if (!current.isBundle && !staysPaused && (stockTouched || wantsActive)) {
+      rest.status = deriveStockStatus(
+        dto.stock ?? current.stock,
+        minStock
+      ) as unknown as typeof rest.status;
+    }
     return this.prisma.product.update({
       where: { id: productId },
       data: {
@@ -367,7 +421,21 @@ export class MenuService {
   async deleteProduct(userId: string, productId: string) {
     const commerceId = await this.getCommerceId(userId);
     await this.assertProductOwnership(productId, commerceId);
+    await this.assertNotBundleComponent([productId]);
     await this.prisma.product.delete({ where: { id: productId } });
+  }
+
+  // Un producto que integra un pack no se puede borrar (FK Restrict): antes
+  // eso explotaba como 500; ahora es un 409 que dice qué hacer.
+  private async assertNotBundleComponent(productIds: string[]) {
+    const used = await this.prisma.productBundleItem.count({
+      where: { componentProductId: { in: productIds } },
+    });
+    if (used > 0) {
+      throw new ConflictException(
+        'No puedes eliminar un producto que forma parte de un pack. Quítalo del pack primero.'
+      );
+    }
   }
 
   // ─── Bulk actions ───────────────────────────────────────────────────────────
@@ -385,19 +453,37 @@ export class MenuService {
   ) {
     const commerceId = await this.getCommerceId(userId);
     if (makeAvailable) await this.assertOwnerCanPublish(commerceId);
-    const result = await this.prisma.product.updateMany({
+    if (!makeAvailable) {
+      const result = await this.prisma.product.updateMany({
+        where: { id: { in: productIds }, commerceId },
+        data: { status: ProductStatus.UNAVAILABLE },
+      });
+      return { updated: result.count };
+    }
+    // Al reactivar, el estado sale del stock real: antes un producto con
+    // stock 0 quedaba AVAILABLE y se podía vender sin existencias.
+    const products = await this.prisma.product.findMany({
       where: { id: { in: productIds }, commerceId },
-      data: {
-        status: makeAvailable
-          ? ProductStatus.AVAILABLE
-          : ProductStatus.UNAVAILABLE,
-      },
+      select: { id: true, stock: true, minStock: true, isBundle: true },
     });
-    return { updated: result.count };
+    await this.prisma.$transaction(
+      products.map((p) =>
+        this.prisma.product.update({
+          where: { id: p.id },
+          data: {
+            status: p.isBundle
+              ? ProductStatus.AVAILABLE
+              : deriveStockStatus(p.stock, p.minStock),
+          },
+        })
+      )
+    );
+    return { updated: products.length };
   }
 
   async bulkDelete(userId: string, productIds: string[]) {
     const commerceId = await this.getCommerceId(userId);
+    await this.assertNotBundleComponent(productIds);
     const result = await this.prisma.product.deleteMany({
       where: { id: { in: productIds }, commerceId },
     });
@@ -499,24 +585,46 @@ export class MenuService {
   async updateStock(userId: string, productId: string, dto: UpdateStockDto) {
     const commerceId = await this.getCommerceId(userId);
     const product = await this.assertProductOwnership(productId, commerceId);
-
-    let newStock: number;
-    if (dto.type === StockUpdateType.ADD) {
-      newStock = product.stock + dto.quantity;
-    } else if (dto.type === StockUpdateType.SUBTRACT) {
-      newStock = Math.max(0, product.stock - dto.quantity);
-    } else {
-      newStock = dto.quantity;
+    if (product.isBundle) {
+      throw new ConflictException(
+        'El stock de un pack vive en sus componentes; ajústalo allí'
+      );
     }
 
-    let newStatus: ProductStatus;
-    if (newStock === 0) newStatus = ProductStatus.OUT_OF_STOCK;
-    else if (newStock <= product.minStock) newStatus = ProductStatus.LOW_STOCK;
-    else newStatus = ProductStatus.AVAILABLE;
+    // Operaciones atómicas en BD: antes era leer-calcular-escribir y dos
+    // ajustes concurrentes (o una venta en medio) pisaban stock.
+    const where = { id: productId, commerceId };
+    if (dto.type === StockUpdateType.ADD) {
+      await this.prisma.product.updateMany({
+        where,
+        data: { stock: { increment: dto.quantity } },
+      });
+    } else if (dto.type === StockUpdateType.SUBTRACT) {
+      const done = await this.prisma.product.updateMany({
+        where: { ...where, stock: { gte: dto.quantity } },
+        data: { stock: { decrement: dto.quantity } },
+      });
+      if (done.count === 0) {
+        await this.prisma.product.updateMany({ where, data: { stock: 0 } });
+      }
+    } else {
+      await this.prisma.product.updateMany({
+        where,
+        data: { stock: dto.quantity },
+      });
+    }
+
+    const fresh = await this.assertProductOwnership(productId, commerceId);
+    // Un producto pausado (UNAVAILABLE, a mano o por deuda) sigue pausado
+    // aunque se reponga: reponer no puede saltarse la suspensión.
+    const newStatus =
+      fresh.status === ProductStatus.UNAVAILABLE
+        ? ProductStatus.UNAVAILABLE
+        : deriveStockStatus(fresh.stock, fresh.minStock);
 
     const updated = await this.prisma.product.update({
       where: { id: productId },
-      data: { stock: newStock, status: newStatus },
+      data: { status: newStatus },
       include: { category: { select: { id: true, name: true, color: true } } },
     });
 
@@ -525,7 +633,7 @@ export class MenuService {
       newStatus === ProductStatus.OUT_OF_STOCK
     ) {
       this.notifications
-        .notifyLowStock(commerceId, product.name, newStock)
+        .notifyLowStock(commerceId, product.name, updated.stock)
         .catch(() => null);
     }
 
@@ -536,9 +644,15 @@ export class MenuService {
     const commerceId = await this.getCommerceId(userId);
     const product = await this.assertProductOwnership(productId, commerceId);
 
-    const newStatus =
-      product.status === 'AVAILABLE' ? 'UNAVAILABLE' : 'AVAILABLE';
-    if (newStatus === 'AVAILABLE') await this.assertOwnerCanPublish(commerceId);
+    const reactivating = product.status === ProductStatus.UNAVAILABLE;
+    // Sólo UNAVAILABLE ↔ activo; antes LOW_STOCK/OUT_OF_STOCK pasaban a
+    // AVAILABLE al pulsar el interruptor.
+    const newStatus: ProductStatus = !reactivating
+      ? ProductStatus.UNAVAILABLE
+      : product.isBundle
+        ? ProductStatus.AVAILABLE
+        : deriveStockStatus(product.stock, product.minStock);
+    if (reactivating) await this.assertOwnerCanPublish(commerceId);
     return this.prisma.product.update({
       where: { id: productId },
       data: { status: newStatus },
