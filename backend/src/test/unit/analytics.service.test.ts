@@ -52,6 +52,7 @@ describe('AnalyticsService', () => {
     user: {
       count: jest.fn(),
       findMany: jest.fn(),
+      findUnique: jest.fn(),
     },
     $queryRaw: jest.fn(),
   };
@@ -424,6 +425,44 @@ describe('AnalyticsService', () => {
       const orderAggregateArgs =
         mockPrismaService.order.aggregate.mock.calls[0][0];
       expect(orderAggregateArgs.where).not.toHaveProperty('commerceId');
+    });
+
+    it('lets an admin view one specific user instead of the platform aggregate', async () => {
+      const targetId = '11111111-1111-4111-8111-111111111111';
+      mockPrismaService.user.findUnique.mockResolvedValue({ id: targetId });
+
+      await service.getOverview('admin-1', Role.ADMIN, {
+        period: '30d' as AnalyticsPeriod,
+        userId: targetId,
+      });
+
+      expect(mockPrismaService.user.findUnique).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: targetId } })
+      );
+      // Se resolvió como cuenta normal: la vista de plataforma (que no filtra
+      // por comercio) no debió usarse.
+      expect(mockPrismaService.user.count).not.toHaveBeenCalled();
+    });
+
+    it('rejects an admin lookup of a user that does not exist', async () => {
+      mockPrismaService.user.findUnique.mockResolvedValue(null);
+      await expect(
+        service.getOverview('admin-1', Role.ADMIN, {
+          userId: '22222222-2222-4222-8222-222222222222',
+        })
+      ).rejects.toThrow('Usuario no encontrado');
+    });
+
+    it('ignores userId for non-admin roles (nobody sees another user)', async () => {
+      mockPrismaService.user.findUnique.mockResolvedValue({ id: 'other' });
+
+      await service
+        .getOverview('owner-1', Role.PROFESIONAL, {
+          userId: '33333333-3333-4333-8333-333333333333',
+        })
+        .catch(() => undefined);
+
+      expect(mockPrismaService.user.findUnique).not.toHaveBeenCalled();
     });
 
     it('routes ADMIN to the platform strategy the same way as SUPERADMIN', async () => {

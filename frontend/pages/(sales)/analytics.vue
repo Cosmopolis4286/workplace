@@ -3,7 +3,7 @@
     <PageHeader
       title="Analytics Dashboard"
       :description="isPlatformAdmin
-        ? 'Análisis agregado de toda la plataforma (todos los comercios y usuarios)'
+        ? (targetUser ? `Análisis de ${targetUser.firstName} ${targetUser.lastName}` : 'Análisis agregado de toda la plataforma (todos los comercios y usuarios)')
         : isFreelancer ? 'Análisis profundo del rendimiento de tus servicios' : 'Análisis profundo del rendimiento de tu negocio'"
       :icon="ChartBarIcon"
       :breadcrumb="breadcrumbItems"
@@ -39,6 +39,34 @@
             <option value="none">Sin comparación</option>
           </select>
         </div>
+        <!-- Solo admins: ver las métricas de un usuario concreto -->
+        <div v-if="isPlatformAdmin" class="relative flex items-center gap-2">
+          <label class="text-sm font-medium text-gray-700">Ver:</label>
+          <span v-if="targetUser" class="badge bg-blue-50 text-blue-700 flex items-center gap-1">
+            {{ targetUser.firstName }} {{ targetUser.lastName }}
+            <button type="button" class="ml-1 font-bold" title="Volver a toda la plataforma" @click="clearTarget">×</button>
+          </span>
+          <template v-else>
+            <input
+              v-model="targetSearch"
+              type="search"
+              class="input-field w-56"
+              placeholder="Toda la plataforma · buscar usuario"
+              @input="onTargetSearch"
+            >
+            <ul
+              v-if="targetResults.length"
+              class="absolute left-12 top-full z-20 mt-1 w-72 bg-white border border-gray-200 rounded-xl shadow-lg max-h-64 overflow-auto"
+            >
+              <li v-for="u in targetResults" :key="u.id">
+                <button type="button" class="w-full text-left px-3 py-2 text-sm hover:bg-gray-50" @click="pickTarget(u)">
+                  <span class="font-medium text-gray-900">{{ u.firstName }} {{ u.lastName }}</span>
+                  <span class="block text-xs text-gray-500">{{ u.commerce?.name || u.email }}</span>
+                </button>
+              </li>
+            </ul>
+          </template>
+        </div>
         <div v-if="overview" class="ml-auto text-xs text-gray-400">
           {{ formatDateRange(overview.dateRange.from, overview.dateRange.to) }}
         </div>
@@ -63,7 +91,7 @@
     <!-- KPI Cards -->
     <div v-else class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
       <StatsCard
-        :title="isPlatformAdmin ? 'GMV Plataforma' : 'Ingresos del período'"
+        :title="platformView ? 'GMV Plataforma' : 'Ingresos del período'"
         :value="overview ? formatCurrency(overview.kpis.totalRevenue) : '—'"
         :icon="CurrencyDollarIcon"
         variant="success"
@@ -71,7 +99,7 @@
         :period="compareWith !== 'none' ? 'vs anterior' : undefined"
       />
       <StatsCard
-        :title="isPlatformAdmin ? 'Pedidos (todos)' : isFreelancer ? 'Solicitudes' : 'Pedidos'"
+        :title="platformView ? 'Pedidos (todos)' : isFreelancer ? 'Solicitudes' : 'Pedidos'"
         :value="overview ? formatNumber(overview.kpis.totalOrders) : '—'"
         :icon="ShoppingCartIcon"
         variant="info"
@@ -85,7 +113,7 @@
         :change="overview?.kpis.avgTicketChange ?? null"
       />
       <StatsCard
-        :title="isPlatformAdmin ? 'Nuevos Usuarios' : 'Nuevos Clientes'"
+        :title="platformView ? 'Nuevos Usuarios' : 'Nuevos Clientes'"
         :value="overview ? formatNumber(overview.kpis.newCustomers) : '—'"
         :icon="UsersIcon"
         variant="purple"
@@ -129,7 +157,7 @@
       <!-- Top Products/Services -->
       <div class="card p-4 sm:p-6">
         <div class="flex items-center justify-between mb-4">
-          <h3 class="text-lg font-medium text-gray-900">{{ isPlatformAdmin ? 'Productos Más Vendidos (plataforma)' : isFreelancer ? 'Servicios Más Solicitados' : 'Productos Más Vendidos' }}</h3>
+          <h3 class="text-lg font-medium text-gray-900">{{ platformView ? 'Productos Más Vendidos (plataforma)' : isFreelancer ? 'Servicios Más Solicitados' : 'Productos Más Vendidos' }}</h3>
         </div>
         <div class="h-64 sm:h-80">
           <BarChart fill v-if="topProductsChartData" :data="topProductsChartData" />
@@ -140,7 +168,7 @@
       <!-- Customer Segments: no aplica a freelancers (no hay modelo Customer con segmentación) -->
       <div v-if="!isFreelancer" class="card p-4 sm:p-6">
         <div class="flex items-center justify-between mb-4">
-          <h3 class="text-lg font-medium text-gray-900">{{ isPlatformAdmin ? 'Segmentos de Clientes (plataforma)' : 'Segmentos de Clientes' }}</h3>
+          <h3 class="text-lg font-medium text-gray-900">{{ platformView ? 'Segmentos de Clientes (plataforma)' : 'Segmentos de Clientes' }}</h3>
         </div>
         <div class="h-64 sm:h-80">
           <DoughnutChart fill v-if="customerSegmentsChartData" :data="customerSegmentsChartData" />
@@ -149,7 +177,7 @@
       </div>
 
       <!-- Solo admins: comercios con más ventas del período -->
-      <div v-if="isPlatformAdmin && overview?.topCommerces?.length" class="card p-4 sm:p-6 lg:col-span-2">
+      <div v-if="platformView && overview?.topCommerces?.length" class="card p-4 sm:p-6 lg:col-span-2">
         <h3 class="text-lg font-medium text-gray-900 mb-4">Comercios con más ventas</h3>
         <ol class="divide-y divide-gray-100">
           <li v-for="(c, i) in overview.topCommerces" :key="c.id" class="py-2.5 flex items-center justify-between gap-3 text-sm">
@@ -238,13 +266,13 @@
         <h3 class="text-lg font-medium text-gray-900 mb-4">Salud Financiera</h3>
         <div class="space-y-4">
           <MetricRow
-            v-if="isPlatformAdmin"
+            v-if="platformView"
             label="Comercios Activos"
             :value="formatNumber(overview.performance.financial.activeCommerces ?? 0)"
           />
           <MetricRow
             v-if="!isFreelancer"
-            :label="isPlatformAdmin ? 'Margen Bruto (promedio plataforma)' : 'Margen Bruto (promedio)'"
+            :label="platformView ? 'Margen Bruto (promedio plataforma)' : 'Margen Bruto (promedio)'"
             :value="`${overview.performance.financial.grossMargin}%`"
             :value-class="overview.performance.financial.grossMargin >= 50 ? 'text-green-600' : 'text-yellow-600'"
           />
@@ -374,6 +402,9 @@ const isFreelancer = computed(() =>
 // negocio" — acá solo se ajustan los textos para reflejar eso.
 const isPlatformAdmin = computed(() => user.value?.role === 'SUPERADMIN' || user.value?.role === 'ADMIN')
 
+// Vista de toda la plataforma: admin sin un usuario concreto elegido.
+const platformView = computed(() => isPlatformAdmin.value && !targetUser.value)
+
 const { formatDate, formatNumber } = useDateFormat()
 
 // Sin pedidos/solicitudes ni clientes, las tres tarjetas de métricas serían
@@ -395,7 +426,41 @@ function formatDateRange(from: string, to: string): string {
 }
 
 function reload() {
-  loadOverview(selectedPeriod.value, compareWith.value)
+  loadOverview(selectedPeriod.value, compareWith.value, undefined, undefined, targetUser.value?.id)
+}
+
+// ─── Admin: ver un usuario concreto ──────────────────────────────────────────
+interface TargetUser { id: string; firstName: string; lastName: string; email: string; commerce?: { name: string } | null }
+const { get: apiGet } = useApi()
+const targetUser = ref<TargetUser | null>(null)
+const targetSearch = ref('')
+const targetResults = ref<TargetUser[]>([])
+let targetTimer: ReturnType<typeof setTimeout>
+
+function onTargetSearch() {
+  clearTimeout(targetTimer)
+  const q = targetSearch.value.trim()
+  if (q.length < 2) { targetResults.value = []; return }
+  targetTimer = setTimeout(async () => {
+    try {
+      const res = await apiGet<{ data: TargetUser[] }>(`/users?search=${encodeURIComponent(q)}&limit=8`)
+      targetResults.value = res.data ?? []
+    } catch {
+      targetResults.value = []
+    }
+  }, 300)
+}
+
+function pickTarget(u: TargetUser) {
+  targetUser.value = u
+  targetSearch.value = ''
+  targetResults.value = []
+  reload()
+}
+
+function clearTarget() {
+  targetUser.value = null
+  reload()
 }
 
 function saveAnalyticsConfig(config: unknown) {

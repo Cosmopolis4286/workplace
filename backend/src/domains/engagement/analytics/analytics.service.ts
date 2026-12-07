@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { Role } from '@prisma/client';
 import { QueryAnalyticsDto } from './dto/query-analytics.dto';
 import { CommerceAnalyticsStrategy } from './strategies/commerce-analytics.strategy';
@@ -9,6 +9,7 @@ import {
   AnalyticsOverview,
 } from './strategies/analytics-overview.strategy.interface';
 import { CapabilitiesService } from '../../../common/capabilities/capabilities.service';
+import { PrismaService } from '../../../prisma/prisma.service';
 
 /**
  * Orquestador delgado: delega a CommerceAnalyticsStrategy,
@@ -38,7 +39,8 @@ export class AnalyticsService {
     private readonly commerceStrategy: CommerceAnalyticsStrategy,
     private readonly freelancerStrategy: FreelancerAnalyticsStrategy,
     private readonly platformStrategy: PlatformAnalyticsStrategy,
-    private readonly capabilities: CapabilitiesService
+    private readonly capabilities: CapabilitiesService,
+    private readonly prisma: PrismaService
   ) {}
 
   private async resolveStrategy(
@@ -58,6 +60,20 @@ export class AnalyticsService {
     role: Role,
     dto: QueryAnalyticsDto
   ): Promise<AnalyticsOverview> {
+    // Un admin puede mirar a un usuario concreto (soporte/auditoría). Se
+    // resuelve como cuenta normal: con su comercio o sus servicios, nunca
+    // como la vista de plataforma. Para otros roles `userId` se ignora.
+    if (dto.userId && (role === Role.SUPERADMIN || role === Role.ADMIN)) {
+      const target = await this.prisma.user.findUnique({
+        where: { id: dto.userId },
+        select: { id: true },
+      });
+      if (!target) throw new NotFoundException('Usuario no encontrado');
+      return (await this.resolveStrategy(target.id, Role.NORMAL)).getOverview(
+        target.id,
+        dto
+      );
+    }
     return (await this.resolveStrategy(userId, role)).getOverview(userId, dto);
   }
 
