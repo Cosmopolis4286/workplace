@@ -26,8 +26,8 @@
           class="flex items-center gap-3 rounded-xl border px-4 py-3 transition-colors"
           :class="rowClass(item)"
         >
-          <span class="text-2xl font-black tabular-nums w-10 text-center" :class="item.count ? 'text-gray-900' : 'text-gray-300'">
-            {{ item.count }}
+          <span class="text-2xl font-black tabular-nums min-w-10 text-center" :class="item.count ? 'text-gray-900' : 'text-gray-300'">
+            {{ item.metric ?? item.count }}
           </span>
           <span class="min-w-0 flex-1">
             <span class="block text-sm font-semibold truncate" :class="item.count ? 'text-gray-900' : 'text-gray-400'">{{ item.label }}</span>
@@ -51,7 +51,7 @@ const props = defineProps<{ source: WorkQueueSource; title: string; hideWhenEmpt
 const { items, loading, error, load } = useWorkQueue(props.source)
 const loaded = ref(false)
 const visible = computed(() => !(props.hideWhenEmpty && loaded.value && !error.value && !items.value.length))
-const totalPending = computed(() => items.value.reduce((n, i) => n + i.count, 0))
+const totalPending = computed(() => items.value.reduce((n, i) => n + (i.metric ? 0 : i.count), 0))
 
 function rowText(item: WorkQueueItem) {
   // Admin: siempre "desde cuándo espera"; vendedor: solo si la fecha lo es

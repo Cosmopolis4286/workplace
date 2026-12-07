@@ -26,6 +26,7 @@ describe('AdminQueueService', () => {
       rideDriverProfile: delegate(0),
       proposedCategory: delegate(4, '2026-12-04T00:00:00Z'),
       report: delegate(0),
+      systemLog: delegate(5, '2026-12-05T00:00:00Z'),
     };
     permissions = { hasEffectivePermission: jest.fn().mockResolvedValue(true) };
     service = new AdminQueueService(prisma, permissions as any);
@@ -63,6 +64,27 @@ describe('AdminQueueService', () => {
     expect(keys(items)).not.toContain('payments');
     expect(prisma.manualPaymentReport.count).not.toHaveBeenCalled();
     expect(keys(items)).toContain('kyc');
+  });
+
+  it('los errores del sistema solo los ve SUPERADMIN, con enlace filtrado', async () => {
+    const sup = await service.getQueue({ id: 'a', role: Role.SUPERADMIN });
+    expect(sup.find((i) => i.key === 'systemErrors')).toMatchObject({
+      count: 5,
+      to: '/logs?level=ERROR',
+    });
+    const adm = await service.getQueue({ id: 'ad', role: Role.ADMIN });
+    expect(keys(adm)).not.toContain('systemErrors');
+    expect(prisma.systemLog.count).toHaveBeenCalledTimes(1);
+  });
+
+  it('los pagos, retiros y créditos abren su pestaña', async () => {
+    process.env.PROTECTED_PAYMENTS_ENABLED = 'true';
+    process.env.USAGE_CREDITS_ENABLED = 'true';
+    const items = await service.getQueue({ id: 'a', role: Role.SUPERADMIN });
+    const to = (k: string) => items.find((i) => i.key === k)?.to;
+    expect(to('payments')).toBe('/billing-admin?tab=payments');
+    expect(to('withdrawals')).toBe('/billing-admin?tab=withdrawals');
+    expect(to('credits')).toBe('/billing-admin?tab=credits');
   });
 
   it('SUPERADMIN no consulta permisos', async () => {

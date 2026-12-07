@@ -252,7 +252,15 @@ const canView = computed(() => has('billing_admin:view'))
 const canConfirm = computed(() => has('billing_admin:confirm_payments'))
 const canPayout = computed(() => has('billing_admin:pay_withdrawals'))
 const canManageAccounts = computed(() => has('billing_admin:manage_accounts'))
-const tab = ref<Tab>('payments')
+const route = useRoute()
+// Los enlaces de la cola del dashboard llegan con ?tab=; se ignora si esa
+// pestaña no existe (interruptor apagado) para no dejar la pantalla vacía.
+const initialTab = (): Tab => {
+  const q = route.query.tab
+  const wanted = Array.isArray(q) ? q[0] : q
+  return visibleTabs.value.some((t) => t.value === wanted) ? (wanted as Tab) : 'payments'
+}
+const tab = ref<Tab>(initialTab())
 const payments = ref<AdminStatementPayment[]>([])
 const statements = ref<AdminStatement[]>([])
 const statementFilter = ref<SellerStatementStatus | ''>('')

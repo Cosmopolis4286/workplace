@@ -42,7 +42,10 @@ describe('TodayService', () => {
       appointment: delegate(3, 'date'),
       serviceRequest: delegate(0, 'createdAt'),
       sellerStatement: { findMany: jest.fn().mockResolvedValue([]) },
+      catalogOrder: { findFirst: jest.fn().mockResolvedValue(null) },
+      commerce: { findUnique: jest.fn().mockResolvedValue(null) },
     };
+    prisma.serviceRequest.findMany = jest.fn().mockResolvedValue([]);
     commerce = { find: jest.fn().mockResolvedValue('c1') };
     permissions = { hasEffectivePermission: jest.fn().mockResolvedValue(true) };
     service = new TodayService(prisma, commerce as any, permissions as any);
@@ -117,6 +120,41 @@ describe('TodayService', () => {
     expect(b?.hint).toContain('pausadas');
   });
 
+  describe('tiempo de respuesta', () => {
+    const rows = (hours: number[]) =>
+      hours.map((h) => ({
+        createdAt: new Date('2026-12-01T00:00:00Z'),
+        statusUpdatedAt: new Date(
+          Date.parse('2026-12-01T00:00:00Z') + h * HOUR
+        ),
+      }));
+
+    it('con menos de 3 solicitudes no muestra promedio', async () => {
+      prisma.serviceRequest.findMany.mockResolvedValue(rows([1, 2]));
+      expect(keys(await service.getToday(pro))).not.toContain('responseTime');
+    });
+
+    it('promedia y avisa si tarda más de 12 h', async () => {
+      prisma.serviceRequest.findMany.mockResolvedValue(rows([20, 20, 20]));
+      const item = (await service.getToday(pro)).find(
+        (i) => i.key === 'responseTime'
+      );
+      expect(item).toMatchObject({ metric: '20 h', severity: 'late' });
+      expect(
+        prisma.serviceRequest.findMany.mock.calls[0][0].where.providerId
+      ).toBe('u1');
+    });
+
+    it('sin el permiso de solicitudes no se calcula', async () => {
+      permissions.hasEffectivePermission.mockImplementation(
+        async (_u: string, _r: Role, key: string) =>
+          key !== 'service_requests:view'
+      );
+      expect(keys(await service.getToday(pro))).not.toContain('responseTime');
+      expect(prisma.serviceRequest.findMany).not.toHaveBeenCalled();
+    });
+  });
+
   describe('cliente (NORMAL)', () => {
     const normal = { id: 'n1', role: Role.NORMAL };
 
@@ -155,6 +193,31 @@ describe('TodayService', () => {
       const del = items.find((i) => i.key === 'deliveries');
       expect(del?.to).toBe('/delivery-tracking/d1');
       expect(items.find((i) => i.key === 'rides')?.hint).toContain('código');
+    });
+
+    it('ofrece repetir la última compra si el comercio tiene tienda', async () => {
+      prisma.catalogOrder.findFirst.mockResolvedValue({
+        commerceId: 'c9',
+        commerceName: 'Panadería',
+      });
+      prisma.commerce.findUnique.mockResolvedValue({ slug: 'panaderia' });
+      const items = await service.getToday(normal);
+      expect(items[items.length - 1]).toMatchObject({
+        key: 'reorder',
+        to: '/loja/panaderia',
+      });
+      expect(
+        prisma.catalogOrder.findFirst.mock.calls[0][0].where.requesterId
+      ).toBe('n1');
+    });
+
+    it('sin tienda pública no ofrece repetir', async () => {
+      prisma.catalogOrder.findFirst.mockResolvedValue({
+        commerceId: 'c9',
+        commerceName: 'X',
+      });
+      prisma.commerce.findUnique.mockResolvedValue({ slug: null });
+      expect(keys(await service.getToday(normal))).not.toContain('reorder');
     });
 
     it('filtra siempre por el propio usuario', async () => {

@@ -1,3 +1,4 @@
+import { EmailVerifiedGuard } from '../../../common/guards/email-verified.guard';
 import {
   Controller,
   Get,
@@ -121,7 +122,7 @@ export class DeliveryController {
 
   @Post()
   @RequireKycOperation('delivery.create')
-  @UseGuards(KycApprovedGuard)
+  @UseGuards(EmailVerifiedGuard, KycApprovedGuard)
   @RequirePermission('delivery:create')
   create(@CurrentUser() user: { id: string }, @Body() dto: CreateDeliveryDto) {
     return this.deliveryService.createDelivery(user.id, dto);

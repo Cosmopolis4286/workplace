@@ -15,6 +15,8 @@ export interface WorkQueueItem {
   severity?: 'normal' | 'late' | 'overdue'
   /** false = oldestAt no es "desde cuándo espera" (citas, vencimientos). */
   waiting?: boolean
+  /** Indicador que sustituye al conteo (no es un pendiente). */
+  metric?: string
 }
 
 export type WorkQueueSource = 'admin-queue' | 'today'

@@ -24,6 +24,8 @@ interface Source {
   to: string;
   /** Permiso que exige la acción; null = basta el rol de administración. */
   permission: string | null;
+  /** true = solo SUPERADMIN (la pantalla de destino no admite a otros). */
+  superOnly?: boolean;
   enabled?: () => boolean;
   query: () => Promise<{ count: number; oldest: Date | null }>;
 }
@@ -50,7 +52,8 @@ export class AdminQueueService {
       | 'rideDriverProfile'
       | 'proposedCategory'
       | 'escrowDispute'
-      | 'report',
+      | 'report'
+      | 'systemLog',
     where: Record<string, unknown>
   ) {
     const delegate = (this.prisma as any)[model];
@@ -80,7 +83,7 @@ export class AdminQueueService {
         key: 'payments',
         label: 'Pagos por verificar',
         hint: 'Comisiones y garantías reportadas por pagar',
-        to: '/billing-admin',
+        to: '/billing-admin?tab=payments',
         permission: 'billing_admin:view',
         query: () =>
           this.pending('manualPaymentReport', { status: 'SUBMITTED' }),
@@ -89,7 +92,7 @@ export class AdminQueueService {
         key: 'withdrawals',
         label: 'Retiros por pagar',
         hint: 'Solicitudes de retiro de billetera pendientes',
-        to: '/billing-admin',
+        to: '/billing-admin?tab=withdrawals',
         permission: 'billing_admin:view',
         enabled: appConfig.features.protectedPayments,
         query: () =>
@@ -99,7 +102,7 @@ export class AdminQueueService {
         key: 'credits',
         label: 'Compras de créditos',
         hint: 'Pagos de créditos de uso por acreditar',
-        to: '/billing-admin',
+        to: '/billing-admin?tab=credits',
         permission: 'billing_admin:view',
         enabled: appConfig.features.usageCredits,
         query: () =>
@@ -141,6 +144,19 @@ export class AdminQueueService {
             status: { in: ['PENDING', 'IN_REVIEW'] },
           }),
       },
+      {
+        key: 'systemErrors',
+        label: 'Errores del sistema (24 h)',
+        hint: 'Fallos registrados por la plataforma en el último día',
+        to: '/logs?level=ERROR',
+        permission: null,
+        superOnly: true,
+        query: () =>
+          this.pending('systemLog', {
+            level: 'ERROR',
+            createdAt: { gte: new Date(Date.now() - 24 * 3_600_000) },
+          }),
+      },
     ];
   }
 
@@ -148,6 +164,7 @@ export class AdminQueueService {
     const visible: Source[] = [];
     for (const s of this.sources()) {
       if (s.enabled && !s.enabled()) continue;
+      if (s.superOnly && user.role !== Role.SUPERADMIN) continue;
       if (
         s.permission &&
         user.role !== Role.SUPERADMIN &&
