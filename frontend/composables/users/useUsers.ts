@@ -39,7 +39,21 @@ export type AccountSuspensionReason =
 export interface SuspensionReasonOption { value: AccountSuspensionReason; label: string }
 export interface AccountStatusResult { id: string; isActive: boolean; changed: boolean }
 
+export interface UserAdminSignals {
+  servicesActive: number
+  requestsAsProvider: number
+  requestsPending: number
+  requestsAsRequester: number
+  ordersAsBuyer: number
+  reportsFiled: number
+  reportsAgainstOpen: number
+  reportsAgainstTotal: number
+  disputesOpen: number
+  statementsOverdue: number
+}
+
 export interface UserAdminOverview {
+  signals?: UserAdminSignals
   user: {
     id: string; email: string; username?: string | null
     firstName: string; lastName: string; phone?: string | null

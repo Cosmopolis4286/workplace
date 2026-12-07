@@ -49,6 +49,24 @@
           <div><p class="text-gray-400">Comercio</p><p class="font-semibold">{{ overview.user.commerce?.name || '—' }}</p></div>
         </div>
       </section>
+      <section v-if="attention.length" class="rounded-2xl border border-amber-200 bg-amber-50 p-5 space-y-2" aria-label="Señales de atención">
+        <h3 class="text-sm font-semibold text-amber-900">Requiere atención</h3>
+        <ul class="space-y-1.5">
+          <li v-for="a in attention" :key="a.text" class="flex flex-wrap items-center gap-x-3 text-sm text-amber-900">
+            <span>{{ a.text }}</span>
+            <NuxtLink v-if="a.to" :to="a.to" class="text-xs font-semibold underline">{{ a.cta }}</NuxtLink>
+          </li>
+        </ul>
+      </section>
+      <section v-if="overview.signals" class="card p-6 space-y-4">
+        <div><h3 class="font-semibold text-gray-900">Resumen operativo</h3><p class="text-xs text-gray-500">Qué hace en la plataforma y qué pendientes la rodean (solo conteos).</p></div>
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+          <div v-for="m in metrics" :key="m.label" class="rounded-xl border px-4 py-3" :class="m.warn ? 'border-amber-200 bg-amber-50' : 'border-gray-100 bg-gray-50'">
+            <p class="text-2xl font-black tabular-nums" :class="m.warn ? 'text-amber-800' : 'text-gray-900'">{{ m.value }}</p>
+            <p class="text-xs text-gray-500">{{ m.label }}</p>
+          </div>
+        </div>
+      </section>
       <section class="card p-6 space-y-4">
         <div><h3 class="font-semibold text-gray-900">Perfiles funcionales</h3><p class="text-xs text-gray-500">Separados del rol RBAC de la cuenta</p></div>
         <div v-if="overview.user.profiles?.length" class="divide-y divide-gray-100">
@@ -91,7 +109,7 @@
   </div>
 </template>
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { UserCircleIcon } from '@heroicons/vue/24/outline'
 import PageHeader from '~/components/ui/PageHeader.vue'
 import { useUsers, type AccountSuspensionReason, type UserAdminOverview } from '~/composables/users/useUsers'
@@ -110,6 +128,35 @@ let loadSequence = 0
 const { canManage } = useRoleHierarchy()
 const showStatusModal = ref(false)
 const showPermissions = ref(false)
+// Lo que un admin debería mirar antes de decidir sobre la cuenta, en orden de gravedad.
+const attention = computed(() => {
+  const u = overview.value?.user
+  const sg = overview.value?.signals
+  if (!u) return []
+  const out: { text: string; to?: string; cta?: string }[] = []
+  const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+  if (sg?.disputesOpen) out.push({ text: `${plural(sg.disputesOpen, 'disputa abierta', 'disputas abiertas')} con garantía congelada`, to: '/disputes-admin', cta: 'Abrir disputas' })
+  if (sg?.reportsAgainstOpen) out.push({ text: `${plural(sg.reportsAgainstOpen, 'reporte sin resolver', 'reportes sin resolver')} sobre lo que publica`, to: '/reports-admin', cta: 'Abrir reportes' })
+  if (sg?.statementsOverdue) out.push({ text: `${plural(sg.statementsOverdue, 'estado de cuenta vencido o suspendido', 'estados de cuenta vencidos o suspendidos')}`, to: '/billing-admin?tab=statements', cta: 'Ver cobros' })
+  if (u.kycStatus === 'PENDING') out.push({ text: 'Tiene documentos de identidad esperando revisión', to: '/kyc-admin', cta: 'Abrir bandeja KYC' })
+  if (!u.emailVerified) out.push({ text: 'Correo sin verificar: no puede crear pedidos ni entregas' })
+  return out
+})
+const metrics = computed(() => {
+  const sg = overview.value?.signals
+  if (!sg) return []
+  return [
+    { label: 'Servicios activos', value: sg.servicesActive },
+    { label: 'Solicitudes recibidas', value: sg.requestsAsProvider },
+    { label: 'Solicitudes sin responder', value: sg.requestsPending, warn: sg.requestsPending > 0 },
+    { label: 'Solicitudes hechas', value: sg.requestsAsRequester },
+    { label: 'Pedidos hechos', value: sg.ordersAsBuyer },
+    { label: 'Reportes que presentó', value: sg.reportsFiled },
+    { label: 'Reportes recibidos (abiertos)', value: `${sg.reportsAgainstOpen} / ${sg.reportsAgainstTotal}`, warn: sg.reportsAgainstOpen > 0 },
+    { label: 'Disputas abiertas', value: sg.disputesOpen, warn: sg.disputesOpen > 0 },
+  ]
+})
+
 const PROFILE_STATUS_LABELS: Record<string, string> = {
   ACTIVE: 'Activo', PENDING: 'Pendiente', REJECTED: 'Rechazado', SUSPENDED: 'Suspendido', INACTIVE: 'Inactivo',
 }
