@@ -36,6 +36,14 @@ export class CustomersService {
     return customer;
   }
 
+  // "Ana@x.com" y "ana@x.com" son el mismo cliente: la unicidad de la base
+  // distingue mayúsculas, así que se compara sin ellas.
+  private findByEmail(commerceId: string, email: string) {
+    return this.prisma.customer.findFirst({
+      where: { commerceId, email: { equals: email, mode: 'insensitive' } },
+    });
+  }
+
   // ─── Stats ──────────────────────────────────────────────────────────────────
 
   async getStats(userId: string) {
@@ -76,9 +84,8 @@ export class CustomersService {
     const commerceId = await this.getCommerceId(userId);
 
     if (dto.email) {
-      const exists = await this.prisma.customer.findUnique({
-        where: { email_commerceId: { email: dto.email, commerceId } },
-      });
+      dto.email = dto.email.trim();
+      const exists = await this.findByEmail(commerceId, dto.email);
       if (exists)
         throw new ConflictException(this.i18n.t('customers.email_taken'));
     }
@@ -93,9 +100,8 @@ export class CustomersService {
     await this.assertOwnership(customerId, commerceId);
 
     if (dto.email) {
-      const exists = await this.prisma.customer.findUnique({
-        where: { email_commerceId: { email: dto.email, commerceId } },
-      });
+      dto.email = dto.email.trim();
+      const exists = await this.findByEmail(commerceId, dto.email);
       if (exists && exists.id !== customerId)
         throw new ConflictException(this.i18n.t('customers.email_taken'));
     }

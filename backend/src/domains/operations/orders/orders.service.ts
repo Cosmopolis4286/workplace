@@ -45,8 +45,10 @@ const STATUS_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
   PENDING: ['CONFIRMED', 'CANCELLED'],
   CONFIRMED: ['PREPARING', 'CANCELLED'],
   PREPARING: ['READY', 'CANCELLED'],
-  READY: ['OUT_FOR_DELIVERY', 'DELIVERED'],
-  OUT_FOR_DELIVERY: ['DELIVERED'],
+  // Un pedido listo que el cliente nunca recoge, o una entrega fallida, se
+  // puede cancelar (devuelve el stock); antes quedaban atascados.
+  READY: ['OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED'],
+  OUT_FOR_DELIVERY: ['DELIVERED', 'CANCELLED'],
   DELIVERED: [],
   CANCELLED: [],
 };
@@ -405,6 +407,18 @@ export class OrdersService {
     if (!dto.items?.length)
       throw new BadRequestException('El pedido debe tener al menos un ítem');
     if (userId) await this.planLimits.assertOrderLimit(userId, commerceId);
+
+    // El cliente debe ser de este comercio: sin esto, se podía asociar el
+    // pedido a un cliente ajeno (alterando sus estadísticas y enviándole avisos
+    // de Telegram de un comercio que no es el suyo).
+    if (dto.customerId) {
+      const ownCustomer = await this.prisma.customer.findFirst({
+        where: { id: dto.customerId, commerceId },
+        select: { id: true },
+      });
+      if (!ownCustomer)
+        throw new BadRequestException('El cliente no pertenece a tu comercio');
+    }
 
     // Totales con Decimal: subtotal = suma de las líneas ya redondeadas al
     // centavo, así la suma de OrderItem.subtotal siempre cuadra con

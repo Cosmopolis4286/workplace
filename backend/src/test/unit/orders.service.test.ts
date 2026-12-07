@@ -38,6 +38,7 @@ describe('OrdersService', () => {
     },
     customer: {
       update: jest.fn(),
+      findFirst: jest.fn().mockResolvedValue({ id: 'cust-1' }),
     },
     commerce: {
       findUnique: jest.fn().mockResolvedValue(null),
@@ -738,6 +739,49 @@ describe('OrdersService', () => {
       await service.updateStatus(orderId, commerceId, 'DELIVERED');
 
       expect(mockPrismaService.order.update).toHaveBeenCalled();
+    });
+  });
+
+  describe('cliente de otro comercio (IDOR)', () => {
+    it('rechaza crear un pedido con un cliente que no es del comercio', async () => {
+      mockPrismaService.customer.findFirst.mockResolvedValueOnce(null);
+      mockPrismaService.order.create.mockClear();
+      await expect(
+        service.create('commerce-123', {
+          customerName: 'X',
+          customerId: 'cliente-ajeno',
+          items: [
+            { productId: 'p1', productName: 'P', quantity: 1, unitPrice: 5 },
+          ],
+        } as any)
+      ).rejects.toThrow('no pertenece');
+      expect(mockPrismaService.customer.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'cliente-ajeno', commerceId: 'commerce-123' },
+        })
+      );
+      expect(mockPrismaService.order.create).not.toHaveBeenCalled();
+    });
+
+    it('un pedido listo se puede cancelar (devuelve el stock)', async () => {
+      const ready = {
+        id: 'order-9',
+        orderNumber: 'ORD-9',
+        status: 'READY',
+        commerceId: 'commerce-123',
+        customerId: null,
+        total: 10,
+        paymentMethod: 'CARD',
+        items: [],
+      };
+      mockPrismaService.order.findFirst.mockResolvedValue(ready);
+      mockPrismaService.order.update.mockResolvedValue({
+        ...ready,
+        status: 'CANCELLED',
+      });
+      await expect(
+        service.updateStatus('order-9', 'commerce-123', 'CANCELLED')
+      ).resolves.toMatchObject({ status: 'CANCELLED' });
     });
   });
 
