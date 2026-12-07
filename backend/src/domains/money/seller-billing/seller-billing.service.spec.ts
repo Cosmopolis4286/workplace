@@ -117,7 +117,8 @@ describe('SellerBillingService', () => {
       expect(charge!.status).toBe(SellerChargeStatus.PENDING);
       expect(notifications.createForUser).toHaveBeenCalledWith(
         'seller-1',
-        expect.objectContaining({ link: '/billing' })
+        expect.objectContaining({ link: '/billing' }),
+        { push: false }
       );
     });
 
@@ -181,7 +182,8 @@ describe('SellerBillingService', () => {
         expect.objectContaining({
           title: '🧾 Comisión registrada',
           link: '/billing',
-        })
+        }),
+        { push: false }
       );
     });
 
@@ -263,10 +265,12 @@ describe('SellerBillingService', () => {
         .mockResolvedValueOnce([
           { id: 'st-1', sellerUserId: 'seller-1', totalAmount: D('12.50') },
         ])
+        .mockResolvedValueOnce([])
         .mockResolvedValueOnce([]);
       await expect(service.enforceDeadlines(now)).resolves.toEqual({
         overdue: 1,
         suspended: 0,
+        reminded: 0,
       });
       expect(prisma.sellerStatement.updateMany).toHaveBeenCalledWith({
         where: { id: 'st-1', status: SellerStatementStatus.ISSUED },
@@ -277,7 +281,8 @@ describe('SellerBillingService', () => {
     it('48 h después del vencimiento pausa servicios y productos y guarda qué pausó', async () => {
       prisma.sellerStatement.findMany
         .mockResolvedValueOnce([])
-        .mockResolvedValueOnce([{ id: 'st-1', sellerUserId: 'seller-1' }]);
+        .mockResolvedValueOnce([{ id: 'st-1', sellerUserId: 'seller-1' }])
+        .mockResolvedValueOnce([]);
       await service.enforceDeadlines(now);
 
       const graceQuery = prisma.sellerStatement.findMany.mock.calls[1][0].where;
@@ -294,6 +299,35 @@ describe('SellerBillingService', () => {
         where: { id: 'st-1' },
         data: { pausedServiceIds: ['s1', 's2'], pausedProductIds: ['p1'] },
       });
+    });
+  });
+
+  describe('remindDueSoon', () => {
+    const now = new Date('2026-11-10T12:00:00Z');
+
+    it('recuerda por correo y app los estados que vencen en ~48 h', async () => {
+      prisma.sellerStatement.findMany.mockResolvedValueOnce([
+        {
+          id: 'st-1',
+          sellerUserId: 'seller-1',
+          totalAmount: D('12.50'),
+          dueAt: new Date('2026-11-12T11:30:00Z'),
+        },
+      ]);
+
+      await expect(service.remindDueSoon(now)).resolves.toBe(1);
+
+      const where = prisma.sellerStatement.findMany.mock.calls[0][0].where;
+      expect(where.status).toBe(SellerStatementStatus.ISSUED);
+      expect(where.dueAt.lte).toEqual(new Date('2026-11-12T12:00:00Z'));
+      expect(where.dueAt.gt).toEqual(new Date('2026-11-12T11:00:00Z'));
+      expect(notifications.createForUser).toHaveBeenCalledWith(
+        'seller-1',
+        expect.objectContaining({
+          title: '⏳ Tu estado de cuenta vence pronto',
+        }),
+        { email: true }
+      );
     });
   });
 

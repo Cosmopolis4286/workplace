@@ -25,9 +25,9 @@ export class SellerBillingCron {
   })
   async enforceDeadlines() {
     const result = await this.billing.enforceDeadlines();
-    if (result.overdue || result.suspended) {
+    if (result.overdue || result.suspended || result.reminded) {
       this.logger.log(
-        `Estados de cuenta vencidos: ${result.overdue}, suspendidos: ${result.suspended}`
+        `Estados de cuenta vencidos: ${result.overdue}, suspendidos: ${result.suspended}, recordados: ${result.reminded}`
       );
     }
   }
