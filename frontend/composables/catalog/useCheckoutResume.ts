@@ -17,13 +17,21 @@ export interface CatalogOrderDraft {
   form: Record<string, unknown>
 }
 
+// Pedido con varios productos: el carrito vive en localStorage por tienda, así
+// que el borrador solo guarda el formulario.
+export interface CatalogCartDraft {
+  kind: 'catalog-cart'
+  commerceId: string
+  form: Record<string, unknown>
+}
+
 export interface ServiceRequestDraft {
   kind: 'service-request'
   serviceId: string
   form: Record<string, unknown>
 }
 
-export type CheckoutDraft = CatalogOrderDraft | ServiceRequestDraft
+export type CheckoutDraft = CatalogOrderDraft | CatalogCartDraft | ServiceRequestDraft
 
 export function useCheckoutResume() {
   function saveCheckoutDraft(draft: CheckoutDraft) {

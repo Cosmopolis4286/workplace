@@ -300,7 +300,7 @@ const { consumeCheckoutDraft } = useCheckoutResume()
 async function resumeCheckoutIfNeeded() {
   if (route.query.intent !== 'checkout') return
   const draft = consumeCheckoutDraft()
-  if (!draft || draft.kind !== 'catalog-order') return
+  if (!draft || (draft.kind !== 'catalog-order' && draft.kind !== 'catalog-cart')) return
   await nextTick()
   await catalogRef.value?.resumeDraft(draft)
 }
