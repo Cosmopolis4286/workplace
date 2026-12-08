@@ -40,6 +40,8 @@
               {{ formatDate(expense.date) }}
               <span v-if="expense.supplier"> · {{ expense.supplier }}</span>
               <span v-if="expense.category"> · {{ expense.category.name }}</span>
+              <span v-if="expense.recurrence && expense.recurrence !== 'NONE'"> · 🔁 {{ expense.recurrence === 'WEEKLY' ? 'semanal' : 'mensual' }}</span>
+              <span v-if="expense.status === 'PAID' && expense.paidAt"> · pagado el {{ formatDate(expense.paidAt) }}</span>
             </p>
           </div>
 
@@ -78,9 +80,11 @@
     </div>
 
     <!-- Pagination -->
-    <div v-if="totalPages > 1" class="flex items-center justify-between">
-      <p class="text-sm text-gray-500">{{ totalCount }} gastos totales</p>
-      <div class="flex gap-2">
+    <div v-if="totalPages > 1 || (filteredTotal ?? 0) > 0" class="flex items-center justify-between">
+      <p class="text-sm text-gray-500">
+        {{ totalCount }} gastos<span v-if="filteredTotal"> · {{ formatCurrency(filteredTotal) }} en total</span>
+      </p>
+      <div v-if="totalPages > 1" class="flex gap-2">
         <button class="btn-secondary text-sm px-3 py-1" :disabled="currentPage <= 1" @click="$emit('page', currentPage - 1)">
           Anterior
         </button>
@@ -103,6 +107,7 @@ defineProps<{
   totalPages: number
   totalCount: number
   currentPage: number
+  filteredTotal?: number
   statusLabels: Record<ExpenseStatus, string>
   statusClasses: Record<ExpenseStatus, string>
   typeLabels: Record<ExpenseType, string>

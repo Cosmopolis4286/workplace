@@ -16,7 +16,12 @@
         <span v-if="loadingStats" class="skeleton h-7 w-24 inline-block rounded" />
         <span v-else>{{ formatCurrency(stats.pendingAmount) }}</span>
       </p>
-      <p class="text-xs text-gray-400 mt-1">por pagar</p>
+      <p class="text-xs text-gray-400 mt-1">
+        {{ stats.pendingCount }} por pagar
+        <span v-if="stats.overdueCount > 0" class="text-red-600 font-medium">
+          · {{ stats.overdueCount }} vencido{{ stats.overdueCount === 1 ? '' : 's' }} ({{ formatCurrency(stats.overdueAmount) }})
+        </span>
+      </p>
     </div>
     <div class="card p-5">
       <p class="text-sm text-gray-500">Pagados</p>

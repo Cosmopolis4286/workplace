@@ -14,21 +14,22 @@ import {
   BadRequestException,
   NotFoundException,
   Res,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 import type { Response } from 'express';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { diskStorage } from 'multer';
-import { extname, join } from 'path';
-import { existsSync, mkdirSync } from 'fs';
-
-// Fotos de recibos: pueden traer datos fiscales/bancarios del comercio, así que
-// van fuera de uploads/ (público) y solo se sirven autenticadas al comercio
-// dueño (GET /expenses/:id/receipt-image). Las viejas en uploads/expenses se
-// siguen sirviendo por ese endpoint; la ruta pública está bloqueada en main.ts.
-const RECEIPTS_DIR = join(process.cwd(), 'private-uploads', 'expenses');
-const LEGACY_RECEIPTS_DIR = join(process.cwd(), 'uploads', 'expenses');
-const PRIVATE_PREFIX = 'private-expense-receipts/';
-const LEGACY_PREFIX = '/uploads/expenses/';
+import { memoryStorage } from 'multer';
+import { promises as fs } from 'fs';
+import { join } from 'path';
+import {
+  RECEIPTS_DIR,
+  LEGACY_RECEIPTS_DIR,
+  PRIVATE_PREFIX,
+  LEGACY_PREFIX,
+  RECEIPT_EXTENSIONS,
+  ensureReceiptsDir,
+  deleteReceiptFile,
+} from './expense-receipts.util';
 import { ExpensesService } from './expenses.service';
 import { CreateExpenseDto } from './dto/create-expense.dto';
 import { UpdateExpenseDto } from './dto/update-expense.dto';
@@ -110,6 +111,24 @@ export class ExpensesController {
     return this.expensesService.findAll(commerceId, query);
   }
 
+  // CSV con los mismos filtros que el listado (máx. 5000 filas).
+  @Get('export')
+  @RequirePermission('expenses:view')
+  async exportCsv(
+    @CurrentUser() user: any,
+    @Query() query: QueryExpensesDto,
+    @Res() res: Response
+  ) {
+    const commerceId = await this.expensesService.getCommerceId(user.id);
+    const csv = await this.expensesService.exportCsv(commerceId, query);
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="gastos-${new Date().toISOString().slice(0, 10)}.csv"`
+    );
+    res.send('\uFEFF' + csv);
+  }
+
   @Get(':id')
   @RequirePermission('expenses:view')
   async findOne(@Param('id') id: string, @CurrentUser() user: any) {
@@ -157,19 +176,11 @@ export class ExpensesController {
   @RequirePermission('expenses:edit')
   @UseInterceptors(
     FileInterceptor('receipt', {
-      storage: diskStorage({
-        destination: (_req, _file, cb) => {
-          if (!existsSync(RECEIPTS_DIR))
-            mkdirSync(RECEIPTS_DIR, { recursive: true });
-          cb(null, RECEIPTS_DIR);
-        },
-        filename: (_req, file, cb) => {
-          const unique = Date.now() + '-' + Math.round(Math.random() * 1e9);
-          cb(null, unique + extname(file.originalname));
-        },
-      }),
+      // En memoria: el archivo solo se escribe a disco después de comprobar
+      // que el gasto es del comercio (antes quedaban archivos huérfanos).
+      storage: memoryStorage(),
       fileFilter: (_req, file, cb) => {
-        if (!file.mimetype.match(/^image\/(jpeg|png|webp|gif)$/)) {
+        if (!RECEIPT_EXTENSIONS[file.mimetype]) {
           return cb(
             new BadRequestException(
               'Solo se permiten imágenes (jpeg, png, webp, gif)'
@@ -183,17 +194,26 @@ export class ExpensesController {
     })
   )
   async uploadReceipt(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: any,
     @UploadedFile() file: Express.Multer.File
   ) {
     if (!file) throw new BadRequestException('No se recibió ningún archivo');
     const commerceId = await this.expensesService.getCommerceId(user.id);
-    return this.expensesService.updateReceipt(
-      id,
-      commerceId,
-      `${PRIVATE_PREFIX}${file.filename}`
-    );
+    await this.expensesService.findOne(id, commerceId);
+    ensureReceiptsDir();
+    const filename = `${Date.now()}-${Math.round(Math.random() * 1e9)}${RECEIPT_EXTENSIONS[file.mimetype]}`;
+    await fs.writeFile(join(RECEIPTS_DIR, filename), file.buffer);
+    try {
+      return await this.expensesService.updateReceipt(
+        id,
+        commerceId,
+        `${PRIVATE_PREFIX}${filename}`
+      );
+    } catch (e) {
+      await deleteReceiptFile(`${PRIVATE_PREFIX}${filename}`);
+      throw e;
+    }
   }
 
   @Get(':id/receipt-image')

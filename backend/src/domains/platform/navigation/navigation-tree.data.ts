@@ -9,22 +9,6 @@ import { NavItemDef, NavSectionDef } from './navigation.types';
  * NavigationService.getRouteMaps().
  */
 export const EXTRA_PROTECTED_ROUTES: NavItemDef[] = [
-  // excludeRoles SUPERADMIN/ADMIN: Gastos es de UN comercio (Commerce.id
-  // real) — un admin no tiene Commerce propio, ver el mismo comentario en
-  // la sección 'operations' más abajo para el detalle del bug que esto evita.
-  {
-    id: 'expenses',
-    to: '/expenses',
-    label: 'Gastos',
-    icon: 'cash',
-    order: 0,
-    condition: {
-      permission: 'expenses:view',
-      requiresModule: true,
-      requiresCapability: 'HAS_COMMERCE',
-      excludeRoles: [Role.SUPERADMIN, Role.ADMIN],
-    },
-  },
   {
     id: 'customer-dashboard',
     to: '/customer-dashboard',
@@ -354,6 +338,21 @@ export const NAVIGATION_TREE: NavSectionDef[] = [
         order: 6,
         condition: {
           permission: 'purchases:view',
+          requiresModule: true,
+          requiresCapability: 'HAS_COMMERCE',
+          excludeRoles: [Role.SUPERADMIN, Role.ADMIN],
+        },
+      },
+      // Gastos y presupuestos del comercio (Expense.commerceId): antes solo
+      // estaba como ruta protegida sin entrada de menú, por eso no aparecía.
+      {
+        id: 'expenses',
+        to: '/expenses',
+        label: 'Gastos',
+        icon: 'cash',
+        order: 6.5,
+        condition: {
+          permission: 'expenses:view',
           requiresModule: true,
           requiresCapability: 'HAS_COMMERCE',
           excludeRoles: [Role.SUPERADMIN, Role.ADMIN],
