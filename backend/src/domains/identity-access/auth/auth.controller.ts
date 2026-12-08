@@ -48,6 +48,7 @@ import {
   clearAuthCookies,
 } from '../../../common/utils/auth-cookies.util';
 import { appConfig } from '../../../config/app-config';
+import { VerifyUploadContentInterceptor } from '../../../common/interceptors/verify-upload-content.interceptor';
 
 @Controller('auth')
 export class AuthController {
@@ -305,7 +306,8 @@ export class AuthController {
         cb(null, true);
       },
       limits: { fileSize: 5 * 1024 * 1024 }, // 5 MB
-    })
+    }),
+    VerifyUploadContentInterceptor
   )
   async uploadAvatar(
     @CurrentUser() user: any,
