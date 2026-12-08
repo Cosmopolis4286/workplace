@@ -202,6 +202,24 @@ describe('CatalogService', () => {
       expect(mockPrismaService.catalogOrder.create).not.toHaveBeenCalled();
     });
 
+    it('el error indica cuál producto del pedido ya no está disponible', async () => {
+      mockPrismaService.product.findMany.mockResolvedValue([
+        baseProduct({ status: ProductStatus.OUT_OF_STOCK }),
+      ]);
+      const dto = baseDto() as any;
+
+      const err: any = await service
+        .createOrder(dto, REQUESTER_ID)
+        .catch((e) => e);
+
+      expect(err).toBeInstanceOf(NotFoundException);
+      expect(err.getResponse()).toMatchObject({
+        message: 'Producto no disponible',
+        errorCode: 'PRODUCT_UNAVAILABLE',
+        productId: dto.items[0].productId,
+      });
+    });
+
     it('lanza NotFoundException si el producto no está AVAILABLE', async () => {
       mockPrismaService.product.findMany.mockResolvedValue([
         baseProduct({ status: ProductStatus.OUT_OF_STOCK }),

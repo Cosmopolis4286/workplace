@@ -891,7 +891,13 @@ export class CatalogService {
         !product.commerce.user.isActive ||
         product.commerce.isPublic === false
       ) {
-        throw new NotFoundException('Producto no disponible');
+        // productId (el mismo que envió el cliente): con varios productos en el
+        // pedido, la pantalla puede quitar justo el que ya no se vende.
+        throw new NotFoundException({
+          message: 'Producto no disponible',
+          errorCode: 'PRODUCT_UNAVAILABLE',
+          productId: item.productId,
+        });
       }
       if (product.commerceId !== dto.commerceId) {
         throw new BadRequestException(
