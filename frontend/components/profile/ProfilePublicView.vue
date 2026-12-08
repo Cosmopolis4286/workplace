@@ -32,7 +32,7 @@
 
         <!-- Banner / portada -->
         <div class="relative h-48 sm:h-56 bg-gradient-to-br from-workplace-red/80 to-red-800 group">
-          <img
+          <img fetchpriority="high" decoding="async"
             v-if="coverSrc"
             :src="coverSrc"
             alt="Portada"
@@ -253,7 +253,7 @@
             @click="openPost(post)"
           >
             <!-- Thumbnail -->
-            <img
+            <img loading="lazy" decoding="async"
               v-if="post.media[0]?.type === 'IMAGE'"
               :src="mediaSrc(post.media[0].url)"
               :alt="post.caption ?? ''"
@@ -366,7 +366,7 @@
             class="card-premium p-4 flex gap-4 hover:shadow-lg transition-all"
           >
             <div class="h-16 w-16 rounded-xl overflow-hidden bg-gray-100 flex-shrink-0">
-              <img
+              <img loading="lazy" decoding="async"
                 v-if="srv.images?.[0]"
                 :src="getAssetUrl(srv.images[0]) ?? undefined"
                 :alt="srv.name"
@@ -534,7 +534,7 @@
           <div v-for="review in reviews" :key="review.id" class="card-premium p-5">
             <div class="flex items-start gap-3">
               <div class="h-10 w-10 rounded-full overflow-hidden flex-shrink-0 bg-gradient-to-br from-workplace-red to-red-700 flex items-center justify-center">
-                <img v-if="review.author.avatar" :src="avatarSrc(review.author.avatar)" class="h-full w-full object-cover">
+                <img loading="lazy" decoding="async" v-if="review.author.avatar" :src="avatarSrc(review.author.avatar)" class="h-full w-full object-cover">
                 <span v-else class="text-white text-sm font-bold">{{ review.author.firstName[0] }}</span>
               </div>
               <div class="flex-1 min-w-0">
@@ -863,7 +863,7 @@
                 >
                   <!-- Avatar -->
                   <div class="h-8 w-8 rounded-full overflow-hidden flex-shrink-0 bg-gradient-to-br from-workplace-red to-red-700 flex items-center justify-center ring-2 ring-white shadow-sm">
-                    <img v-if="comment.user.avatar" :src="avatarSrc(comment.user.avatar)" class="h-full w-full object-cover">
+                    <img loading="lazy" decoding="async" v-if="comment.user.avatar" :src="avatarSrc(comment.user.avatar)" class="h-full w-full object-cover">
                     <span v-else class="text-white text-xs font-bold">{{ comment.user.firstName[0] }}</span>
                   </div>
 
@@ -1170,7 +1170,7 @@
               <div v-if="loadingFollowList" class="p-4 text-center text-gray-400 text-sm">Cargando...</div>
               <div v-for="u in followList" :key="u.id" class="flex items-center gap-3 px-5 py-3 hover:bg-gray-50">
                 <div class="h-9 w-9 rounded-full overflow-hidden flex-shrink-0 bg-gradient-to-br from-workplace-red to-red-700 flex items-center justify-center">
-                  <img v-if="u.avatar" :src="avatarSrc(u.avatar)" class="h-full w-full object-cover">
+                  <img loading="lazy" decoding="async" v-if="u.avatar" :src="avatarSrc(u.avatar)" class="h-full w-full object-cover">
                   <span v-else class="text-white text-sm font-bold">{{ u.firstName[0] }}</span>
                 </div>
                 <div class="flex-1 min-w-0">
