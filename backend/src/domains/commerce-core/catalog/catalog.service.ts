@@ -319,6 +319,7 @@ export class CatalogService {
         phone: true,
         email: true,
         schedule: true,
+        businessHours: true,
         slug: true,
         avgRating: true,
         reviewsCount: true,
