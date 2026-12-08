@@ -7,6 +7,7 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
+import { Transform } from 'class-transformer';
 import { CashMovementType } from '@prisma/client';
 
 export class CreateMovementDto {
@@ -18,6 +19,7 @@ export class CreateMovementDto {
   @Max(999999999999)
   amount: number;
 
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
   @IsNotEmpty()
   @MaxLength(200)

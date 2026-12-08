@@ -958,6 +958,27 @@ export class NotificationsService {
     });
   }
 
+  async notifyGroupBuyingAccessDecision(
+    commerceId: string,
+    granted: boolean,
+    level: string,
+    reason?: string | null
+  ) {
+    const label = level === 'ORGANIZER' ? 'organizar' : 'participar en';
+    return this.create(commerceId, {
+      type: NotificationType.ACTIVITY,
+      title: granted
+        ? 'Acceso a Compra Agrupada aprobado'
+        : 'Acceso a Compra Agrupada actualizado',
+      message: granted
+        ? `Ya puedes ${label} campañas de Compra Agrupada.`
+        : `La administración no habilitó tu acceso a Compra Agrupada.${reason ? ` Motivo: ${reason}` : ''}`,
+      color: granted ? 'green' : 'red',
+      link: '/group-buying',
+      metadata: { granted, level },
+    });
+  }
+
   async notifyLowStock(commerceId: string, productName: string, stock: number) {
     return this.create(commerceId, {
       type: NotificationType.INVENTORY,

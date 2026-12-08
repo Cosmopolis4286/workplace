@@ -30,6 +30,7 @@ export interface CreatePurchasePayload {
   currencyCode: string
   purchasedAt?: string
   notes?: string
+  updateProductCost?: boolean
 }
 
 export interface ReplacementCost {

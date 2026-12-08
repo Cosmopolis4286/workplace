@@ -127,6 +127,7 @@ import CustomerLedgerList from '~/components/accounts/CustomerLedgerList.vue'
 import ReceivablePaymentModal from '~/components/modals/ReceivablePaymentModal.vue'
 import CustomerLedgerModal from '~/components/modals/CustomerLedgerModal.vue'
 import { useToast } from '~/composables/ui/useToast'
+import { useConfirm } from '~/composables/ui/useConfirm'
 import PayablesList from '~/components/accounts/PayablesList.vue'
 import ReceivableModal from '~/components/modals/ReceivableModal.vue'
 import PayableModal from '~/components/modals/PayableModal.vue'
@@ -138,6 +139,7 @@ const {
   markReceivableAsPaid, markPayableAsPaid,
   deleteReceivable, deletePayable,
 } = useAccounts()
+const { confirm } = useConfirm()
 
 const activeTab = ref<'ledger' | 'receivables' | 'payables'>('ledger')
 const paymentTarget = ref<Receivable | null>(null)
@@ -195,22 +197,53 @@ const headerStats = computed(() => {
 })
 
 async function doMarkReceivablePaid(receivable: Receivable) {
-  if (!confirm(`¿Marcar como cobrado todo el saldo de "${receivable.description}"?`)) return
-  if (await markReceivableAsPaid(receivable.id)) await loadLedger()
+  const ok = await confirm({
+    title: 'Marcar como cobrado',
+    message: `Se registrará como cobrado todo el saldo de "${receivable.description}". Esta acción afecta tus reportes de cobranza.`,
+    confirmText: 'Marcar cobrado',
+    variant: 'warning',
+    onConfirm: async () => {
+      if (!(await markReceivableAsPaid(receivable.id))) return 'No se pudo marcar como cobrado'
+    },
+  })
+  if (ok) await loadLedger()
 }
 
 async function doMarkPayablePaid(payable: Payable) {
-  await markPayableAsPaid(payable.id)
+  await confirm({
+    title: 'Marcar como pagado',
+    message: `Se registrará como pagada la deuda "${payable.description}".`,
+    confirmText: 'Marcar pagado',
+    variant: 'warning',
+    onConfirm: async () => {
+      if (!(await markPayableAsPaid(payable.id))) return 'No se pudo marcar como pagado'
+    },
+  })
 }
 
 async function confirmDeleteReceivable(receivable: Receivable) {
-  if (!confirm(`¿Eliminar "${receivable.description}"?`)) return
-  if (await deleteReceivable(receivable.id)) await loadLedger()
+  const ok = await confirm({
+    title: 'Eliminar cuenta por cobrar',
+    message: `Se eliminará "${receivable.description}" junto con su historial de abonos. No se puede deshacer.`,
+    confirmText: 'Eliminar',
+    variant: 'danger',
+    onConfirm: async () => {
+      if (!(await deleteReceivable(receivable.id))) return 'No se pudo eliminar la cuenta'
+    },
+  })
+  if (ok) await loadLedger()
 }
 
 async function confirmDeletePayable(payable: Payable) {
-  if (!confirm(`¿Eliminar "${payable.description}"?`)) return
-  await deletePayable(payable.id)
+  await confirm({
+    title: 'Eliminar cuenta por pagar',
+    message: `Se eliminará "${payable.description}". No se puede deshacer.`,
+    confirmText: 'Eliminar',
+    variant: 'danger',
+    onConfirm: async () => {
+      if (!(await deletePayable(payable.id))) return 'No se pudo eliminar la cuenta'
+    },
+  })
 }
 
 onMounted(async () => {

@@ -42,6 +42,10 @@ export interface GroupBuyingCampaign {
   organizer?: { id: string; firstName: string; lastName: string }
   pledges?: Pledge[]
   totalQuantity: number
+  // Campos por espectador (el backend ya no expone compromisos ajenos)
+  isOrganizer?: boolean
+  myPledgeQuantity?: number | null
+  pledgesCount?: number
   currentUnitPrice: number | null
   nextTier: NextTier | null
 }
@@ -55,6 +59,16 @@ export interface CreateCampaignPayload {
   deadline: string
 }
 
+export type GroupBuyingAccessLevel = 'NONE' | 'PARTICIPANT' | 'ORGANIZER'
+
+export interface GroupBuyingAccessInfo {
+  enabled: boolean
+  level: GroupBuyingAccessLevel
+  requestedLevel: GroupBuyingAccessLevel | null
+  requestedAt: string | null
+  decisionReason: string | null
+}
+
 export interface CreatePledgePayload {
   quantity: number
 }
@@ -64,11 +78,60 @@ export interface CreatePledgePayload {
 const campaigns = ref<GroupBuyingCampaign[]>([])
 const loading = ref(false)
 const error = ref<string | null>(null)
+const access = ref<GroupBuyingAccessInfo | null>(null)
+const organized = ref<GroupBuyingCampaign[]>([])
+const joined = ref<GroupBuyingCampaign[]>([])
 
 // ─── Composable ───────────────────────────────────────────────────────────────
 
 export function useGroupBuying() {
   const { get, post, del } = useApi()
+
+  async function loadAccess() {
+    try {
+      access.value = await get<GroupBuyingAccessInfo>('/group-buying/access')
+    } catch (e: any) {
+      error.value = e?.message
+    }
+    return access.value
+  }
+
+  async function requestAccess(level: GroupBuyingAccessLevel, note?: string): Promise<boolean> {
+    error.value = null
+    try {
+      access.value = await post<GroupBuyingAccessInfo>('/group-buying/access/request', {
+        level,
+        ...(note ? { note } : {}),
+      })
+      return true
+    } catch (e: any) {
+      error.value = e?.message
+      return false
+    }
+  }
+
+  async function loadMine() {
+    try {
+      const res = await get<{ organized: GroupBuyingCampaign[]; joined: GroupBuyingCampaign[] }>(
+        '/group-buying/campaigns/mine'
+      )
+      organized.value = res.organized
+      joined.value = res.joined
+    } catch (e: any) {
+      error.value = e?.message
+    }
+  }
+
+  async function fulfillCampaign(id: string): Promise<boolean> {
+    error.value = null
+    try {
+      await post(`/group-buying/campaigns/${id}/fulfill`, {})
+      return true
+    } catch (e: any) {
+      error.value = e?.message
+      return false
+    }
+  }
 
   async function loadCampaigns() {
     loading.value = true
@@ -154,7 +217,14 @@ export function useGroupBuying() {
     campaigns,
     loading,
     error,
+    access,
+    organized,
+    joined,
     // actions
+    loadAccess,
+    requestAccess,
+    loadMine,
+    fulfillCampaign,
     loadCampaigns,
     getCampaign,
     createCampaign,

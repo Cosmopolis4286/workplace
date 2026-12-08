@@ -74,6 +74,11 @@
                   <input v-model="form.notes" type="text" class="input-field" placeholder="Ej. proveedor, factura #...">
                 </div>
 
+                <label class="flex items-start gap-2 text-sm text-gray-600">
+                  <input v-model="form.updateProductCost" type="checkbox" class="mt-0.5 rounded border-gray-300">
+                  <span>Actualizar el costo del producto con esta compra <span class="text-gray-400">(usa el costo unitario en USD)</span></span>
+                </label>
+
                 <p v-if="error" class="text-xs text-red-600">{{ error }}</p>
 
                 <div class="flex justify-end space-x-3 pt-2">
@@ -123,10 +128,11 @@ const form = ref({
   unitCost: 0,
   currencyCode: 'USD',
   notes: '',
+  updateProductCost: false,
 })
 
 function resetForm() {
-  form.value = { supplierId: '', quantity: 1, unitCost: 0, currencyCode: 'USD', notes: '' }
+  form.value = { supplierId: '', quantity: 1, unitCost: 0, currencyCode: 'USD', notes: '', updateProductCost: false }
 }
 
 watch(() => props.isOpen, (open) => { if (open) resetForm() })
@@ -152,6 +158,7 @@ async function handleSubmit() {
       unitCost: form.value.unitCost,
       currencyCode: form.value.currencyCode,
       notes: form.value.notes || undefined,
+      updateProductCost: form.value.updateProductCost || undefined,
     })
     if (purchase) {
       emit('saved')

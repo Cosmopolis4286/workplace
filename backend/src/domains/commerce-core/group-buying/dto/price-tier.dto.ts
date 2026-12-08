@@ -7,8 +7,8 @@ export class PriceTierDto {
   @Max(1000000)
   minQuantity: number;
 
-  @IsNumber()
-  @Min(0)
+  @IsNumber({ maxDecimalPlaces: 4 })
+  @Min(0.0001)
   @Max(1000000)
   unitPrice: number;
 }

@@ -90,6 +90,15 @@
         </div>
       </div>
 
+      <div v-if="current!.otherSales?.length" class="card p-4">
+        <p class="text-sm font-semibold text-gray-700 mb-2">Otros medios de pago en el turno <span class="font-normal text-gray-400">(no suman al efectivo)</span></p>
+        <div class="flex flex-wrap gap-x-6 gap-y-1 text-sm text-gray-600">
+          <span v-for="o in current!.otherSales" :key="o.method">
+            {{ PAYMENT_LABELS[o.method] ?? o.method }}: <strong>{{ formatCurrency(o.total) }}</strong> ({{ o.count }})
+          </span>
+        </div>
+      </div>
+
       <!-- Movements list -->
       <div class="card">
         <div class="p-4 border-b border-gray-100">
@@ -136,12 +145,18 @@
         Aún no hay cierres registrados.
       </div>
       <div v-else class="divide-y divide-gray-100">
-        <div v-for="s in closedSessions" :key="s.id" class="p-4 flex items-center justify-between">
+        <button
+          v-for="s in closedSessions"
+          :key="s.id"
+          type="button"
+          class="w-full text-left p-4 flex items-center justify-between hover:bg-gray-50 transition-colors"
+          @click="openDetail(s.id)"
+        >
           <div>
             <p class="text-sm font-medium text-gray-900">
               {{ formatDateTime(s.openedAt) }} → {{ formatDateTime(s.closedAt!) }}
             </p>
-            <p class="text-xs text-gray-400">{{ s.openedBy }}</p>
+            <p class="text-xs text-gray-400">Abrió {{ s.openedBy }}<template v-if="s.closedBy"> · Cerró {{ s.closedBy }}</template></p>
           </div>
           <div class="text-right">
             <p class="text-sm text-gray-600">
@@ -154,9 +169,38 @@
               {{ (s.difference ?? 0) === 0 ? 'Cuadrada' : (s.difference ?? 0) > 0 ? `Sobrante ${formatCurrency(s.difference!)}` : `Faltante ${formatCurrency(Math.abs(s.difference!))}` }}
             </p>
           </div>
-        </div>
+        </button>
       </div>
     </div>
+
+    <!-- Detalle de un cierre -->
+    <TransitionRoot appear :show="!!detail" as="template">
+      <Dialog as="div" class="relative z-50" @close="detail = null">
+        <div class="fixed inset-0 bg-black/25" />
+        <div class="fixed inset-0 flex items-center justify-center p-4">
+          <DialogPanel v-if="detail" class="bg-white rounded-2xl p-6 max-w-md w-full shadow-xl max-h-[90vh] overflow-y-auto">
+            <DialogTitle class="text-lg font-semibold text-gray-900 mb-1">Detalle del cierre</DialogTitle>
+            <p class="text-xs text-gray-400 mb-4">{{ formatDateTime(detail.openedAt) }} → {{ detail.closedAt ? formatDateTime(detail.closedAt) : '—' }}</p>
+            <dl class="text-sm space-y-1 mb-4">
+              <div class="flex justify-between"><dt class="text-gray-500">Monto inicial</dt><dd>{{ formatCurrency(detail.openingAmount) }}</dd></div>
+              <div class="flex justify-between"><dt class="text-gray-500">Esperado</dt><dd>{{ formatCurrency(detail.expectedAmount ?? 0) }}</dd></div>
+              <div class="flex justify-between"><dt class="text-gray-500">Contado</dt><dd>{{ formatCurrency(detail.countedAmount ?? 0) }}</dd></div>
+              <div class="flex justify-between font-semibold"><dt>Diferencia</dt><dd :class="(detail.difference ?? 0) === 0 ? 'text-gray-600' : (detail.difference ?? 0) > 0 ? 'text-green-600' : 'text-red-600'">{{ formatCurrency(detail.difference ?? 0) }}</dd></div>
+              <div v-if="detail.closingNotes" class="pt-2 text-gray-600"><span class="text-gray-500">Notas:</span> {{ detail.closingNotes }}</div>
+            </dl>
+            <h4 class="text-sm font-semibold text-gray-700 mb-2">Movimientos</h4>
+            <p v-if="!detail.movements?.length" class="text-sm text-gray-400">Sin movimientos.</p>
+            <ul v-else class="divide-y divide-gray-100 text-sm">
+              <li v-for="m in detail.movements" :key="m.id" class="py-2 flex justify-between gap-3">
+                <span class="text-gray-700">{{ m.reason }} <span class="text-xs text-gray-400">{{ formatDateTime(m.createdAt) }}</span></span>
+                <span :class="m.type === 'INCOME' ? 'text-green-600' : 'text-red-600'">{{ m.type === 'INCOME' ? '+' : '-' }}{{ formatCurrency(m.amount) }}</span>
+              </li>
+            </ul>
+            <div class="flex justify-end mt-5"><button class="btn-secondary" @click="detail = null">Cerrar</button></div>
+          </DialogPanel>
+        </div>
+      </Dialog>
+    </TransitionRoot>
 
     <!-- Movement modal -->
     <TransitionRoot appear :show="showMovementModal" as="template">
@@ -252,14 +296,27 @@ import {
   useCash,
   CASH_STATUS_CLASSES,
   type CashMovementType,
+  type CashSession,
 } from '~/composables/commerce/useCash'
+import { useConfirm } from '~/composables/ui/useConfirm'
 import { useDateFormat } from '~/composables/core/useDateFormat'
 
 const {
   current, sessions, loading, loadingAction, error,
   isOpen, formatCurrency,
-  loadCurrent, openSession, closeSession, addMovement, loadSessions,
+  loadCurrent, openSession, closeSession, addMovement, loadSessions, loadSession,
 } = useCash()
+
+const { confirm } = useConfirm()
+
+const PAYMENT_LABELS: Record<string, string> = {
+  CARD: 'Tarjeta', TRANSFER: 'Transferencia', ONLINE: 'En línea', CASHEA: 'Cashea', KRECE: 'Krece',
+}
+
+const detail = ref<CashSession | null>(null)
+async function openDetail(id: string) {
+  detail.value = await loadSession(id)
+}
 
 const { formatDateTimeShort } = useDateFormat()
 
@@ -300,6 +357,15 @@ const movementForm = ref<{ type: CashMovementType; amount: number | null; reason
 
 async function handleAddMovement() {
   if (!movementForm.value.amount) return
+  if (movementForm.value.type === 'WITHDRAWAL') {
+    const go = await confirm({
+      title: 'Registrar retiro de caja',
+      message: `Se retirarán ${formatCurrency(movementForm.value.amount)} del efectivo en caja por: "${movementForm.value.reason}". El movimiento no se puede deshacer.`,
+      confirmText: 'Registrar retiro',
+      variant: 'warning',
+    })
+    if (!go) return
+  }
   const ok = await addMovement({
     type: movementForm.value.type,
     amount: movementForm.value.amount,
@@ -336,6 +402,14 @@ const closeDifferenceClass = computed(() => {
 
 async function handleClose() {
   if (closeForm.value.countedAmount === null) return
+  const diff = closeDifference.value ?? 0
+  const go = await confirm({
+    title: 'Cerrar caja',
+    message: `${closeDifferenceLabel.value || 'La caja cuadra.'} Esperado ${formatCurrency(current.value?.expectedAmount ?? 0)} · Contado ${formatCurrency(closeForm.value.countedAmount)}. Una vez cerrada no se puede reabrir ni modificar el arqueo.`,
+    confirmText: 'Cerrar caja',
+    variant: diff === 0 ? 'primary' : 'danger',
+  })
+  if (!go) return
   const closed = await closeSession({
     countedAmount: closeForm.value.countedAmount,
     closingNotes: closeForm.value.closingNotes || undefined,

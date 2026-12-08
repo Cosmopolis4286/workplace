@@ -1,13 +1,13 @@
-import { IsOptional, IsString, IsInt, Min } from 'class-validator';
+import { IsOptional, IsString, IsInt, IsUUID, Max, Min } from 'class-validator';
 import { Type } from 'class-transformer';
 
 export class QueryPurchasesDto {
   @IsOptional()
-  @IsString()
+  @IsUUID()
   productId?: string;
 
   @IsOptional()
-  @IsString()
+  @IsUUID()
   supplierId?: string;
 
   @IsOptional()
@@ -28,5 +28,6 @@ export class QueryPurchasesDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
+  @Max(100)
   limit?: number = 20;
 }

@@ -119,6 +119,13 @@ export class PurchasesService {
       });
 
       await this.adjustStock(tx, commerceId, product.id, dto.quantity);
+      // Opcional: dejar el costo del producto (USD) igual al de esta compra.
+      if (dto.updateProductCost) {
+        await tx.product.update({
+          where: { id: product.id },
+          data: { cost: unitCostUsd },
+        });
+      }
 
       return created;
     });

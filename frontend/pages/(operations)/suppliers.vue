@@ -76,6 +76,9 @@
           class="badge bg-amber-100 text-amber-800"
           :title="`${supplier.stats.pendingPayablesCount} cuenta(s) por pagar`"
         >Debes {{ formatUsd(supplier.stats.pendingPayablesUsd) }}</span>
+        <NuxtLink :to="{ path: '/purchases', query: { supplierId: supplier.id } }" class="text-xs text-primary-600 hover:underline whitespace-nowrap">
+          Ver compras
+        </NuxtLink>
         <span class="badge" :class="supplier.status === 'ACTIVE' ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-600'">
           {{ supplier.status === 'ACTIVE' ? 'Activo' : 'Inactivo' }}
         </span>
