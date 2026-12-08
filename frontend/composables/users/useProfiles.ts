@@ -260,9 +260,11 @@ export function useProfiles() {
 
   // ─── Comments ─────────────────────────────────────────────────────────────
 
-  async function fetchComments(postId: string): Promise<PostComment[]> {
-    const res = await get<{ data: PostComment[] }>(`/profiles/posts/${postId}/comments`)
-    return res.data
+  async function fetchComments(postId: string, page = 1): Promise<{ data: PostComment[]; hasMore: boolean; total: number }> {
+    const res = await get<{ data: PostComment[]; hasMore?: boolean; total?: number }>(
+      `/profiles/posts/${postId}/comments?page=${page}&limit=30`,
+    )
+    return { data: res.data, hasMore: !!res.hasMore, total: res.total ?? res.data.length }
   }
 
   async function createComment(postId: string, content: string): Promise<PostComment> {

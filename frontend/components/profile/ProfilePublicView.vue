@@ -853,6 +853,16 @@
                     </button>
                   </div>
                 </div>
+
+                <button
+                  v-if="commentsHasMore && !loadingComments"
+                  type="button"
+                  :disabled="loadingMoreComments"
+                  class="w-full rounded-xl border border-gray-200 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-50 disabled:opacity-50"
+                  @click="loadMoreComments"
+                >
+                  {{ loadingMoreComments ? 'Cargando...' : 'Ver más comentarios' }}
+                </button>
               </div>
 
               <!-- Comment input -->
@@ -1381,14 +1391,44 @@ async function handleToggleLike(post: ProfilePost) {
   }
 }
 
+// Página de comentarios ya cargada y si quedan más (se piden de 30 en 30).
+const commentsPage = ref(1)
+const commentsHasMore = ref(false)
+const loadingMoreComments = ref(false)
+
 async function loadComments(postId: string) {
   loadingComments.value = true
+  commentsPage.value = 1
+  commentsHasMore.value = false
   try {
-    postComments.value = await fetchComments(postId)
+    const res = await fetchComments(postId, 1)
+    // Si el usuario cambió de publicación mientras cargaba, se descarta.
+    if (selectedPost.value?.id !== postId) return
+    postComments.value = res.data
+    commentsHasMore.value = res.hasMore
   } catch (err: any) {
     toast.error('No se pudieron cargar los comentarios', getApiErrorMessage(err, 'No se pudieron cargar los comentarios'))
   } finally {
     loadingComments.value = false
+  }
+}
+
+async function loadMoreComments() {
+  const postId = selectedPost.value?.id
+  if (!postId || loadingMoreComments.value || !commentsHasMore.value) return
+  loadingMoreComments.value = true
+  try {
+    const res = await fetchComments(postId, commentsPage.value + 1)
+    if (selectedPost.value?.id !== postId) return
+    // Un comentario recién enviado ya está en la lista: no se duplica.
+    const seen = new Set(postComments.value.map(c => c.id))
+    postComments.value = [...postComments.value, ...res.data.filter(c => !seen.has(c.id))]
+    commentsPage.value += 1
+    commentsHasMore.value = res.hasMore
+  } catch (err: any) {
+    toast.error('No se pudieron cargar más comentarios', getApiErrorMessage(err, 'No se pudieron cargar más comentarios'))
+  } finally {
+    loadingMoreComments.value = false
   }
 }
 

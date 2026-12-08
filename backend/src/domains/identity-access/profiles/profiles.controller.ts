@@ -220,8 +220,12 @@ export class ProfilesController {
 
   @Get('posts/:id/comments')
   @UseGuards(OptionalJwtAuthGuard)
-  getComments(@Param('id') id: string) {
-    return this.profilesService.getComments(id);
+  getComments(
+    @Param('id') id: string,
+    @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
+    @Query('limit', new DefaultValuePipe(30), ParseIntPipe) limit: number
+  ) {
+    return this.profilesService.getComments(id, page, limit);
   }
 
   @Post('posts/:id/comments')

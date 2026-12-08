@@ -24,9 +24,6 @@ const AVG_RESPONSE_CACHE_TTL = 60 * 60; // 1h: cambia poco, no necesita estar si
 const avgResponseCacheKey = (providerId: string) =>
   `profile:avg-response:${providerId}`;
 
-// Topes de listas públicas (sin paginación en el cliente todavía).
-const MAX_COMMENTS_PER_POST = 300;
-
 @Injectable()
 export class ProfilesService {
   constructor(
@@ -843,27 +840,41 @@ export class ProfilesService {
 
   // ─── Comments ─────────────────────────────────────────────────────────────
 
-  async getComments(postId: string) {
+  async getComments(postId: string, rawPage = 1, rawLimit = 30) {
     const post = await this.prisma.post.findUnique({ where: { id: postId } });
     if (!post) throw new NotFoundException('Publicación no encontrada');
 
-    const comments = await this.prisma.postComment.findMany({
-      where: { postId },
-      orderBy: { createdAt: 'asc' },
-      take: MAX_COMMENTS_PER_POST,
-      include: {
-        user: {
-          select: {
-            id: true,
-            username: true,
-            firstName: true,
-            lastName: true,
-            avatar: true,
+    const { page, limit, skip } = this.clampPage(rawPage, rawLimit, 30, 50);
+    const where = { postId };
+    const [comments, total] = await Promise.all([
+      this.prisma.postComment.findMany({
+        where,
+        // Más antiguos primero; el id desempata comentarios del mismo instante
+        // para que ninguna página repita o se salte filas.
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        skip,
+        take: limit,
+        include: {
+          user: {
+            select: {
+              id: true,
+              username: true,
+              firstName: true,
+              lastName: true,
+              avatar: true,
+            },
           },
         },
-      },
-    });
-    return { data: comments };
+      }),
+      this.prisma.postComment.count({ where }),
+    ]);
+    return {
+      data: comments,
+      total,
+      page,
+      limit,
+      hasMore: skip + comments.length < total,
+    };
   }
 
   async createComment(postId: string, userId: string, dto: CreateCommentDto) {
