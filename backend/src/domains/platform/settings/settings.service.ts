@@ -1,4 +1,5 @@
 import { Inject, Injectable, BadRequestException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { RedisService } from '../../../redis/redis.service';
 import { userFindByIdCacheKey } from '../../../common/utils/cache-keys.util';
@@ -8,6 +9,7 @@ import {
 } from '../../money/plans/plan-limits.facade';
 import { AccountTypeResolver } from '../../../common/account-type/account-type.resolver';
 import { CapabilitiesService } from '../../../common/capabilities/capabilities.service';
+import { normalizeBusinessHours } from '../../../common/utils/business-hours.util';
 import { normalizeSocialLinks } from '../../../common/utils/social-links.util';
 import { CommerceSettingsStrategy } from './strategies/commerce-settings.strategy';
 import { FreelancerSettingsStrategy } from './strategies/freelancer-settings.strategy';
@@ -100,14 +102,20 @@ export class SettingsService {
     // socialLinks llega como instancia de SocialLinksDto (class-transformer);
     // Prisma exige un plain object para un campo Json (InputJsonObject), no
     // una clase con tipado nominal — se serializa explícitamente.
-    const { socialLinks, ...rest } = dto;
+    const { socialLinks, businessHours, ...rest } = dto;
     // Se guardan como URL https canónica de cada red (nunca `javascript:`).
     const links = normalizeSocialLinks(socialLinks);
+    const hours = normalizeBusinessHours(businessHours);
     const updated = await this.prisma.commerce.update({
       where: { id: commerce.id },
       data: {
         ...rest,
         ...(links !== undefined && { socialLinks: links }),
+        ...(businessHours !== undefined && {
+          businessHours: hours
+            ? (hours as unknown as Prisma.InputJsonObject)
+            : Prisma.DbNull,
+        }),
       },
     });
     await this.redis.del(userFindByIdCacheKey(userId));

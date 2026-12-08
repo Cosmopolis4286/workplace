@@ -7,6 +7,7 @@ import {
   IsNumber,
   IsBoolean,
   IsOptional,
+  IsObject,
   IsArray,
   ValidateNested,
   MaxLength,
@@ -78,6 +79,11 @@ export class UpdateCommerceInfoDto {
   @IsString()
   @MaxLength(500)
   schedule?: string;
+
+  // Estructura validada a mano en normalizeBusinessHours (franjas/zonas).
+  @IsOptional()
+  @IsObject()
+  businessHours?: Record<string, unknown> | null;
 
   @IsOptional()
   @IsString()

@@ -122,6 +122,24 @@
                   </li>
                 </ul>
 
+                <div v-if="openStatus" class="mt-3">
+                  <button
+                    type="button"
+                    class="inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-semibold"
+                    :class="openStatus.open ? 'bg-green-100 text-green-800' : 'bg-gray-200 text-gray-700'"
+                    :aria-expanded="showHours"
+                    @click="showHours = !showHours"
+                  >
+                    <span class="h-2 w-2 rounded-full" :class="openStatus.open ? 'bg-green-500' : 'bg-gray-400'" aria-hidden="true" />
+                    {{ openStatus.label }}
+                    <span aria-hidden="true">{{ showHours ? '▴' : '▾' }}</span>
+                  </button>
+                  <ul v-if="showHours && hoursRows.length" class="mt-2 space-y-0.5 text-sm text-gray-600">
+                    <li v-for="row in hoursRows" :key="row.days" class="flex justify-between gap-4 max-w-xs">
+                      <span>{{ row.days }}</span><span>{{ row.text }}</span>
+                    </li>
+                  </ul>
+                </div>
                 <p v-if="store.schedule" class="mt-3 text-sm text-gray-600 whitespace-pre-line">{{ store.schedule }}</p>
                 <p v-if="store.description" class="mt-2 text-sm text-gray-700">{{ store.description }}</p>
 
@@ -190,6 +208,7 @@ import { useAuth } from '~/composables/auth/useAuth'
 import { useCheckoutResume } from '~/composables/catalog/useCheckoutResume'
 import { useDualPrice } from '~/composables/catalog/useDualPrice'
 import { buildDeliveryChips } from '~/utils/storeDelivery'
+import { getOpenStatus, parseBusinessHours, weeklySummary } from '~/utils/businessHours'
 
 interface PublicStore {
   id: string
@@ -199,6 +218,7 @@ interface PublicStore {
   phone: string | null
   email: string | null
   schedule: string | null
+  businessHours?: unknown
   slug: string
   avgRating: number | null
   reviewsCount: number
@@ -244,6 +264,16 @@ const initials = computed(() => (store.value?.name ?? '?').trim().charAt(0).toUp
 const deliveryChips = computed(() =>
   buildDeliveryChips(store.value?.settings, (n: number) => primaryPrice(n, storeCurrency.value)),
 )
+
+// Horario estructurado: "Abierto ahora" se recalcula cada minuto.
+const showHours = ref(false)
+const nowTick = ref(new Date())
+let hoursTimer: ReturnType<typeof setInterval> | null = null
+onMounted(() => { hoursTimer = setInterval(() => { nowTick.value = new Date() }, 60_000) })
+onBeforeUnmount(() => { if (hoursTimer) clearInterval(hoursTimer) })
+const businessHours = computed(() => parseBusinessHours(store.value?.businessHours))
+const openStatus = computed(() => getOpenStatus(businessHours.value, nowTick.value))
+const hoursRows = computed(() => (businessHours.value ? weeklySummary(businessHours.value) : []))
 
 const showShareModal = ref(false)
 const reportTarget = ref<{ id: string } | null>(null)

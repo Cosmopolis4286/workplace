@@ -16,6 +16,7 @@ export interface CommerceInfo {
   phone?: string
   email?: string
   schedule?: string
+  businessHours?: unknown
   country?: string
   state?: string
   city?: string

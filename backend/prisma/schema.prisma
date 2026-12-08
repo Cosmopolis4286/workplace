@@ -231,6 +231,8 @@ model Commerce {
   phone    String?
   email    String?
   schedule String?
+  // Horario estructurado (zona IANA + franjas por día); ver business-hours.util.
+  businessHours Json?
 
   country      String?
   state        String?

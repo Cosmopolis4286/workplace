@@ -96,7 +96,14 @@
         </template>
       </div>
       <div>
-        <label class="block text-sm font-semibold text-gray-700 mb-2">Horario de Atención</label>
+        <label class="block text-sm font-semibold text-gray-700 mb-1">Horario de Atención</label>
+        <p class="text-xs text-gray-500 mb-3">
+          Tu tienda mostrará "Abierto ahora" según estas horas (zona horaria de Venezuela). Los clientes igual podrán dejar pedidos fuera de horario.
+        </p>
+        <BusinessHoursEditor v-model="week" :error="hoursError" />
+        <label class="block text-sm font-semibold text-gray-700 mt-4 mb-2">
+          Nota de horario <span class="text-gray-400 font-normal">(opcional, texto libre)</span>
+        </label>
         <textarea
           v-model="form.schedule"
           rows="3"
@@ -171,7 +178,7 @@
         </button>
       </div>
 
-      <button :disabled="saving" class="btn-save btn-blue" @click="$emit('save', { ...form })">
+      <button :disabled="saving || !!hoursError" class="btn-save btn-blue" @click="onSave">
         <span v-if="saving" class="flex items-center justify-center gap-2">
           <svg class="animate-spin h-4 w-4" fill="none" viewBox="0 0 24 24">
             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
@@ -188,6 +195,10 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
 import { BuildingStorefrontIcon } from '@heroicons/vue/24/outline'
+import BusinessHoursEditor from '~/components/settings/BusinessHoursEditor.vue'
+import {
+  WEEK_DAYS, DEFAULT_TIMEZONE, emptyWeek, parseBusinessHours, validateWeek, type BusinessHours,
+} from '~/utils/businessHours'
 import SearchableSelect from '~/components/ui/SearchableSelect.vue'
 import { useVeLocations, type VeMunicipio, type VeCiudad } from '~/composables/location/useVeLocations'
 import { useLocationData } from '~/composables/location/useLocationData'
@@ -209,6 +220,7 @@ export interface CommerceInfoForm {
   isPublic: boolean
   showPublicContact: boolean
   socialLinks: SocialLinks
+  businessHours: BusinessHours | null
 }
 
 const props = defineProps<{
@@ -216,7 +228,7 @@ const props = defineProps<{
   saving: boolean
 }>()
 
-defineEmits<{
+const emit = defineEmits<{
   save: [form: CommerceInfoForm]
 }>()
 
@@ -224,11 +236,13 @@ function emptyForm(): CommerceInfoForm {
   return {
     name: '', type: '', address: '', phone: '', email: '', schedule: '',
     country: '', state: '', city: '', municipality: '', parish: '',
-    description: '', isPublic: true, showPublicContact: true, socialLinks: {},
+    description: '', isPublic: true, showPublicContact: true, socialLinks: {}, businessHours: null,
   }
 }
 
 const form = ref<CommerceInfoForm>(emptyForm())
+const week = ref(emptyWeek())
+const timezone = ref(DEFAULT_TIMEZONE)
 
 watch(() => props.commerce, (commerce) => {
   if (!commerce) return
@@ -248,8 +262,24 @@ watch(() => props.commerce, (commerce) => {
     isPublic: commerce.isPublic ?? true,
     showPublicContact: commerce.showPublicContact ?? true,
     socialLinks: { ...(commerce.socialLinks ?? {}) },
+    businessHours: null,
   }
+  const parsed = parseBusinessHours(commerce.businessHours)
+  week.value = parsed ? parsed.days : emptyWeek()
+  timezone.value = parsed?.timezone ?? DEFAULT_TIMEZONE
 }, { immediate: true })
+
+const hoursError = computed(() => validateWeek(week.value))
+
+function onSave() {
+  if (hoursError.value) return
+  const hasAny = WEEK_DAYS.some(d => week.value[d].length > 0)
+  emit('save', {
+    ...form.value,
+    // null = sin horario estructurado (el backend lo borra).
+    businessHours: hasAny ? { timezone: timezone.value, days: week.value } : null,
+  })
+}
 
 // ─── Ubicación: catálogo VE en cascada Estado→Municipio→Ciudad→Parroquia ─────
 const { getCountries } = useLocationData()
