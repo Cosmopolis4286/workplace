@@ -99,7 +99,7 @@ export function useDashboardAlerts() {
         title: 'Alto volumen de pedidos',
         message: `Hay ${kpis.value.activeOrders} pedidos activos en este momento.`,
         actionLabel: 'Ver pedidos',
-        actionRoute: '/customer-dashboard',
+        actionRoute: '/orders',
       })
     }
 
