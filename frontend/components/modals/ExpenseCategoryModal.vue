@@ -77,7 +77,7 @@
                       <label class="block text-xs text-gray-500 mb-1">Color</label>
                       <div class="flex items-center gap-2">
                         <input v-model="form.color" type="color" class="h-9 w-12 rounded border border-gray-300 cursor-pointer p-0.5" />
-                        <input v-model="form.color" type="text" class="input-field flex-1" placeholder="#6b7280" />
+                        <input v-model="form.color" type="text" maxlength="7" pattern="#[0-9a-fA-F]{6}" title="Color hex, ej. #6b7280" class="input-field flex-1" placeholder="#6b7280" />
                       </div>
                     </div>
                     <div>

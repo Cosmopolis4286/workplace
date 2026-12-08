@@ -29,6 +29,7 @@
                     v-model="form.description"
                     type="text"
                     required
+                    maxlength="200"
                     class="input-field"
                     placeholder="Descripción del gasto"
                   />
@@ -42,7 +43,7 @@
                       v-model.number="form.amount"
                       type="number"
                       step="0.01"
-                      min="0"
+                      min="0.01"
                       required
                       class="input-field"
                       placeholder="0.00"
@@ -95,6 +96,19 @@
                       <option value="CHECK">Cheque</option>
                     </select>
                   </div>
+                </div>
+
+                <!-- Recurrence -->
+                <div>
+                  <label class="block text-sm font-medium text-gray-700 mb-1">Se repite</label>
+                  <select v-model="form.recurrence" class="input-field">
+                    <option value="NONE">No se repite</option>
+                    <option value="WEEKLY">Cada semana</option>
+                    <option value="MONTHLY">Cada mes</option>
+                  </select>
+                  <p v-if="form.recurrence !== 'NONE'" class="text-xs text-gray-500 mt-1">
+                    Al llegar su fecha se crea el siguiente gasto automáticamente, pendiente de pago.
+                  </p>
                 </div>
 
                 <!-- Supplier + Receipt -->
@@ -162,6 +176,7 @@ import {
   type ExpensePaymentMethod,
   type ExpenseStatus,
   type ExpenseType,
+  type ExpenseRecurrence,
 } from '~/composables/commerce/useExpenses'
 
 const props = defineProps<{
@@ -198,6 +213,7 @@ const defaultForm = () => ({
   type:          'OPERATIONAL' as ExpenseType,
   status:        'PENDING' as ExpenseStatus,
   paymentMethod: 'CASH' as ExpensePaymentMethod,
+  recurrence:    'NONE' as ExpenseRecurrence,
   categoryId:    '',
   supplier:      '',
   receipt:       '',
@@ -217,6 +233,7 @@ watch(
         type:          expense.type,
         status:        expense.status,
         paymentMethod: expense.paymentMethod,
+        recurrence:    expense.recurrence ?? 'NONE',
         categoryId:    expense.categoryId ?? '',
         supplier:      expense.supplier ?? '',
         receipt:       expense.receipt ?? '',
@@ -242,10 +259,14 @@ function handleSubmit() {
     type:          form.value.type,
     status:        form.value.status,
     paymentMethod: form.value.paymentMethod,
+    recurrence:    form.value.recurrence,
   }
+  // null quita la categoría al editar; al crear se omite.
   if (form.value.categoryId) payload.categoryId = form.value.categoryId
+  else if (isEditing.value) payload.categoryId = null
   if (form.value.supplier)   payload.supplier   = form.value.supplier
-  if (form.value.receipt)    payload.receipt    = form.value.receipt
+  // La ruta de una foto ya subida no se reenvía: la fija solo la subida.
+  if (form.value.receipt && !receiptIsPhoto.value) payload.receipt = form.value.receipt
   if (form.value.notes)      payload.notes      = form.value.notes
 
   emit('save', payload)

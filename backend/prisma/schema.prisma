@@ -1631,6 +1631,12 @@ enum ExpenseStatus {
   CANCELLED
 }
 
+enum ExpenseRecurrence {
+  NONE
+  WEEKLY
+  MONTHLY
+}
+
 enum ExpensePaymentMethod {
   CASH
   TRANSFER
@@ -1667,13 +1673,20 @@ model Expense {
   notes         String?
   categoryId    String?
   category      ExpenseCategory?     @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  // Fecha en que se marcó pagado (null si no está pagado).
+  paidAt        DateTime?
+  // Gasto recurrente: el cron crea la siguiente ocurrencia (PENDING) una sola
+  // vez; recurrenceGenerated evita duplicarla.
+  recurrence          ExpenseRecurrence @default(NONE)
+  recurrenceGenerated Boolean           @default(false)
   commerceId    String
   commerce      Commerce             @relation(fields: [commerceId], references: [id], onDelete: Cascade)
   createdAt     DateTime             @default(now())
   updatedAt     DateTime             @updatedAt
 
-  @@index([commerceId])
+  @@index([commerceId, date])
   @@index([categoryId])
+  @@index([status, date])
   @@map("expenses")
 }
 
