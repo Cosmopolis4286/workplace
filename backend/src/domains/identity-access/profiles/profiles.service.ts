@@ -447,7 +447,7 @@ export class ProfilesService {
     const skip = (page - 1) * limit;
     const where = { targetId: user.id, isHidden: false };
 
-    const [reviews, total, agg] = await Promise.all([
+    const [reviews, total, agg, byRating] = await Promise.all([
       this.prisma.review.findMany({
         where,
         skip,
@@ -471,7 +471,24 @@ export class ProfilesService {
         _avg: { rating: true },
         _count: { rating: true },
       }),
+      // Desglose por estrellas sobre TODAS las reseñas, no solo la página cargada.
+      this.prisma.review.groupBy({
+        by: ['rating'],
+        where,
+        _count: { _all: true },
+      }),
     ]);
+
+    const distribution: Record<string, number> = {
+      '1': 0,
+      '2': 0,
+      '3': 0,
+      '4': 0,
+      '5': 0,
+    };
+    for (const row of byRating) {
+      distribution[String(row.rating)] = row._count._all;
+    }
 
     return {
       data: reviews,
@@ -483,6 +500,7 @@ export class ProfilesService {
         ? Number(agg._avg.rating.toFixed(2))
         : null,
       reviewsCount: agg._count.rating,
+      distribution,
     };
   }
 
