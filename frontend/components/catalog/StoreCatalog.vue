@@ -1,5 +1,46 @@
 <template>
   <div>
+    <!-- Búsqueda, categorías y orden: solo cuando el catálogo es lo bastante grande -->
+    <div v-if="showFilters" class="mb-4 space-y-3">
+      <div class="flex flex-col sm:flex-row gap-2">
+        <div class="relative flex-1">
+          <input
+            v-model="searchInput"
+            type="search"
+            maxlength="80"
+            placeholder="Buscar en esta tienda…"
+            aria-label="Buscar productos en esta tienda"
+            class="w-full rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-red-200"
+          >
+        </div>
+        <select
+          v-model="sort"
+          aria-label="Ordenar productos"
+          class="rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-red-200"
+        >
+          <option v-for="o in SORT_OPTIONS" :key="o.value" :value="o.value">{{ o.label }}</option>
+        </select>
+      </div>
+      <div v-if="categories.length > 1" class="flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Categorías">
+        <button
+          class="flex-shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors"
+          :class="category === '' ? 'bg-workplace-red text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'"
+          @click="category = ''"
+        >
+          Todo
+        </button>
+        <button
+          v-for="c in categories"
+          :key="c.id"
+          class="flex-shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors"
+          :class="category === c.name ? 'bg-workplace-red text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'"
+          @click="category = category === c.name ? '' : c.name"
+        >
+          {{ c.name }} <span class="opacity-70">{{ c.productCount }}</span>
+        </button>
+      </div>
+    </div>
+
     <div v-if="loading && products.length === 0" class="grid grid-cols-2 sm:grid-cols-3 gap-3">
       <div v-for="i in 6" :key="i" class="card-premium p-3 animate-pulse">
         <div class="aspect-square bg-gray-200 rounded-xl mb-2" />
@@ -9,8 +50,15 @@
     </div>
 
     <div v-else-if="products.length === 0" class="card-premium text-center py-16 text-gray-400">
-      <div class="text-5xl mb-3">🛍️</div>
-      <p class="font-medium">Sin productos disponibles</p>
+      <div class="text-5xl mb-3">{{ hasFilters ? '🔍' : '🛍️' }}</div>
+      <p class="font-medium">{{ hasFilters ? 'Sin resultados para tu búsqueda' : 'Sin productos disponibles' }}</p>
+      <button
+        v-if="hasFilters"
+        class="mt-3 rounded-xl border border-gray-200 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50"
+        @click="clearFilters"
+      >
+        Quitar filtros
+      </button>
     </div>
 
     <div v-else class="grid grid-cols-2 sm:grid-cols-3 gap-3">
@@ -23,6 +71,8 @@
         <div class="aspect-square bg-gray-100 relative overflow-hidden">
           <img
             v-if="product.image"
+            loading="lazy"
+            decoding="async"
             :src="getAssetUrl(product.image) ?? undefined"
             :alt="product.name"
             class="h-full w-full object-cover group-hover:scale-105 transition-transform duration-300"
@@ -38,7 +88,17 @@
         </div>
         <div class="p-3">
           <p class="font-semibold text-gray-900 text-sm line-clamp-1">{{ product.name }}</p>
-          <p class="text-red-600 font-black text-sm mt-0.5">{{ primaryPrice(Number(product.price), currency) }}</p>
+          <div class="flex items-center justify-between gap-2 mt-0.5">
+            <p class="text-red-600 font-black text-sm">{{ primaryPrice(Number(product.price), currency) }}</p>
+            <!-- En pantallas táctiles no hay "hover": el botón siempre visible evita no saber cómo pedir -->
+            <button
+              class="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full bg-workplace-red text-base font-bold leading-none text-white shadow-sm sm:hidden"
+              :aria-label="`Pedir ${product.name}`"
+              @click.stop="openOrderModal(product)"
+            >
+              +
+            </button>
+          </div>
           <p v-if="secondaryPrice(Number(product.price), currency)" class="text-[11px] text-gray-500">
             {{ secondaryPrice(Number(product.price), currency) }}
           </p>
@@ -93,13 +153,14 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import CatalogOrderModal from '~/components/modals/CatalogOrderModal.vue'
 import ReportProblemModal from '~/components/modals/ReportProblemModal.vue'
 import { useApi } from '~/composables/core/useApi'
 import { useAssetUrl } from '~/composables/core/useAssetUrl'
 import { useAuth } from '~/composables/auth/useAuth'
 import { useDualPrice } from '~/composables/catalog/useDualPrice'
+import { buildStoreCatalogQuery, hasStoreCatalogFilters } from '~/utils/storeCatalogQuery'
 
 // El catálogo de un comercio, igual en la tienda (/loja/:slug) y en la pestaña
 // "Catálogo" del perfil: misma moneda, mismo precio en dos monedas, mismas
@@ -151,20 +212,80 @@ const orderModalRef = ref<InstanceType<typeof CatalogOrderModal> | null>(null)
 const reportProductId = ref<string | null>(null)
 const toast = ref('')
 
+// ─── Búsqueda, categorías y orden ───────────────────────────────────────────
+// El backend ya filtra por texto, categoría y orden; solo faltaba exponerlo.
+const SORT_OPTIONS = [
+  { value: '', label: 'Novedades' },
+  { value: 'best_seller', label: 'Más vendidos' },
+  { value: 'price_asc', label: 'Menor precio' },
+  { value: 'price_desc', label: 'Mayor precio' },
+  { value: 'name', label: 'Nombre (A–Z)' },
+]
+interface CatalogCategory { id: string; name: string; productCount: number }
+
+const searchInput = ref('')
+const search = ref('') // valor ya "estabilizado" (debounce)
+const category = ref('')
+const sort = ref('')
+const categories = ref<CatalogCategory[]>([])
+// Tamaño del catálogo sin filtros: decide si vale la pena mostrar los controles
+// (en una tienda de 3 productos solo estorban).
+const catalogSize = ref(0)
+
+const filters = computed(() => ({ search: search.value, category: category.value, sort: sort.value }))
+const hasFilters = computed(() => hasStoreCatalogFilters(filters.value))
+const showFilters = computed(() => hasFilters.value || catalogSize.value > 8)
+
+let searchTimer: ReturnType<typeof setTimeout> | null = null
+watch(searchInput, (v) => {
+  if (searchTimer) clearTimeout(searchTimer)
+  searchTimer = setTimeout(() => { search.value = v.trim() }, 350)
+})
+watch([search, category, sort], () => fetchProducts(1))
+
+function clearFilters() {
+  if (searchTimer) clearTimeout(searchTimer)
+  searchInput.value = ''
+  search.value = ''
+  category.value = ''
+  sort.value = ''
+}
+
+async function fetchCategories() {
+  if (!props.commerceId) return
+  try {
+    const res = await get<{ data: CatalogCategory[] }>(
+      `/catalog/categories?commerceId=${encodeURIComponent(props.commerceId)}`,
+    )
+    categories.value = res.data
+  } catch {
+    categories.value = [] // sin categorías la tienda sigue funcionando
+  }
+}
+
+// Cada carga lleva un número: si se escribe rápido o se cambia de filtro con
+// una petición en vuelo, la respuesta vieja se descarta.
+let productsRequestId = 0
+
 async function fetchProducts(p = 1) {
   if (!props.commerceId) return
+  const myId = ++productsRequestId
   loading.value = true
   try {
-    const res = await get<{ data: any[]; total: number }>(
-      `/catalog/products?commerceId=${encodeURIComponent(props.commerceId)}&limit=12&page=${p}`,
-    )
+    const query = buildStoreCatalogQuery(props.commerceId, p, filters.value)
+    const res = await get<{ data: any[]; total: number }>(`/catalog/products?${query}`)
+    if (myId !== productsRequestId) return
     if (p === 1) products.value = res.data
     else products.value.push(...res.data)
     total.value = res.total
     page.value = p
-    emit('loaded', products.value)
+    if (!hasFilters.value) {
+      catalogSize.value = res.total
+      // Solo el catálogo completo alimenta la imagen de compartir de la tienda.
+      emit('loaded', products.value)
+    }
   } finally {
-    loading.value = false
+    if (myId === productsRequestId) loading.value = false
   }
 }
 
@@ -202,12 +323,20 @@ async function resumeDraft(draft: { productId: string; form: any }) {
   }
 }
 
-watch(() => props.commerceId, () => fetchProducts(1))
+watch(() => props.commerceId, () => {
+  catalogSize.value = 0
+  clearFilters()
+  fetchCategories()
+  fetchProducts(1)
+})
 onMounted(() => {
   loadRate()
   fetchSettings()
+  fetchCategories()
   fetchProducts(1)
 })
+
+onBeforeUnmount(() => { if (searchTimer) clearTimeout(searchTimer) })
 
 defineExpose({ resumeDraft, products })
 </script>

@@ -179,9 +179,20 @@ export class CatalogService {
     @Inject(PLATFORM_FEES_FACADE) private platformFees: PlatformFeesFacade
   ) {}
 
-  async getCategories(kind?: CatalogKind) {
-    // Return distinct category names that have at least 1 AVAILABLE product for sale
-    const productFilter = { ...PUBLIC_PRODUCT_FILTER, ...kindWhere(kind) };
+  async getCategories(
+    kind?: CatalogKind,
+    commerceId?: string,
+    viewerId?: string
+  ) {
+    // Return distinct category names that have at least 1 AVAILABLE product for sale.
+    // Con `commerceId` solo cuenta lo de esa tienda (filtros de /loja/:slug); el
+    // dueño que previsualiza su tienda oculta (viewerId) también la ve.
+    const productFilter = {
+      ...(commerceId
+        ? { ...publicProductWhere(viewerId), commerceId }
+        : PUBLIC_PRODUCT_FILTER),
+      ...kindWhere(kind),
+    };
     const categories = await this.prisma.category.findMany({
       where: {
         products: {
