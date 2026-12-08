@@ -395,7 +395,7 @@ export class BnplService {
           type: NotificationType.ORDER,
           title: `Financiamiento aprobado — ${order.orderNumber}`,
           message: `${provider} aprobó el financiamiento del pedido ${order.orderNumber}`,
-          link: '/customer-dashboard',
+          link: '/orders',
           metadata: { orderNumber: order.orderNumber, provider },
         })
         .catch(() => null);

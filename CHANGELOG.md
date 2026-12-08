@@ -4,6 +4,13 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Se retira `/customer-dashboard` (2026-12-08)
+
+- Era una copia más pobre de `/orders`: usaba los mismos datos y endpoints, y se llamaba "Mi Panel de Cliente" aunque mostraba los pedidos del comercio.
+- `/customer-dashboard` (y `/cliente-dashboard`) ahora redirigen a `/orders`, así que los enlaces y notificaciones guardados siguen funcionando.
+- Las notificaciones nuevas de pedidos y financiamiento (BNPL), el acceso rápido, el atajo "Ver Pedidos" y la alerta de alto volumen apuntan a `/orders`.
+- Se eliminan la página y sus 7 componentes (741 líneas).
+
 ### Compra Agrupada controlada por administración (2026-12-08)
 
 - **Interruptor global** del módulo (apagado por defecto), con motivo obligatorio y auditoría. Se gestiona en `/group-buying-admin`.

@@ -289,7 +289,6 @@ const PAGE_MAP = {
   '/customers':        { title: 'Clientes',         icon: UsersIcon },
   '/appointments':     { title: 'Agendamientos',    icon: CalendarDaysIcon },
   '/delivery':         { title: 'Delivery',         icon: TruckIcon },
-  '/customer-dashboard':{ title: 'Pedidos',          icon: ClipboardDocumentListIcon },
   '/expenses':         { title: 'Gastos',           icon: BanknotesIcon },
   '/analytics':        { title: 'Analíticas',       icon: ChartBarIcon },
   '/settings':         { title: 'Configuración',    icon: CogIcon },

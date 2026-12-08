@@ -25,18 +25,6 @@ export const EXTRA_PROTECTED_ROUTES: NavItemDef[] = [
       excludeRoles: [Role.SUPERADMIN, Role.ADMIN],
     },
   },
-  {
-    id: 'customer-dashboard',
-    to: '/customer-dashboard',
-    label: 'Mi Panel',
-    icon: 'dashboard',
-    order: 0,
-    condition: {
-      permission: 'orders:view',
-      requiresModule: true,
-      requiresCapability: 'HAS_COMMERCE',
-    },
-  },
 ];
 
 /**

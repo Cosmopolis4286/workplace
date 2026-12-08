@@ -723,7 +723,7 @@ export class NotificationsService {
       type: NotificationType.ORDER,
       title: `Nuevo pedido ${orderNumber}`,
       message: `Se recibió un nuevo pedido por $${total.toFixed(2)}`,
-      link: '/customer-dashboard',
+      link: '/orders',
       metadata: { orderNumber, total },
     });
   }
@@ -752,7 +752,7 @@ export class NotificationsService {
           : status === 'DELIVERED'
             ? 'green'
             : 'blue',
-      link: '/customer-dashboard',
+      link: '/orders',
       metadata: { orderNumber, status },
     });
   }
