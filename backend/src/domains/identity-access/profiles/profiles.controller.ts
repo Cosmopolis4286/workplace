@@ -270,13 +270,21 @@ export class ProfilesController {
   }
 
   @Get(':username/followers')
-  getFollowers(@Param('username') username: string) {
-    return this.profilesService.getFollowers(username);
+  getFollowers(
+    @Param('username') username: string,
+    @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
+    @Query('limit', new DefaultValuePipe(30), ParseIntPipe) limit: number
+  ) {
+    return this.profilesService.getFollowers(username, page, limit);
   }
 
   @Get(':username/following')
-  getFollowing(@Param('username') username: string) {
-    return this.profilesService.getFollowing(username);
+  getFollowing(
+    @Param('username') username: string,
+    @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
+    @Query('limit', new DefaultValuePipe(30), ParseIntPipe) limit: number
+  ) {
+    return this.profilesService.getFollowing(username, page, limit);
   }
 
   // ─── Reviews ──────────────────────────────────────────────────────────────
