@@ -41,11 +41,11 @@ export function escapeHtml(value: string): string {
 }
 
 // JSON dentro de <script>: "</script>" o "<!--" en un nombre cerrarían el bloque.
-function safeJson(value: unknown): string {
+export function safeJson(value: unknown): string {
   return JSON.stringify(value).replace(/</g, '\\u003c').replace(/[\u2028\u2029]/g, '')
 }
 
-function absolute(base: string, path?: string | null): string | undefined {
+export function absolute(base: string, path?: string | null): string | undefined {
   if (!path) return undefined
   return path.startsWith('http') ? path : `${base}${path.startsWith('/') ? '' : '/'}${path}`
 }
