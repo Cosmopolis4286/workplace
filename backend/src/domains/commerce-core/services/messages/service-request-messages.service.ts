@@ -68,6 +68,16 @@ export class ServiceRequestMessagesService {
     // teléfonos, correos, enlaces de mensajería ni usuarios de redes, en
     // ningún estado. El DTO ya lo valida; esto es la segunda barrera.
     const body = dto.body.trim();
+    // "   " pasa MinLength(1) del DTO: no se guardan mensajes vacíos.
+    if (!body) {
+      throw new BadRequestException('Escribe un mensaje');
+    }
+    // Una solicitud rechazada o cancelada ya no admite mensajes nuevos.
+    if (req.status === 'REJECTED' || req.status === 'CANCELLED') {
+      throw new BadRequestException(
+        'Esta solicitud ya está cerrada: no se pueden enviar más mensajes'
+      );
+    }
     if (detectContactInfo(body).length) {
       throw new BadRequestException(CONTACT_INFO_NOT_ALLOWED_MESSAGE);
     }

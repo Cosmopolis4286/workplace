@@ -1,6 +1,6 @@
 <template>
   <NuxtLayout :name="layout">
-  <div class="max-w-4xl mx-auto px-4 py-6">
+  <div class="max-w-4xl mx-auto px-4 py-6" :class="stickyCta ? 'pb-24 sm:pb-6' : ''">
 
     <!-- Loading skeleton -->
     <div v-if="loading" class="space-y-6">
@@ -120,7 +120,7 @@
                 </NuxtLink>
               </p>
               <!-- Stats row -->
-              <div class="flex flex-wrap gap-6 text-center">
+              <div class="grid grid-cols-3 gap-x-4 gap-y-3 text-center sm:flex sm:flex-wrap sm:gap-6">
                 <button class="hover:text-workplace-red transition-colors" @click="activeTab = 'posts'">
                   <div class="text-xl font-bold text-gray-900">{{ profile.postsCount }}</div>
                   <div class="text-xs text-gray-500">publicaciones</div>
@@ -206,17 +206,21 @@
       </div>
 
       <!-- ── Tabs ─────────────────────────────────────────────────────── -->
-      <div class="flex border-b border-gray-200 mb-6">
+      <div id="profile-tabs" class="flex overflow-x-auto border-b border-gray-200 mb-6">
         <button
           v-for="tab in tabs"
           :key="tab.key"
-          class="px-6 py-3 text-sm font-semibold border-b-2 transition-colors"
+          class="px-4 sm:px-6 py-3 text-sm font-semibold border-b-2 transition-colors whitespace-nowrap"
           :class="activeTab === tab.key
             ? 'border-workplace-red text-workplace-red'
             : 'border-transparent text-gray-500 hover:text-gray-700'"
           @click="activeTab = tab.key"
         >
           {{ tab.label }}
+          <span
+            v-if="tabCount(tab.key) !== null"
+            class="ml-1.5 rounded-full bg-gray-100 px-1.5 py-0.5 text-[11px] font-bold text-gray-600"
+          >{{ tabCount(tab.key) }}</span>
         </button>
       </div>
 
@@ -517,6 +521,13 @@
         <div v-else-if="reviews.length === 0" class="text-center py-12 text-gray-400">
           <div class="text-4xl mb-2">⭐</div>
           <p class="font-medium">Sin reseñas todavía</p>
+          <p v-if="profile?.canReview && !profile.hasReviewed" class="mt-1 text-sm">Cuéntale a otros cómo fue tu experiencia.</p>
+          <button
+            v-if="profile?.canReview && !profile.hasReviewed"
+            class="mt-3 rounded-xl bg-workplace-red px-4 py-2 text-sm font-semibold text-white"
+            @click="openReviewForm"
+          >Sé el primero en reseñar</button>
+          <p v-else-if="!isOwnProfile" class="mt-1 text-sm">Las reseñas las dejan quienes ya contrataron o compraron.</p>
         </div>
 
         <div v-else class="space-y-4">
@@ -1179,6 +1190,19 @@
       </Transition>
     </Teleport>
   </div>
+  <!-- CTA fijo en móvil: la acción principal siempre a mano para el visitante -->
+  <div
+    v-if="stickyCta"
+    class="fixed inset-x-0 bottom-0 z-30 border-t border-gray-200 bg-white/95 px-4 py-3 backdrop-blur sm:hidden"
+    style="padding-bottom: max(0.75rem, env(safe-area-inset-bottom))"
+  >
+    <button
+      class="w-full rounded-xl bg-workplace-red py-3 text-sm font-bold text-white shadow-lg"
+      @click="goToTab(stickyCta.tab)"
+    >
+      {{ stickyCta.label }}
+    </button>
+  </div>
   </NuxtLayout>
 </template>
 
@@ -1351,6 +1375,30 @@ const tabs = computed(() => {
   t.push({ key: 'reviews', label: 'Reseñas' })
   return t
 })
+
+// Acción principal para el visitante (solo móvil). No aparece en el perfil
+// propio ni si no hay nada que pedir/ver.
+const stickyCta = computed(() => {
+  if (!profile.value || isOwnProfile.value) return null
+  if (tabs.value.some(t => t.key === 'services')) return { tab: 'services' as ProfileTab, label: 'Solicitar servicio' }
+  if (tabs.value.some(t => t.key === 'catalog')) return { tab: 'catalog' as ProfileTab, label: 'Ver catálogo' }
+  return null
+})
+
+// Contador de cada pestaña: solo donde ya se conoce sin pedir más datos.
+function tabCount(key: ProfileTab): number | null {
+  if (!profile.value) return null
+  if (key === 'posts') return profile.value.postsCount
+  if (key === 'reviews') return profile.value.reviewsCount
+  if (key === 'services' && profileServices.value.length > 0) return profileServices.value.length
+  return null
+}
+
+async function goToTab(tab: ProfileTab) {
+  activeTab.value = tab
+  await nextTick()
+  document.getElementById('profile-tabs')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
 
 // Star breakdown
 function starCount(star: number) {
@@ -1535,12 +1583,17 @@ const serviceToast = ref('')
 async function fetchProfileServices() {
   if (!profile.value?.id) return
   servicesLoading.value = true
+  const ownerId = profile.value.id
   try {
     const { get } = useApi()
     const res = await get<{ data: any[] }>(
-      `/services/catalog?userId=${profile.value.id}&limit=20`,
+      `/services/catalog?userId=${encodeURIComponent(ownerId)}&limit=20`,
     )
-    profileServices.value = res.data
+    // Si mientras cargaba se navegó a otro perfil, se descarta.
+    if (profile.value?.id === ownerId) profileServices.value = res.data
+  } catch {
+    // Sin servicios visibles: la pestaña muestra su estado vacío en vez de
+    // dejar una promesa sin capturar.
   } finally {
     servicesLoading.value = false
   }
@@ -1887,6 +1940,14 @@ onMounted(async () => {
 
 watch(username, async (u) => {
   showReviewForm.value = false
+  // Al cambiar de perfil se limpia todo lo del anterior: reseñas, servicios y
+  // listas de seguidores se quedaban mostrando datos del perfil previo.
+  reviews.value = []
+  profileServices.value = []
+  followList.value = []
+  showFollowersModal.value = false
+  showFollowingModal.value = false
+  activeTab.value = 'posts'
   await fetchProfile(u)
   if (profile.value?.username) await fetchPosts(profile.value.username)
 })

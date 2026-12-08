@@ -61,13 +61,14 @@ export class EscrowService implements EscrowFacade {
     // InsufficientEscrowFundsError), se propaga tal cual y no se persiste
     // ninguna fila Escrow — el caller decide cómo manejar el fallo, igual
     // que hace hoy con ServiceRequest.
-    await this.wallets.holdEscrow(
-      params.payerId,
-      params.deltaAmount,
-      params.entityId,
-      params.referenceOverride,
-      params.entityType
-    );
+    const held: { replayed?: boolean } | undefined =
+      await this.wallets.holdEscrow(
+        params.payerId,
+        params.deltaAmount,
+        params.entityId,
+        params.referenceOverride,
+        params.entityType
+      );
 
     const existing = await this.prisma.escrow.findUnique({
       where: {
@@ -77,6 +78,13 @@ export class EscrowService implements EscrowFacade {
         },
       },
     });
+    // Reintento de una retención que ya se había hecho (doble clic, cron +
+    // depósito): el dinero se movió una sola vez, así que la fila Escrow NO debe
+    // volver a sumar el monto — antes quedaba contado dos veces y una
+    // liberación/reembolso movía más de lo retenido.
+    if (held?.replayed && existing) {
+      return this.toView(existing);
+    }
     // Acumula sobre lo ya retenido (aumento de precio aprobado) en vez de
     // sobrescribir — un segundo hold() sobre la misma entidad SIEMPRE es un
     // incremento, nunca un monto final distinto.

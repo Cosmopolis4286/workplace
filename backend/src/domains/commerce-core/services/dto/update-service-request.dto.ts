@@ -6,6 +6,7 @@ import {
   IsOptional,
   IsString,
   MaxLength,
+  Max,
 } from 'class-validator';
 import { ServiceRequestStatus } from '@prisma/client';
 import { NoContactInfo } from '../../../../common/validators/no-contact-info.validator';
@@ -24,6 +25,7 @@ export class UpdateServiceRequestDto {
   @IsOptional()
   @IsNumber({ maxDecimalPlaces: 2 })
   @IsPositive({ message: 'El precio debe ser mayor a cero' })
+  @Max(1_000_000)
   price?: number;
 
   @IsOptional()

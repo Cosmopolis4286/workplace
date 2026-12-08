@@ -66,6 +66,8 @@ describe('ManualPaymentsService', () => {
         findFirst: jest.fn().mockResolvedValue(null),
         findUnique: jest.fn(),
         findUniqueOrThrow: jest.fn().mockResolvedValue({ id: 'rep-1' }),
+        count: jest.fn().mockResolvedValue(0),
+        groupBy: jest.fn().mockResolvedValue([]),
       },
       sellerPaymentAccount: {
         findFirst: jest.fn().mockResolvedValue(vesAccount),
@@ -368,6 +370,60 @@ describe('ManualPaymentsService', () => {
       await expect(service.confirm('seller-1', 'rep-1')).rejects.toThrow(
         'ya fue revisado'
       );
+    });
+  });
+  describe('incoming', () => {
+    const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000);
+
+    it('marca atrasado un reporte pendiente de más de 24 h y no los ya revisados', async () => {
+      prisma.manualPaymentReport.findMany.mockResolvedValue([
+        {
+          id: 'a',
+          status: 'SUBMITTED',
+          createdAt: hoursAgo(30),
+          payerUserId: 'u1',
+        },
+        {
+          id: 'b',
+          status: 'SUBMITTED',
+          createdAt: hoursAgo(2),
+          payerUserId: 'u1',
+        },
+        {
+          id: 'c',
+          status: 'CONFIRMED',
+          createdAt: hoursAgo(90),
+          payerUserId: 'u1',
+        },
+      ]);
+      const res = await service.listIncoming('seller-1');
+      expect(res.map((r) => r.isStale)).toEqual([true, false, false]);
+      expect(res[2].waitingHours).toBeNull();
+    });
+
+    it('resumen: cuenta pendientes y atrasados y suma lo confirmado del mes por moneda', async () => {
+      prisma.manualPaymentReport.count
+        .mockResolvedValueOnce(4) // pendientes
+        .mockResolvedValueOnce(1) // atrasados
+        .mockResolvedValueOnce(2); // rechazados del mes
+      prisma.manualPaymentReport.findFirst.mockResolvedValue({
+        createdAt: hoursAgo(50),
+      });
+      prisma.manualPaymentReport.groupBy.mockResolvedValue([
+        {
+          paidCurrency: 'USD',
+          _sum: { paidAmount: D('25.5') },
+          _count: { _all: 3 },
+        },
+      ]);
+      const res = await service.incomingSummary('seller-1');
+      expect(res.pending).toBe(4);
+      expect(res.stale).toBe(1);
+      expect(res.oldestWaitingHours).toBeGreaterThanOrEqual(50);
+      expect(res.confirmedThisMonth).toEqual([
+        { currency: 'USD', amount: '25.50', count: 3 },
+      ]);
+      expect(res.rejectedThisMonth).toBe(2);
     });
   });
 });

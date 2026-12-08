@@ -120,7 +120,8 @@ describe('ServicesService — service request status transitions', () => {
         update: jest
           .fn()
           .mockImplementation(({ data }) => Promise.resolve({ ...data })),
-        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        findUniqueOrThrow: jest.fn().mockResolvedValue({ id: 'proposal-1' }),
       },
       serviceRequestItem: {
         create: jest.fn(),
@@ -135,7 +136,10 @@ describe('ServicesService — service request status transitions', () => {
         }),
         findMany: jest.fn().mockResolvedValue([]),
       },
-      $transaction: jest.fn((ops: any[]) => Promise.all(ops)),
+      // Acepta tanto un arreglo de operaciones como un callback interactivo.
+      $transaction: jest.fn((arg: any) =>
+        typeof arg === 'function' ? arg(mockPrismaService) : Promise.all(arg)
+      ),
     };
 
     mockNotificationsService = {
@@ -1646,6 +1650,22 @@ describe('ServicesService — service request status transitions', () => {
       ).rejects.toThrow('Esta propuesta ya fue resuelta');
     });
 
+    it('doble aprobación: si otra ya reclamó la propuesta no duplica ítems', async () => {
+      mockPrismaService.serviceRequestPriceChangeProposal.findUnique.mockResolvedValue(
+        baseProposal()
+      );
+      mockPrismaService.serviceRequestPriceChangeProposal.updateMany.mockResolvedValueOnce(
+        { count: 0 }
+      );
+
+      await expect(
+        service.approvePriceChangeProposal('proposal-1', 'client-1')
+      ).rejects.toThrow('Esta propuesta ya fue resuelta');
+      expect(
+        mockPrismaService.serviceRequestItem.create
+      ).not.toHaveBeenCalled();
+    });
+
     it('rejects if the caller is not the requester', async () => {
       mockPrismaService.serviceRequestPriceChangeProposal.findUnique.mockResolvedValue(
         baseProposal()
@@ -1714,9 +1734,10 @@ describe('ServicesService — service request status transitions', () => {
       await service.approvePriceChangeProposal('proposal-1', 'client-1');
 
       expect(
-        mockPrismaService.serviceRequestPriceChangeProposal.update
+        mockPrismaService.serviceRequestPriceChangeProposal.updateMany
       ).toHaveBeenCalledWith(
         expect.objectContaining({
+          where: { id: 'proposal-1', status: 'PENDING' },
           data: expect.objectContaining({ status: 'APPROVED_PENDING_FUNDS' }),
         })
       );
@@ -1749,7 +1770,7 @@ describe('ServicesService — service request status transitions', () => {
         expect(args.data.price.toString()).toBe('150');
         expect(args.data).not.toHaveProperty('escrowAmount');
         expect(
-          mockPrismaService.serviceRequestPriceChangeProposal.update
+          mockPrismaService.serviceRequestPriceChangeProposal.updateMany
         ).toHaveBeenCalledWith(
           expect.objectContaining({
             data: expect.objectContaining({ status: 'APPROVED' }),
@@ -1780,9 +1801,9 @@ describe('ServicesService — service request status transitions', () => {
       );
 
       expect(
-        mockPrismaService.serviceRequestPriceChangeProposal.update
+        mockPrismaService.serviceRequestPriceChangeProposal.updateMany
       ).toHaveBeenCalledWith({
-        where: { id: 'proposal-1' },
+        where: { id: 'proposal-1', status: 'PENDING' },
         data: {
           status: 'REJECTED',
           resolvedBy: 'client-1',
