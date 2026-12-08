@@ -1062,6 +1062,15 @@ describe('CatalogService', () => {
       expect(res.data[0]).toMatchObject({ name: 'Bebidas', productCount: 5 });
     });
 
+    it('getCategories con commerceId solo cuenta los productos de esa tienda', async () => {
+      const findMany = jest.fn().mockResolvedValue([]);
+      mockPrismaService.category = { findMany };
+      await service.getCategories(undefined, 'com-1');
+      const args = findMany.mock.calls[0][0];
+      expect(args.where.products.some.commerceId).toBe('com-1');
+      expect(args.select._count.select.products.where.commerceId).toBe('com-1');
+    });
+
     it('getKindCounts devuelve preparados, mercado y total', async () => {
       mockPrismaService.product.count = jest
         .fn()

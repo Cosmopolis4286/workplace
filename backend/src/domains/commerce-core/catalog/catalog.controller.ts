@@ -39,8 +39,16 @@ export class CatalogController {
 
   @Get('categories')
   @UseGuards(OptionalJwtAuthGuard)
-  getCategories(@Query('kind') kind?: CatalogKind) {
-    return this.catalogService.getCategories(parseKind(kind));
+  getCategories(
+    @Query('kind') kind?: CatalogKind,
+    @Query('commerceId') commerceId?: string,
+    @CurrentUser() user?: any
+  ) {
+    return this.catalogService.getCategories(
+      parseKind(kind),
+      commerceId && commerceId.length <= 64 ? commerceId : undefined,
+      user?.id
+    );
   }
 
   @Get('commerces')
