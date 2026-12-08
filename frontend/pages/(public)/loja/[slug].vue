@@ -111,6 +111,17 @@
                   </span>
                 </div>
 
+                <!-- Entrega y retiro: costo, tiempos y mínimo para envío gratis -->
+                <ul v-if="deliveryChips.length" class="mt-3 flex flex-wrap gap-2" aria-label="Entrega y retiro">
+                  <li
+                    v-for="chip in deliveryChips"
+                    :key="chip.key"
+                    class="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-3 py-1 text-xs font-medium text-gray-700"
+                  >
+                    <span aria-hidden="true">{{ chip.icon }}</span>{{ chip.text }}
+                  </li>
+                </ul>
+
                 <p v-if="store.schedule" class="mt-3 text-sm text-gray-600 whitespace-pre-line">{{ store.schedule }}</p>
                 <p v-if="store.description" class="mt-2 text-sm text-gray-700">{{ store.description }}</p>
 
@@ -178,6 +189,7 @@ import { useAssetUrl } from '~/composables/core/useAssetUrl'
 import { useAuth } from '~/composables/auth/useAuth'
 import { useCheckoutResume } from '~/composables/catalog/useCheckoutResume'
 import { useDualPrice } from '~/composables/catalog/useDualPrice'
+import { buildDeliveryChips } from '~/utils/storeDelivery'
 
 interface PublicStore {
   id: string
@@ -228,6 +240,10 @@ const profileLink = computed(() => {
 const coverSrc = computed(() => getAssetUrl(store.value?.user?.coverImage))
 const avatarSrc = computed(() => getAssetUrl(store.value?.user?.avatar))
 const initials = computed(() => (store.value?.name ?? '?').trim().charAt(0).toUpperCase())
+
+const deliveryChips = computed(() =>
+  buildDeliveryChips(store.value?.settings, (n: number) => primaryPrice(n, storeCurrency.value)),
+)
 
 const showShareModal = ref(false)
 const reportTarget = ref<{ id: string } | null>(null)

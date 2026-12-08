@@ -198,7 +198,7 @@ export const QUICK_ACTIONS: QuickActionConfig[] = [
     id: 'viewOrders',
     name: 'Ver Pedidos',
     icon: 'ShoppingCartIcon',
-    route: '/customer-dashboard',
+    route: '/orders',
     roles: ['SUPERADMIN', 'ADMIN', 'PROFESIONAL'],
     capabilities: ['HAS_COMMERCE'],
     requiresModule: 'orders',

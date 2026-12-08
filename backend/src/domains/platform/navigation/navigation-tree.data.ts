@@ -8,20 +8,7 @@ import { NavItemDef, NavSectionDef } from './navigation.types';
  * routePermissions/routeModules. No se renderizan: solo alimentan
  * NavigationService.getRouteMaps().
  */
-export const EXTRA_PROTECTED_ROUTES: NavItemDef[] = [
-  {
-    id: 'customer-dashboard',
-    to: '/customer-dashboard',
-    label: 'Mi Panel',
-    icon: 'dashboard',
-    order: 0,
-    condition: {
-      permission: 'orders:view',
-      requiresModule: true,
-      requiresCapability: 'HAS_COMMERCE',
-    },
-  },
-];
+export const EXTRA_PROTECTED_ROUTES: NavItemDef[] = [];
 
 /**
  * Fuente única de la estructura de navegación (sidebar). Traducción 1:1 de lo
