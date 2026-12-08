@@ -6,6 +6,11 @@ describe('Listas públicas del perfil (seguidores, reseñas)', () => {
 
   beforeEach(() => {
     prisma = {
+      post: { findUnique: jest.fn().mockResolvedValue({ id: 'p1' }) },
+      postComment: {
+        findMany: jest.fn().mockResolvedValue([]),
+        count: jest.fn().mockResolvedValue(0),
+      },
       follow: {
         findMany: jest.fn().mockResolvedValue([]),
         count: jest.fn().mockResolvedValue(0),
@@ -80,5 +85,26 @@ describe('Listas públicas del perfil (seguidores, reseñas)', () => {
       '4': 0,
       '5': 7,
     });
+  });
+
+  it('comentarios: paginados, orden estable y hasMore', async () => {
+    prisma.postComment.findMany.mockResolvedValue([{ id: 'c1' }, { id: 'c2' }]);
+    prisma.postComment.count.mockResolvedValue(5);
+    const res = await service.getComments('p1', 2, 2);
+    const args = prisma.postComment.findMany.mock.calls[0][0];
+    expect(args.where).toEqual({ postId: 'p1' });
+    expect(args.skip).toBe(2);
+    expect(args.take).toBe(2);
+    expect(args.orderBy).toEqual([{ createdAt: 'asc' }, { id: 'asc' }]);
+    expect(res).toMatchObject({ total: 5, page: 2, limit: 2, hasMore: true });
+    const last = await service.getComments('p1', 3, 2);
+    expect(last.hasMore).toBe(false);
+  });
+
+  it('comentarios: límite acotado a 50 y valores inválidos corregidos', async () => {
+    await service.getComments('p1', -4, 99999);
+    const args = prisma.postComment.findMany.mock.calls[0][0];
+    expect(args.take).toBe(50);
+    expect(args.skip).toBe(0);
   });
 });
