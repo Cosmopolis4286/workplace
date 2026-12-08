@@ -73,6 +73,12 @@ describe('Listas públicas del perfil (seguidores, reseñas)', () => {
       { rating: 2, _count: { _all: 1 } },
     ]);
     const res = await service.getReviews('ana', 1, 10);
-    expect(res.distribution).toEqual({ '1': 0, '2': 1, '3': 0, '4': 0, '5': 7 });
+    expect(res.distribution).toEqual({
+      '1': 0,
+      '2': 1,
+      '3': 0,
+      '4': 0,
+      '5': 7,
+    });
   });
 });
