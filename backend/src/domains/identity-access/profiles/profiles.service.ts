@@ -25,7 +25,6 @@ const avgResponseCacheKey = (providerId: string) =>
   `profile:avg-response:${providerId}`;
 
 // Topes de listas públicas (sin paginación en el cliente todavía).
-const MAX_FOLLOW_LIST = 200;
 const MAX_COMMENTS_PER_POST = 300;
 
 @Injectable()
@@ -375,50 +374,66 @@ export class ProfilesService {
     return { following: false };
   }
 
-  async getFollowers(username: string) {
-    const user = await this.findSocialUser(username);
-    const followers = await this.prisma.follow.findMany({
-      // Solo cuentas activas y con tope: antes listaba también a los suspendidos
-      // y devolvía todo sin límite (un perfil con miles de seguidores = respuesta enorme).
-      where: { followingId: user.id, follower: { isActive: true } },
-      take: MAX_FOLLOW_LIST,
-      include: {
-        follower: {
-          select: {
-            id: true,
-            username: true,
-            firstName: true,
-            lastName: true,
-            avatar: true,
-            role: true,
-          },
-        },
-      },
-      orderBy: { createdAt: 'desc' },
-    });
-    return { data: followers.map((f) => f.follower) };
+  private clampPage(rawPage: number, rawLimit: number, def = 30, max = 100) {
+    const page = Math.max(1, Math.floor(rawPage) || 1);
+    const limit = Math.min(max, Math.max(1, Math.floor(rawLimit) || def));
+    return { page, limit, skip: (page - 1) * limit };
   }
 
-  async getFollowing(username: string) {
+  private readonly followUserSelect = {
+    id: true,
+    username: true,
+    firstName: true,
+    lastName: true,
+    avatar: true,
+    role: true,
+  } as const;
+
+  async getFollowers(username: string, rawPage = 1, rawLimit = 30) {
     const user = await this.findSocialUser(username);
-    const following = await this.prisma.follow.findMany({
-      where: { followerId: user.id, following: { isActive: true } },
-      take: MAX_FOLLOW_LIST,
-      include: {
-        following: {
-          select: {
-            id: true,
-            username: true,
-            firstName: true,
-            lastName: true,
-            avatar: true,
-            role: true,
-          },
-        },
-      },
-      orderBy: { createdAt: 'desc' },
-    });
-    return { data: following.map((f) => f.following) };
+    const { page, limit, skip } = this.clampPage(rawPage, rawLimit);
+    // Solo cuentas activas y paginado: antes devolvía todo (o un tope fijo de 200).
+    const where = { followingId: user.id, follower: { isActive: true } };
+    const [rows, total] = await Promise.all([
+      this.prisma.follow.findMany({
+        where,
+        skip,
+        take: limit,
+        include: { follower: { select: this.followUserSelect } },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      }),
+      this.prisma.follow.count({ where }),
+    ]);
+    return {
+      data: rows.map((f) => f.follower),
+      total,
+      page,
+      limit,
+      hasMore: skip + rows.length < total,
+    };
+  }
+
+  async getFollowing(username: string, rawPage = 1, rawLimit = 30) {
+    const user = await this.findSocialUser(username);
+    const { page, limit, skip } = this.clampPage(rawPage, rawLimit);
+    const where = { followerId: user.id, following: { isActive: true } };
+    const [rows, total] = await Promise.all([
+      this.prisma.follow.findMany({
+        where,
+        skip,
+        take: limit,
+        include: { following: { select: this.followUserSelect } },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      }),
+      this.prisma.follow.count({ where }),
+    ]);
+    return {
+      data: rows.map((f) => f.following),
+      total,
+      page,
+      limit,
+      hasMore: skip + rows.length < total,
+    };
   }
 
   // ─── Reviews ──────────────────────────────────────────────────────────────

@@ -646,6 +646,14 @@
               </div>
             </div>
           </div>
+          <button
+            v-if="reviewsHasMore"
+            class="w-full rounded-xl border border-gray-200 bg-white py-3 text-sm font-semibold text-gray-700 transition hover:bg-gray-50 disabled:opacity-50"
+            :disabled="loadingReviews"
+            @click="loadMoreReviews"
+          >
+            {{ loadingReviews ? 'Cargando...' : 'Ver más reseñas' }}
+          </button>
         </div>
       </div>
     </template>
@@ -1181,6 +1189,11 @@
                   Ver
                 </NuxtLink>
               </div>
+              <button
+                v-if="followHasMore && !loadingFollowList"
+                class="w-full px-5 py-3 text-sm font-semibold text-workplace-red hover:bg-gray-50"
+                @click="loadFollowList(true)"
+              >Cargar más</button>
               <div v-if="!loadingFollowList && followList.length === 0" class="p-6 text-center text-gray-400 text-sm">
                 {{ showFollowersModal ? 'Sin seguidores aún' : 'No sigue a nadie aún' }}
               </div>
@@ -1885,32 +1898,51 @@ async function handleSubmitReport() {
 
 // ─── Follow list modal ────────────────────────────────────────────────────────
 
-watch(showFollowersModal, async (val) => {
-  if (!val || !profile.value?.username) return
-  loadingFollowList.value = true
-  try {
-    const { get } = useApi()
-    const res = await get<{ data: typeof followList.value }>(
-      `/profiles/${profile.value.username}/followers`,
-    )
-    followList.value = res.data
-  } finally { loadingFollowList.value = false }
-})
+const followPage = ref(1)
+const followHasMore = ref(false)
+let followRequestId = 0
 
-watch(showFollowingModal, async (val) => {
-  if (!val || !profile.value?.username) return
+async function loadFollowList(more = false) {
+  if (!profile.value?.username) return
+  const kind = showFollowersModal.value ? 'followers' : showFollowingModal.value ? 'following' : null
+  if (!kind) return
+  const myId = ++followRequestId
+  const page = more ? followPage.value + 1 : 1
+  if (!more) {
+    followList.value = []
+    followHasMore.value = false
+  }
   loadingFollowList.value = true
   try {
     const { get } = useApi()
-    const res = await get<{ data: typeof followList.value }>(
-      `/profiles/${profile.value.username}/following`,
+    const res = await get<{ data: typeof followList.value; hasMore: boolean }>(
+      `/profiles/${profile.value.username}/${kind}?page=${page}&limit=30`,
     )
-    followList.value = res.data
-  } finally { loadingFollowList.value = false }
-})
+    if (myId !== followRequestId) return // cambió de lista o de perfil mientras cargaba
+    followList.value = more ? [...followList.value, ...res.data] : res.data
+    followPage.value = page
+    followHasMore.value = !!res.hasMore
+  } finally {
+    if (myId === followRequestId) loadingFollowList.value = false
+  }
+}
+
+watch(showFollowersModal, (val) => { if (val) loadFollowList() })
+watch(showFollowingModal, (val) => { if (val) loadFollowList() })
+
+// Reseñas: la API ya pagina de 10 en 10; solo falta pedir la página siguiente.
+const reviewsPage = ref(1)
+const reviewsHasMore = computed(() => reviews.value.length < reviewStats.value.reviewsCount)
+async function loadMoreReviews() {
+  if (loadingReviews.value || !profile.value?.username) return
+  const next = reviewsPage.value + 1
+  await fetchReviews(profile.value.username, next)
+  reviewsPage.value = next
+}
 
 watch(activeTab, (tab) => {
   if (tab === 'reviews' && reviews.value.length === 0 && profile.value?.username) {
+    reviewsPage.value = 1
     fetchReviews(profile.value.username)
   }
   if (tab === 'services' && profileServices.value.length === 0) {
@@ -1943,8 +1975,10 @@ watch(username, async (u) => {
   // Al cambiar de perfil se limpia todo lo del anterior: reseñas, servicios y
   // listas de seguidores se quedaban mostrando datos del perfil previo.
   reviews.value = []
+  reviewsPage.value = 1
   profileServices.value = []
   followList.value = []
+  followHasMore.value = false
   showFollowersModal.value = false
   showFollowingModal.value = false
   activeTab.value = 'posts'
