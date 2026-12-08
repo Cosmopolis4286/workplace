@@ -60,6 +60,7 @@ import { OptionalJwtAuthGuard } from '../../../common/guards/optional-jwt-auth.g
 import { CategoryScopeGuard } from '../../../common/guards/category-scope.guard';
 import { RequireCategoryScope } from '../../../common/decorators/require-category-scope.decorator';
 import { extensionForMimetype } from '../../../common/utils/upload-extension.util';
+import { VerifyUploadContentInterceptor } from '../../../common/interceptors/verify-upload-content.interceptor';
 
 const ALLOWED_MEDIA_MIMETYPES = [
   'image/jpeg',
@@ -232,7 +233,8 @@ export class ServicesController {
         cb(null, true);
       },
       limits: { fileSize: 5 * 1024 * 1024 }, // 5 MB
-    })
+    }),
+    VerifyUploadContentInterceptor
   )
   uploadServiceImage(
     @Param('id') id: string,
@@ -368,7 +370,8 @@ export class ServicesController {
         }
         cb(null, true);
       },
-    })
+    }),
+    VerifyUploadContentInterceptor
   )
   uploadRequestMedia(@UploadedFiles() files: Express.Multer.File[]) {
     return {

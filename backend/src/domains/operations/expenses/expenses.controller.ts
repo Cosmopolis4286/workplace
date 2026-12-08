@@ -44,6 +44,7 @@ import { RequireModule } from '../../../common/decorators/require-module.decorat
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { IsEnum } from 'class-validator';
 import { ExpenseStatus } from '@prisma/client';
+import { VerifyUploadContentInterceptor } from '../../../common/interceptors/verify-upload-content.interceptor';
 
 class PatchStatusDto {
   @IsEnum(ExpenseStatus)
@@ -191,7 +192,8 @@ export class ExpensesController {
         cb(null, true);
       },
       limits: { fileSize: 5 * 1024 * 1024 }, // 5 MB
-    })
+    }),
+    VerifyUploadContentInterceptor
   )
   async uploadReceipt(
     @Param('id', ParseUUIDPipe) id: string,

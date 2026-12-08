@@ -33,6 +33,7 @@ import { ReviewVerificationDto } from './dto/review-verification.dto';
 import { RequestEnhancedReviewDto } from './dto/request-enhanced-review.dto';
 import { ReviewEnhancedReviewDto } from './dto/review-enhanced-review.dto';
 import { RevokeEnhancedReviewDto } from './dto/revoke-enhanced-review.dto';
+import { VerifyUploadContentInterceptor } from '../../../common/interceptors/verify-upload-content.interceptor';
 
 // Fuera del árbol "uploads/" (montado públicamente con useStaticAssets en
 // app.module.ts) para que estas imágenes NUNCA sean accesibles sin pasar por
@@ -103,7 +104,8 @@ export class KycController {
         fileFilter: kycImageFileFilter,
         limits: { fileSize: 8 * 1024 * 1024 },
       }
-    )
+    ),
+    VerifyUploadContentInterceptor
   )
   submit(
     @CurrentUser() user: any,

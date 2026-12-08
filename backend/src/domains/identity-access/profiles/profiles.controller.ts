@@ -32,6 +32,7 @@ import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { OptionalJwtAuthGuard } from '../../../common/guards/optional-jwt-auth.guard';
 import { PermissionsGuard } from '../../../common/guards/permissions.guard';
 import { RequirePermission } from '../../../common/decorators/require-permission.decorator';
+import { VerifyUploadContentInterceptor } from '../../../common/interceptors/verify-upload-content.interceptor';
 
 @Controller('profiles')
 export class ProfilesController {
@@ -104,7 +105,8 @@ export class ProfilesController {
         cb(null, true);
       },
       limits: { fileSize: 10 * 1024 * 1024 }, // 10 MB
-    })
+    }),
+    VerifyUploadContentInterceptor
   )
   async uploadCover(
     @UploadedFile() file: Express.Multer.File,
@@ -168,7 +170,8 @@ export class ProfilesController {
         cb(null, true);
       },
       limits: { fileSize: 50 * 1024 * 1024 }, // 50 MB
-    })
+    }),
+    VerifyUploadContentInterceptor
   )
   uploadPostMedia(@UploadedFiles() files: Express.Multer.File[]) {
     if (!files || files.length === 0)

@@ -40,6 +40,7 @@ import {
   ReorderCategoriesDto,
   ReorderProductsDto,
 } from './dto/bulk-products.dto';
+import { VerifyUploadContentInterceptor } from '../../../common/interceptors/verify-upload-content.interceptor';
 
 @Controller('menu')
 @UseGuards(JwtAuthGuard, PermissionsGuard, ModuleAccessGuard)
@@ -295,7 +296,8 @@ export class MenuController {
         cb(null, true);
       },
       limits: { fileSize: 5 * 1024 * 1024 }, // 5 MB
-    })
+    }),
+    VerifyUploadContentInterceptor
   )
   uploadProductImage(
     @CurrentUser() user: { id: string },
