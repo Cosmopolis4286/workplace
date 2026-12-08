@@ -11,7 +11,8 @@ import { UpdateExpenseDto } from './dto/update-expense.dto';
 import { QueryExpensesDto } from './dto/query-expenses.dto';
 import { CreateExpenseCategoryDto } from './dto/create-expense-category.dto';
 import { UpdateExpenseCategoryDto } from './dto/update-expense-category.dto';
-import { ExpenseStatus } from '@prisma/client';
+import { ExpenseStatus, Prisma } from '@prisma/client';
+import { deleteReceiptFile } from './expense-receipts.util';
 import {
   div,
   isPositive,
@@ -40,39 +41,83 @@ export class ExpensesService {
   async getStats(commerceId: string) {
     const now = new Date();
     const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+    const startOfNextMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1);
     const startOfPrevMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-    const endOfPrevMonth = new Date(
-      now.getFullYear(),
-      now.getMonth(),
-      0,
-      23,
-      59,
-      59
-    );
+    const startOfTrend = new Date(now.getFullYear(), now.getMonth() - 5, 1);
+    const inMonth = { gte: startOfMonth, lt: startOfNextMonth };
+    // Un gasto cancelado no cuenta en ningún total.
+    const live = { not: ExpenseStatus.CANCELLED };
+    const soon = new Date(now.getTime() + 7 * 86_400_000);
 
-    const [currentMonth, prevMonth, byStatus, totalBudget] = await Promise.all([
+    const [
+      currentMonth,
+      prevMonth,
+      byStatus,
+      paidMonth,
+      categories,
+      spentByCategory,
+      overdue,
+      dueSoon,
+      trendRows,
+    ] = await Promise.all([
       this.prisma.expense.aggregate({
-        where: { commerceId, date: { gte: startOfMonth } },
+        where: { commerceId, status: live, date: inMonth },
         _sum: { amount: true },
         _count: true,
       }),
       this.prisma.expense.aggregate({
         where: {
           commerceId,
-          date: { gte: startOfPrevMonth, lte: endOfPrevMonth },
+          status: live,
+          date: { gte: startOfPrevMonth, lt: startOfMonth },
         },
         _sum: { amount: true },
       }),
       this.prisma.expense.groupBy({
         by: ['status'],
-        where: { commerceId },
+        where: { commerceId, status: { in: ['PENDING', 'OVERDUE'] } },
         _sum: { amount: true },
         _count: true,
       }),
-      this.prisma.expenseCategory.aggregate({
-        where: { commerceId },
-        _sum: { budget: true },
+      this.prisma.expense.aggregate({
+        where: { commerceId, status: ExpenseStatus.PAID, date: inMonth },
+        _sum: { amount: true },
       }),
+      this.prisma.expenseCategory.findMany({
+        where: { commerceId },
+        select: { id: true, name: true, color: true, budget: true },
+        orderBy: { name: 'asc' },
+      }),
+      this.prisma.expense.groupBy({
+        by: ['categoryId'],
+        where: { commerceId, status: live, date: inMonth },
+        _sum: { amount: true },
+      }),
+      this.prisma.expense.findMany({
+        where: { commerceId, status: ExpenseStatus.OVERDUE },
+        select: { id: true, description: true, amount: true, date: true },
+        orderBy: { date: 'asc' },
+        take: 5,
+      }),
+      this.prisma.expense.findMany({
+        where: {
+          commerceId,
+          status: ExpenseStatus.PENDING,
+          date: { gte: now, lte: soon },
+        },
+        select: { id: true, description: true, amount: true, date: true },
+        orderBy: { date: 'asc' },
+        take: 5,
+      }),
+      this.prisma.$queryRaw<Array<{ month: Date; total: Prisma.Decimal }>>(
+        Prisma.sql`SELECT date_trunc('month', "date") AS month, SUM("amount") AS total
+          FROM "expenses"
+          WHERE "commerceId" = ${commerceId}
+            AND "status" <> 'CANCELLED'
+            AND "date" >= ${startOfTrend}
+            AND "date" < ${startOfNextMonth}
+          GROUP BY 1 ORDER BY 1`
+      ),
     ]);
 
     const statusMap = Object.fromEntries(
@@ -86,26 +131,70 @@ export class ExpensesService {
     const totalPrev = toDecimal(prevMonth._sum.amount ?? 0);
     const changeVsPrev = percentChange(totalPrev, totalMonthly) ?? 0;
 
-    const pendingAmount = statusMap['PENDING']?.amount ?? 0;
-    const paidAmount = statusMap['PAID']?.amount ?? 0;
-    const overdueAmount = statusMap['OVERDUE']?.amount ?? 0;
-    const totalBudgetAmount = toDecimal(totalBudget._sum.budget ?? 0);
-    const budgetUsed = isPositive(totalBudgetAmount)
-      ? toNumber(mul(div(totalMonthly, totalBudgetAmount), 100), 1)
+    // Gasto del mes por categoría frente a su presupuesto. El % de presupuesto
+    // usado solo cuenta categorías con presupuesto (antes el gasto sin
+    // categoría inflaba el porcentaje).
+    const spentMap = new Map(
+      spentByCategory.map((r) => [r.categoryId, toDecimal(r._sum.amount ?? 0)])
+    );
+    const byCategory = categories
+      .map((c) => {
+        const budget = toDecimal(c.budget);
+        const spent = spentMap.get(c.id) ?? toDecimal(0);
+        return {
+          categoryId: c.id as string | null,
+          name: c.name,
+          color: c.color,
+          budget: toNumber(budget),
+          spent: toNumber(spent),
+          percent: isPositive(budget)
+            ? toNumber(mul(div(spent, budget), 100), 1)
+            : null,
+        };
+      })
+      .filter((c) => c.budget > 0 || c.spent > 0);
+    const uncategorized = spentMap.get(null);
+    if (uncategorized && isPositive(uncategorized)) {
+      byCategory.push({
+        categoryId: null,
+        name: 'Sin categoría',
+        color: '#6b7280',
+        budget: 0,
+        spent: toNumber(uncategorized),
+        percent: null,
+      });
+    }
+    const budgetTotal = categories.reduce(
+      (sum, c) => sum.plus(toDecimal(c.budget)),
+      toDecimal(0)
+    );
+    const spentInBudgeted = byCategory
+      .filter((c) => c.budget > 0)
+      .reduce((sum, c) => sum.plus(toDecimal(c.spent)), toDecimal(0));
+    const budgetUsed = isPositive(budgetTotal)
+      ? toNumber(mul(div(spentInBudgeted, budgetTotal), 100), 1)
       : 0;
-    const dailyAvg = div(totalMonthly, now.getDate());
 
     return {
       totalMonthly: toNumber(totalMonthly),
       totalPrevMonth: toNumber(totalPrev),
       changeVsPrev,
-      pendingAmount,
-      paidAmount,
-      overdueAmount,
+      pendingAmount: statusMap['PENDING']?.amount ?? 0,
+      pendingCount: statusMap['PENDING']?.count ?? 0,
+      paidAmount: toNumber(paidMonth._sum.amount ?? 0),
+      overdueAmount: statusMap['OVERDUE']?.amount ?? 0,
+      overdueCount: statusMap['OVERDUE']?.count ?? 0,
       totalCount: currentMonth._count,
-      budgetTotal: toNumber(totalBudgetAmount),
+      budgetTotal: toNumber(budgetTotal),
       budgetUsed,
-      dailyAverage: toNumber(dailyAvg),
+      dailyAverage: toNumber(div(totalMonthly, now.getDate())),
+      byCategory,
+      overdue: overdue.map((e) => ({ ...e, amount: toNumber(e.amount) })),
+      dueSoon: dueSoon.map((e) => ({ ...e, amount: toNumber(e.amount) })),
+      trend: trendRows.map((r) => ({
+        month: r.month.toISOString().slice(0, 7),
+        total: toNumber(r.total),
+      })),
     };
   }
 
@@ -127,12 +216,18 @@ export class ExpensesService {
 
     const [currentMonth, prevMonth, byStatus] = await Promise.all([
       this.prisma.expense.aggregate({
-        where: { date: { gte: startOfMonth } },
+        where: {
+          status: { not: ExpenseStatus.CANCELLED },
+          date: { gte: startOfMonth },
+        },
         _sum: { amount: true },
         _count: true,
       }),
       this.prisma.expense.aggregate({
-        where: { date: { gte: startOfPrevMonth, lte: endOfPrevMonth } },
+        where: {
+          status: { not: ExpenseStatus.CANCELLED },
+          date: { gte: startOfPrevMonth, lte: endOfPrevMonth },
+        },
         _sum: { amount: true },
       }),
       this.prisma.expense.groupBy({
@@ -166,43 +261,112 @@ export class ExpensesService {
 
   // ── Expenses CRUD ──────────────────────────────────────────────────────────
 
-  async findAll(commerceId: string, query: QueryExpensesDto) {
-    const {
-      status,
-      type,
-      categoryId,
-      search,
-      dateFrom,
-      dateTo,
-      page = 1,
-      limit = 20,
-    } = query;
-
-    const where: any = { commerceId };
+  private buildWhere(
+    commerceId: string,
+    query: QueryExpensesDto
+  ): Prisma.ExpenseWhereInput {
+    const { status, type, categoryId, search, dateFrom, dateTo } = query;
+    const where: Prisma.ExpenseWhereInput = { commerceId };
     if (status) where.status = status;
     if (type) where.type = type;
     if (categoryId) where.categoryId = categoryId;
-    if (search) where.description = { contains: search, mode: 'insensitive' };
-    if (dateFrom || dateTo) {
-      where.date = {};
-      if (dateFrom) where.date.gte = new Date(dateFrom);
-      if (dateTo) where.date.lte = new Date(dateTo + 'T23:59:59');
+    if (search) {
+      where.OR = [
+        { description: { contains: search, mode: 'insensitive' } },
+        { supplier: { contains: search, mode: 'insensitive' } },
+      ];
     }
+    if (dateFrom || dateTo) {
+      const range: Prisma.DateTimeFilter = {};
+      if (dateFrom) range.gte = new Date(dateFrom);
+      if (dateTo) {
+        range.lte = new Date(
+          dateTo.length === 10 ? `${dateTo}T23:59:59.999` : dateTo
+        );
+      }
+      where.date = range;
+    }
+    return where;
+  }
 
-    const [data, total] = await Promise.all([
+  async findAll(commerceId: string, query: QueryExpensesDto) {
+    const { page = 1, limit = 20 } = query;
+    const where = this.buildWhere(commerceId, query);
+
+    const [data, total, filteredSum] = await Promise.all([
       this.prisma.expense.findMany({
         where,
         include: {
           category: { select: { id: true, name: true, color: true } },
         },
-        orderBy: { date: 'desc' },
+        orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
         skip: (page - 1) * limit,
         take: limit,
       }),
       this.prisma.expense.count({ where }),
+      // Total de lo filtrado (sin contar cancelados), no solo de la página.
+      this.prisma.expense.aggregate({
+        where: { ...where, status: query.status ?? { not: 'CANCELLED' } },
+        _sum: { amount: true },
+      }),
     ]);
 
-    return { data, total, page, limit, totalPages: Math.ceil(total / limit) };
+    return {
+      data,
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
+      filteredTotal: toNumber(filteredSum._sum.amount ?? 0),
+    };
+  }
+
+  async exportCsv(commerceId: string, query: QueryExpensesDto) {
+    const rows = await this.prisma.expense.findMany({
+      where: this.buildWhere(commerceId, query),
+      include: { category: { select: { name: true } } },
+      orderBy: { date: 'desc' },
+      take: 5000,
+    });
+    // Evita que Excel interprete texto del usuario como fórmula.
+    // Separador ";" y coma decimal: así lo abre Excel en español (igual que
+    // useDataExport en el frontend).
+    const cell = (v: unknown) => {
+      if (typeof v === 'number') return String(v).replace('.', ',');
+      let t = v == null ? '' : String(v);
+      if (/^[=+\-@\t\r]/.test(t)) t = `'${t}`;
+      return `"${t.replace(/"/g, '""')}"`;
+    };
+    const day = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : '');
+    const header = [
+      'Fecha',
+      'Descripción',
+      'Categoría',
+      'Tipo',
+      'Estado',
+      'Método de pago',
+      'Proveedor',
+      'Monto',
+      'Pagado el',
+      'Notas',
+    ];
+    const lines = rows.map((e) =>
+      [
+        day(e.date),
+        e.description,
+        e.category?.name ?? '',
+        e.type,
+        e.status,
+        e.paymentMethod,
+        e.supplier ?? '',
+        toNumber(e.amount),
+        day(e.paidAt),
+        e.notes ?? '',
+      ]
+        .map(cell)
+        .join(';')
+    );
+    return [header.map(cell).join(';'), ...lines].join('\r\n');
   }
 
   async findOne(id: string, commerceId: string) {
@@ -228,6 +392,7 @@ export class ExpensesService {
       data: {
         ...dto,
         date: new Date(dto.date),
+        paidAt: dto.status === ExpenseStatus.PAID ? new Date() : null,
         commerceId,
       },
       include: { category: { select: { id: true, name: true, color: true } } },
@@ -235,7 +400,7 @@ export class ExpensesService {
   }
 
   async update(id: string, commerceId: string, dto: UpdateExpenseDto) {
-    await this.findOne(id, commerceId);
+    const current = await this.findOne(id, commerceId);
 
     if (dto.categoryId) {
       const cat = await this.prisma.expenseCategory.findFirst({
@@ -245,11 +410,28 @@ export class ExpensesService {
         throw new NotFoundException(this.i18n.t('expenses.category.not_found'));
     }
 
+    // La fecha de pago sigue al estado: se fija al pasar a PAGADO y se limpia
+    // al salir de él.
+    // Una foto subida no se reemplaza ni se borra por esta vía.
+    const { receipt: typedReceipt, ...rest } = dto;
+    const keepsPhoto =
+      /^(private-expense-receipts\/|\/uploads\/expenses\/)/.test(
+        current.receipt ?? ''
+      );
+    let paidAt: Date | null | undefined;
+    if (dto.status && dto.status !== current.status) {
+      paidAt = dto.status === ExpenseStatus.PAID ? new Date() : null;
+    }
+
     return this.prisma.expense.update({
       where: { id },
       data: {
-        ...dto,
+        ...rest,
+        ...(keepsPhoto || typedReceipt === undefined
+          ? {}
+          : { receipt: typedReceipt }),
         date: dto.date ? new Date(dto.date) : undefined,
+        paidAt,
       },
       include: { category: { select: { id: true, name: true, color: true } } },
     });
@@ -257,22 +439,37 @@ export class ExpensesService {
 
   async updateStatus(id: string, commerceId: string, status: ExpenseStatus) {
     await this.findOne(id, commerceId);
-    return this.prisma.expense.update({ where: { id }, data: { status } });
+    // Atómico: solo cambia si el estado realmente es otro (evita pisar paidAt
+    // si llegan dos "marcar pagado" a la vez).
+    await this.prisma.expense.updateMany({
+      where: { id, commerceId, status: { not: status } },
+      data: {
+        status,
+        paidAt: status === ExpenseStatus.PAID ? new Date() : null,
+      },
+    });
+    return this.findOne(id, commerceId);
   }
 
   async remove(id: string, commerceId: string) {
-    await this.findOne(id, commerceId);
+    const expense = await this.findOne(id, commerceId);
     await this.prisma.expense.delete({ where: { id } });
+    await deleteReceiptFile(expense.receipt);
     return { message: this.i18n.t('expenses.deleted') };
   }
 
   async updateReceipt(id: string, commerceId: string, receipt: string) {
-    await this.findOne(id, commerceId);
-    return this.prisma.expense.update({
+    const previous = await this.findOne(id, commerceId);
+    const updated = await this.prisma.expense.update({
       where: { id },
       data: { receipt },
       include: { category: { select: { id: true, name: true, color: true } } },
     });
+    // La foto anterior ya no es alcanzable: se borra del disco.
+    if (previous.receipt && previous.receipt !== receipt) {
+      await deleteReceiptFile(previous.receipt);
+    }
+    return updated;
   }
 
   // ── Categories CRUD ────────────────────────────────────────────────────────

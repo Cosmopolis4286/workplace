@@ -20,6 +20,19 @@
         </div>
       </div>
 
+      <!-- No se pudo cargar (red / servidor): se puede reintentar -->
+      <div v-else-if="loadFailed" class="card-premium p-12 text-center">
+        <div class="text-5xl mb-4">📡</div>
+        <h2 class="text-2xl font-bold text-gray-800 mb-2">No pudimos cargar la tienda</h2>
+        <p class="text-gray-500 mb-6">Revisa tu conexión e inténtalo de nuevo.</p>
+        <button
+          class="inline-flex items-center gap-2 px-5 py-2.5 bg-workplace-red text-white rounded-xl font-semibold"
+          @click="fetchStore"
+        >
+          Reintentar
+        </button>
+      </div>
+
       <!-- Not found -->
       <div v-else-if="error || !store" class="card-premium p-12 text-center">
         <div class="text-5xl mb-4">🏪</div>
@@ -40,14 +53,14 @@
         <!-- ── Header de la tienda ─────────────────────────────────────── -->
         <div class="card-premium overflow-hidden mb-6">
           <div class="relative h-32 sm:h-40 bg-gradient-to-br from-workplace-red/80 to-red-800">
-            <img v-if="coverSrc" :src="coverSrc" alt="Portada" class="h-full w-full object-cover">
+            <img v-if="coverSrc" :src="coverSrc" :alt="`Portada de ${store.name}`" fetchpriority="high" decoding="async" class="h-full w-full object-cover">
           </div>
 
           <div class="px-6 pb-6">
             <div class="flex flex-col sm:flex-row gap-4 items-start">
               <div class="flex-shrink-0 relative -mt-12">
                 <div class="h-24 w-24 rounded-2xl overflow-hidden ring-4 ring-white shadow-xl bg-white">
-                  <img v-if="avatarSrc" :src="avatarSrc" :alt="store.name" class="h-full w-full object-cover">
+                  <img v-if="avatarSrc" :src="avatarSrc" :alt="store.name" decoding="async" class="h-full w-full object-cover">
                   <div v-else class="h-full w-full bg-gradient-to-br from-workplace-red to-red-700 flex items-center justify-center">
                     <span class="text-2xl font-bold text-white">{{ initials }}</span>
                   </div>
@@ -68,7 +81,7 @@
                 <button
                   v-if="isAuthenticated"
                   class="text-xs text-gray-400 hover:text-red-600 hover:underline mt-1"
-                  @click="reportTarget = { type: 'COMMERCE', id: store.id }"
+                  @click="reportTarget = { id: store.id }"
                 >
                   Reportar este comercio
                 </button>
@@ -120,6 +133,7 @@
 
         <!-- ── Catálogo (el mismo componente que usa el perfil) ───────── -->
         <StoreCatalog
+          :key="store.id"
           ref="catalogRef"
           :commerce-id="store.id"
           :settings="store.settings"
@@ -148,7 +162,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, nextTick } from 'vue'
+import { ref, computed, watch, onMounted, nextTick } from 'vue'
 
 // La página elige su propio layout (público o, con sesión, el del panel) con el
 // <NuxtLayout> de arriba. Sin esto, app.vue la envolvía además en el layout por
@@ -159,7 +173,7 @@ import { StarIcon, MapPinIcon, PhoneIcon, ShareIcon } from '@heroicons/vue/24/ou
 import StoreCatalog from '~/components/catalog/StoreCatalog.vue'
 import ShareStoreModal from '~/components/modals/ShareStoreModal.vue'
 import ReportProblemModal from '~/components/modals/ReportProblemModal.vue'
-import { useApi } from '~/composables/core/useApi'
+import { useApi, ApiError } from '~/composables/core/useApi'
 import { useAssetUrl } from '~/composables/core/useAssetUrl'
 import { useAuth } from '~/composables/auth/useAuth'
 import { useCheckoutResume } from '~/composables/catalog/useCheckoutResume'
@@ -199,7 +213,10 @@ const store = ref<PublicStore | null>(null)
 const { loadRate, primary: primaryPrice, secondary: secondaryPrice } = useDualPrice()
 const storeCurrency = computed(() => store.value?.settings?.currency ?? 'USD')
 const loading = ref(true)
+// error = la tienda no existe / está oculta (404); loadFailed = no se pudo cargar
+// (red o servidor) y se puede reintentar. Antes ambos mostraban "no encontrada".
 const error = ref(false)
+const loadFailed = ref(false)
 
 const profileLink = computed(() => {
   const st = store.value
@@ -213,7 +230,7 @@ const avatarSrc = computed(() => getAssetUrl(store.value?.user?.avatar))
 const initials = computed(() => (store.value?.name ?? '?').trim().charAt(0).toUpperCase())
 
 const showShareModal = ref(false)
-const reportTarget = ref<{ type: 'COMMERCE' | 'PRODUCT'; id: string } | null>(null)
+const reportTarget = ref<{ id: string } | null>(null)
 const shareUrl = computed(() => `${config.public.siteUrl}/loja/${slug.value}`)
 // Primeros 3 productos con precio, para la imagen del estado de WhatsApp.
 const statusHighlights = computed(() =>
@@ -248,16 +265,26 @@ const socialLinksList = computed(() => {
 })
 const hasSocialLinks = computed(() => socialLinksList.value.length > 0)
 
+// Cada carga lleva un número: si el visitante cambia de tienda mientras otra
+// petición sigue en vuelo, la respuesta vieja se descarta en vez de pisar la nueva.
+let storeRequestId = 0
+
 async function fetchStore() {
+  const myId = ++storeRequestId
   loading.value = true
   error.value = false
+  loadFailed.value = false
   try {
     const res = await get<{ data: PublicStore }>(`/catalog/store/${encodeURIComponent(slug.value)}`)
+    if (myId !== storeRequestId) return
     store.value = res.data
-  } catch {
-    error.value = true
+  } catch (e) {
+    if (myId !== storeRequestId) return
+    store.value = null
+    if (e instanceof ApiError && (e.status === 404 || e.status === 403)) error.value = true
+    else loadFailed.value = true
   } finally {
-    loading.value = false
+    if (myId === storeRequestId) loading.value = false
   }
 }
 
@@ -282,5 +309,16 @@ onMounted(async () => {
   loadRate()
   await fetchStore()
   await resumeCheckoutIfNeeded()
+})
+
+// Navegar de /loja/a a /loja/b en el cliente reutiliza esta página: sin esto se
+// quedaba la tienda anterior (y sus modales/productos) hasta recargar.
+watch(slug, async (next, prev) => {
+  if (next === prev) return
+  store.value = null
+  catalogProducts.value = []
+  showShareModal.value = false
+  reportTarget.value = null
+  await fetchStore()
 })
 </script>

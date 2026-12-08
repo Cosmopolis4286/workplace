@@ -71,6 +71,8 @@ export interface ProfileReview {
 export interface ReviewStats {
   averageRating: number | null
   reviewsCount: number
+  /** Cantidad de reseñas por puntuación (1–5) sobre el total, no solo la página cargada */
+  distribution?: Record<string, number>
 }
 
 export function useProfiles() {
@@ -189,13 +191,18 @@ export function useProfiles() {
         data: ProfileReview[]
         averageRating: number | null
         reviewsCount: number
+        distribution?: Record<string, number>
         total: number
         totalPages: number
       }>(`/profiles/${username}/reviews?page=${page}`)
 
       if (page === 1) reviews.value = res.data
       else reviews.value.push(...res.data)
-      reviewStats.value = { averageRating: res.averageRating, reviewsCount: res.reviewsCount }
+      reviewStats.value = {
+        averageRating: res.averageRating,
+        reviewsCount: res.reviewsCount,
+        distribution: res.distribution,
+      }
     } finally {
       loadingReviews.value = false
     }

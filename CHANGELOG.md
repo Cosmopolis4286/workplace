@@ -11,6 +11,24 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 - Las notificaciones nuevas de pedidos y financiamiento (BNPL), el acceso rápido, el atajo "Ver Pedidos" y la alerta de alto volumen apuntan a `/orders`.
 - Se eliminan la página y sus 7 componentes (741 líneas).
 
+### Control de Gastos: menú, presupuestos y recurrencia (2026-12-08)
+
+- **Gastos no aparecía en el menú:** solo estaba registrado como ruta protegida, sin ítem. Ahora está en Operaciones (mismos permisos y módulo de antes).
+- **Presupuesto por categoría correcto:** antes se calculaba con los gastos de la página cargada (20 filas, filtradas) y mostraba cifras erróneas. Ahora sale del servidor con el gasto de todo el mes, avisa al acercarse o excederse del presupuesto, y el % global ya no cuenta gasto sin categoría.
+- **Vencidos reales** y **vencen esta semana** calculados en el servidor, con el contador exacto.
+- **Totales sin cancelados** y con tope de fin de mes; los gastos cancelados ya no suman.
+- **Gastos recurrentes** (semanal o mensual): al llegar su fecha se crea el siguiente, pendiente de pago, sin duplicarse.
+- **Fecha de pago** (`paidAt`) al marcar pagado; el cambio de estado es atómico.
+- **Exportar CSV** con los filtros activos (hasta 5000 filas, no solo la página), abre bien en Excel en español y neutraliza fórmulas.
+- **Gráfica de los últimos 6 meses**, total de lo filtrado y búsqueda también por proveedor.
+- **Seguridad y robustez:**
+  - Validaciones (monto máximo, longitudes, UUID, color hex, `limit` ≤ 100) que antes causaban 500 o consultas enormes.
+  - La ruta de un recibo ya no se puede fijar a mano (permitía leer el recibo de otro comercio).
+  - La foto del recibo se valida antes de guardarse (se acabaron los archivos huérfanos), toma la extensión del tipo real del archivo y se borra al reemplazarla o eliminar el gasto.
+  - Un gasto que vence hoy ya no se marca vencido a medianoche, sino al día siguiente.
+  - Quitar la categoría de un gasto al editarlo ahora funciona.
+- Migración `20261208130000_expense_recurrence_paid_at` (columnas nuevas e índices).
+
 ### Compra Agrupada controlada por administración (2026-12-08)
 
 - **Interruptor global** del módulo (apagado por defecto), con motivo obligatorio y auditoría. Se gestiona en `/group-buying-admin`.

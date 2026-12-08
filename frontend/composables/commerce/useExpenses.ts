@@ -6,6 +6,7 @@ import { useUserPreferences } from '../users/useUserPreferences'
 
 export type ExpenseType = 'FIXED' | 'OPERATIONAL' | 'EXTRAORDINARY'
 export type ExpenseStatus = 'PENDING' | 'PAID' | 'OVERDUE' | 'CANCELLED'
+export type ExpenseRecurrence = 'NONE' | 'WEEKLY' | 'MONTHLY'
 export type ExpensePaymentMethod = 'CASH' | 'TRANSFER' | 'CARD' | 'CHECK'
 
 export interface ExpenseCategoryMin {
@@ -22,6 +23,8 @@ export interface Expense {
   type: ExpenseType
   status: ExpenseStatus
   paymentMethod: ExpensePaymentMethod
+  paidAt?: string | null
+  recurrence?: ExpenseRecurrence
   supplier?: string
   receipt?: string
   notes?: string
@@ -43,17 +46,41 @@ export interface ExpenseCategory {
   updatedAt: string
 }
 
+export interface ExpenseBudgetRow {
+  categoryId: string | null
+  name: string
+  color: string
+  budget: number
+  spent: number
+  percent: number | null
+}
+
+export interface ExpenseDueItem {
+  id: string
+  description: string
+  amount: number
+  date: string
+}
+
 export interface ExpenseStats {
   totalMonthly: number
   totalPrevMonth: number
   changeVsPrev: number
   pendingAmount: number
+  pendingCount: number
   paidAmount: number
   overdueAmount: number
+  overdueCount: number
   totalCount: number
   budgetTotal: number
   budgetUsed: number
   dailyAverage: number
+  // Gasto del mes por categoría frente a su presupuesto (todo el mes, no solo
+  // lo que hay en la página cargada).
+  byCategory: ExpenseBudgetRow[]
+  overdue: ExpenseDueItem[]
+  dueSoon: ExpenseDueItem[]
+  trend: { month: string; total: number }[]
 }
 
 export interface ExpenseFilters {
@@ -74,10 +101,12 @@ export interface CreateExpensePayload {
   type?: ExpenseType
   status?: ExpenseStatus
   paymentMethod?: ExpensePaymentMethod
+  recurrence?: ExpenseRecurrence
   supplier?: string
   receipt?: string
   notes?: string
-  categoryId?: string
+  // null quita la categoría
+  categoryId?: string | null
 }
 
 // ─── Label / style maps ───────────────────────────────────────────────────────
@@ -130,6 +159,12 @@ const stats      = ref<ExpenseStats>({
   budgetTotal: 0,
   budgetUsed: 0,
   dailyAverage: 0,
+  pendingCount: 0,
+  overdueCount: 0,
+  byCategory: [],
+  overdue: [],
+  dueSoon: [],
+  trend: [],
 })
 const loading           = ref(false)
 const loadingCategories = ref(false)
@@ -137,6 +172,7 @@ const loadingStats      = ref(false)
 const error             = ref<string | null>(null)
 const totalCount        = ref(0)
 const currentPage       = ref(1)
+const filteredTotal     = ref(0)
 
 // Cancela la request de loadExpenses() en vuelo cuando llega una nueva (ej.
 // filtro con debounce disparado antes de que la respuesta anterior llegue),
@@ -150,7 +186,8 @@ export function useExpenses() {
 
   // ── Computed ───────────────────────────────────────────────────────────────
   const pendingExpenses = computed(() => expenses.value.filter(e => e.status === 'PENDING'))
-  const overdueExpenses = computed(() => expenses.value.filter(e => e.status === 'OVERDUE'))
+  // Vencidos reales (de toda la cuenta), no solo los de la página cargada.
+  const overdueExpenses = computed(() => stats.value.overdue)
 
   const { formatCurrency: _fmt } = useUserPreferences()
   function formatCurrency(value: number) { return _fmt.value(value) }
@@ -211,11 +248,12 @@ export function useExpenses() {
         if (v !== undefined && v !== null && v !== '') params.set(k, String(v))
       })
       const qs  = params.toString()
-      const res = await get<{ data: Expense[]; total: number; page: number }>(`/expenses${qs ? '?' + qs : ''}`, { signal: controller.signal })
+      const res = await get<{ data: Expense[]; total: number; page: number; filteredTotal: number }>(`/expenses${qs ? '?' + qs : ''}`, { signal: controller.signal })
       if (controller.signal.aborted) return
       expenses.value    = res.data
       totalCount.value  = res.total
       currentPage.value = res.page
+      filteredTotal.value = res.filteredTotal ?? 0
     } catch (e: any) {
       if (controller.signal.aborted) return
       error.value = e?.message
@@ -260,7 +298,7 @@ export function useExpenses() {
     try {
       const updated = await patch<Expense>(`/expenses/${id}/status`, { status })
       const idx = expenses.value.findIndex(e => e.id === id)
-      if (idx !== -1) expenses.value[idx] = { ...expenses.value[idx], status: updated.status }
+      if (idx !== -1) expenses.value[idx] = { ...expenses.value[idx], status: updated.status, paidAt: updated.paidAt }
       await loadStats()
       return true
     } catch (e: any) {
@@ -281,6 +319,22 @@ export function useExpenses() {
       error.value = e?.message
       return false
     }
+  }
+
+  // CSV del backend con los mismos filtros (hasta 5000 filas, no solo la página).
+  async function exportCsv(filters: ExpenseFilters = {}) {
+    const params = new URLSearchParams()
+    Object.entries(filters).forEach(([k, v]) => {
+      if (k !== 'page' && k !== 'limit' && v !== undefined && v !== null && v !== '') params.set(k, String(v))
+    })
+    const qs = params.toString()
+    const blob = await get<Blob>(`/expenses/export${qs ? '?' + qs : ''}`, { parseAs: 'blob' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `gastos-${new Date().toISOString().slice(0, 10)}.csv`
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(url), 10_000)
   }
 
   // La foto del recibo es privada: se pide autenticada y se abre como blob.
@@ -317,6 +371,7 @@ export function useExpenses() {
     error,
     totalCount,
     currentPage,
+    filteredTotal,
     // computed
     pendingExpenses,
     overdueExpenses,
@@ -335,5 +390,6 @@ export function useExpenses() {
     deleteExpense,
     uploadReceipt,
     openReceiptImage,
+    exportCsv,
   }
 }

@@ -8,7 +8,7 @@
       :stats="headerStats"
     >
       <template #actions>
-        <HeaderActionButton :icon="ArrowDownIcon" @click="exportJSON">
+        <HeaderActionButton :icon="ArrowDownIcon" @click="handleExport">
           Exportar
         </HeaderActionButton>
         <HeaderActionButton variant="primary" :icon="PlusIcon" @click="openCreate">
@@ -46,6 +46,7 @@
           :total-pages="totalPages"
           :total-count="totalCount"
           :current-page="currentPage"
+          :filtered-total="filteredTotal"
           :status-labels="EXPENSE_STATUS_LABELS"
           :status-classes="EXPENSE_STATUS_CLASSES"
           :type-labels="EXPENSE_TYPE_LABELS"
@@ -64,8 +65,7 @@
       <ExpensesSidebar
         :categories="categories"
         :loading-categories="loadingCategories"
-        :overdue-expenses="overdueExpenses"
-        :category-spend="categorySpend"
+        :stats="stats"
         :format-currency="formatCurrency"
         :format-date="formatDate"
         @create="openCreate"
@@ -134,13 +134,12 @@ import {
   type Expense,
 } from '~/composables/commerce/useExpenses'
 import { useDateFormat } from '~/composables/core/useDateFormat'
-import { useDataExport } from '~/composables/core/useDataExport'
 
 const {
   expenses, categories, stats,
   loading, loadingCategories, loadingStats,
-  error, totalCount, currentPage,
-  overdueExpenses, formatCurrency,
+  error, totalCount, currentPage, filteredTotal,
+  formatCurrency, exportCsv,
   loadStats, loadCategories, loadExpenses,
   createExpense, updateExpense, updateExpenseStatus, deleteExpense,
   createCategory, updateCategory, deleteCategory,
@@ -193,14 +192,6 @@ function goToPage(page: number) {
   loadExpenses({ ...filters.value, page })
 }
 
-// ── Category spend helper ─────────────────────────────────────────────────────
-
-function categorySpend(categoryId: string) {
-  return expenses.value
-    .filter(e => e.categoryId === categoryId && e.status !== 'CANCELLED')
-    .reduce((sum, e) => sum + e.amount, 0)
-}
-
 // ── Expense CRUD ──────────────────────────────────────────────────────────────
 
 const showExpenseModal = ref(false)
@@ -224,12 +215,14 @@ function closeModal() {
 }
 
 async function handleSave(payload: any) {
-  if (selectedExpense.value) {
-    await updateExpense(selectedExpense.value.id, payload)
-  } else {
-    await createExpense(payload)
+  const ok = selectedExpense.value
+    ? await updateExpense(selectedExpense.value.id, payload)
+    : await createExpense(payload)
+  // Si falló, el modal sigue abierto y el error se ve en el banner.
+  if (ok) {
+    closeModal()
+    await loadExpenses({ ...filters.value, page: currentPage.value })
   }
-  closeModal()
 }
 
 const markingPaid = ref(false)
@@ -273,10 +266,12 @@ async function handleDeleteCategory(id: string) {
 
 const { formatDate } = useDateFormat()
 
-const { exportJSON: downloadJSON } = useDataExport()
-
-function exportJSON() {
-  downloadJSON('gastos', expenses.value)
+async function handleExport() {
+  try {
+    await exportCsv(filters.value)
+  } catch (e: any) {
+    error.value = e?.message || 'No se pudo exportar los gastos'
+  }
 }
 
 // ── Init ──────────────────────────────────────────────────────────────────────
