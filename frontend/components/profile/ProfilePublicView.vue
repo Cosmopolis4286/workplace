@@ -1540,7 +1540,7 @@ async function resumeCheckoutIfNeeded() {
 
   try {
     const { get } = useApi()
-    if (draft.kind === 'catalog-order') {
+    if (draft.kind === 'catalog-order' || draft.kind === 'catalog-cart') {
       activeTab.value = 'catalog'
       await nextTick()
       await catalogRef.value?.resumeDraft(draft)

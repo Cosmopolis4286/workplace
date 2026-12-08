@@ -90,11 +90,11 @@
           <p class="font-semibold text-gray-900 text-sm line-clamp-1">{{ product.name }}</p>
           <div class="flex items-center justify-between gap-2 mt-0.5">
             <p class="text-red-600 font-black text-sm">{{ primaryPrice(Number(product.price), currency) }}</p>
-            <!-- En pantallas táctiles no hay "hover": el botón siempre visible evita no saber cómo pedir -->
+            <!-- Siempre visible (en táctil no hay "hover"): suma el producto al pedido -->
             <button
-              class="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full bg-workplace-red text-base font-bold leading-none text-white shadow-sm sm:hidden"
-              :aria-label="`Pedir ${product.name}`"
-              @click.stop="openOrderModal(product)"
+              class="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full bg-workplace-red text-base font-bold leading-none text-white shadow-sm hover:bg-red-700"
+              :aria-label="`Agregar ${product.name} al pedido`"
+              @click.stop="addToOrder(product)"
             >
               +
             </button>
@@ -140,7 +140,50 @@
       :currency="currency"
       :delivery="delivery"
       @success="onOrderSuccess"
+      @add-to-cart="onAddToCart"
     />
+
+    <!-- Pedido con varios productos (carrito de esta tienda) -->
+    <CatalogOrderModal
+      ref="cartModalRef"
+      v-model="showCart"
+      :product="null"
+      :lines="cart.lines.value"
+      :commerce-id="commerceId"
+      :commerce-name="commerceName"
+      :currency="currency"
+      :delivery="delivery"
+      @success="onCartOrderSuccess"
+      @set-quantity="cart.setQuantity"
+      @remove-line="cart.remove"
+    />
+
+    <!-- Barra del pedido: visible mientras haya productos en el carrito -->
+    <Transition
+      enter-active-class="duration-200 ease-out"
+      enter-from-class="opacity-0 translate-y-4"
+      enter-to-class="opacity-100 translate-y-0"
+      leave-active-class="duration-150 ease-in"
+      leave-from-class="opacity-100"
+      leave-to-class="opacity-0 translate-y-4"
+    >
+      <div
+        v-if="!cart.isEmpty.value && !showCart && !showOrderModal"
+        class="fixed inset-x-0 bottom-0 z-40 px-4 pb-4 pt-2"
+        style="padding-bottom: max(1rem, env(safe-area-inset-bottom))"
+      >
+        <button
+          class="mx-auto flex w-full max-w-md items-center justify-between gap-3 rounded-2xl bg-workplace-red px-5 py-3.5 text-white shadow-xl shadow-red-900/20 active:scale-[0.98]"
+          @click="showCart = true"
+        >
+          <span class="flex items-center gap-2 text-sm font-bold">
+            <span class="flex h-6 min-w-6 items-center justify-center rounded-full bg-white/25 px-1.5 text-xs">{{ cart.count.value }}</span>
+            Ver mi pedido
+          </span>
+          <span class="text-sm font-black">{{ primaryPrice(cart.total.value, currency) }}</span>
+        </button>
+      </div>
+    </Transition>
 
     <ReportProblemModal
       v-if="reportProductId"
@@ -153,7 +196,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, toRef, watch } from 'vue'
 import CatalogOrderModal from '~/components/modals/CatalogOrderModal.vue'
 import ReportProblemModal from '~/components/modals/ReportProblemModal.vue'
 import { useApi } from '~/composables/core/useApi'
@@ -161,6 +204,7 @@ import { useAssetUrl } from '~/composables/core/useAssetUrl'
 import { useAuth } from '~/composables/auth/useAuth'
 import { useDualPrice } from '~/composables/catalog/useDualPrice'
 import { buildStoreCatalogQuery, hasStoreCatalogFilters } from '~/utils/storeCatalogQuery'
+import { useStoreCart } from '~/composables/catalog/useStoreCart'
 
 // El catálogo de un comercio, igual en la tienda (/loja/:slug) y en la pestaña
 // "Catálogo" del perfil: misma moneda, mismo precio en dos monedas, mismas
@@ -211,6 +255,33 @@ const orderTarget = ref<any>(null)
 const orderModalRef = ref<InstanceType<typeof CatalogOrderModal> | null>(null)
 const reportProductId = ref<string | null>(null)
 const toast = ref('')
+
+// ─── Carrito (pedido con varios productos) ─────────────────────────────────
+// Un carrito por tienda, guardado en el navegador. El backend ya aceptaba
+// varios productos por pedido; solo faltaba poder armarlo.
+const cart = useStoreCart(toRef(props, 'commerceId'))
+const showCart = ref(false)
+const cartModalRef = ref<InstanceType<typeof CatalogOrderModal> | null>(null)
+const commerceName = computed(() => products.value[0]?.commerce?.name ?? '')
+
+function showToast(msg: string, ms = 2500) {
+  toast.value = msg
+  setTimeout(() => { if (toast.value === msg) toast.value = '' }, ms)
+}
+function addToOrder(product: any, quantity = 1) {
+  cart.add(product, quantity)
+  showToast(`${product.name} agregado al pedido`)
+}
+function onAddToCart(product: any, quantity: number) {
+  addToOrder(product, quantity)
+}
+function onCartOrderSuccess() {
+  cart.clear()
+  showCart.value = false
+  onOrderSuccess()
+}
+// Si se vacía el pedido con el modal abierto, no queda nada que confirmar.
+watch(() => cart.isEmpty.value, (empty) => { if (empty) showCart.value = false })
 
 // ─── Búsqueda, categorías y orden ───────────────────────────────────────────
 // El backend ya filtra por texto, categoría y orden; solo faltaba exponerlo.
@@ -311,7 +382,16 @@ function onOrderSuccess() {
 
 // Reabre el pedido que el visitante había empezado antes de ir a /login
 // (ver composables/catalog/useCheckoutResume.ts).
-async function resumeDraft(draft: { productId: string; form: any }) {
+async function resumeDraft(draft: { kind?: string; productId?: string; form: any }) {
+  if (draft.kind === 'catalog-cart') {
+    // El carrito ya vive en el navegador; solo se reabre con el formulario lleno.
+    if (cart.isEmpty.value) return
+    showCart.value = true
+    await nextTick()
+    cartModalRef.value?.applyDraftForm(draft.form)
+    return
+  }
+  if (!draft.productId) return
   try {
     const res = await get<{ data: any }>(`/catalog/products/${draft.productId}`)
     orderTarget.value = res.data

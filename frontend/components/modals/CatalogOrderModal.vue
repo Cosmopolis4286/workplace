@@ -32,7 +32,7 @@
                 <div class="flex items-center gap-3">
                   <!-- Imagen producto mini -->
                   <div class="w-12 h-12 rounded-xl overflow-hidden bg-gray-100 flex-shrink-0">
-                    <img v-if="product?.image" :src="product.image" :alt="product.name" class="w-full h-full object-cover" />
+                    <img v-if="headerImage" :src="headerImage" :alt="headerTitle" class="w-full h-full object-cover" />
                     <div v-else class="w-full h-full bg-gradient-to-br from-red-100 to-orange-100 flex items-center justify-center">
                       <svg class="w-6 h-6 text-red-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
@@ -41,10 +41,10 @@
                   </div>
                   <div>
                     <div class="flex items-center gap-1.5">
-                      <h2 class="text-base font-black text-gray-900 leading-tight">{{ product?.name }}</h2>
-                      <span v-if="product?.isBundle" class="inline-flex items-center px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-purple-100 text-purple-700">📦 Pack</span>
+                      <h2 class="text-base font-black text-gray-900 leading-tight">{{ headerTitle }}</h2>
+                      <span v-if="!cartMode && product?.isBundle" class="inline-flex items-center px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-purple-100 text-purple-700">📦 Pack</span>
                     </div>
-                    <p class="text-xs text-gray-400 mt-0.5">{{ product?.commerce?.name }}</p>
+                    <p class="text-xs text-gray-400 mt-0.5">{{ cartMode ? commerceName : product?.commerce?.name }}</p>
                   </div>
                 </div>
                 <button class="w-8 h-8 rounded-xl bg-gray-100 flex items-center justify-center hover:bg-gray-200 transition-colors flex-shrink-0" @click="$emit('update:modelValue', false)">
@@ -58,8 +58,40 @@
             <!-- ─── Formulario ─────────────────────────────────────────── -->
             <form class="px-5 py-4 space-y-4" @submit.prevent="submit">
 
+              <!-- Carrito: una línea por producto, con cantidad y quitar -->
+              <div v-if="cartMode">
+                <label class="block text-xs font-bold text-gray-700 mb-2">
+                  Tu pedido · {{ cartUnits }} {{ cartUnits === 1 ? 'unidad' : 'unidades' }}
+                </label>
+                <ul class="divide-y divide-gray-100 rounded-xl border border-gray-100">
+                  <li v-for="l in lines" :key="l.productId" class="flex items-center gap-3 px-3 py-2.5">
+                    <div class="min-w-0 flex-1">
+                      <p class="truncate text-sm font-semibold text-gray-900">{{ l.name }}</p>
+                      <p class="text-xs text-gray-500">{{ primaryPrice(l.price, currency) }} c/u</p>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                      <button type="button" class="w-7 h-7 rounded-lg bg-gray-100 font-bold text-gray-700 hover:bg-gray-200"
+                        :aria-label="`Quitar una unidad de ${l.name}`" @click="$emit('set-quantity', l.productId, l.quantity - 1)">−</button>
+                      <span class="w-7 text-center text-sm font-black text-gray-900">{{ l.quantity }}</span>
+                      <button type="button" class="w-7 h-7 rounded-lg bg-gray-100 font-bold text-gray-700 hover:bg-gray-200 disabled:opacity-40"
+                        :disabled="l.quantity >= 99" :aria-label="`Agregar una unidad de ${l.name}`" @click="$emit('set-quantity', l.productId, l.quantity + 1)">+</button>
+                    </div>
+                    <button type="button" class="text-gray-300 hover:text-red-500" :aria-label="`Quitar ${l.name} del pedido`" @click="$emit('remove-line', l.productId)">
+                      <XMarkIcon class="h-4 w-4" />
+                    </button>
+                  </li>
+                </ul>
+                <div class="mt-2 text-right">
+                  <span class="text-2xl font-black text-red-600">{{ primaryPrice(grandTotal, currency) }}</span>
+                  <p class="text-[11px] text-gray-400">
+                    <template v-if="deliveryFee !== null">{{ deliveryFee > 0 ? `incluye envío ${primaryPrice(deliveryFee, currency)}` : 'envío gratis' }} · </template>
+                    <template v-if="secondaryPrice(grandTotal, currency)">{{ secondaryPrice(grandTotal, currency) }} · </template>estimado
+                  </p>
+                </div>
+              </div>
+
               <!-- Cantidad -->
-              <div>
+              <div v-else>
                 <label class="block text-xs font-bold text-gray-700 mb-2">Cantidad</label>
                 <div class="flex items-center gap-3">
                   <button type="button" class="w-9 h-9 rounded-xl bg-gray-100 flex items-center justify-center hover:bg-gray-200 transition-colors font-bold text-gray-700 text-lg disabled:opacity-40"
@@ -194,6 +226,16 @@
               <!-- Error -->
               <p v-if="errorMsg" class="text-xs text-red-600 font-medium bg-red-50 px-3 py-2 rounded-xl">{{ errorMsg }}</p>
 
+              <!-- Seguir comprando: suma este producto al pedido sin enviarlo todavía -->
+              <button
+                v-if="!cartMode"
+                type="button"
+                class="w-full py-3 border-2 border-red-200 text-red-700 font-bold text-sm rounded-2xl hover:bg-red-50 transition-colors"
+                @click="addCurrentToCart"
+              >
+                Agregar al pedido y seguir comprando
+              </button>
+
               <!-- Submit -->
               <button
                 type="submit"
@@ -224,10 +266,16 @@ import { useApi } from '~/composables/core/useApi'
 import { useAuth } from '~/composables/auth/useAuth'
 import { useKyc } from '~/composables/kyc/useKyc'
 import { useCheckoutResume } from '~/composables/catalog/useCheckoutResume'
+import { cartCount, cartToOrderItems, cartTotal, type CartLine } from '~/utils/storeCart'
 
 const props = defineProps<{
   modelValue: boolean
   product: CatalogProduct | null
+  // Modo carrito: pedido con varios productos de una misma tienda. Sin `lines`
+  // el modal funciona como siempre, con un solo `product`.
+  lines?: CartLine[] | null
+  commerceId?: string
+  commerceName?: string
   // Moneda de los precios del comercio (USD o VES); por defecto USD.
   currency?: string | null
   // Entrega del comercio: zonas con costo, retiro y mínimo para envío gratis.
@@ -243,6 +291,9 @@ loadRate()
 const emit = defineEmits<{
   'update:modelValue': [val: boolean]
   'success': []
+  'add-to-cart': [product: CatalogProduct, quantity: number]
+  'set-quantity': [productId: string, quantity: number]
+  'remove-line': [productId: string]
 }>()
 
 const config = useRuntimeConfig()
@@ -294,10 +345,26 @@ watch(() => user.value, (u) => {
   }
 }, { immediate: true })
 
+const cartMode = computed(() => !!props.lines)
+const cartUnits = computed(() => cartCount(props.lines ?? []))
+const headerTitle = computed(() =>
+  cartMode.value ? 'Tu pedido' : (props.product?.name ?? ''),
+)
+const headerImage = computed(() =>
+  cartMode.value ? (props.lines?.find(l => l.image)?.image ?? null) : (props.product?.image ?? null),
+)
+
 const totalEstimate = computed(() => {
+  if (cartMode.value) return cartTotal(props.lines ?? [])
   if (!props.product) return 0
   return props.product.price * form.value.quantity
 })
+
+function addCurrentToCart() {
+  if (!props.product) return
+  emit('add-to-cart', props.product, form.value.quantity)
+  emit('update:modelValue', false)
+}
 
 // Mismo cálculo que el backend (resolveCatalogDelivery): el servidor manda.
 const zones = computed(() => props.delivery?.zones ?? [])
@@ -318,19 +385,25 @@ const grandTotal = computed(() => totalEstimate.value + (deliveryFee.value ?? 0)
 // Guarda la selección actual y redirige a login — se retoma automáticamente
 // al volver (ver checkoutResume.ts), sin perder lo que el visitante ya llenó.
 function redirectToLoginAndResume() {
-  if (!props.product) return
-  saveCheckoutDraft({
-    kind: 'catalog-order',
-    productId: props.product.id,
-    form: form.value,
-  })
+  if (cartMode.value) {
+    // El carrito ya está guardado en el navegador; solo se conserva el formulario.
+    if (!props.commerceId) return
+    saveCheckoutDraft({ kind: 'catalog-cart', commerceId: props.commerceId, form: form.value })
+  } else {
+    if (!props.product) return
+    saveCheckoutDraft({
+      kind: 'catalog-order',
+      productId: props.product.id,
+      form: form.value,
+    })
+  }
   const currentPath = route.fullPath
   const target = currentPath.includes('?') ? `${currentPath}&intent=checkout` : `${currentPath}?intent=checkout`
   navigateTo(`/login?redirect=${encodeURIComponent(target)}`)
 }
 
 async function submit() {
-  if (!props.product) return
+  if (cartMode.value ? !props.lines?.length || !props.commerceId : !props.product) return
   errorMsg.value = ''
 
   if (!user.value) {
@@ -351,8 +424,10 @@ async function submit() {
   try {
     const { post } = useApi()
     await post('/catalog/orders', {
-      commerceId: props.product.commerce.id,
-      items: [{ productId: props.product.id, quantity: form.value.quantity }],
+      commerceId: cartMode.value ? props.commerceId : props.product!.commerce.id,
+      items: cartMode.value
+        ? cartToOrderItems(props.lines ?? [])
+        : [{ productId: props.product!.id, quantity: form.value.quantity }],
       deliveryType: form.value.deliveryType,
       deliveryZone: form.value.deliveryType === 'HOME_DELIVERY' && form.value.deliveryZone ? form.value.deliveryZone : undefined,
       address: form.value.address || undefined,
@@ -366,7 +441,16 @@ async function submit() {
     emit('success')
     form.value = defaultForm()
   } catch (e: any) {
-    errorMsg.value = e?.message ?? 'No se pudo enviar el pedido. Intenta de nuevo.'
+    // Un producto del pedido ya no se vende: se quita del carrito para que el
+    // comprador pueda confirmar el resto sin adivinar cuál era.
+    const goneId = e?.code === 'PRODUCT_UNAVAILABLE' ? e?.body?.productId : null
+    const gone = goneId && cartMode.value ? props.lines?.find(l => l.productId === goneId) : null
+    if (gone) {
+      emit('remove-line', gone.productId)
+      errorMsg.value = `«${gone.name}» ya no está disponible y se quitó de tu pedido. Revísalo y confirma de nuevo.`
+    } else {
+      errorMsg.value = e?.message ?? 'No se pudo enviar el pedido. Intenta de nuevo.'
+    }
   } finally {
     sending.value = false
   }

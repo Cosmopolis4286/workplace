@@ -20,6 +20,8 @@ export class ApiError extends Error {
     public readonly status: number,
     // Código de negocio del backend (`errorCode`), p. ej. STAFF_2FA_REQUIRED.
     public readonly code?: string,
+    // Cuerpo completo del error, para datos extra (p. ej. `productId`).
+    public readonly body?: Record<string, any> | null,
   ) {
     super(message)
     this.name = 'ApiError'
@@ -115,7 +117,7 @@ export function useApi() {
         }
       }
 
-      throw new ApiError(message, res.status, body?.errorCode)
+      throw new ApiError(message, res.status, body?.errorCode, body)
     }
 
     return (parseAs === 'blob' ? res.blob() : parseJsonBody(res)) as Promise<T>
