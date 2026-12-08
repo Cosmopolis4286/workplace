@@ -45,6 +45,12 @@ export interface NotificationsFacade {
     commerceId: string,
     title: string
   ): Promise<unknown>;
+  notifyGroupBuyingAccessDecision(
+    commerceId: string,
+    granted: boolean,
+    level: string,
+    reason?: string | null
+  ): Promise<unknown>;
   notifyKycReviewed(
     userId: string,
     approved: boolean,

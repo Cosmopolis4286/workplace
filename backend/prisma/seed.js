@@ -1203,6 +1203,32 @@ async function seedVeLocations() {
 // resolveFeeConfig() devuelve null y la plataforma no cobra comisión a nadie
 // (platform-fees.service.ts:37-64). Prioridad de resolución: override por
 // userId > override por planId > tasa global.
+async function seedGroupBuyingAccess() {
+  console.log('\n🤝 Seeding group-buying (módulo + accesos demo)...\n')
+  // El módulo viene apagado por defecto; en demo lo activamos solo si nadie
+  // (administración) ha decidido antes, para no pisar su decisión.
+  const existing = await prisma.platformSetting.findUnique({ where: { key: 'groupBuying.enabled' } })
+  if (!existing) {
+    await prisma.platformSetting.create({ data: { key: 'groupBuying.enabled', value: true } })
+    console.log('  ✅ groupBuying.enabled = true (demo)')
+  }
+  const grants = [
+    ['commerce@demo.com', 'ORGANIZER'],
+    ['bodega@demo.com', 'PARTICIPANT'],
+    ['comidarapida@demo.com', 'PARTICIPANT'],
+  ]
+  for (const [email, level] of grants) {
+    const user = await prisma.user.findUnique({ where: { email }, include: { commerce: true } })
+    if (!user?.commerce) continue
+    await prisma.groupBuyingAccess.upsert({
+      where: { commerceId: user.commerce.id },
+      update: {},
+      create: { commerceId: user.commerce.id, level, decisionReason: 'Acceso demo (seed)', decidedAt: new Date() },
+    })
+    console.log(`  ✅ ${email}: ${level}`)
+  }
+}
+
 async function seedPlatformFees({ createOnly = false } = {}) {
   console.log('\n💰 Seeding platform fee rates...\n')
 
@@ -1517,6 +1543,7 @@ async function main() {
   await seedVeLocations()
   await seedDemoSubscriptions()
   await seedPlatformFees()
+  await seedGroupBuyingAccess()
   // Después de planes y suscripciones: productos, pedidos, servicios, etc.
   // para probar la app completa (solo seed demo, nunca --production).
   await seedDemoData(prisma)

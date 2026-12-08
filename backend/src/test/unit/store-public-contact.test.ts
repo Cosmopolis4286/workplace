@@ -105,6 +105,7 @@ describe('PlatformSettingsService', () => {
       'store.publicContact': true,
       'identity.kycPolicy': DEFAULT_KYC_PROGRESSIVE_POLICY,
       'kyc.buyerThresholdUsd': 50,
+      'groupBuying.enabled': false,
       'security.staffTwoFactorRequired': false,
     });
   });

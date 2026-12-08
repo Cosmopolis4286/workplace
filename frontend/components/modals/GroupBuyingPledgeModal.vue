@@ -66,7 +66,7 @@ import { useGroupBuying, type GroupBuyingCampaign } from '~/composables/commerce
 const props = defineProps<{ isOpen: boolean; campaign: GroupBuyingCampaign | null }>()
 const emit = defineEmits<{ close: []; pledged: [] }>()
 
-const { pledge } = useGroupBuying()
+const { pledge, error: apiError } = useGroupBuying()
 
 const localError = ref<string | null>(null)
 const saving = ref(false)
@@ -74,7 +74,7 @@ const quantity = ref<number | null>(null)
 
 watch(() => props.isOpen, (open) => {
   if (open) {
-    quantity.value = null
+    quantity.value = props.campaign?.myPledgeQuantity ?? null
     localError.value = null
   }
 })
@@ -91,7 +91,7 @@ async function handleSubmit() {
   saving.value = false
 
   if (!result) {
-    localError.value = 'No se pudo registrar el compromiso.'
+    localError.value = apiError.value || 'No se pudo registrar el compromiso.'
     return
   }
   emit('pledged')

@@ -272,6 +272,8 @@ model Commerce {
   // tabla nueva para algo que no se consulta ni se filtra, solo se muestra.
   socialLinks       Json?
 
+  groupBuyingAccess GroupBuyingAccess?
+
   userId             String                 @unique
   user               User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
   // Vínculo al perfil BUSINESS del dueño (ver UserProfile). Nullable y
@@ -3634,6 +3636,39 @@ enum GroupBuyingCampaignStatus {
   CLOSED
   FULFILLED
   CANCELLED
+}
+
+// Nivel con el que un comercio puede usar Compra Agrupada. Lo decide la
+// administración: NONE = sin acceso (solo puede solicitarlo), PARTICIPANT =
+// puede comprometerse en campañas ajenas, ORGANIZER = además crea campañas.
+enum GroupBuyingAccessLevel {
+  NONE
+  PARTICIPANT
+  ORGANIZER
+}
+
+// Una fila por comercio que ha solicitado o recibido acceso. Sin fila =
+// NONE. `requestedLevel` != null significa solicitud pendiente de decisión.
+model GroupBuyingAccess {
+  id         String   @id @default(uuid())
+  commerceId String   @unique
+  commerce   Commerce @relation(fields: [commerceId], references: [id], onDelete: Cascade)
+
+  level GroupBuyingAccessLevel @default(NONE)
+
+  requestedLevel GroupBuyingAccessLevel?
+  requestNote    String?
+  requestedAt    DateTime?
+
+  decidedById    String?
+  decidedAt      DateTime?
+  decisionReason String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([requestedLevel])
+  @@map("group_buying_access")
 }
 
 model GroupBuyingCampaign {

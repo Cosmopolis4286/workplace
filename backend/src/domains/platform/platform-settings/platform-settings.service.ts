@@ -62,6 +62,10 @@ export const PLATFORM_SETTINGS = {
   'kyc.buyerThresholdUsd': { type: 'number', default: 50, public: true },
   // Exigir verificación en dos pasos (2FA) a ADMIN y SUPERADMIN para usar el
   // panel. Solo lo activa quien ya tiene 2FA, así nadie se queda fuera.
+  // Interruptor global de Compra Agrupada. Apagado por defecto: la
+  // administración lo enciende y además decide qué comercios participan u
+  // organizan (ver GroupBuyingAccess).
+  'groupBuying.enabled': { type: 'boolean', default: false, public: true },
   'security.staffTwoFactorRequired': {
     type: 'boolean',
     default: false,
@@ -131,6 +135,61 @@ export class PlatformSettingsService {
     const value = row?.value === true;
     this.staffTwoFactorCache = { value, expiresAt: now + 30_000 };
     return value;
+  }
+
+  private groupBuyingCache: { value: boolean; expiresAt: number } | null = null;
+
+  async isGroupBuyingEnabled(): Promise<boolean> {
+    const now = Date.now();
+    if (this.groupBuyingCache && this.groupBuyingCache.expiresAt > now) {
+      return this.groupBuyingCache.value;
+    }
+    const row = await this.prisma.platformSetting.findUnique({
+      where: { key: 'groupBuying.enabled' },
+      select: { value: true },
+    });
+    const value = row?.value === true;
+    this.groupBuyingCache = { value, expiresAt: now + 15_000 };
+    return value;
+  }
+
+  /** Enciende/apaga Compra Agrupada (ADMIN y SUPERADMIN), con motivo y auditoría. */
+  async setGroupBuyingEnabled(
+    enabled: boolean,
+    adminId: string,
+    reason: string
+  ) {
+    if (!reason || reason.trim().length < 10 || reason.trim().length > 500) {
+      throw new BadRequestException(
+        'Indica un motivo de entre 10 y 500 caracteres'
+      );
+    }
+    const previous = await this.isGroupBuyingEnabled();
+    await this.prisma.platformSetting.upsert({
+      where: { key: 'groupBuying.enabled' },
+      create: {
+        key: 'groupBuying.enabled',
+        value: enabled,
+        updatedById: adminId,
+      },
+      update: { value: enabled, updatedById: adminId },
+    });
+    this.groupBuyingCache = null;
+    await this.audit.log({
+      userId: adminId,
+      action: 'UPDATE',
+      module: 'group-buying',
+      entityId: 'groupBuying.enabled',
+      summary: enabled
+        ? 'Compra Agrupada activada'
+        : 'Compra Agrupada desactivada',
+      details: {
+        previousValue: previous,
+        newValue: enabled,
+        reason: reason.trim(),
+      },
+    });
+    return { enabled };
   }
 
   /** Qué niveles de la política se pueden exigir hoy en este servidor. */

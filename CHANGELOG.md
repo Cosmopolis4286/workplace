@@ -4,6 +4,22 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Compra Agrupada controlada por administración (2026-12-08)
+
+- **Interruptor global** del módulo (apagado por defecto), con motivo obligatorio y auditoría. Se gestiona en `/group-buying-admin`.
+- **Acceso por comercio** (`NONE`, `PARTICIPANT`, `ORGANIZER`): la administración decide quién participa u organiza.
+  - El comercio solicita acceso, recibe la decisión por notificación y la administración puede revocarlo (cancela sus compromisos abiertos).
+  - La migración da acceso a los comercios que ya usaban el módulo.
+- **Seguridad:**
+  - tope de plazo (90 días) y de campañas abiertas (5);
+  - se rechaza cerrar una campaña sin compromisos;
+  - los compromisos ajenos dejan de ser visibles;
+  - cierre y compromisos concurrentes serializados;
+  - cancelación por administración;
+  - cancelación automática de campañas abandonadas.
+- **Pantalla `/group-buying`:** estados (módulo apagado, sin acceso, solicitud en revisión), pestañas (abiertas, organizadas, mis compromisos), retirar compromiso y marcar cumplida, todo con confirmaciones de la app.
+- Detalle en `docs/commerce/GROUP_BUYING.md`.
+
 ### Comunicación y seguridad entre repartidores y clientes (2026-11-13)
 
 - **Chat de la entrega** (cliente ↔ repartidor ↔ comercio): reemplaza el intercambio de teléfonos. Bloquea teléfonos y correos y queda de solo lectura al terminar la entrega. Incluye respuestas de un toque ("Llegué, estoy afuera", "Ya bajo"...).

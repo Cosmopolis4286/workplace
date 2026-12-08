@@ -104,6 +104,12 @@ Primera pieza de la Fase 3 del roadmap ("Network"), fuera del núcleo de Busines
 - Validado end-to-end en Docker: tramos 100→$5/500→$4/1000→$3, dos comercios comprometen 300+250 → tramo de $4 correctamente resuelto (550 ≥ 500 < 1000), cierre exitoso.
 - **Nota de proceso** (por si se repite): el commit que agregó el módulo no incluyó el registro en `app.module.ts` ni los modelos en `schema.prisma` (la migración SQL sí quedó y se aplicó, dejando la tabla física sin que Prisma la conociera) — causaba 404 en las rutas y luego 500 en runtime. Se detectó y corrigió en la validación end-to-end de esta misma fase, reconstruyendo el schema desde el DDL real ya aplicado (`prisma migrate diff` confirmó cero drift antes de regenerar el cliente). Al cerrar cualquier fase de aquí en más, confirmar explícitamente que el módulo aparece en los logs de arranque (`InstanceLoader ... dependencies initialized`) antes de darla por terminada, no solo que compile.
 - **Frontend**: `useGroupBuying.ts` (composable), `GroupBuyingCampaignModal.vue` (crear campaña, tramos de precio dinámicos), `GroupBuyingPledgeModal.vue` (comprometer cantidad), página `/group-buying` (tarjetas con progreso; cerrar/cancelar solo el organizador). Ítem de sidebar reutiliza el permiso `purchases:view` (mismo módulo de plan/categoría que Compras). Validado: `/api/navigation` devuelve el ítem, ruta responde 200.
+- **Control por administración (2026-12-08):**
+  - El módulo ya no está abierto: un interruptor global (`groupBuying.enabled`, apagado por defecto) y un nivel de acceso por comercio (`NONE`, `PARTICIPANT`, `ORGANIZER`) deciden quién usa Compra Agrupada.
+  - Los comercios solicitan acceso y la administración aprueba o revoca desde `/group-buying-admin`, con motivo obligatorio y auditoría.
+  - Revocar cancela los compromisos abiertos del comercio.
+  - También hay topes (90 días, 5 campañas abiertas), moderación y cancelación automática de campañas abandonadas.
+  - Documentación en `docs/commerce/GROUP_BUYING.md`. **Tras desplegar:** el módulo queda apagado hasta que un admin lo active, y el seed debe re-ejecutarse para los accesos demo.
 
 ### 5.5 Purchasing Power (2026-09-21)
 
