@@ -1543,3 +1543,72 @@ describe('CatalogService — filtro "abierto ahora"', () => {
     );
   });
 });
+
+describe('CatalogService — orden "más rápido" y "más cerca"', () => {
+  const cand = (id: string, prep: number, lat: number | null) => ({
+    id,
+    createdAt: new Date('2026-12-01'),
+    commerce: {
+      businessHours: null,
+      latitude: lat,
+      longitude: lat === null ? null : -66.9,
+      settings: { avgPrepTime: prep, avgDeliveryTime: 10 },
+    },
+  });
+  let prisma: any;
+  let service: CatalogService;
+  beforeEach(() => {
+    prisma = {
+      product: {
+        findMany: jest.fn(),
+        count: jest.fn().mockResolvedValue(3),
+      },
+      user: {
+        findUnique: jest
+          .fn()
+          .mockResolvedValue({ latitude: 10.5, longitude: -66.9 }),
+      },
+    };
+    service = new CatalogService(prisma, {} as any, {} as any, {} as any);
+    prisma.product.findMany.mockImplementation(async (args: any) => {
+      if (args.take) {
+        return [
+          cand('lento', 40, 11.5),
+          cand('rapido', 5, 10.9),
+          cand('medio', 20, 10.51),
+        ];
+      }
+      return args.where.id.in.map((id: string) => ({
+        id,
+        price: 1,
+        commerce: { user: { reviewsReceived: [] } },
+      }));
+    });
+  });
+
+  it('fastest ordena por preparación + entrega', async () => {
+    const res: any = await service.getProducts({
+      sort: 'fastest',
+      page: 1,
+      limit: 20,
+    } as any);
+    expect(res.data.map((p: any) => p.id)).toEqual([
+      'rapido',
+      'medio',
+      'lento',
+    ]);
+  });
+
+  it('nearest ordena por distancia al comprador', async () => {
+    const res: any = await service.getProducts(
+      { sort: 'nearest', page: 1, limit: 20 } as any,
+      'u1'
+    );
+    expect(res.data.map((p: any) => p.id)).toEqual([
+      'medio',
+      'rapido',
+      'lento',
+    ]);
+    expect(prisma.user.findUnique).toHaveBeenCalled();
+  });
+});

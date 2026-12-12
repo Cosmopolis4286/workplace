@@ -34,6 +34,10 @@ import {
   isComparableProduct,
   productMatchKey,
 } from '../../../common/utils/product-match.util';
+import {
+  sortByLogistics,
+  type LogisticsCandidate,
+} from './catalog-logistics.util';
 import { randomUUID } from 'crypto';
 import { EscrowFacade, ESCROW_FACADE } from '../../money/escrow/escrow.facade';
 import {
@@ -664,6 +668,9 @@ export class CatalogService {
       );
     }
 
+    if (sort === CatalogSortBy.FASTEST || sort === CatalogSortBy.NEAREST) {
+      return this.getProductsByLogistics(where, sort, page, limit, viewerId);
+    }
     if (tokens.length && sort === CatalogSortBy.RELEVANCE) {
       return this.getProductsByRelevance(where, tokens, page, limit);
     }
@@ -698,6 +705,85 @@ export class CatalogService {
       limit,
       totalPages: Math.ceil(total / limit),
     };
+  }
+
+  /**
+   * "Más rápido" / "Más cerca": la métrica sale de datos de la tienda (tiempos
+   * de preparación/entrega y coordenadas), que no se pueden ordenar en SQL, así
+   * que se ordenan hasta RELEVANCE_CANDIDATES coincidencias en memoria. Sin
+   * ubicación del comprador, "más cerca" cae a lo más reciente.
+   */
+  private async getProductsByLogistics(
+    where: Record<string, unknown>,
+    sort: CatalogSortBy.FASTEST | CatalogSortBy.NEAREST,
+    page: number,
+    limit: number,
+    viewerId?: string
+  ) {
+    const mode = sort === CatalogSortBy.FASTEST ? 'fastest' : 'nearest';
+    const [candidates, total, viewer] = await Promise.all([
+      this.prisma.product.findMany({
+        where,
+        take: RELEVANCE_CANDIDATES,
+        orderBy: { createdAt: 'desc' },
+        select: {
+          id: true,
+          createdAt: true,
+          commerce: {
+            select: {
+              businessHours: true,
+              latitude: true,
+              longitude: true,
+              settings: {
+                select: { avgPrepTime: true, avgDeliveryTime: true },
+              },
+            },
+          },
+        },
+      }),
+      this.prisma.product.count({ where }),
+      mode === 'nearest' && viewerId
+        ? this.prisma.user.findUnique({
+            where: { id: viewerId },
+            select: { latitude: true, longitude: true },
+          })
+        : Promise.resolve(null),
+    ]);
+
+    const from =
+      viewer?.latitude != null && viewer?.longitude != null
+        ? { lat: viewer.latitude, lng: viewer.longitude }
+        : null;
+
+    const items: (LogisticsCandidate & { id: string })[] = candidates.map(
+      (c) => ({
+        id: c.id,
+        createdAt: c.createdAt,
+        openNow: isOpenNow(c.commerce?.businessHours),
+        avgPrepTime: c.commerce?.settings?.avgPrepTime,
+        avgDeliveryTime: c.commerce?.settings?.avgDeliveryTime,
+        latitude: c.commerce?.latitude,
+        longitude: c.commerce?.longitude,
+      })
+    );
+    const ranked = sortByLogistics(items, mode, from);
+    const pageIds = ranked
+      .slice((page - 1) * limit, page * limit)
+      .map((r) => r.id);
+
+    const full = pageIds.length
+      ? await this.prisma.product.findMany({
+          where: { id: { in: pageIds } },
+          select: this.productSelect,
+        })
+      : [];
+    const byId = new Map(full.map((p) => [p.id, p]));
+    const data = pageIds
+      .map((id) => byId.get(id))
+      .filter((p): p is NonNullable<typeof p> => !!p)
+      .map(attachProductRating);
+
+    return { data, total, page, limit, totalPages: Math.ceil(total / limit) };
   }
 
   /**

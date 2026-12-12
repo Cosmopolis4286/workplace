@@ -18,6 +18,10 @@ export enum CatalogSortBy {
   RATING_DESC = 'rating_desc',
   BEST_SELLER = 'best_seller',
   NEWEST = 'newest',
+  /** Menor tiempo estimado (preparación + entrega). */
+  FASTEST = 'fastest',
+  /** Tienda más cercana al comprador (necesita su ubicación guardada). */
+  NEAREST = 'nearest',
 }
 
 /** Tipo de compra: comida preparada (con tiempo de preparación) o mercado/despensa. */
