@@ -38,6 +38,11 @@ import {
   sortByLogistics,
   type LogisticsCandidate,
 } from './catalog-logistics.util';
+import {
+  correctToken,
+  synonymsOf,
+  wordsOf,
+} from '../../../common/utils/search-fuzzy.util';
 import { gtinVariants } from '../../../common/utils/gtin.util';
 import { randomUUID } from 'crypto';
 import { EscrowFacade, ESCROW_FACADE } from '../../money/escrow/escrow.facade';
@@ -594,8 +599,76 @@ export class CatalogService {
   }
 
   async getProducts(dto: QueryCatalogDto, viewerId?: string) {
-    const result = await this.findProducts(dto, viewerId);
+    let result: Awaited<ReturnType<CatalogService['findProducts']>> & {
+      correctedFrom?: string;
+      correctedTo?: string;
+    } = await this.findProducts(dto, viewerId);
+
+    // Sin resultados por una errata ("hrina"): se busca con la palabra
+    // corregida y se avisa, en vez de mostrar una página vacía.
+    if (result.total === 0 && dto.search && (dto.page ?? 1) === 1) {
+      const corrected = await this.correctSearch(dto.search);
+      if (corrected) {
+        const retry = await this.findProducts(
+          { ...dto, search: corrected },
+          viewerId
+        );
+        if (retry.total > 0) {
+          result = {
+            ...retry,
+            correctedFrom: dto.search,
+            correctedTo: corrected,
+          };
+        }
+      }
+    }
     return this.withOffers(result, viewerId);
+  }
+
+  private vocabularyCache: { at: number; words: Map<string, number> } | null =
+    null;
+
+  /** Palabras de nombres, marcas y categorías públicos (con cuántos las usan). */
+  private async searchVocabulary(): Promise<Map<string, number>> {
+    const now = Date.now();
+    if (this.vocabularyCache && now - this.vocabularyCache.at < 5 * 60_000) {
+      return this.vocabularyCache.words;
+    }
+    const rows = await this.prisma.product.findMany({
+      where: PUBLIC_PRODUCT_FILTER,
+      select: { name: true, brand: true, category: { select: { name: true } } },
+      orderBy: { createdAt: 'desc' },
+      take: 3000,
+    });
+    const words = new Map<string, number>();
+    for (const r of rows) {
+      for (const w of wordsOf(
+        `${r.name} ${r.brand ?? ''} ${r.category?.name ?? ''}`
+      )) {
+        words.set(w, (words.get(w) ?? 0) + 1);
+      }
+    }
+    this.vocabularyCache = { at: now, words };
+    return words;
+  }
+
+  /** La búsqueda con las palabras mal escritas corregidas, o null si no cambia. */
+  private async correctSearch(search: string): Promise<string | null> {
+    try {
+      const tokens = searchTokens(search);
+      if (!tokens.length) return null;
+      const vocabulary = await this.searchVocabulary();
+      let changed = false;
+      const fixed = tokens.map((token) => {
+        const better = correctToken(token, vocabulary);
+        if (better) changed = true;
+        return better ?? token;
+      });
+      return changed ? fixed.join(' ') : null;
+    } catch (err) {
+      this.logger.warn(`No se pudo corregir la búsqueda: ${String(err)}`);
+      return null;
+    }
   }
 
   /** Ids de los comercios públicos que están abiertos en este momento. */
@@ -650,6 +723,12 @@ export class CatalogService {
           { category: { name: { contains: token, mode: 'insensitive' } } },
           { commerce: { name: { contains: token, mode: 'insensitive' } } },
           { tags: tagSearchCondition(token) },
+          // "gaseosa" también encuentra "refresco" (y al revés).
+          ...synonymsOf(token).flatMap((synonym) => [
+            { name: { contains: synonym, mode: 'insensitive' } },
+            { category: { name: { contains: synonym, mode: 'insensitive' } } },
+            { tags: tagSearchCondition(synonym) },
+          ]),
         ],
       }));
     }

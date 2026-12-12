@@ -90,6 +90,8 @@ const error = ref<string | null>(null)
 const total = ref(0)
 const totalPages = ref(0)
 const locationTier = ref<LocationTier>(null)
+/** Si la búsqueda traía una errata y se corrigió: lo escrito y lo buscado. */
+const correction = ref<{ from: string; to: string } | null>(null)
 const kindCounts = ref<{ prepared: number; grocery: number; all: number } | null>(null)
 const query = ref<CatalogQuery>({
   search: '',
@@ -197,11 +199,16 @@ export const useCatalog = () => {
         totalPages: number
         page: number
         locationTier?: LocationTier
+        correctedFrom?: string
+        correctedTo?: string
       }>(`/catalog/products?${params}`)
 
       products.value = res.data
       total.value = res.total
       totalPages.value = res.totalPages
+      correction.value = res.correctedFrom && res.correctedTo
+        ? { from: res.correctedFrom, to: res.correctedTo }
+        : null
       locationTier.value = (q.nearMe || q.country || q.state || q.city) ? (res.locationTier ?? null) : null
     } catch (e: unknown) {
       error.value = e instanceof Error ? e.message : 'Error al cargar productos'
@@ -352,6 +359,7 @@ export const useCatalog = () => {
     query: readonly(query),
     favorites: readonly(favorites),
     locationTier: readonly(locationTier),
+    correction: readonly(correction),
     // actions
     loadCategories,
     loadCommerces,
