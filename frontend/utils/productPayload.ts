@@ -7,7 +7,7 @@ import { normalizeCompareAtPrice } from './promo'
 const EDITABLE_FIELDS = [
   'name', 'description', 'price', 'cost', 'stock', 'minStock', 'maxStock', 'unit',
   'status', 'preparationTime', 'calories', 'ingredients', 'allergens',
-  'tags', 'brand', 'forSale', 'bnplEligible', 'categoryId',
+  'tags', 'brand', 'gtin', 'forSale', 'bnplEligible', 'categoryId',
 ] as const
 
 export function toProductPayload(form: Record<string, any>): Record<string, any> {

@@ -11,6 +11,7 @@ import { Prisma, ProductStatus } from '@prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { CommerceResolverService } from '../../../common/commerce-resolver/commerce-resolver.service';
 import { NotificationsService } from '../../engagement/notifications/notifications.service';
+import { normalizeGtin } from '../../../common/utils/gtin.util';
 import { CreateCategoryDto } from './dto/create-category.dto';
 import { UpdateCategoryDto } from './dto/update-category.dto';
 import { CreateProductDto, ProductStatusDto } from './dto/create-product.dto';
@@ -48,6 +49,23 @@ export function assertCompareAtPrice(
       'El precio anterior debe ser mayor que el precio actual'
     );
   }
+}
+
+/**
+ * GTIN del formulario → valor a guardar. `undefined` = no se tocó; vacío/null =
+ * quitarlo; un código inválido se rechaza (un GTIN mal cargado compararía
+ * productos distintos como si fueran el mismo).
+ */
+function parseGtinInput(raw: string | null | undefined) {
+  if (raw === undefined) return undefined;
+  if (raw === null || raw.trim() === '') return null;
+  const gtin = normalizeGtin(raw);
+  if (!gtin) {
+    throw new BadRequestException(
+      'El código de barras no es válido (revisa los dígitos)'
+    );
+  }
+  return gtin;
 }
 
 @Injectable()
@@ -315,7 +333,8 @@ export class MenuService {
       where: { categoryId: dto.categoryId },
     });
 
-    const { categoryId, ...rest } = dto;
+    const { categoryId, gtin: rawGtin, ...rest } = dto;
+    const gtin = parseGtinInput(rawGtin);
     assertCompareAtPrice(dto.price, dto.compareAtPrice);
     if ((dto.maxStock ?? 100) < (dto.minStock ?? 5)) {
       throw new ConflictException(
@@ -331,6 +350,7 @@ export class MenuService {
     return this.prisma.product.create({
       data: {
         ...rest,
+        ...(gtin !== undefined ? { gtin } : {}),
         tags: normalizeTags(dto.tags) ?? [],
         categoryId,
         commerceId,
@@ -408,7 +428,8 @@ export class MenuService {
       await this.assertOwnerCanPublish(commerceId);
     }
 
-    const { categoryId, ...rest } = dto;
+    const { categoryId, gtin: rawGtin, ...rest } = dto;
+    const gtin = parseGtinInput(rawGtin);
     // Oferta: el precio anterior debe seguir siendo mayor que el precio. Si el
     // dueño sube el precio hasta alcanzarlo sin tocar la oferta, la oferta
     // terminó: se quita en vez de rechazar el cambio.
@@ -444,6 +465,7 @@ export class MenuService {
       where: { id: productId },
       data: {
         ...rest,
+        ...(gtin !== undefined ? { gtin } : {}),
         tags: normalizeTags(dto.tags),
         ...(categoryId ? { categoryId } : {}),
       },

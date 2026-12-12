@@ -63,6 +63,19 @@
                   </div>
 
                   <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Código de barras (opcional)</label>
+                    <input
+                      v-model="form.gtin"
+                      type="text"
+                      inputmode="numeric"
+                      maxlength="20"
+                      class="input-field"
+                      placeholder="EAN / UPC del envase"
+                    >
+                    <p class="mt-1 text-xs text-gray-500">Permite comparar el mismo producto con otras tiendas con exactitud.</p>
+                  </div>
+
+                  <div>
                     <label class="block text-sm font-medium text-gray-700 mb-1">Precio de Venta (USD)</label>
                     <input
                       v-model.number="form.price"
@@ -416,6 +429,7 @@ const form = ref({
   name: '',
   categoryId: '',
   brand: '',
+  gtin: '',
   price: 0,
   compareAtPrice: null,
   cost: 0,
@@ -439,6 +453,7 @@ const resetForm = () => {
     name: '',
     categoryId: '',
     brand: '',
+    gtin: '',
     price: 0,
     compareAtPrice: null,
     cost: 0,

@@ -1612,3 +1612,50 @@ describe('CatalogService — orden "más rápido" y "más cerca"', () => {
     expect(prisma.user.findUnique).toHaveBeenCalled();
   });
 });
+
+describe('CatalogService — mismo producto por código de barras', () => {
+  const store = (id: string) => ({
+    id,
+    name: `Tienda ${id}`,
+    slug: `tienda-${id}`,
+    city: 'Caracas',
+    avgRating: 4,
+    reviewsCount: 1,
+    businessHours: null,
+    settings: null,
+  });
+  it('encuentra la oferta de otra tienda con el mismo GTIN aunque el nombre difiera', async () => {
+    const prisma: any = {
+      product: {
+        findFirst: jest.fn().mockResolvedValue({
+          name: 'Harina de maíz precocida',
+          brand: 'PAN',
+          gtin: '4006381333931',
+          unit: 'kg',
+          preparationTime: null,
+          isBundle: false,
+          commerceId: 'A',
+        }),
+        findMany: jest.fn().mockResolvedValue([
+          {
+            id: 'p2',
+            name: 'Harina PAN 1kg',
+            brand: null,
+            gtin: '04006381333931',
+            unit: 'unidad',
+            price: 3,
+            image: null,
+            preparationTime: null,
+            isBundle: false,
+            commerce: store('B'),
+          },
+        ]),
+      },
+    };
+    const service = new CatalogService(prisma, {} as any, {} as any, {} as any);
+    const res = await service.getProductOffers('p1');
+    expect(res.data.map((o: any) => o.productId)).toEqual(['p2']);
+    const where = prisma.product.findMany.mock.calls[0][0].where;
+    expect(JSON.stringify(where.OR)).toContain('4006381333931');
+  });
+});
