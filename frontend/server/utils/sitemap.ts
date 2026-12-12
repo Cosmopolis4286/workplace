@@ -6,9 +6,13 @@ import { escapeHtml } from './profile-seo'
 export interface SitemapEntries {
   stores: { slug: string; updatedAt?: string | Date | null }[]
   profiles: { username: string; updatedAt?: string | Date | null }[]
+  // Productos con página propia (/loja/:slug/p/:id). Opcional: un backend
+  // anterior no lo envía.
+  products?: { id: string; slug: string; updatedAt?: string | Date | null }[]
 }
 
 const SLUG = /^[A-Za-z0-9_-]{1,80}$/
+const PRODUCT_ID = /^[A-Za-z0-9_-]{1,64}$/
 const USERNAME = /^[A-Za-z0-9_.-]{1,50}$/
 
 function lastmod(value?: string | Date | null): string {
@@ -22,6 +26,10 @@ export function buildSitemapXml(siteUrl: string, entries: SitemapEntries): strin
   for (const s of entries.stores) {
     if (!SLUG.test(s.slug)) continue
     urls.push(`<url><loc>${escapeHtml(siteUrl)}/loja/${s.slug}</loc>${lastmod(s.updatedAt)}</url>`)
+  }
+  for (const p of entries.products ?? []) {
+    if (!SLUG.test(p.slug) || !PRODUCT_ID.test(p.id)) continue
+    urls.push(`<url><loc>${escapeHtml(siteUrl)}/loja/${p.slug}/p/${p.id}</loc>${lastmod(p.updatedAt)}</url>`)
   }
   for (const p of entries.profiles) {
     if (!USERNAME.test(p.username)) continue

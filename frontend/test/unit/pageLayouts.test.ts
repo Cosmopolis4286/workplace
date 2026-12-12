@@ -16,7 +16,7 @@ describe('layouts de página', () => {
   const own = pages(root).filter((file) => /<NuxtLayout[\s>]/.test(readFileSync(file, 'utf8')))
 
   it('encuentra al menos una página con layout propio (la tienda pública)', () => {
-    expect(own.map((f) => relative(root, f))).toContain(join('(public)', 'loja', '[slug].vue'))
+    expect(own.map((f) => relative(root, f))).toContain(join('(public)', 'loja', '[slug]', 'index.vue'))
   })
 
   it.each(own.map((f) => [relative(root, f), f]))('%s declara layout: false', (_name, file) => {

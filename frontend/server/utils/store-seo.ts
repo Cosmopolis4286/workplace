@@ -58,6 +58,78 @@ export function parseStorePath(path: string): string | null {
   return m ? m[1] : null
 }
 
+/** /loja/:slug/p/:id → { slug, id } si tiene la forma esperada. */
+export function parseProductPath(path: string): { slug: string; id: string } | null {
+  const m = /^\/loja\/([A-Za-z0-9_-]{1,80})\/p\/([A-Za-z0-9_-]{1,64})\/?$/.exec(path.split('?')[0])
+  return m ? { slug: m[1], id: m[2] } : null
+}
+
+export interface SeoProduct {
+  id: string
+  name: string
+  description?: string | null
+  price: number | string
+  image?: string | null
+  brand?: string | null
+  status?: string
+  category?: { name?: string | null } | null
+  commerce: { name: string; slug?: string | null; settings?: { currency?: string | null } | null }
+}
+
+export function buildProductHtml(opts: { product: SeoProduct; slug: string; siteUrl: string; assetBase: string }): string {
+  const { product, slug, siteUrl, assetBase } = opts
+  const url = `${siteUrl}/loja/${slug}/p/${product.id}`
+  const image = absolute(assetBase, product.image)
+  const price = Number(product.price)
+  const currency = product.commerce.settings?.currency === 'VES' ? 'VES' : 'USD'
+  const title = `${product.name} · ${product.commerce.name} | WorkPlace`
+  const description = clip(
+    product.description || `${product.name} en ${product.commerce.name}. Pídelo en WorkPlace.`,
+    200,
+  )
+  const structured: Record<string, unknown> = {
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    name: product.name,
+    url,
+    description,
+    ...(image && { image }),
+    ...(product.brand && { brand: { '@type': 'Brand', name: product.brand } }),
+    ...(product.category?.name && { category: product.category.name }),
+    ...(Number.isFinite(price) && {
+      offers: {
+        '@type': 'Offer',
+        price: price.toFixed(2),
+        priceCurrency: currency,
+        url,
+        availability: 'https://schema.org/InStock',
+        seller: { '@type': 'Organization', name: product.commerce.name },
+      },
+    }),
+  }
+  return `<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>${escapeHtml(title)}</title>
+<meta name="description" content="${escapeHtml(description)}">
+<link rel="canonical" href="${escapeHtml(url)}">
+<meta property="og:type" content="product">
+<meta property="og:site_name" content="WorkPlace">
+<meta property="og:title" content="${escapeHtml(product.name)}">
+<meta property="og:description" content="${escapeHtml(description)}">
+<meta property="og:url" content="${escapeHtml(url)}">
+${image ? `<meta property="og:image" content="${escapeHtml(image)}">` : ''}
+<meta name="twitter:card" content="${image ? 'summary_large_image' : 'summary'}">
+<script type="application/ld+json">${safeJson(structured)}</script>
+</head>
+<body>
+<h1>${escapeHtml(product.name)}</h1>
+<p>${escapeHtml(description)}</p>
+</body>
+</html>`
+}
+
 function clip(text: string, max: number): string {
   const t = text.replace(/\s+/g, ' ').trim()
   return t.length > max ? `${t.slice(0, max - 1).trimEnd()}…` : t
