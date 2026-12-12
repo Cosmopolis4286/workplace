@@ -1079,6 +1079,34 @@ export class NotificationsService {
     );
   }
 
+  // Oferta nueva de una tienda que el usuario sigue. Solo a la bandeja: sin
+  // push ni correo, para que seguir una tienda no se vuelva ruido.
+  async notifyStoreOffer(
+    userId: string,
+    info: {
+      storeName: string;
+      productName: string;
+      priceLabel: string;
+      previousLabel: string;
+      percent: number;
+      link: string;
+    }
+  ) {
+    return this.createForUser(
+      userId,
+      {
+        type: NotificationType.SYSTEM,
+        icon: 'TagIcon',
+        color: 'green',
+        title: `🏷️ Oferta en ${info.storeName}`,
+        message: `${info.productName}: ${info.priceLabel} (antes ${info.previousLabel}, -${info.percent}%)`,
+        link: info.link,
+        metadata: { storeOffer: true },
+      },
+      { push: false }
+    );
+  }
+
   async notifyEscrowDisputeResolved(
     userId: string,
     entityName: string,

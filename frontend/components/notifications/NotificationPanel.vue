@@ -191,6 +191,7 @@ import {
   CalendarIcon,
   BanknotesIcon,
   XCircleIcon,
+  TagIcon,
 } from '@heroicons/vue/24/outline'
 import { formatDistanceToNow, isToday, isYesterday } from 'date-fns'
 import { es } from 'date-fns/locale'
@@ -305,6 +306,7 @@ const ICON_MAP: Record<string, any> = {
   BellIcon,
   CalendarIcon,
   BanknotesIcon,
+  TagIcon,
 }
 
 function getIconComponent(iconName: string) {

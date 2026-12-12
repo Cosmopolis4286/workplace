@@ -4,6 +4,12 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Los seguidores se enteran de las ofertas nuevas (2026-12-12)
+
+- Cuando una tienda abre una oferta (un producto pasa a tener precio anterior con al menos 10% de descuento), sus seguidores reciben un aviso en la campana con el producto, el precio y el % de descuento, y un enlace a su página.
+- Sin ruido: solo en la bandeja (nada de push ni correo), como máximo un aviso por tienda al día, y no se repite si solo se retoca una oferta que ya existía. Va a los 500 seguidores más recientes.
+- Migración: `commerces.offersNotifiedAt` (para el límite diario).
+
 ### Seguir una tienda desde su página (2026-12-12)
 
 - La página de la tienda tiene un botón "Seguir" / "Siguiendo" y muestra cuántos la siguen. Seguir una tienda es seguir a su dueño: es el mismo "Seguir" del perfil, así que cuenta en sus seguidores y aparece en tu lista de "Siguiendo".

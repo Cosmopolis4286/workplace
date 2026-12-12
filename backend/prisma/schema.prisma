@@ -296,6 +296,8 @@ model Commerce {
   orders             Order[]
   expenseCategories  ExpenseCategory[]
   dailyStats         StoreDailyStat[]
+  // Última vez que se avisó de una oferta a sus seguidores (máx. 1 aviso por día).
+  offersNotifiedAt   DateTime?
   expenses           Expense[]
   notifications      Notification[]
   employees          Employee[]
