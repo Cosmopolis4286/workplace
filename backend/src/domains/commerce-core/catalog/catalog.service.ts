@@ -521,6 +521,9 @@ export class CatalogService {
             avatar: true,
             coverImage: true,
             username: true,
+            // Seguidores del dueño: seguir una tienda es seguir a su dueño
+            // (el mismo "Seguir" del perfil).
+            _count: { select: { followers: true } },
           },
         },
         _count: {
@@ -545,6 +548,19 @@ export class CatalogService {
     }
 
     const { _count, userId, user, showPublicContact, ...store } = commerce;
+    // ¿El visitante ya sigue al dueño? (solo con sesión)
+    const isFollowing =
+      !!currentUserId &&
+      currentUserId !== userId &&
+      !!(await this.prisma.follow.findUnique({
+        where: {
+          followerId_followingId: {
+            followerId: currentUserId,
+            followingId: userId,
+          },
+        },
+        select: { id: true },
+      }));
     // Contacto directo de la tienda: solo si lo permiten el admin (ajuste
     // global store.publicContact) y el propio comercio.
     const platformAllows = await this.isPublicStoreContactAllowed();
@@ -565,6 +581,8 @@ export class CatalogService {
           avatar: user.avatar,
           coverImage: user.coverImage,
         },
+        followersCount: user._count.followers,
+        isFollowing,
         productCount: _count.products,
       },
     };

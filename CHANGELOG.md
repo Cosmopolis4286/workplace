@@ -4,6 +4,11 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Seguir una tienda desde su página (2026-12-12)
+
+- La página de la tienda tiene un botón "Seguir" / "Siguiendo" y muestra cuántos la siguen. Seguir una tienda es seguir a su dueño: es el mismo "Seguir" del perfil, así que cuenta en sus seguidores y aparece en tu lista de "Siguiendo".
+- Sin sesión, "Seguir" lleva a iniciar sesión y vuelve a la tienda. El dueño no ve el botón.
+
 ### Ofertas: precio anterior tachado con su % de descuento (2026-12-12)
 
 - En el formulario del producto hay un campo nuevo, "Precio anterior (oferta)". Si es mayor que el precio de venta, la tienda y la página del producto lo muestran tachado con un `-NN%` verde. Vacío = sin oferta.
