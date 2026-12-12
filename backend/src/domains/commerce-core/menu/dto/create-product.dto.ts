@@ -9,6 +9,7 @@ import {
   IsEnum,
   IsBoolean,
   Min,
+  MaxLength,
 } from 'class-validator';
 
 export enum ProductStatusDto {
@@ -97,6 +98,12 @@ export class CreateProductDto {
   @IsOptional()
   @IsString()
   brand?: string;
+
+  /** Código de barras (EAN/UPC). Vacío o null lo quita; se valida al guardar. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  gtin?: string | null;
 
   @IsOptional()
   @IsBoolean()

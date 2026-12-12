@@ -21,6 +21,7 @@ function store(overrides: Partial<any> = {}) {
       coverImage: null,
       username: null,
       freelancerSettings: null,
+      _count: { followers: 0 },
     },
     _count: { products: 3 },
     ...overrides,

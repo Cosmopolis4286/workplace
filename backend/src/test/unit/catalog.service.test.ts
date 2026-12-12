@@ -92,6 +92,7 @@ describe('CatalogService', () => {
       productBundleItem: { findMany: jest.fn().mockResolvedValue([]) },
       productRecipeItem: { findMany: jest.fn().mockResolvedValue([]) },
       commerce: { findUnique: jest.fn() },
+      follow: { findUnique: jest.fn().mockResolvedValue(null) },
       platformSetting: { findUnique: jest.fn().mockResolvedValue(null) },
       $transaction: jest.fn((callback: (tx: any) => unknown) =>
         callback(mockPrismaService)
@@ -904,6 +905,7 @@ describe('CatalogService', () => {
           username: 'ana',
           avatar: null,
           coverImage: null,
+          _count: { followers: 7 },
         },
         settings: null,
         _count: { products: 3 },
@@ -950,6 +952,37 @@ describe('CatalogService', () => {
 
       expect(result.data.productCount).toBe(3);
       expect((result.data as any).userId).toBeUndefined();
+    });
+
+    it('devuelve cuántos siguen la tienda y si el visitante ya la sigue', async () => {
+      mockPrismaService.commerce.findUnique.mockResolvedValue(baseCommerce());
+
+      const anon = await service.getStoreBySlug('mi-tienda');
+      expect(anon.data.followersCount).toBe(7);
+      expect(anon.data.isFollowing).toBe(false);
+      expect(mockPrismaService.follow.findUnique).not.toHaveBeenCalled();
+
+      mockPrismaService.follow.findUnique.mockResolvedValue({ id: 'f1' });
+      const follower = await service.getStoreBySlug('mi-tienda', 'visitante-1');
+      expect(follower.data.isFollowing).toBe(true);
+      expect(
+        mockPrismaService.follow.findUnique.mock.calls[0][0].where
+      ).toEqual({
+        followerId_followingId: {
+          followerId: 'visitante-1',
+          followingId: 'owner-1',
+        },
+      });
+    });
+
+    it('el dueño no "sigue" su propia tienda ni se consulta', async () => {
+      mockPrismaService.commerce.findUnique.mockResolvedValue(baseCommerce());
+      mockPrismaService.follow.findUnique.mockClear();
+
+      const res = await service.getStoreBySlug('mi-tienda', 'owner-1');
+
+      expect(res.data.isFollowing).toBe(false);
+      expect(mockPrismaService.follow.findUnique).not.toHaveBeenCalled();
     });
 
     it('la tienda enlaza al perfil solo por username (una sola dirección de perfil)', async () => {
@@ -1610,5 +1643,52 @@ describe('CatalogService — orden "más rápido" y "más cerca"', () => {
       'lento',
     ]);
     expect(prisma.user.findUnique).toHaveBeenCalled();
+  });
+});
+
+describe('CatalogService — mismo producto por código de barras', () => {
+  const store = (id: string) => ({
+    id,
+    name: `Tienda ${id}`,
+    slug: `tienda-${id}`,
+    city: 'Caracas',
+    avgRating: 4,
+    reviewsCount: 1,
+    businessHours: null,
+    settings: null,
+  });
+  it('encuentra la oferta de otra tienda con el mismo GTIN aunque el nombre difiera', async () => {
+    const prisma: any = {
+      product: {
+        findFirst: jest.fn().mockResolvedValue({
+          name: 'Harina de maíz precocida',
+          brand: 'PAN',
+          gtin: '4006381333931',
+          unit: 'kg',
+          preparationTime: null,
+          isBundle: false,
+          commerceId: 'A',
+        }),
+        findMany: jest.fn().mockResolvedValue([
+          {
+            id: 'p2',
+            name: 'Harina PAN 1kg',
+            brand: null,
+            gtin: '04006381333931',
+            unit: 'unidad',
+            price: 3,
+            image: null,
+            preparationTime: null,
+            isBundle: false,
+            commerce: store('B'),
+          },
+        ]),
+      },
+    };
+    const service = new CatalogService(prisma, {} as any, {} as any, {} as any);
+    const res = await service.getProductOffers('p1');
+    expect(res.data.map((o: any) => o.productId)).toEqual(['p2']);
+    const where = prisma.product.findMany.mock.calls[0][0].where;
+    expect(JSON.stringify(where.OR)).toContain('4006381333931');
   });
 });

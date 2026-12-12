@@ -1,4 +1,5 @@
 import { foldText } from './search-tokens.util';
+import { canonicalGtin } from './gtin.util';
 
 /**
  * ¿Es "el mismo producto" en dos tiendas? Solo para productos de mercado
@@ -10,6 +11,7 @@ import { foldText } from './search-tokens.util';
 export interface MatchableProduct {
   name: string;
   brand?: string | null;
+  gtin?: string | null;
   unit?: string | null;
   preparationTime?: number | null;
   isBundle?: boolean | null;
@@ -32,6 +34,10 @@ export function isComparableProduct(p: MatchableProduct): boolean {
 /** Clave de coincidencia, o null si el producto no se compara. */
 export function productMatchKey(p: MatchableProduct): string | null {
   if (!isComparableProduct(p)) return null;
+  // Con código de barras la coincidencia es exacta, sin importar cómo cada
+  // tienda nombró el producto.
+  const gtin = canonicalGtin(p.gtin);
+  if (gtin) return `gtin:${gtin}`;
   return [
     normalize(p.name),
     normalize(p.brand),

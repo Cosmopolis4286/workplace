@@ -70,13 +70,27 @@
               <div class="flex-1 pt-2 sm:pt-4">
                 <div class="flex items-start justify-between gap-3">
                   <h1 class="text-2xl font-black text-gray-900">{{ store.name }}</h1>
-                  <button
-                    class="flex-shrink-0 flex items-center gap-1.5 px-3 py-1.5 border-2 border-gray-200 text-gray-600 text-xs font-semibold rounded-xl hover:bg-gray-50 transition-colors"
-                    @click="showShareModal = true"
-                  >
-                    <ShareIcon class="h-3.5 w-3.5" />
-                    Compartir
-                  </button>
+                  <div class="flex flex-shrink-0 items-center gap-2">
+                    <button
+                      v-if="canFollow"
+                      class="px-3 py-1.5 text-xs font-semibold rounded-xl border-2 transition-colors disabled:opacity-60"
+                      :class="store.isFollowing
+                        ? 'border-gray-200 text-gray-700 hover:border-red-300 hover:text-workplace-red'
+                        : 'border-workplace-red bg-workplace-red text-white hover:bg-red-700'"
+                      :disabled="followLoading"
+                      :aria-pressed="!!store.isFollowing"
+                      @click="toggleFollow"
+                    >
+                      {{ store.isFollowing ? 'Siguiendo' : 'Seguir' }}
+                    </button>
+                    <button
+                      class="flex items-center gap-1.5 px-3 py-1.5 border-2 border-gray-200 text-gray-600 text-xs font-semibold rounded-xl hover:bg-gray-50 transition-colors"
+                      @click="showShareModal = true"
+                    >
+                      <ShareIcon class="h-3.5 w-3.5" />
+                      Compartir
+                    </button>
+                  </div>
                 </div>
                 <button
                   v-if="isAuthenticated"
@@ -101,6 +115,7 @@
                     <span class="text-gray-400 font-normal">({{ store.reviewsCount }})</span>
                   </span>
                   <ReputationBadge entity-type="COMMERCE" :entity-id="store.id" />
+                  <span v-if="store.followersCount" class="text-gray-500">{{ followersLabel(store.followersCount) }}</span>
                   <span v-if="store.address" class="flex items-center gap-1">
                     <MapPinIcon class="h-4 w-4" />
                     {{ store.address }}
@@ -217,6 +232,7 @@ import { useAuth } from '~/composables/auth/useAuth'
 import { useCheckoutResume } from '~/composables/catalog/useCheckoutResume'
 import { useDualPrice } from '~/composables/catalog/useDualPrice'
 import { buildDeliveryChips } from '~/utils/storeDelivery'
+import { followersLabel, nextFollowState } from '~/utils/storeFollow'
 import { safeSessionStorage, trackStoreView } from '~/utils/storeViewTracking'
 import { getOpenStatus, parseBusinessHours, weeklySummary } from '~/utils/businessHours'
 
@@ -238,12 +254,15 @@ interface PublicStore {
   user: { username: string | null; avatar: string | null; coverImage: string | null }
   settings: { avgPrepTime: number | null; avgDeliveryTime: number | null; deliveryFee: number | null; freeDeliveryMinimum: number | null; currency?: string | null; deliveryZones?: { name: string; fee: number }[]; pickupEnabled?: boolean } | null
   isPublic?: boolean
+  followersCount?: number
+  isFollowing?: boolean
 }
 
 const route = useRoute()
-const { get, post } = useApi()
+const { get, post, del } = useApi()
 const { getAssetUrl } = useAssetUrl()
-const { isAuthenticated } = useAuth()
+const { isAuthenticated, user: currentUser } = useAuth()
+const toast = useToast()
 const config = useRuntimeConfig()
 
 const layout = computed(() => isAuthenticated.value ? 'default' : 'public')
@@ -266,6 +285,41 @@ const profileLink = computed(() => {
   if (st.user.username) return { to: `/p/${st.user.username}`, label: 'Ver perfil →' }
   return null
 })
+
+// Seguir la tienda = seguir a su dueño. No se ofrece al propio dueño, ni en la
+// vista previa de una tienda oculta.
+const canFollow = computed(() => {
+  const st = store.value
+  if (!st?.user.username || st.isPublic === false) return false
+  return !(isAuthenticated.value && currentUser.value?.username === st.user.username)
+})
+const followLoading = ref(false)
+async function toggleFollow() {
+  const st = store.value
+  if (!st?.user.username || followLoading.value) return
+  // Sin sesión se pide iniciar sesión y se vuelve a esta tienda.
+  if (!isAuthenticated.value) {
+    await navigateTo(`/login?redirect=${encodeURIComponent(route.fullPath)}`)
+    return
+  }
+  const wantFollow = !st.isFollowing
+  const before = { isFollowing: !!st.isFollowing, followersCount: st.followersCount ?? 0 }
+  Object.assign(st, nextFollowState(before, wantFollow)) // optimista
+  followLoading.value = true
+  try {
+    const url = `/profiles/${encodeURIComponent(st.user.username)}/follow`
+    if (wantFollow) await post(url, {})
+    else await del(url)
+  } catch (e) {
+    // "Ya lo sigues" (409) deja el estado como está; cualquier otro error revierte.
+    if (!(e instanceof ApiError && e.status === 409 && wantFollow)) {
+      Object.assign(st, before)
+      toast.error(wantFollow ? 'No se pudo seguir la tienda' : 'No se pudo dejar de seguir', 'Inténtalo de nuevo.')
+    }
+  } finally {
+    followLoading.value = false
+  }
+}
 
 const coverSrc = computed(() => getAssetUrl(store.value?.user?.coverImage))
 const avatarSrc = computed(() => getAssetUrl(store.value?.user?.avatar))

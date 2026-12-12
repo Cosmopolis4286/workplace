@@ -44,3 +44,42 @@ describe('productMatchKey', () => {
     );
   });
 });
+
+describe('productMatchKey con código de barras', () => {
+  it('mismo GTIN = mismo producto aunque cambien nombre, marca y unidad', () => {
+    const a = productMatchKey({
+      name: 'Harina de maíz precocida',
+      brand: 'PAN',
+      unit: 'kg',
+      gtin: '4006381333931',
+    });
+    const b = productMatchKey({
+      name: 'harina pan 1kg',
+      brand: null,
+      unit: 'unidad',
+      gtin: '04006381333931',
+    });
+    expect(a).not.toBeNull();
+    expect(a).toBe(b);
+  });
+
+  it('GTIN inválido se ignora y se usa nombre|marca|unidad', () => {
+    const key = productMatchKey({
+      name: 'Harina PAN',
+      brand: 'PAN',
+      unit: 'kg',
+      gtin: '123',
+    });
+    expect(key).toBe('harina pan|pan|kg');
+  });
+
+  it('un GTIN no vuelve comparable a la comida preparada', () => {
+    expect(
+      productMatchKey({
+        name: 'Pizza',
+        gtin: '4006381333931',
+        preparationTime: 15,
+      })
+    ).toBeNull();
+  });
+});

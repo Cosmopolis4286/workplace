@@ -38,6 +38,7 @@ import {
   sortByLogistics,
   type LogisticsCandidate,
 } from './catalog-logistics.util';
+import { gtinVariants } from '../../../common/utils/gtin.util';
 import { randomUUID } from 'crypto';
 import { EscrowFacade, ESCROW_FACADE } from '../../money/escrow/escrow.facade';
 import {
@@ -525,6 +526,9 @@ export class CatalogService {
             avatar: true,
             coverImage: true,
             username: true,
+            // Seguidores del dueño: seguir una tienda es seguir a su dueño
+            // (el mismo "Seguir" del perfil).
+            _count: { select: { followers: true } },
           },
         },
         _count: {
@@ -549,6 +553,19 @@ export class CatalogService {
     }
 
     const { _count, userId, user, showPublicContact, ...store } = commerce;
+    // ¿El visitante ya sigue al dueño? (solo con sesión)
+    const isFollowing =
+      !!currentUserId &&
+      currentUserId !== userId &&
+      !!(await this.prisma.follow.findUnique({
+        where: {
+          followerId_followingId: {
+            followerId: currentUserId,
+            followingId: userId,
+          },
+        },
+        select: { id: true },
+      }));
     // Contacto directo de la tienda: solo si lo permiten el admin (ajuste
     // global store.publicContact) y el propio comercio.
     const platformAllows = await this.isPublicStoreContactAllowed();
@@ -569,6 +586,8 @@ export class CatalogService {
           avatar: user.avatar,
           coverImage: user.coverImage,
         },
+        followersCount: user._count.followers,
+        isFollowing,
         productCount: _count.products,
       },
     };
@@ -1068,6 +1087,7 @@ export class CatalogService {
     id: true,
     name: true,
     brand: true,
+    gtin: true,
     unit: true,
     price: true,
     image: true,
@@ -1105,6 +1125,7 @@ export class CatalogService {
       name: string;
       unit?: string | null;
       brand?: string | null;
+      gtin?: string | null;
       preparationTime?: number | null;
       isBundle?: boolean | null;
     }[],
@@ -1112,8 +1133,10 @@ export class CatalogService {
   ) {
     const seen = new Set<string>();
     const ors: Record<string, unknown>[] = [];
+    const gtins = new Set<string>();
     for (const p of products) {
       if (!isComparableProduct(p)) continue;
+      for (const variant of gtinVariants(p.gtin)) gtins.add(variant);
       const name = p.name.trim();
       const unit = (p.unit ?? 'unidad').trim() || 'unidad';
       const key = `${name.toLowerCase()}|${unit.toLowerCase()}`;
@@ -1124,6 +1147,7 @@ export class CatalogService {
         unit: { equals: unit, mode: 'insensitive' },
       });
     }
+    if (gtins.size) ors.push({ gtin: { in: [...gtins] } });
     if (!ors.length) return [];
     return this.prisma.product.findMany({
       where: {
@@ -1144,6 +1168,7 @@ export class CatalogService {
       price: unknown;
       name: string;
       brand: string | null;
+      gtin?: string | null;
       unit: string | null;
       commerce: { id: string };
     },
@@ -1151,6 +1176,7 @@ export class CatalogService {
     product: {
       name: string;
       brand?: string | null;
+      gtin?: string | null;
       unit?: string | null;
       commerceId: string;
     },
@@ -1191,6 +1217,7 @@ export class CatalogService {
           {
             name: p.name,
             brand: p.brand,
+            gtin: p.gtin,
             unit: p.unit,
             commerceId: p.commerce?.id,
           },
@@ -1220,6 +1247,7 @@ export class CatalogService {
       select: {
         name: true,
         brand: true,
+        gtin: true,
         unit: true,
         preparationTime: true,
         isBundle: true,
