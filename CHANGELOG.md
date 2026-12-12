@@ -4,6 +4,12 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Los seguidores se enteran de las ofertas nuevas (2026-12-12)
+
+- Cuando una tienda abre una oferta (un producto pasa a tener precio anterior con al menos 10% de descuento), sus seguidores reciben un aviso en la campana con el producto, el precio y el % de descuento, y un enlace a su página.
+- Sin ruido: solo en la bandeja (nada de push ni correo), como máximo un aviso por tienda al día, y no se repite si solo se retoca una oferta que ya existía. Va a los 500 seguidores más recientes.
+- Migración: `commerces.offersNotifiedAt` (para el límite diario).
+
 ### Ofertas: precio anterior tachado con su % de descuento (2026-12-12)
 
 - En el formulario del producto hay un campo nuevo, "Precio anterior (oferta)". Si es mayor que el precio de venta, la tienda y la página del producto lo muestran tachado con un `-NN%` verde. Vacío = sin oferta.

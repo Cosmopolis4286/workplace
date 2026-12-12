@@ -2,12 +2,17 @@ import {
   Inject,
   Injectable,
   BadRequestException,
+  Logger,
   NotFoundException,
   ConflictException,
   ForbiddenException,
 } from '@nestjs/common';
 import { I18nService } from 'nestjs-i18n';
 import { Prisma, ProductStatus } from '@prisma/client';
+import {
+  offerDiscountPercent,
+  startsNotifiableOffer,
+} from '../../../common/utils/offer.util';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { CommerceResolverService } from '../../../common/commerce-resolver/commerce-resolver.service';
 import { NotificationsService } from '../../engagement/notifications/notifications.service';
@@ -37,6 +42,10 @@ export function deriveStockStatus(
   return ProductStatus.AVAILABLE;
 }
 
+// Avisos de oferta a seguidores: 1 por tienda al día, a los últimos 500 seguidores.
+const OFFER_NOTICE_COOLDOWN_MS = 24 * 60 * 60 * 1000;
+const MAX_OFFER_NOTICE_FOLLOWERS = 500;
+
 /** El precio anterior de una oferta debe ser mayor que el precio actual. */
 export function assertCompareAtPrice(
   price: number,
@@ -52,6 +61,8 @@ export function assertCompareAtPrice(
 
 @Injectable()
 export class MenuService {
+  private readonly logger = new Logger(MenuService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly commerceResolver: CommerceResolverService,
@@ -328,7 +339,7 @@ export class MenuService {
         dto.minStock ?? 5
       ) as unknown as typeof rest.status;
     }
-    return this.prisma.product.create({
+    const created = await this.prisma.product.create({
       data: {
         ...rest,
         tags: normalizeTags(dto.tags) ?? [],
@@ -338,6 +349,8 @@ export class MenuService {
       },
       include: { category: { select: { id: true, name: true, color: true } } },
     });
+    this.announceOffer(commerceId, null, created);
+    return created;
   }
 
   // Drag-and-drop dentro de una categoría en /menu: el índice de cada id en
@@ -440,7 +453,7 @@ export class MenuService {
             minStock
           )) as unknown as typeof rest.status;
     }
-    return this.prisma.product.update({
+    const updated = await this.prisma.product.update({
       where: { id: productId },
       data: {
         ...rest,
@@ -449,6 +462,91 @@ export class MenuService {
       },
       include: { category: { select: { id: true, name: true, color: true } } },
     });
+    this.announceOffer(commerceId, current, updated);
+    return updated;
+  }
+
+  /**
+   * Avisa a los seguidores de la tienda cuando se abre una oferta nueva.
+   * En segundo plano y sin fallar la edición del producto.
+   */
+  private announceOffer(
+    commerceId: string,
+    prev: { price: unknown; compareAtPrice: unknown } | null,
+    product: any
+  ) {
+    if (
+      product.forSale === false ||
+      product.status !== ProductStatus.AVAILABLE ||
+      !startsNotifiableOffer(prev as any, product)
+    ) {
+      return;
+    }
+    this.notifyFollowersOfOffer(commerceId, product).catch((err) =>
+      this.logger.warn(`No se pudo avisar la oferta: ${err?.message ?? err}`)
+    );
+  }
+
+  private async notifyFollowersOfOffer(commerceId: string, product: any) {
+    const commerce = await this.prisma.commerce.findUnique({
+      where: { id: commerceId },
+      select: {
+        name: true,
+        slug: true,
+        isPublic: true,
+        userId: true,
+        settings: { select: { currency: true } },
+      },
+    });
+    if (!commerce?.slug || !commerce.isPublic) return;
+
+    // Como máximo un aviso por tienda y día. La reserva es atómica: dos
+    // ediciones simultáneas no avisan dos veces.
+    const now = new Date();
+    const claimed = await this.prisma.commerce.updateMany({
+      where: {
+        id: commerceId,
+        OR: [
+          { offersNotifiedAt: null },
+          {
+            offersNotifiedAt: {
+              lt: new Date(now.getTime() - OFFER_NOTICE_COOLDOWN_MS),
+            },
+          },
+        ],
+      },
+      data: { offersNotifiedAt: now },
+    });
+    if (claimed.count === 0) return;
+
+    const followers = await this.prisma.follow.findMany({
+      where: { followingId: commerce.userId },
+      select: { followerId: true },
+      orderBy: { createdAt: 'desc' },
+      take: MAX_OFFER_NOTICE_FOLLOWERS,
+    });
+    if (followers.length === 0) return;
+
+    const money = (n: unknown) =>
+      commerce.settings?.currency === 'VES'
+        ? `Bs. ${Number(n).toFixed(2)}`
+        : `$${Number(n).toFixed(2)}`;
+    const info = {
+      storeName: commerce.name,
+      productName: product.name,
+      priceLabel: money(product.price),
+      previousLabel: money(product.compareAtPrice),
+      percent: offerDiscountPercent(product.price, product.compareAtPrice) ?? 0,
+      link: `/loja/${commerce.slug}/p/${product.id}`,
+    };
+    // En tandas: no abrir cientos de consultas a la vez.
+    for (let i = 0; i < followers.length; i += 20) {
+      await Promise.allSettled(
+        followers
+          .slice(i, i + 20)
+          .map((f) => this.notifications.notifyStoreOffer(f.followerId, info))
+      );
+    }
   }
 
   async deleteProduct(userId: string, productId: string) {

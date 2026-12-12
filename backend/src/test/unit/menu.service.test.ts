@@ -27,7 +27,9 @@ describe('MenuService', () => {
   const mockPrismaService = {
     commerce: {
       findUnique: jest.fn(),
+      updateMany: jest.fn(),
     },
+    follow: { findMany: jest.fn() },
     category: {
       findMany: jest.fn(),
       findUnique: jest.fn(),
@@ -78,6 +80,7 @@ describe('MenuService', () => {
 
   const mockNotificationsService = {
     notifyLowStock: jest.fn(),
+    notifyStoreOffer: jest.fn().mockResolvedValue(undefined),
   };
 
   const mockI18nService = {
@@ -437,6 +440,113 @@ describe('MenuService', () => {
         expect(
           mockPrismaService.product.update.mock.calls[0][0].data.compareAtPrice
         ).toBeNull();
+      });
+    });
+
+    describe('aviso de ofertas a seguidores', () => {
+      const flush = () => new Promise((r) => setImmediate(r));
+
+      function setup(over: any = {}) {
+        mockPrismaService.commerce.findUnique.mockResolvedValue({
+          id: 'commerce-123',
+          name: 'Panadería Ana',
+          slug: 'ana',
+          isPublic: true,
+          userId: 'owner-1',
+          settings: { currency: 'USD' },
+          ...over.commerce,
+        });
+        mockPrismaService.commerce.updateMany.mockResolvedValue({
+          count: over.claimed ?? 1,
+        });
+        mockPrismaService.follow.findMany.mockResolvedValue(
+          over.followers ?? [{ followerId: 'f1' }, { followerId: 'f2' }]
+        );
+        mockPrismaService.product.findUnique.mockResolvedValue({
+          id: 'p1',
+          commerceId: 'commerce-123',
+          price: 10,
+          compareAtPrice: over.prevCompareAt ?? null,
+          stock: 5,
+          minStock: 5,
+          maxStock: 100,
+          status: 'AVAILABLE',
+          isBundle: false,
+        });
+        mockPrismaService.product.update.mockResolvedValue({
+          id: 'p1',
+          name: 'Pan',
+          price: 8,
+          compareAtPrice: 10,
+          forSale: true,
+          status: 'AVAILABLE',
+          ...over.updated,
+        });
+      }
+      const edit = () =>
+        service.updateProduct('user-123', 'p1', {
+          price: 8,
+          compareAtPrice: 10,
+        });
+
+      it('avisa a los seguidores al abrir una oferta, solo a la bandeja', async () => {
+        setup();
+        await edit();
+        await flush();
+        expect(mockNotificationsService.notifyStoreOffer).toHaveBeenCalledTimes(
+          2
+        );
+        expect(mockNotificationsService.notifyStoreOffer).toHaveBeenCalledWith(
+          'f1',
+          expect.objectContaining({
+            storeName: 'Panadería Ana',
+            productName: 'Pan',
+            priceLabel: '$8.00',
+            previousLabel: '$10.00',
+            percent: 20,
+            link: '/loja/ana/p/p1',
+          })
+        );
+      });
+
+      it('no avisa dos veces el mismo día (límite por tienda)', async () => {
+        setup({ claimed: 0 });
+        await edit();
+        await flush();
+        expect(mockPrismaService.follow.findMany).not.toHaveBeenCalled();
+        expect(
+          mockNotificationsService.notifyStoreOffer
+        ).not.toHaveBeenCalled();
+      });
+
+      it('no avisa si la oferta ya existía', async () => {
+        setup({ prevCompareAt: 12 });
+        await edit();
+        await flush();
+        expect(mockPrismaService.commerce.updateMany).not.toHaveBeenCalled();
+      });
+
+      it('no avisa de tiendas ocultas ni de productos no disponibles', async () => {
+        setup({ commerce: { isPublic: false } });
+        await edit();
+        await flush();
+        expect(
+          mockNotificationsService.notifyStoreOffer
+        ).not.toHaveBeenCalled();
+
+        setup({ updated: { status: 'UNAVAILABLE' } });
+        await edit();
+        await flush();
+        expect(
+          mockNotificationsService.notifyStoreOffer
+        ).not.toHaveBeenCalled();
+      });
+
+      it('si falla el aviso, la edición del producto igual se guarda', async () => {
+        setup();
+        mockPrismaService.follow.findMany.mockRejectedValue(new Error('db'));
+        await expect(edit()).resolves.toMatchObject({ id: 'p1' });
+        await flush();
       });
     });
 
