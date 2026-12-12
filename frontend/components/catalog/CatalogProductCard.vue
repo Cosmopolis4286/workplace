@@ -136,7 +136,11 @@
            angostas el precio y los botones en una sola fila se cortaban) -->
       <div class="mt-auto pt-1">
         <div class="flex items-baseline gap-x-1 min-w-0">
-          <span class="text-base font-black text-red-600 whitespace-nowrap">${{ formatPrice(product.price) }}</span>
+          <span class="flex items-baseline gap-1.5 whitespace-nowrap">
+            <span class="text-base font-black text-red-600">${{ formatPrice(product.price) }}</span>
+            <span v-if="oldPrice !== null" class="text-xs text-gray-400 line-through">${{ formatPrice(oldPrice) }}</span>
+            <span v-if="offPercent" class="rounded bg-green-100 px-1 text-[10px] font-bold text-green-700">-{{ offPercent }}%</span>
+          </span>
           <span v-if="product.unit && product.unit !== 'unidad'" class="text-xs text-gray-400 truncate">/ {{ product.unit }}</span>
         </div>
         <div v-if="convertedPrice && defaultRate" class="text-xs text-gray-500 whitespace-nowrap">
@@ -217,6 +221,7 @@ import { getOpenStatus, parseBusinessHours } from '~/utils/businessHours'
 import { buildDeliveryChips } from '~/utils/storeDelivery'
 import { isCheaperElsewhere, offersLabel } from '~/utils/storeOffers'
 
+import { discountPercent, previousPrice } from '~/utils/promo'
 const props = defineProps<{ product: CatalogProduct; isOwner?: boolean; isFavorite?: boolean }>()
 defineEmits<{
   view: [product: CatalogProduct]
@@ -264,6 +269,8 @@ const deliverySummary = computed(() =>
 )
 
 const otherStoresLabel = computed(() => offersLabel(props.product.offers, n => `$${formatPrice(n)}`))
+const oldPrice = computed(() => previousPrice(props.product.price, props.product.compareAtPrice))
+const offPercent = computed(() => discountPercent(props.product.price, props.product.compareAtPrice))
 const cheaperElsewhere = computed(() => isCheaperElsewhere(props.product.price, props.product.offers))
 
 const reviewsCount = computed(() => props.product.commerce?.user?.reviewsCount ?? 0)

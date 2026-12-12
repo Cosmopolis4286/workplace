@@ -62,7 +62,11 @@
                 </span>
               </div>
 
-              <p class="mt-4 text-3xl font-black text-red-600">{{ primaryPrice(price, currency) }}</p>
+              <p class="mt-4 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                <span class="text-3xl font-black text-red-600">{{ primaryPrice(price, currency) }}</span>
+                <span v-if="oldPrice !== null" class="text-lg text-gray-400 line-through">{{ primaryPrice(oldPrice, currency) }}</span>
+                <span v-if="offPercent" class="rounded-full bg-green-100 px-2.5 py-0.5 text-sm font-bold text-green-700">-{{ offPercent }}%</span>
+              </p>
               <p v-if="secondaryPrice(price, currency)" class="text-sm text-gray-500">{{ secondaryPrice(price, currency) }}</p>
               <p v-if="product.unit && product.unit !== 'unidad'" class="text-xs text-gray-400">por {{ product.unit }}</p>
 
@@ -169,6 +173,7 @@ import { useAuth } from '~/composables/auth/useAuth'
 import { useDualPrice } from '~/composables/catalog/useDualPrice'
 import { useStoreCart } from '~/composables/catalog/useStoreCart'
 import { useCheckoutResume } from '~/composables/catalog/useCheckoutResume'
+import { discountPercent, previousPrice } from '~/utils/promo'
 import { safeSessionStorage, trackStoreView } from '~/utils/storeViewTracking'
 import type { CatalogProduct } from '~/composables/catalog/useCatalog'
 
@@ -180,6 +185,7 @@ interface ProductDetail {
   name: string
   description: string | null
   price: number | string
+  compareAtPrice?: number | string | null
   image: string | null
   preparationTime: number | null
   calories: number | null
@@ -229,6 +235,8 @@ const toast = ref('')
 // El modal de pedido tipa el producto del catálogo; el detalle trae los mismos campos.
 const orderProduct = computed(() => product.value as unknown as CatalogProduct | null)
 const price = computed(() => Number(product.value?.price ?? 0))
+const oldPrice = computed(() => previousPrice(product.value?.price, product.value?.compareAtPrice))
+const offPercent = computed(() => discountPercent(product.value?.price, product.value?.compareAtPrice))
 const currency = computed(() => store.value?.settings?.currency ?? product.value?.commerce.settings?.currency ?? 'USD')
 const imageSrc = computed(() => getAssetUrl(product.value?.image))
 const delivery = computed(() => {

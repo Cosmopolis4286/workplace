@@ -79,6 +79,27 @@
                   </div>
 
                   <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Precio anterior (oferta)</label>
+                    <input
+                      v-model.number="form.compareAtPrice"
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      class="input-field"
+                      placeholder="Opcional"
+                    >
+                    <p v-if="offerPercent" class="text-xs text-green-600 mt-1">
+                      Se mostrará tachado, con -{{ offerPercent }}% de descuento.
+                    </p>
+                    <p v-else-if="offerInvalid" class="text-xs text-amber-600 mt-1">
+                      Debe ser mayor que el precio de venta para que sea una oferta.
+                    </p>
+                    <p v-else class="text-xs text-gray-400 mt-1">
+                      Déjalo vacío si no hay oferta. El cobro siempre usa el precio de venta.
+                    </p>
+                  </div>
+
+                  <div>
                     <label class="block text-sm font-medium text-gray-700 mb-1">Costo (USD)</label>
                     <input
                       v-model.number="form.cost"
@@ -168,7 +189,9 @@
                   <div class="flex gap-2">
                     <input
                       v-model="form.image"
-                      type="url"
+                      type="text"
+                      inputmode="url"
+                      autocomplete="off"
                       class="input-field flex-1"
                       placeholder="https://ejemplo.com/imagen.jpg"
                     >
@@ -347,6 +370,8 @@ import { CameraIcon } from '@heroicons/vue/24/outline'
 import { useDefaultRate } from '~/composables/wallets/useDefaultRate'
 import { useCamera } from '~/composables/core/useCamera'
 import { useMenu } from '~/composables/catalog/useMenu'
+import { discountPercent, normalizeCompareAtPrice } from '~/utils/promo'
+import { toProductPayload } from '~/utils/productPayload'
 import TagsInput from '~/components/ui/TagsInput.vue'
 import ReplacementCostCard from '~/components/products/ReplacementCostCard.vue'
 import PurchaseModal from '~/components/modals/PurchaseModal.vue'
@@ -380,11 +405,19 @@ const emit = defineEmits(['close', 'save'])
 
 const isEditing = computed(() => !!props.product)
 
+// Oferta: el precio anterior solo se muestra si es mayor que el precio de venta.
+const offerPercent = computed(() => discountPercent(form.value.price, form.value.compareAtPrice))
+const offerInvalid = computed(() => {
+  const c = normalizeCompareAtPrice(form.value.compareAtPrice)
+  return c !== null && c <= Number(form.value.price)
+})
+
 const form = ref({
   name: '',
   categoryId: '',
   brand: '',
   price: 0,
+  compareAtPrice: null,
   cost: 0,
   stock: 0,
   minStock: 5,
@@ -407,6 +440,7 @@ const resetForm = () => {
     categoryId: '',
     brand: '',
     price: 0,
+    compareAtPrice: null,
     cost: 0,
     stock: 0,
     minStock: 5,
@@ -426,7 +460,11 @@ const resetForm = () => {
 
 watch(() => props.product, (product) => {
   if (product) {
-    form.value = { ...product, tags: product.tags ?? [] }
+    form.value = {
+      ...product,
+      tags: product.tags ?? [],
+      compareAtPrice: product.compareAtPrice != null ? Number(product.compareAtPrice) : null
+    }
   } else {
     resetForm()
   }
@@ -438,7 +476,7 @@ const closeModal = () => {
 }
 
 const handleSubmit = () => {
-  emit('save', { ...form.value })
+  emit('save', toProductPayload(form.value))
   closeModal()
 }
 

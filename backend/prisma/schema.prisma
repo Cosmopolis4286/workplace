@@ -736,6 +736,9 @@ model Product {
   name            String
   description     String?
   price           Decimal             @db.Decimal(20, 2)
+  // Precio anterior, solo para mostrar la oferta (tachado y % de descuento).
+  // El cobro siempre usa `price`; si no es mayor que `price`, no hay oferta.
+  compareAtPrice  Decimal?            @db.Decimal(20, 2)
   cost            Decimal             @default(0) @db.Decimal(20, 8)
   stock           Int                 @default(0)
   minStock        Int                 @default(5)
