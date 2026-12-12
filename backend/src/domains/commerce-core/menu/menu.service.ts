@@ -1,6 +1,7 @@
 import {
   Inject,
   Injectable,
+  BadRequestException,
   NotFoundException,
   ConflictException,
   ForbiddenException,
@@ -34,6 +35,19 @@ export function deriveStockStatus(
   if (stock <= 0) return ProductStatus.OUT_OF_STOCK;
   if (stock <= minStock) return ProductStatus.LOW_STOCK;
   return ProductStatus.AVAILABLE;
+}
+
+/** El precio anterior de una oferta debe ser mayor que el precio actual. */
+export function assertCompareAtPrice(
+  price: number,
+  compareAtPrice: number | null | undefined
+) {
+  if (compareAtPrice == null) return;
+  if (!(compareAtPrice > price)) {
+    throw new BadRequestException(
+      'El precio anterior debe ser mayor que el precio actual'
+    );
+  }
 }
 
 @Injectable()
@@ -302,6 +316,7 @@ export class MenuService {
     });
 
     const { categoryId, ...rest } = dto;
+    assertCompareAtPrice(dto.price, dto.compareAtPrice);
     if ((dto.maxStock ?? 100) < (dto.minStock ?? 5)) {
       throw new ConflictException(
         'El stock máximo no puede ser menor que el stock mínimo'
@@ -394,6 +409,19 @@ export class MenuService {
     }
 
     const { categoryId, ...rest } = dto;
+    // Oferta: el precio anterior debe seguir siendo mayor que el precio. Si el
+    // dueño sube el precio hasta alcanzarlo sin tocar la oferta, la oferta
+    // terminó: se quita en vez de rechazar el cambio.
+    const nextPrice = dto.price ?? Number(current.price);
+    if (dto.compareAtPrice !== undefined) {
+      assertCompareAtPrice(nextPrice, dto.compareAtPrice);
+    } else if (
+      dto.price !== undefined &&
+      current.compareAtPrice != null &&
+      Number(current.compareAtPrice) <= nextPrice
+    ) {
+      rest.compareAtPrice = null;
+    }
     // Si cambia stock/mínimo o se reactiva, el estado se recalcula: no se
     // acepta AVAILABLE a mano sobre un producto sin existencias.
     const stockTouched = dto.stock !== undefined || dto.minStock !== undefined;

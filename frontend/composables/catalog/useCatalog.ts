@@ -19,6 +19,8 @@ export interface CatalogProduct {
   name: string
   description?: string
   price: number
+  // Precio anterior de una oferta (texto desde el backend). Solo para mostrar.
+  compareAtPrice?: number | string | null
   image?: string
   preparationTime?: number
   calories?: number

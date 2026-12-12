@@ -4,6 +4,12 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Ofertas: precio anterior tachado con su % de descuento (2026-12-12)
+
+- En el formulario del producto hay un campo nuevo, "Precio anterior (oferta)". Si es mayor que el precio de venta, la tienda y la página del producto lo muestran tachado con un `-NN%` verde. Vacío = sin oferta.
+- Es solo informativo: el cobro, los pedidos y los filtros siguen usando el precio de venta. Si el dueño sube el precio hasta alcanzar el anterior, la oferta se quita sola.
+- Corregido: guardar un producto desde Menú daba error 400 (el formulario enviaba campos que la API no acepta) y, en productos con foto subida, el navegador bloqueaba el guardado por el campo de imagen.
+
 ### Visitas de la tienda en "Mi tienda" (2026-12-12)
 
 - Nueva tarjeta "Visitas a tu tienda": visitas a la tienda, vistas de productos y pedidos de los últimos 30 días, con el gráfico por día.

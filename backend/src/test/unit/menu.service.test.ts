@@ -1,6 +1,13 @@
-import { ConflictException, ForbiddenException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+} from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
-import { MenuService } from '../../domains/commerce-core/menu/menu.service';
+import {
+  MenuService,
+  assertCompareAtPrice,
+} from '../../domains/commerce-core/menu/menu.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CommerceResolverService } from '../../common/commerce-resolver/commerce-resolver.service';
 import { PLAN_LIMITS_FACADE } from '../../domains/money/plans/plan-limits.facade';
@@ -336,6 +343,100 @@ describe('MenuService', () => {
         const result = await service.createProduct(userId, createProductDto);
 
         expect(result).toEqual(mockProduct);
+      });
+    });
+
+    describe('oferta (precio anterior)', () => {
+      beforeEach(() => {
+        mockPrismaService.commerce.findUnique.mockResolvedValue({
+          id: 'commerce-123',
+        });
+        mockPlanLimitsService.assertProductLimit.mockResolvedValue(undefined);
+        mockPrismaService.category.findUnique.mockResolvedValue({
+          id: 'cat-123',
+          commerceId: 'commerce-123',
+        });
+        mockPrismaService.product.create.mockResolvedValue({ id: 'p' });
+      });
+
+      it('assertCompareAtPrice solo acepta un precio anterior mayor', () => {
+        expect(() => assertCompareAtPrice(10, null)).not.toThrow();
+        expect(() => assertCompareAtPrice(10, undefined)).not.toThrow();
+        expect(() => assertCompareAtPrice(10, 12)).not.toThrow();
+        expect(() => assertCompareAtPrice(10, 10)).toThrow(BadRequestException);
+        expect(() => assertCompareAtPrice(10, 8)).toThrow(BadRequestException);
+      });
+
+      it('createProduct rechaza un precio anterior que no es mayor', async () => {
+        await expect(
+          service.createProduct('user-123', {
+            name: 'X',
+            price: 10,
+            compareAtPrice: 10,
+            categoryId: 'cat-123',
+          } as CreateProductDto)
+        ).rejects.toBeInstanceOf(BadRequestException);
+        expect(mockPrismaService.product.create).not.toHaveBeenCalled();
+      });
+
+      it('createProduct guarda la oferta cuando es válida', async () => {
+        await service.createProduct('user-123', {
+          name: 'X',
+          price: 10,
+          compareAtPrice: 15,
+          categoryId: 'cat-123',
+        } as CreateProductDto);
+        expect(
+          mockPrismaService.product.create.mock.calls[0][0].data.compareAtPrice
+        ).toBe(15);
+      });
+
+      function current(over: any = {}) {
+        mockPrismaService.product.findUnique.mockResolvedValue({
+          id: 'p1',
+          commerceId: 'commerce-123',
+          price: 10,
+          compareAtPrice: 15,
+          stock: 5,
+          minStock: 5,
+          maxStock: 100,
+          status: 'AVAILABLE',
+          isBundle: false,
+          ...over,
+        });
+        mockPrismaService.product.update.mockResolvedValue({ id: 'p1' });
+      }
+
+      it('updateProduct rechaza bajar el precio anterior al precio', async () => {
+        current();
+        await expect(
+          service.updateProduct('user-123', 'p1', { compareAtPrice: 9 })
+        ).rejects.toBeInstanceOf(BadRequestException);
+      });
+
+      it('updateProduct quita la oferta si el precio sube hasta alcanzarla', async () => {
+        current();
+        await service.updateProduct('user-123', 'p1', { price: 15 });
+        expect(
+          mockPrismaService.product.update.mock.calls[0][0].data.compareAtPrice
+        ).toBeNull();
+      });
+
+      it('updateProduct conserva la oferta si el nuevo precio sigue por debajo', async () => {
+        current();
+        await service.updateProduct('user-123', 'p1', { price: 12 });
+        expect(
+          'compareAtPrice' in
+            mockPrismaService.product.update.mock.calls[0][0].data
+        ).toBe(false);
+      });
+
+      it('updateProduct quita la oferta con compareAtPrice null', async () => {
+        current();
+        await service.updateProduct('user-123', 'p1', { compareAtPrice: null });
+        expect(
+          mockPrismaService.product.update.mock.calls[0][0].data.compareAtPrice
+        ).toBeNull();
       });
     });
 

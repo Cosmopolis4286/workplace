@@ -31,6 +31,12 @@ export class CreateProductDto {
   @Min(0)
   price: number;
 
+  // Precio anterior (oferta). null lo quita. Debe ser mayor que `price`.
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  compareAtPrice?: number | null;
+
   @IsOptional()
   @IsNumber()
   @Min(0)

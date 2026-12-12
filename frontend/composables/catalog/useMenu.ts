@@ -16,6 +16,8 @@ export interface Product {
   name: string
   description?: string
   price: number
+  // Precio anterior de una oferta (el backend lo serializa como texto).
+  compareAtPrice?: number | string | null
   cost: number
   stock: number
   minStock: number

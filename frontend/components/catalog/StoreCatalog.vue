@@ -97,7 +97,10 @@
           </NuxtLink>
           <p v-else class="font-semibold text-gray-900 text-sm line-clamp-1">{{ product.name }}</p>
           <div class="flex items-center justify-between gap-2 mt-0.5">
-            <p class="text-red-600 font-black text-sm">{{ primaryPrice(Number(product.price), currency) }}</p>
+            <p class="text-red-600 font-black text-sm">
+              {{ primaryPrice(Number(product.price), currency) }}
+              <span v-if="previousPrice(product.price, product.compareAtPrice) !== null" class="ml-1 text-[11px] font-normal text-gray-400 line-through">{{ primaryPrice(Number(product.compareAtPrice), currency) }}</span>
+            </p>
             <!-- Siempre visible (en táctil no hay "hover"): suma el producto al pedido -->
             <button
               class="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full bg-workplace-red text-base font-bold leading-none text-white shadow-sm hover:bg-red-700"
@@ -107,6 +110,7 @@
               +
             </button>
           </div>
+          <span v-if="discountPercent(product.price, product.compareAtPrice)" class="mt-0.5 inline-block rounded bg-green-100 px-1.5 py-0.5 text-[10px] font-bold text-green-700">-{{ discountPercent(product.price, product.compareAtPrice) }}%</span>
           <p v-if="secondaryPrice(Number(product.price), currency)" class="text-[11px] text-gray-500">
             {{ secondaryPrice(Number(product.price), currency) }}
           </p>
@@ -213,6 +217,7 @@ import { useAuth } from '~/composables/auth/useAuth'
 import { useDualPrice } from '~/composables/catalog/useDualPrice'
 import { buildStoreCatalogQuery, hasStoreCatalogFilters } from '~/utils/storeCatalogQuery'
 import { useStoreCart } from '~/composables/catalog/useStoreCart'
+import { discountPercent, previousPrice } from '~/utils/promo'
 
 // El catálogo de un comercio, igual en la tienda (/loja/:slug) y en la pestaña
 // "Catálogo" del perfil: misma moneda, mismo precio en dos monedas, mismas
