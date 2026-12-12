@@ -63,6 +63,12 @@ export class CatalogController {
     return this.catalogService.getKindCounts();
   }
 
+  // Público y sin sesión: alimenta /sitemap.xml del frontend.
+  @Get('sitemap')
+  getSitemap() {
+    return this.catalogService.getSitemapEntries();
+  }
+
   @Get('store/:slug')
   @UseGuards(OptionalJwtAuthGuard)
   getStoreBySlug(@Param('slug') slug: string, @CurrentUser() user: any) {

@@ -4,6 +4,15 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Tienda pública: se deja encontrar y genera confianza (2026-12-12)
+
+- **Buscadores:**
+  - `/sitemap.xml` con las tiendas publicadas y el perfil de sus dueños (solo lo que ya es público sin sesión; máx. 5000 tiendas).
+  - `/robots.txt` dinámico: indexa tiendas y perfiles, excluye las áreas con sesión e indica dónde está el sitemap.
+- **Datos estructurados de la tienda** (schema.org): ahora incluyen teléfono (solo si el comercio lo hace público), horario de atención, redes sociales, dirección completa sin repetir la ciudad y hasta 5 reseñas.
+- **Reseñas en la tienda:** `/loja/:slug` muestra la calificación con su desglose, las últimas reseñas con la marca "Compra verificada" y la respuesta del negocio, y un enlace a todas (`/p/:username?tab=reviews`). Antes solo se veían en la pestaña del perfil.
+- Endpoint público nuevo `GET /catalog/sitemap`.
+
 ### Se retira `/customer-dashboard` (2026-12-08)
 
 - Era una copia más pobre de `/orders`: usaba los mismos datos y endpoints, y se llamaba "Mi Panel de Cliente" aunque mostraba los pedidos del comercio.

@@ -1887,6 +1887,11 @@ onMounted(async () => {
     document.getElementById('review-form-section')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
   }
 
+  // Enlace desde la tienda ("Ver todas las reseñas"): /p/{username}?tab=reviews
+  if (route.query.tab === 'reviews' && tabs.value.some(t => t.key === 'reviews')) {
+    activeTab.value = 'reviews'
+  }
+
   await resumeCheckoutIfNeeded()
 })
 

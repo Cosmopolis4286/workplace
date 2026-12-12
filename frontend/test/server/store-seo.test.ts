@@ -44,3 +44,38 @@ describe('store-seo', () => {
     expect(html).not.toContain('aggregateRating')
   })
 })
+
+describe('store-seo datos estructurados enriquecidos', () => {
+  it('incluye teléfono, horario, redes y reseñas válidas', () => {
+    const html = buildStoreHtml({
+      store: {
+        name: 'Luz', slug: 'luz', phone: '+58 412 0000000', city: 'Caracas', country: 'Venezuela',
+        businessHours: { timezone: 'America/Caracas', days: { mon: [{ open: '08:00', close: '17:00' }], tue: [], wed: [], thu: [], fri: [], sat: [], sun: [] } },
+        socialLinks: { instagram: 'luzpan', tiktok: 'javascript:alert(1)' },
+      },
+      reviews: [
+        { rating: 5, comment: 'Excelente', createdAt: '2026-12-01T10:00:00Z', author: { firstName: 'Ana', lastName: 'P' } },
+        { rating: 9, comment: 'inválida' },
+      ],
+      ...base,
+    })
+    expect(html).toContain('"telephone":"+58 412 0000000"')
+    expect(html).toContain('"dayOfWeek":"Monday"')
+    expect(html).toContain('"opens":"08:00"')
+    expect(html).toContain('https://instagram.com/luzpan')
+    expect(html).not.toContain('javascript:')
+    expect(html).toContain('"reviewBody":"Excelente"')
+    expect(html).not.toContain('inválida')
+    expect(html).toContain('"address":"Caracas, Venezuela"')
+  })
+})
+
+describe('store-seo dirección', () => {
+  it('no repite la ciudad que ya viene en la dirección', () => {
+    const html = buildStoreHtml({
+      store: { name: 'L', slug: 'l', address: 'Av. Miranda, Chacao', city: 'Chacao', state: 'Miranda' },
+      ...base,
+    })
+    expect(html).toContain('"address":"Av. Miranda, Chacao"')
+  })
+})

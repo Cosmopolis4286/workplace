@@ -5,6 +5,8 @@
 // salía sin título ni imagen. Este HTML mínimo se sirve SOLO a rastreadores
 // (ver server/middleware/store-seo.ts); las personas siguen recibiendo la app.
 import { absolute, escapeHtml, safeJson } from './profile-seo'
+import { parseBusinessHours, WEEK_DAYS } from '../../utils/businessHours'
+import { safeSocialHref } from '../../utils/safeLink'
 
 export interface SeoStore {
   name: string
@@ -15,7 +17,39 @@ export interface SeoStore {
   avgRating?: number | null
   reviewsCount?: number
   productCount?: number
-  user?: { avatar?: string | null; coverImage?: string | null } | null
+  phone?: string | null
+  city?: string | null
+  state?: string | null
+  country?: string | null
+  businessHours?: unknown
+  socialLinks?: Record<string, unknown> | null
+  user?: { avatar?: string | null; coverImage?: string | null; username?: string | null } | null
+}
+
+export interface SeoReview {
+  rating: number
+  comment?: string | null
+  createdAt?: string | null
+  author?: { firstName?: string | null; lastName?: string | null } | null
+}
+
+const SCHEMA_DAYS: Record<string, string> = {
+  mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday', sun: 'Sunday',
+}
+
+/** Horario estructurado → openingHoursSpecification de schema.org. */
+function openingHours(raw: unknown) {
+  const hours = parseBusinessHours(raw)
+  if (!hours) return undefined
+  const specs = WEEK_DAYS.flatMap(day =>
+    hours.days[day].map(r => ({
+      '@type': 'OpeningHoursSpecification',
+      dayOfWeek: SCHEMA_DAYS[day],
+      opens: r.open,
+      closes: r.close,
+    })),
+  )
+  return specs.length ? specs : undefined
 }
 
 /** Solo slugs con la forma esperada llegan a la petición al backend. */
@@ -29,8 +63,19 @@ function clip(text: string, max: number): string {
   return t.length > max ? `${t.slice(0, max - 1).trimEnd()}…` : t
 }
 
-export function buildStoreHtml(opts: { store: SeoStore; siteUrl: string; assetBase: string }): string {
+export function buildStoreHtml(opts: { store: SeoStore; siteUrl: string; assetBase: string; reviews?: SeoReview[] }): string {
   const { store, siteUrl, assetBase } = opts
+  // Solo reseñas con puntuación válida; el comentario se recorta.
+  const reviews = (opts.reviews ?? []).filter(r => Number.isInteger(r.rating) && r.rating >= 1 && r.rating <= 5).slice(0, 5)
+  const sameAs = Object.entries(store.socialLinks ?? {})
+    .map(([network, raw]) => safeSocialHref(network, raw))
+    .filter((u): u is string => !!u)
+  // La dirección suele traer ya la ciudad ("…, Chacao, Caracas"): no se repite.
+  const addressText = (store.address ?? '').toLowerCase()
+  const addressParts = [
+    store.address,
+    ...[store.city, store.state, store.country].filter(p => p && !addressText.includes(p.toLowerCase())),
+  ].filter(Boolean)
   const title = `${store.name} | WorkPlace`
   const fallback = store.productCount
     ? `Catálogo de ${store.name} en WorkPlace · ${store.productCount} productos`
@@ -47,7 +92,19 @@ export function buildStoreHtml(opts: { store: SeoStore; siteUrl: string; assetBa
     url,
     ...(store.type && { description: store.type }),
     ...(image && { image }),
-    ...(store.address && { address: store.address }),
+    ...(addressParts.length && { address: addressParts.join(', ') }),
+    ...(store.phone && { telephone: store.phone }),
+    ...(openingHours(store.businessHours) && { openingHoursSpecification: openingHours(store.businessHours) }),
+    ...(sameAs.length && { sameAs }),
+    ...(reviews.length && {
+      review: reviews.map(r => ({
+        '@type': 'Review',
+        reviewRating: { '@type': 'Rating', ratingValue: r.rating, bestRating: 5 },
+        ...(r.comment && { reviewBody: clip(r.comment, 300) }),
+        ...(r.createdAt && { datePublished: r.createdAt.slice(0, 10) }),
+        author: { '@type': 'Person', name: [r.author?.firstName, r.author?.lastName].filter(Boolean).join(' ') || 'Cliente' },
+      })),
+    }),
     ...(hasRating && {
       aggregateRating: {
         '@type': 'AggregateRating',

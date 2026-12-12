@@ -168,6 +168,13 @@
           :settings="store.settings"
           @loaded="catalogProducts = $event"
         />
+
+        <StoreReviews
+          v-if="store.user.username"
+          :key="`reviews-${store.id}`"
+          :username="store.user.username"
+          :store-name="store.name"
+        />
       </template>
     </div>
 
@@ -200,6 +207,7 @@ import { ref, computed, watch, onMounted, nextTick } from 'vue'
 definePageMeta({ layout: false })
 import { StarIcon, MapPinIcon, PhoneIcon, ShareIcon } from '@heroicons/vue/24/outline'
 import StoreCatalog from '~/components/catalog/StoreCatalog.vue'
+import StoreReviews from '~/components/catalog/StoreReviews.vue'
 import ShareStoreModal from '~/components/modals/ShareStoreModal.vue'
 import ReportProblemModal from '~/components/modals/ReportProblemModal.vue'
 import { useApi, ApiError } from '~/composables/core/useApi'
