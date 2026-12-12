@@ -1659,3 +1659,75 @@ describe('CatalogService — mismo producto por código de barras', () => {
     expect(JSON.stringify(where.OR)).toContain('4006381333931');
   });
 });
+
+describe('CatalogService — erratas y sinónimos en la búsqueda', () => {
+  let prisma: any;
+  let service: CatalogService;
+  beforeEach(() => {
+    prisma = {
+      product: { findMany: jest.fn(), count: jest.fn() },
+    };
+    service = new CatalogService(prisma, {} as any, {} as any, {} as any);
+  });
+
+  it('los sinónimos amplían las condiciones de cada palabra', async () => {
+    prisma.product.findMany.mockResolvedValue([]);
+    prisma.product.count.mockResolvedValue(1);
+    await service.getProducts({
+      search: 'gaseosa',
+      sort: 'newest',
+      page: 1,
+      limit: 20,
+    } as any);
+    const where = prisma.product.findMany.mock.calls[0][0].where;
+    expect(JSON.stringify(where.AND)).toContain('refresco');
+    expect(JSON.stringify(where.AND)).toContain('soda');
+  });
+
+  it('sin resultados corrige la errata, reintenta y avisa', async () => {
+    const product = {
+      id: 'p1',
+      name: 'Harina PAN',
+      price: 3,
+      preparationTime: null,
+      commerce: { id: 'c1', user: { reviewsReceived: [] } },
+    };
+    prisma.product.count.mockImplementation(async ({ where }: any) =>
+      JSON.stringify(where).includes('harina') ? 1 : 0
+    );
+    prisma.product.findMany.mockImplementation(async (args: any) => {
+      if (args.take === 3000) {
+        return [
+          { name: 'Harina PAN', brand: 'PAN', category: { name: 'Despensa' } },
+        ];
+      }
+      return JSON.stringify(args.where).includes('harina') ? [product] : [];
+    });
+    const res: any = await service.getProducts({
+      search: 'harnia',
+      sort: 'newest',
+      page: 1,
+      limit: 20,
+    } as any);
+    expect(res.total).toBe(1);
+    expect(res.correctedFrom).toBe('harnia');
+    expect(res.correctedTo).toBe('harina');
+  });
+
+  it('si no hay corrección posible devuelve el resultado vacío tal cual', async () => {
+    prisma.product.count.mockResolvedValue(0);
+    prisma.product.findMany.mockImplementation(async (args: any) =>
+      args.take === 3000
+        ? [{ name: 'Harina PAN', brand: null, category: null }]
+        : []
+    );
+    const res: any = await service.getProducts({
+      search: 'zzzzzz',
+      sort: 'newest',
+      page: 1,
+      limit: 20,
+    } as any);
+    expect(res.total).toBe(0);
+    expect(res.correctedTo).toBeUndefined();
+  });
+});

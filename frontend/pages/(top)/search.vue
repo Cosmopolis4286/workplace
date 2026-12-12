@@ -150,6 +150,7 @@
           :active-chips="pActiveChips"
           :active-tag="pActiveTag"
           :location-tier-label="pLocationTierLabel"
+          :correction="pCorrection"
           :recently-viewed-items="recentlyViewedForTab"
           :visible-products="pVisibleProducts"
           :show-favorites-only="pShowFavoritesOnly"
@@ -414,7 +415,7 @@ const {
   products: pProducts, categories: pCategories, commerces: pCommerces,
   loading: pLoading, loadingCategories: pLoadingCategories,
   error: pError, total: pTotal, totalPages: pTotalPages, query: pQuery,
-  locationTier: pLocationTier,
+  locationTier: pLocationTier, correction: pCorrection,
   loadCategories: pLoadCategories, loadCommerces: pLoadCommerces, loadProducts: pLoadProducts,
   search: pSearch, filterByCategory: pFilterByCategory, filterByCommerce: pFilterByCommerce,
   filterByPriceRange: pFilterByPriceRange,

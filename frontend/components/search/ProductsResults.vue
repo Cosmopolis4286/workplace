@@ -33,6 +33,11 @@
 
     <TagChips endpoint="/catalog/tags" :model-value="activeTag" accent="red" @update:model-value="$emit('tag-click', $event)" />
 
+    <p v-if="correction" class="mb-4 text-sm text-gray-600">
+      Mostrando resultados para <strong class="text-gray-900">«{{ correction.to }}»</strong>
+      <span class="text-gray-400">(buscaste «{{ correction.from }}»)</span>
+    </p>
+
     <div v-if="locationTierLabel" class="flex items-center gap-1.5 text-xs font-medium text-red-600 bg-red-50 border border-red-100 rounded-xl px-3 py-2 mb-4">
       <svg class="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a2 2 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/>
@@ -139,6 +144,7 @@ const props = defineProps<{
   activeChips: FilterChip[]
   activeTag: string
   locationTierLabel: string | null
+  correction?: { from: string; to: string } | null
   recentlyViewedItems: RecentlyViewedItem[]
   visibleProducts: readonly CatalogProduct[]
   showFavoritesOnly: boolean
