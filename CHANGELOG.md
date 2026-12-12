@@ -4,6 +4,12 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Cada producto tiene su propia página (2026-12-12)
+
+- Nueva página `/loja/:tienda/p/:producto`: foto, precio en dos monedas, descripción, ingredientes y alérgenos, contenido del combo, "Pedir ahora", "Agregar al pedido", compartir y más productos de la tienda.
+- En el catálogo, tocar un producto abre su página (antes abría directo el pedido). El carrito sigue siendo el mismo.
+- Buscadores y vistas previas (WhatsApp, etc.) reciben el producto con precio y disponibilidad (`Product` de schema.org); los productos entran al sitemap. Un producto bajo la tienda equivocada no se muestra.
+
 ### Tienda pública: se deja encontrar y genera confianza (2026-12-12)
 
 - **Buscadores:**

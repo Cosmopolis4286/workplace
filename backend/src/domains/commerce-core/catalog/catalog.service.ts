@@ -325,7 +325,27 @@ export class CatalogService {
       orderBy: { updatedAt: 'desc' },
       take: 5000,
     });
+    // Productos con página propia (/loja/:slug/p/:id): solo los que un
+    // visitante anónimo puede ver y comprar.
+    const products = await this.prisma.product.findMany({
+      where: {
+        ...PUBLIC_PRODUCT_FILTER,
+        commerce: { ...PUBLIC_PRODUCT_FILTER.commerce, slug: { not: null } },
+      },
+      select: {
+        id: true,
+        updatedAt: true,
+        commerce: { select: { slug: true } },
+      },
+      orderBy: { updatedAt: 'desc' },
+      take: 5000,
+    });
     return {
+      products: products.map((p) => ({
+        id: p.id,
+        slug: p.commerce.slug as string,
+        updatedAt: p.updatedAt,
+      })),
       stores: commerces.map((c) => ({
         slug: c.slug as string,
         updatedAt: c.updatedAt,
@@ -817,9 +837,11 @@ export class CatalogService {
           select: {
             id: true,
             name: true,
+            slug: true,
             type: true,
             address: true,
             phone: true,
+            settings: { select: { currency: true } },
             user: {
               select: {
                 username: true,

@@ -165,6 +165,7 @@
           :key="store.id"
           ref="catalogRef"
           :commerce-id="store.id"
+          :slug="slug"
           :settings="store.settings"
           @loaded="catalogProducts = $event"
         />
