@@ -21,4 +21,23 @@ describe('sitemap', () => {
     expect(txt).toContain('Sitemap: https://x.app/sitemap.xml')
     expect(buildRobotsTxt('')).not.toContain('Sitemap:')
   })
+
+  it('incluye las páginas de producto y descarta ids o slugs inválidos', () => {
+    const xml = buildSitemapXml('https://x.app', {
+      stores: [],
+      profiles: [],
+      products: [
+        { id: 'abc-123', slug: 'luz', updatedAt: '2026-12-03T00:00:00Z' },
+        { id: '../x', slug: 'luz' },
+        { id: 'ok', slug: 'a b' },
+      ],
+    })
+    expect(xml).toContain('<loc>https://x.app/loja/luz/p/abc-123</loc><lastmod>2026-12-03</lastmod>')
+    expect(xml).not.toContain('../x')
+    expect(xml.match(/<url>/g)).toHaveLength(2) // portada + 1 producto
+  })
+
+  it('un backend anterior sin productos sigue funcionando', () => {
+    expect(() => buildSitemapXml('https://x.app', { stores: [], profiles: [] })).not.toThrow()
+  })
 })

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildStoreHtml, parseStorePath } from '../../server/utils/store-seo'
+import { buildProductHtml, buildStoreHtml, parseProductPath, parseStorePath } from '../../server/utils/store-seo'
 
 const base = { siteUrl: 'https://x.app', assetBase: 'https://api.x.app' }
 
@@ -77,5 +77,37 @@ describe('store-seo dirección', () => {
       ...base,
     })
     expect(html).toContain('"address":"Av. Miranda, Chacao"')
+  })
+})
+
+describe('product-seo', () => {
+  it('solo acepta /loja/:slug/p/:id con caracteres válidos', () => {
+    expect(parseProductPath('/loja/luz/p/abc-123')).toEqual({ slug: 'luz', id: 'abc-123' })
+    expect(parseProductPath('/loja/luz/p/abc-123/?x=1')).toEqual({ slug: 'luz', id: 'abc-123' })
+    expect(parseProductPath('/loja/luz')).toBeNull()
+    expect(parseProductPath('/loja/luz/p/../x')).toBeNull()
+    expect(parseProductPath('/loja/luz/p/a%20b')).toBeNull()
+  })
+
+  it('genera Product con oferta, canónica y escapa el contenido', () => {
+    const html = buildProductHtml({
+      ...base,
+      slug: 'luz',
+      product: {
+        id: 'p1',
+        name: 'Pizza </script><b>',
+        description: 'Con queso',
+        price: '12.5',
+        image: '/uploads/p.png',
+        category: { name: 'Comida' },
+        commerce: { name: 'Luz', slug: 'luz', settings: { currency: 'VES' } },
+      },
+    })
+    expect(html).toContain('<link rel="canonical" href="https://x.app/loja/luz/p/p1">')
+    expect(html).toContain('"@type":"Product"')
+    expect(html).toContain('"price":"12.50"')
+    expect(html).toContain('"priceCurrency":"VES"')
+    expect(html).toContain('https://api.x.app/uploads/p.png')
+    expect(html).not.toContain('</script><b>')
   })
 })

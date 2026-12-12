@@ -83,11 +83,19 @@
             </svg>
           </div>
           <div class="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-            <span class="bg-white text-red-600 font-bold text-xs px-3 py-1.5 rounded-full shadow">Pedir</span>
+            <span class="bg-white text-red-600 font-bold text-xs px-3 py-1.5 rounded-full shadow">{{ slug ? 'Ver' : 'Pedir' }}</span>
           </div>
         </div>
         <div class="p-3">
-          <p class="font-semibold text-gray-900 text-sm line-clamp-1">{{ product.name }}</p>
+          <NuxtLink
+            v-if="slug"
+            :to="productPath(product)"
+            class="block font-semibold text-gray-900 text-sm line-clamp-1 hover:underline"
+            @click.stop
+          >
+            {{ product.name }}
+          </NuxtLink>
+          <p v-else class="font-semibold text-gray-900 text-sm line-clamp-1">{{ product.name }}</p>
           <div class="flex items-center justify-between gap-2 mt-0.5">
             <p class="text-red-600 font-black text-sm">{{ primaryPrice(Number(product.price), currency) }}</p>
             <!-- Siempre visible (en táctil no hay "hover"): suma el producto al pedido -->
@@ -370,7 +378,16 @@ async function fetchSettings() {
   }
 }
 
+// Con la tienda conocida, el producto tiene su propia página (/loja/:slug/p/:id);
+// sin ella (pestaña del perfil) se abre el pedido directo.
+function productPath(product: any) {
+  return `/loja/${props.slug}/p/${product.id}`
+}
 function openOrderModal(product: any) {
+  if (props.slug) {
+    navigateTo(productPath(product))
+    return
+  }
   orderTarget.value = product
   showOrderModal.value = true
 }

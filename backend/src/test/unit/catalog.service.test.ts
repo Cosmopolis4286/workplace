@@ -1209,6 +1209,15 @@ describe('CatalogService.getSitemapEntries', () => {
           },
         ]),
       },
+      product: {
+        findMany: jest.fn().mockResolvedValue([
+          {
+            id: 'p1',
+            updatedAt: new Date('2026-12-03'),
+            commerce: { slug: 'luz' },
+          },
+        ]),
+      },
     };
     const service = new CatalogService(prisma, {} as any, {} as any, {} as any);
 
@@ -1221,6 +1230,14 @@ describe('CatalogService.getSitemapEntries', () => {
     });
     expect(prisma.commerce.findMany.mock.calls[0][0].take).toBe(5000);
     expect(res.stores.map((s) => s.slug)).toEqual(['luz', 'sin-perfil']);
+    // Solo productos que un visitante anónimo puede ver y comprar.
+    const productWhere = prisma.product.findMany.mock.calls[0][0].where;
+    expect(productWhere.status).toBe('AVAILABLE');
+    expect(productWhere.forSale).toBe(true);
+    expect(productWhere.commerce.isPublic).toBe(true);
+    expect(res.products).toEqual([
+      { id: 'p1', slug: 'luz', updatedAt: new Date('2026-12-03') },
+    ]);
     expect(res.profiles).toEqual([
       { username: 'luz', updatedAt: new Date('2026-12-02') },
     ]);
