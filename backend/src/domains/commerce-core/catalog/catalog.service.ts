@@ -307,6 +307,38 @@ export class CatalogService {
     };
   }
 
+  // Lista pública para el sitemap: solo tiendas publicadas (con slug, visibles
+  // y de una cuenta activa) y el perfil de sus dueños. Nada que no se vea ya
+  // sin sesión en /loja/:slug o /p/:username.
+  async getSitemapEntries() {
+    const commerces = await this.prisma.commerce.findMany({
+      where: {
+        slug: { not: null },
+        isPublic: true,
+        user: { isActive: true },
+      },
+      select: {
+        slug: true,
+        updatedAt: true,
+        user: { select: { username: true, updatedAt: true } },
+      },
+      orderBy: { updatedAt: 'desc' },
+      take: 5000,
+    });
+    return {
+      stores: commerces.map((c) => ({
+        slug: c.slug as string,
+        updatedAt: c.updatedAt,
+      })),
+      profiles: commerces
+        .filter((c) => !!c.user.username)
+        .map((c) => ({
+          username: c.user.username as string,
+          updatedAt: c.user.updatedAt,
+        })),
+    };
+  }
+
   async getStoreBySlug(slug: string, currentUserId?: string) {
     const commerce = await this.prisma.commerce.findUnique({
       where: { slug: slug.toLowerCase() },

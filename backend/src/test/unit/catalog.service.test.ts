@@ -1191,3 +1191,38 @@ describe('CatalogService', () => {
     });
   });
 });
+
+describe('CatalogService.getSitemapEntries', () => {
+  it('solo pide tiendas publicadas de cuentas activas y devuelve tiendas y perfiles', async () => {
+    const prisma: any = {
+      commerce: {
+        findMany: jest.fn().mockResolvedValue([
+          {
+            slug: 'luz',
+            updatedAt: new Date('2026-12-01'),
+            user: { username: 'luz', updatedAt: new Date('2026-12-02') },
+          },
+          {
+            slug: 'sin-perfil',
+            updatedAt: new Date('2026-11-01'),
+            user: { username: null, updatedAt: new Date('2026-11-01') },
+          },
+        ]),
+      },
+    };
+    const service = new CatalogService(prisma, {} as any, {} as any, {} as any);
+
+    const res = await service.getSitemapEntries();
+
+    expect(prisma.commerce.findMany.mock.calls[0][0].where).toEqual({
+      slug: { not: null },
+      isPublic: true,
+      user: { isActive: true },
+    });
+    expect(prisma.commerce.findMany.mock.calls[0][0].take).toBe(5000);
+    expect(res.stores.map((s) => s.slug)).toEqual(['luz', 'sin-perfil']);
+    expect(res.profiles).toEqual([
+      { username: 'luz', updatedAt: new Date('2026-12-02') },
+    ]);
+  });
+});

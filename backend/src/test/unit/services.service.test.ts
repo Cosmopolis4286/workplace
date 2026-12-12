@@ -284,7 +284,7 @@ describe('ServicesService — service request status transitions', () => {
             providerId: 'provider-1',
             status: 'RESPONDED',
             modality: 'REMOTE',
-            preferredDate: new Date('2026-12-10T12:00:00.000Z'),
+            preferredDate: new Date('2099-12-10T12:00:00.000Z'),
             preferredTime: null,
             address: 'Dirección reservada',
             city: 'Caracas',
@@ -511,7 +511,7 @@ describe('ServicesService — service request status transitions', () => {
           service.createServiceRequest(
             {
               serviceId: 'service-1',
-              preferredDate: '2026-12-20',
+              preferredDate: '2099-12-20',
               clientPhone: '+584121234567',
             } as any,
             'client-1'
