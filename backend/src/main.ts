@@ -10,6 +10,12 @@ import { IoAdapter } from '@nestjs/platform-socket.io';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 import { join, posix } from 'path';
+import { tmpdir } from 'os';
+import {
+  getThumbnailPath,
+  parseThumbWidth,
+  resolveUploadImage,
+} from './common/utils/image-thumbnail.util';
 import { AppModule } from './app.module';
 import { AuditInterceptor } from './domains/identity-access/audit/audit.interceptor';
 import { AuditService } from './domains/identity-access/audit/audit.service';
@@ -68,7 +74,29 @@ async function bootstrap() {
     }
     next();
   });
-  app.useStaticAssets(join(process.cwd(), 'uploads'), {
+  // Miniaturas bajo demanda: /uploads/posts/x.jpg?w=320 → WebP de 320 px.
+  // Cualquier fallo (ancho no permitido, GIF, archivo corrupto) cae al estático
+  // y se sirve el original, así que nunca rompe una imagen.
+  const uploadsRoot = join(process.cwd(), 'uploads');
+  const thumbsCache = join(tmpdir(), 'workplace-thumbs');
+  app.use('/uploads', async (req: any, res: any, next: () => void) => {
+    const width = parseThumbWidth(req.query?.w);
+    if (!width || (req.method !== 'GET' && req.method !== 'HEAD'))
+      return next();
+    const source = resolveUploadImage(uploadsRoot, req.path);
+    if (!source) return next();
+    try {
+      const file = await getThumbnailPath(source, thumbsCache, width);
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      res.type('image/webp');
+      res.sendFile(file, (err: Error | undefined) => {
+        if (err && !res.headersSent) next();
+      });
+    } catch {
+      next();
+    }
+  });
+  app.useStaticAssets(uploadsRoot, {
     prefix: '/uploads/',
     index: false,
   });

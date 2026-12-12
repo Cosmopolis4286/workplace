@@ -73,7 +73,7 @@
             v-if="product.image"
             loading="lazy"
             decoding="async"
-            :src="getAssetUrl(product.image) ?? undefined"
+            :src="getAssetUrl(product.image, { width: 320 }) ?? undefined"
             :alt="product.name"
             class="h-full w-full object-cover group-hover:scale-105 transition-transform duration-300"
           >

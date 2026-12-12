@@ -1,4 +1,5 @@
 import { useRuntimeConfig } from 'nuxt/app'
+import { thumbQuery, type ThumbWidth } from '~/utils/assetThumb'
 
 /**
  * 🔧 Utilidad centralizada para construir URLs de assets (avatars, uploads, etc.)
@@ -19,13 +20,13 @@ export function useAssetUrl() {
    * @param path - Path relativo del asset (ej: '/uploads/avatars/xxx.png') o URL absoluta
    * @returns URL completa del asset o null si no hay path
    */
-  function getAssetUrl(path: string | null | undefined): string | null {
+  function getAssetUrl(path: string | null | undefined, opts?: { width?: ThumbWidth }): string | null {
     if (!path) return null
     // Si ya es URL absoluta, devolverla tal cual
     if (path.startsWith('http')) return path
     // Remover /api del apiUrl y concatenar el path
     const baseUrl = apiUrl.replace(/\/api$/, '')
-    return `${baseUrl}${path}`
+    return `${baseUrl}${path}${thumbQuery(path, opts?.width)}`
   }
 
   return {
