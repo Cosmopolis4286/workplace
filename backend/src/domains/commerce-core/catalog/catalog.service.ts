@@ -575,6 +575,24 @@ export class CatalogService {
     return this.withOffers(result, viewerId);
   }
 
+  /** Ids de los comercios públicos que están abiertos en este momento. */
+  private async findOpenCommerceIds(onlyCommerceId?: string) {
+    const commerces = await this.prisma.commerce.findMany({
+      where: {
+        isPublic: true,
+        user: { isActive: true },
+        businessHours: { not: Prisma.DbNull },
+        ...(onlyCommerceId ? { id: onlyCommerceId } : {}),
+      },
+      select: { id: true, businessHours: true },
+      take: 5000,
+    });
+    const now = new Date();
+    return commerces
+      .filter((c) => isOpenNow(c.businessHours, now) === true)
+      .map((c) => c.id);
+  }
+
   private async findProducts(dto: QueryCatalogDto, viewerId?: string) {
     const {
       search,
@@ -619,6 +637,14 @@ export class CatalogService {
 
     if (commerceId) {
       where.commerceId = commerceId;
+    }
+
+    // "Abierto ahora": el horario es un JSON, así que se calcula en memoria
+    // sobre los comercios con horario y se filtra por esos ids. Una tienda sin
+    // horario estructurado no se sabe si está abierta: no entra al filtro.
+    if (dto.openNow) {
+      const openIds = await this.findOpenCommerceIds(commerceId);
+      where.commerceId = { in: openIds };
     }
 
     if (priceMin !== undefined || priceMax !== undefined) {
