@@ -23,6 +23,9 @@ export interface CatalogProduct {
   preparationTime?: number
   calories?: number
   unit?: string
+  brand?: string | null
+  /** Otras tiendas que venden el mismo producto de mercado (lo calcula el servidor). */
+  offers?: { count: number; minPrice: number }
   status: string
   tags?: readonly string[]
   isBundle?: boolean

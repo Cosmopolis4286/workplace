@@ -47,6 +47,7 @@
                 {{ product.preparationTime }} min
               </span>
             </div>
+            <ProductOffersList :product-id="product.id" @close="$emit('close')" />
             <div class="flex items-center gap-2 pt-3 border-t border-gray-100">
               <button
                 v-if="!isOwnProduct"
@@ -67,6 +68,7 @@
 
 <script setup lang="ts">
 import { useDateFormat } from '~/composables/core/useDateFormat'
+import ProductOffersList from '~/components/search/ProductOffersList.vue'
 import type { CatalogProduct } from '~/composables/catalog/useCatalog'
 import type { ExchangeRate } from '~/composables/wallets/useExchangeRates'
 

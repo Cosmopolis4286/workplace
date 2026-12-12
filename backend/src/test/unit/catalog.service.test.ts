@@ -1226,3 +1226,140 @@ describe('CatalogService.getSitemapEntries', () => {
     ]);
   });
 });
+
+describe('CatalogService — mismo producto en otras tiendas', () => {
+  const store = (id: string) => ({
+    id,
+    name: `Tienda ${id}`,
+    slug: `tienda-${id}`,
+    city: 'Caracas',
+    avgRating: 4.5,
+    reviewsCount: 3,
+    businessHours: null,
+    settings: null,
+  });
+  const offer = (
+    id: string,
+    commerceId: string,
+    price: number,
+    over: Record<string, unknown> = {}
+  ) => ({
+    id,
+    name: 'Harina PAN',
+    brand: 'PAN',
+    unit: 'kg',
+    price,
+    image: null,
+    preparationTime: null,
+    isBundle: false,
+    commerce: store(commerceId),
+    ...over,
+  });
+  const own = {
+    name: 'Harina PAN',
+    brand: 'pan',
+    unit: 'kg',
+    preparationTime: null,
+    isBundle: false,
+    commerceId: 'A',
+  };
+
+  let prisma: any;
+  let service: CatalogService;
+  beforeEach(() => {
+    prisma = { product: { findFirst: jest.fn(), findMany: jest.fn() } };
+    service = new CatalogService(prisma, {} as any, {} as any, {} as any);
+  });
+
+  it('getProductOffers: otras tiendas, la más barata de cada una, ordenadas por precio', async () => {
+    prisma.product.findFirst.mockResolvedValue(own);
+    prisma.product.findMany.mockResolvedValue([
+      offer('p-a', 'A', 1), // la propia tienda: se excluye
+      offer('p-b1', 'B', 3),
+      offer('p-b2', 'B', 2.5), // B tiene dos: gana la más barata
+      offer('p-c', 'C', 2),
+      offer('p-d', 'D', 1.5, { brand: 'Otra' }), // otra marca: no es el mismo
+      offer('p-e', 'E', 1.2, { unit: 'g' }), // otra unidad: no es el mismo
+    ]);
+
+    const res = await service.getProductOffers('p-own');
+
+    expect(res.data.map((o) => o.productId)).toEqual(['p-c', 'p-b2']);
+    expect(res.data[0].commerce).toMatchObject({
+      slug: 'tienda-C',
+      openNow: null,
+    });
+    const where = prisma.product.findMany.mock.calls[0][0].where;
+    expect(where.preparationTime).toBeNull();
+    expect(where.isBundle).toBe(false);
+    expect(where.status).toBe(ProductStatus.AVAILABLE);
+  });
+
+  it('getProductOffers: comida preparada no se compara y no consulta', async () => {
+    prisma.product.findFirst.mockResolvedValue({ ...own, preparationTime: 15 });
+    const res = await service.getProductOffers('p-own');
+    expect(res.data).toEqual([]);
+    expect(prisma.product.findMany).not.toHaveBeenCalled();
+  });
+
+  it('getProductOffers: producto inexistente o no público → 404', async () => {
+    prisma.product.findFirst.mockResolvedValue(null);
+    await expect(service.getProductOffers('x')).rejects.toBeInstanceOf(
+      NotFoundException
+    );
+  });
+
+  it('getProducts: añade offers {count, minPrice} solo a productos de mercado con competencia', async () => {
+    const grocery = {
+      id: 'p-own',
+      name: 'Harina PAN',
+      brand: 'PAN',
+      unit: 'kg',
+      price: 3,
+      preparationTime: null,
+      isBundle: false,
+      commerce: { id: 'A', user: { reviewsReceived: [] } },
+    };
+    const prepared = {
+      ...grocery,
+      id: 'p-pizza',
+      name: 'Pizza',
+      preparationTime: 20,
+      commerce: { id: 'A', user: { reviewsReceived: [] } },
+    };
+    // 1ª consulta: la búsqueda; 2ª: candidatos de otras tiendas
+    prisma.product.findMany
+      .mockResolvedValueOnce([grocery, prepared])
+      .mockResolvedValueOnce([offer('p-b', 'B', 2), offer('p-c', 'C', 2.8)]);
+    prisma.product.count = jest.fn().mockResolvedValue(2);
+
+    const res: any = await service.getProducts({} as any);
+
+    const g = res.data.find((p: any) => p.id === 'p-own');
+    const pz = res.data.find((p: any) => p.id === 'p-pizza');
+    expect(g.offers).toEqual({ count: 2, minPrice: 2 });
+    expect(pz.offers).toBeUndefined();
+  });
+
+  it('getProducts: si falla el cálculo de ofertas la búsqueda no se rompe', async () => {
+    const grocery = {
+      id: 'p-own',
+      name: 'Harina PAN',
+      brand: 'PAN',
+      unit: 'kg',
+      price: 3,
+      preparationTime: null,
+      isBundle: false,
+      commerce: { id: 'A', user: { reviewsReceived: [] } },
+    };
+    prisma.product.findMany
+      .mockResolvedValueOnce([grocery])
+      .mockRejectedValueOnce(new Error('db'));
+    prisma.product.count = jest.fn().mockResolvedValue(1);
+
+    const res: any = await service.getProducts({} as any);
+
+    expect(res.data).toHaveLength(1);
+    expect(res.data[0].offers).toBeUndefined();
+  });
+});

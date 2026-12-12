@@ -87,6 +87,12 @@ export class CatalogController {
     return this.catalogService.getProducts(dto, user?.id);
   }
 
+  @Get('products/:id/offers')
+  @UseGuards(OptionalJwtAuthGuard)
+  getProductOffers(@Param('id') id: string, @CurrentUser() user: any) {
+    return this.catalogService.getProductOffers(id, user?.id);
+  }
+
   @Get('products/:id')
   @UseGuards(OptionalJwtAuthGuard)
   getProduct(@Param('id') id: string, @CurrentUser() user: any) {

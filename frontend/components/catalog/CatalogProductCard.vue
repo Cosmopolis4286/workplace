@@ -93,7 +93,7 @@
       </div>
 
       <!-- Contexto de la tienda (como iFood/Uber Eats): abierto/cerrado y envío -->
-      <div v-if="openStatus || deliverySummary" class="mb-2 space-y-0.5">
+      <div v-if="openStatus || deliverySummary || otherStoresLabel" class="mb-2 space-y-0.5">
         <p
           v-if="openStatus"
           class="flex items-center gap-1 text-[11px] font-semibold"
@@ -103,6 +103,13 @@
           <span class="truncate">{{ openStatus.label }}</span>
         </p>
         <p v-if="deliverySummary" class="text-[11px] text-gray-500 truncate">{{ deliverySummary }}</p>
+        <p
+          v-if="otherStoresLabel"
+          class="text-[11px] font-semibold truncate"
+          :class="cheaperElsewhere ? 'text-green-700' : 'text-gray-500'"
+        >
+          {{ otherStoresLabel }}
+        </p>
       </div>
 
       <!-- Rating + calorías -->
@@ -208,6 +215,7 @@ import { useCart } from '~/composables/catalog/useCart'
 import OwnerActionsBar from '~/components/search/OwnerActionsBar.vue'
 import { getOpenStatus, parseBusinessHours } from '~/utils/businessHours'
 import { buildDeliveryChips } from '~/utils/storeDelivery'
+import { isCheaperElsewhere, offersLabel } from '~/utils/storeOffers'
 
 const props = defineProps<{ product: CatalogProduct; isOwner?: boolean; isFavorite?: boolean }>()
 defineEmits<{
@@ -254,6 +262,9 @@ const deliverySummary = computed(() =>
     .map(c => c.text)
     .join(' · '),
 )
+
+const otherStoresLabel = computed(() => offersLabel(props.product.offers, n => `$${formatPrice(n)}`))
+const cheaperElsewhere = computed(() => isCheaperElsewhere(props.product.price, props.product.offers))
 
 const reviewsCount = computed(() => props.product.commerce?.user?.reviewsCount ?? 0)
 const displayRating = computed(() => props.product.commerce?.user?.rating ?? 0)
