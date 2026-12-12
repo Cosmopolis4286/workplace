@@ -295,6 +295,7 @@ model Commerce {
   deliveries         Delivery[]
   orders             Order[]
   expenseCategories  ExpenseCategory[]
+  dailyStats         StoreDailyStat[]
   expenses           Expense[]
   notifications      Notification[]
   employees          Employee[]
@@ -713,6 +714,21 @@ model Subcategory {
   @@unique([name, categoryId])
   @@index([categoryId])
   @@map("subcategories")
+}
+
+// Visitas de la tienda pública por día. Solo contadores: no se guarda quién
+// visitó, ni IP, ni agente — nada que identifique a una persona.
+model StoreDailyStat {
+  id           String   @id @default(uuid())
+  commerceId   String
+  commerce     Commerce @relation(fields: [commerceId], references: [id], onDelete: Cascade)
+  // Día calendario en hora de Caracas (la de los comercios).
+  day          DateTime @db.Date
+  storeViews   Int      @default(0)
+  productViews Int      @default(0)
+
+  @@unique([commerceId, day])
+  @@map("store_daily_stats")
 }
 
 model Product {

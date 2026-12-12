@@ -57,6 +57,50 @@
       <ShareStoreModal v-if="storeUrl" v-model="showShare" :url="storeUrl" :title="commerce.name" />
     </section>
 
+    <!-- Visitas y pedidos: cuánta gente llega a la tienda y cuánta pide -->
+    <section v-if="hasCommerce && commerce?.slug" class="card-premium p-6">
+      <div class="flex items-center justify-between gap-3">
+        <h2 class="text-lg font-bold text-gray-900">Visitas a tu tienda</h2>
+        <span class="text-xs text-gray-500">Últimos {{ stats?.days ?? 30 }} días</span>
+      </div>
+      <p v-if="statsFailed" class="mt-3 text-sm text-gray-500">No pudimos cargar las visitas ahora.</p>
+      <template v-else-if="stats">
+        <dl class="mt-4 grid grid-cols-3 gap-3">
+          <div class="rounded-xl bg-gray-50 p-3">
+            <dt class="text-xs text-gray-500">Visitas a la tienda</dt>
+            <dd class="text-2xl font-black text-gray-900">{{ stats.totals.storeViews }}</dd>
+          </div>
+          <div class="rounded-xl bg-gray-50 p-3">
+            <dt class="text-xs text-gray-500">Vistas de productos</dt>
+            <dd class="text-2xl font-black text-gray-900">{{ stats.totals.productViews }}</dd>
+          </div>
+          <div class="rounded-xl bg-gray-50 p-3">
+            <dt class="text-xs text-gray-500">Pedidos</dt>
+            <dd class="text-2xl font-black text-gray-900">{{ stats.totals.orders }}</dd>
+          </div>
+        </dl>
+        <div
+          class="mt-4 flex h-20 items-end gap-0.5"
+          role="img"
+          :aria-label="`Visitas por día: ${stats.totals.storeViews} en ${stats.days} días`"
+        >
+          <div
+            v-for="d in stats.series"
+            :key="d.day"
+            class="min-h-[2px] flex-1 rounded-t bg-workplace-red/70"
+            :style="{ height: `${Math.max(2, (d.storeViews / maxDaily) * 100)}%` }"
+            :title="`${d.day}: ${d.storeViews} visitas`"
+          />
+        </div>
+        <p v-if="stats.totals.storeViews === 0" class="mt-3 text-sm text-gray-500">
+          Aún no hay visitas. Comparte el enlace de tu tienda para empezar.
+        </p>
+        <p v-else class="mt-3 text-xs text-gray-500">
+          Tus propias visitas no se cuentan. Solo guardamos cuántas visitas hubo por día, nunca quién las hizo.
+        </p>
+      </template>
+    </section>
+
     <section class="grid grid-cols-1 gap-5 md:grid-cols-2">
       <article v-if="hasCommerce" class="card-premium p-6">
         <div class="mb-4 flex items-center gap-3">
@@ -244,9 +288,29 @@ async function loadProfileSettings() {
   }
 }
 
+// Visitas y pedidos del comercio (últimos 30 días).
+interface StoreStats {
+  days: number
+  series: { day: string; storeViews: number; productViews: number }[]
+  totals: { storeViews: number; productViews: number; orders: number }
+}
+const stats = ref<StoreStats | null>(null)
+const statsFailed = ref(false)
+const maxDaily = computed(() => Math.max(1, ...(stats.value?.series.map((d) => d.storeViews) ?? [1])))
+async function loadStats() {
+  if (!commerce.value?.slug) return
+  try {
+    const { get } = useApi()
+    const res = await get<{ data: StoreStats }>('/catalog/my-store/stats?days=30')
+    stats.value = res.data
+  } catch {
+    statsFailed.value = true
+  }
+}
+
 onMounted(async () => {
   await Promise.all([loadModules(), hasCommerce.value ? loadSettings() : Promise.resolve()])
-  await Promise.all([loadProductCount(), loadProfileSettings()])
+  await Promise.all([loadProductCount(), loadProfileSettings(), loadStats()])
 })
 </script>
 

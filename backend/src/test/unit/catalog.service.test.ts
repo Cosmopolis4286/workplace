@@ -1243,3 +1243,121 @@ describe('CatalogService.getSitemapEntries', () => {
     ]);
   });
 });
+
+describe('CatalogService.recordStoreView', () => {
+  const commerce = {
+    id: 'c1',
+    userId: 'owner',
+    isPublic: true,
+    user: { isActive: true },
+  };
+  function build(over: any = {}) {
+    const prisma: any = {
+      commerce: {
+        findUnique: jest.fn().mockResolvedValue(over.commerce ?? commerce),
+      },
+      product: {
+        findFirst: jest.fn().mockResolvedValue(over.product ?? { id: 'p1' }),
+      },
+      $executeRaw: jest.fn().mockResolvedValue(1),
+    };
+    return {
+      prisma,
+      service: new CatalogService(prisma, {} as any, {} as any, {} as any),
+    };
+  }
+
+  it('suma una visita de tienda', async () => {
+    const { prisma, service } = build();
+    await service.recordStoreView('Luz');
+    expect(prisma.commerce.findUnique.mock.calls[0][0].where).toEqual({
+      slug: 'luz',
+    });
+    expect(prisma.$executeRaw).toHaveBeenCalledTimes(1);
+    expect(prisma.product.findFirst).not.toHaveBeenCalled();
+  });
+
+  it('suma una visita de producto solo si es de esa tienda', async () => {
+    const ok = build();
+    await ok.service.recordStoreView('luz', 'p1');
+    expect(ok.prisma.product.findFirst.mock.calls[0][0].where).toEqual({
+      id: 'p1',
+      commerceId: 'c1',
+    });
+    expect(ok.prisma.$executeRaw).toHaveBeenCalledTimes(1);
+
+    const foreign = build({ product: null });
+    foreign.prisma.product.findFirst.mockResolvedValue(null);
+    await foreign.service.recordStoreView('luz', 'otro');
+    expect(foreign.prisma.$executeRaw).not.toHaveBeenCalled();
+  });
+
+  it('no cuenta al dueño, ni tiendas ocultas, ni cuentas inactivas, ni slugs inexistentes', async () => {
+    const owner = build();
+    await owner.service.recordStoreView('luz', undefined, 'owner');
+    expect(owner.prisma.$executeRaw).not.toHaveBeenCalled();
+
+    const hidden = build({ commerce: { ...commerce, isPublic: false } });
+    await hidden.service.recordStoreView('luz');
+    expect(hidden.prisma.$executeRaw).not.toHaveBeenCalled();
+
+    const inactive = build({
+      commerce: { ...commerce, user: { isActive: false } },
+    });
+    await inactive.service.recordStoreView('luz');
+    expect(inactive.prisma.$executeRaw).not.toHaveBeenCalled();
+
+    const missing = build();
+    missing.prisma.commerce.findUnique.mockResolvedValue(null);
+    await missing.service.recordStoreView('nada');
+    expect(missing.prisma.$executeRaw).not.toHaveBeenCalled();
+  });
+});
+
+describe('CatalogService.getStoreStats', () => {
+  it('devuelve una serie continua con ceros y los totales', async () => {
+    const service0 = new CatalogService(
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any
+    );
+    const today = (service0 as any).storeDay();
+    const prisma: any = {
+      storeDailyStat: {
+        findMany: jest.fn().mockResolvedValue([
+          {
+            day: new Date(`${today}T00:00:00Z`),
+            storeViews: 5,
+            productViews: 2,
+          },
+        ]),
+      },
+      catalogOrder: { count: jest.fn().mockResolvedValue(3) },
+    };
+    const service = new CatalogService(prisma, {} as any, {} as any, {} as any);
+
+    const { data } = await service.getStoreStats('c1', 7);
+
+    expect(data.series).toHaveLength(7);
+    expect(data.series[6]).toEqual({
+      day: today,
+      storeViews: 5,
+      productViews: 2,
+    });
+    expect(data.series[0].storeViews).toBe(0);
+    expect(data.totals).toEqual({ storeViews: 5, productViews: 2, orders: 3 });
+  });
+
+  it('limita el rango a 1–90 días', async () => {
+    const prisma: any = {
+      storeDailyStat: { findMany: jest.fn().mockResolvedValue([]) },
+      catalogOrder: { count: jest.fn().mockResolvedValue(0) },
+    };
+    const service = new CatalogService(prisma, {} as any, {} as any, {} as any);
+    expect((await service.getStoreStats('c1', 9999)).data.series).toHaveLength(
+      90
+    );
+    expect((await service.getStoreStats('c1', -5)).data.series).toHaveLength(1);
+  });
+});

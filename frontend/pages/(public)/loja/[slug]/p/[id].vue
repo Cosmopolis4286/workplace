@@ -169,6 +169,7 @@ import { useAuth } from '~/composables/auth/useAuth'
 import { useDualPrice } from '~/composables/catalog/useDualPrice'
 import { useStoreCart } from '~/composables/catalog/useStoreCart'
 import { useCheckoutResume } from '~/composables/catalog/useCheckoutResume'
+import { safeSessionStorage, trackStoreView } from '~/utils/storeViewTracking'
 import type { CatalogProduct } from '~/composables/catalog/useCatalog'
 
 // Misma regla que /loja/:slug: la página elige su layout (público o el del panel).
@@ -205,7 +206,7 @@ interface StoreSettings {
 
 const route = useRoute()
 const config = useRuntimeConfig()
-const { get } = useApi()
+const { get, post } = useApi()
 const { getAssetUrl } = useAssetUrl()
 const { isAuthenticated } = useAuth()
 const { loadRate, primary: primaryPrice, secondary: secondaryPrice } = useDualPrice()
@@ -306,6 +307,12 @@ async function load() {
       return
     }
     product.value = res.data
+    void trackStoreView({
+      slug: slug.value,
+      productId: res.data.id,
+      storage: safeSessionStorage(),
+      send: (path, body) => post(path, body),
+    })
     // Ajustes de entrega y más productos: opcionales, no bloquean la página.
     const [storeRes, relatedRes] = await Promise.allSettled([
       get<{ data: { name: string; settings: StoreSettings | null } }>(`/catalog/store/${encodeURIComponent(slug.value)}`),
