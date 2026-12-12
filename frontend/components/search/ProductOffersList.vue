@@ -40,7 +40,6 @@
 
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
-import { NuxtLink } from '#components'
 import { useApi } from '~/composables/core/useApi'
 import { buildOfferRows, type StoreOffer } from '~/utils/storeOffers'
 
@@ -49,6 +48,7 @@ import { buildOfferRows, type StoreOffer } from '~/utils/storeOffers'
 const props = defineProps<{ productId: string }>()
 defineEmits<{ close: [] }>()
 
+const NuxtLink = resolveComponent('NuxtLink')
 const { get } = useApi()
 const offers = ref<StoreOffer[]>([])
 const loading = ref(false)
