@@ -21,7 +21,12 @@ import {
 import { CreateCatalogOrderDto } from './dto/create-catalog-order.dto';
 import { NotificationsService } from '../../engagement/notifications/notifications.service';
 import { tagSearchCondition } from '../../../common/utils/tags.util';
-import { rankByRelevance, searchTokens } from './catalog-search.util';
+import {
+  orderForSearch,
+  rankByRelevance,
+  searchTokens,
+} from './catalog-search.util';
+import { isOpenNow } from '../../../common/utils/business-hours.util';
 import { EscrowFacade, ESCROW_FACADE } from '../../money/escrow/escrow.facade';
 import {
   PlatformFeesFacade,
@@ -132,6 +137,8 @@ function attachProductRating<
     ...product,
     commerce: {
       ...product.commerce,
+      // true/false según el horario estructurado; null = no tiene horario.
+      openNow: isOpenNow(product.commerce.businessHours),
       user: { ...userWithoutReviews, rating, reviewsCount },
     },
   };
@@ -559,20 +566,26 @@ export class CatalogService {
           salesCount: true,
           createdAt: true,
           category: { select: { name: true } },
-          commerce: { select: { name: true } },
+          commerce: {
+            select: { id: true, name: true, businessHours: true },
+          },
         },
       }),
       this.prisma.product.count({ where }),
     ]);
 
-    const ranked = rankByRelevance(
+    const relevant = rankByRelevance(
       candidates.map((c) => ({
         ...c,
         categoryName: c.category?.name,
         commerceName: c.commerce?.name,
+        commerceId: c.commerce?.id,
+        openNow: isOpenNow(c.commerce?.businessHours),
       })),
       tokens
     );
+    // Abiertos primero y sin que una sola tienda ocupe toda la página.
+    const ranked = orderForSearch(relevant, limit);
     const pageIds = ranked
       .slice((page - 1) * limit, page * limit)
       .map((r) => r.id);
@@ -716,6 +729,19 @@ export class CatalogService {
         country: true,
         state: true,
         city: true,
+        // Contexto de la tienda en cada tarjeta (como iFood/Uber Eats):
+        // enlace, horario (para "Abierto ahora") y condiciones de entrega.
+        slug: true,
+        businessHours: true,
+        settings: {
+          select: {
+            avgPrepTime: true,
+            avgDeliveryTime: true,
+            freeDeliveryMinimum: true,
+            deliveryZones: true,
+            pickupEnabled: true,
+          },
+        },
         user: {
           select: {
             username: true,

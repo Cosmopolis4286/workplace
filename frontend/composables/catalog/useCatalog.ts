@@ -1,3 +1,5 @@
+import type { StoreDeliverySettings } from '~/utils/storeDelivery'
+
 export interface CatalogCategory {
   id: string
   name: string
@@ -27,7 +29,17 @@ export interface CatalogProduct {
   createdAt?: string
   salesCount?: number
   category: { id: string; name: string; color: string }
-  commerce: { id: string; name: string; type: string | null; country?: string | null; state?: string | null; city?: string | null; user?: { username: string | null; rating: number | null; reviewsCount: number } }
+  commerce: {
+    id: string; name: string; type: string | null; country?: string | null; state?: string | null; city?: string | null
+    /** Enlace a la tienda pública (/loja/:slug). */
+    slug?: string | null
+    /** Horario estructurado (ver utils/businessHours); null si el comercio no lo cargó. */
+    businessHours?: unknown
+    /** Calculado por el servidor al buscar: true/false según el horario, null si no hay horario. */
+    openNow?: boolean | null
+    settings?: StoreDeliverySettings | null
+    user?: { username: string | null; rating: number | null; reviewsCount: number }
+  }
 }
 
 export interface CatalogProductDetail extends CatalogProduct {

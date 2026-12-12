@@ -4,6 +4,7 @@
            hover:shadow-lg hover:-translate-y-0.5 hover:border-red-100
            hover:ring-2 hover:ring-red-500/10
            transition-all duration-300 cursor-pointer flex flex-col"
+    :class="{ 'opacity-70': isClosed }"
     @click="$emit('view', product)"
   >
     <!-- Imagen -->
@@ -83,12 +84,25 @@
             d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5"/>
         </svg>
         <NuxtLink
-          v-if="product.commerce?.user?.username"
-          :to="`/p/${product.commerce.user.username}`"
+          v-if="storeLink"
+          :to="storeLink"
           class="text-[11px] text-red-500 hover:underline font-medium truncate"
           @click.stop
         >{{ product.commerce?.name }}</NuxtLink>
         <span v-else class="text-[11px] text-gray-400 truncate">{{ product.commerce?.name }}</span>
+      </div>
+
+      <!-- Contexto de la tienda (como iFood/Uber Eats): abierto/cerrado y envío -->
+      <div v-if="openStatus || deliverySummary" class="mb-2 space-y-0.5">
+        <p
+          v-if="openStatus"
+          class="flex items-center gap-1 text-[11px] font-semibold"
+          :class="openStatus.open ? 'text-green-700' : 'text-gray-500'"
+        >
+          <span class="h-1.5 w-1.5 rounded-full flex-shrink-0" :class="openStatus.open ? 'bg-green-500' : 'bg-gray-400'" aria-hidden="true" />
+          <span class="truncate">{{ openStatus.label }}</span>
+        </p>
+        <p v-if="deliverySummary" class="text-[11px] text-gray-500 truncate">{{ deliverySummary }}</p>
       </div>
 
       <!-- Rating + calorías -->
@@ -192,6 +206,8 @@ import type { CatalogProduct } from '~/composables/catalog/useCatalog'
 import { useExchangeRates } from '~/composables/wallets/useExchangeRates'
 import { useCart } from '~/composables/catalog/useCart'
 import OwnerActionsBar from '~/components/search/OwnerActionsBar.vue'
+import { getOpenStatus, parseBusinessHours } from '~/utils/businessHours'
+import { buildDeliveryChips } from '~/utils/storeDelivery'
 
 const props = defineProps<{ product: CatalogProduct; isOwner?: boolean; isFavorite?: boolean }>()
 defineEmits<{
@@ -223,6 +239,22 @@ const { defaultRate } = useExchangeRates()
 // Solo datos reales: el rating sale de las reseñas del vendedor y los badges
 // de la fecha de creación y las ventas. Antes se inventaban a partir del ID
 // del producto (estrellas y "Nuevo"/"Popular" que no significaban nada).
+// Tienda: enlace público, estado según su horario y resumen de envío.
+const storeLink = computed(() => {
+  const c = props.product.commerce
+  if (c?.slug) return `/loja/${c.slug}`
+  return c?.user?.username ? `/p/${c.user.username}` : null
+})
+const openStatus = computed(() => getOpenStatus(parseBusinessHours(props.product.commerce?.businessHours)))
+const isClosed = computed(() => openStatus.value?.open === false)
+const deliverySummary = computed(() =>
+  buildDeliveryChips(props.product.commerce?.settings, (n: number) => `$${formatPrice(n)}`)
+    .filter(c => c.key === 'delivery' || c.key === 'free' || c.key === 'eta')
+    .slice(0, 2)
+    .map(c => c.text)
+    .join(' · '),
+)
+
 const reviewsCount = computed(() => props.product.commerce?.user?.reviewsCount ?? 0)
 const displayRating = computed(() => props.product.commerce?.user?.rating ?? 0)
 

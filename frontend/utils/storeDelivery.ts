@@ -6,7 +6,7 @@ export interface StoreDeliverySettings {
   avgPrepTime?: number | null
   avgDeliveryTime?: number | null
   freeDeliveryMinimum?: number | null
-  deliveryZones?: { name: string; fee: number }[] | null
+  deliveryZones?: readonly { readonly name: string; readonly fee: number }[] | null
   pickupEnabled?: boolean
 }
 

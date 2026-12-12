@@ -1,5 +1,8 @@
 import { BadRequestException } from '@nestjs/common';
-import { normalizeBusinessHours } from '../../common/utils/business-hours.util';
+import {
+  isOpenNow,
+  normalizeBusinessHours,
+} from '../../common/utils/business-hours.util';
 
 describe('normalizeBusinessHours', () => {
   it('null/undefined → sin horario', () => {
@@ -87,5 +90,41 @@ describe('normalizeBusinessHours', () => {
       days: { mon: [{ open: '08:00', close: '12:00' }] },
     });
     expect(r?.timezone).toBe('America/Bogota');
+  });
+});
+
+describe('isOpenNow', () => {
+  // Caracas = UTC-4 todo el año. 2026-12-07 es lunes.
+  const at = (iso: string) => new Date(`${iso}-04:00`);
+  const hours = normalizeBusinessHours({
+    days: {
+      mon: [
+        { open: '09:00', close: '13:00' },
+        { open: '15:00', close: '20:00' },
+      ],
+      fri: [{ open: '18:00', close: '02:00' }],
+    },
+  });
+
+  it('null cuando no hay horario o su forma es rara', () => {
+    expect(isOpenNow(null)).toBeNull();
+    expect(isOpenNow({})).toBeNull();
+    expect(isOpenNow('lunes')).toBeNull();
+    expect(isOpenNow({ days: { mon: [] } })).toBeNull();
+    expect(
+      isOpenNow({ days: { mon: [{ open: 'x', close: 'y' }] } })
+    ).toBeNull();
+  });
+
+  it('abierto dentro de una franja y cerrado en el descanso', () => {
+    expect(isOpenNow(hours, at('2026-12-07T10:00:00'))).toBe(true);
+    expect(isOpenNow(hours, at('2026-12-07T14:00:00'))).toBe(false);
+    expect(isOpenNow(hours, at('2026-12-07T21:00:00'))).toBe(false);
+  });
+
+  it('franja nocturna sigue abierta después de medianoche', () => {
+    expect(isOpenNow(hours, at('2026-12-11T23:00:00'))).toBe(true);
+    expect(isOpenNow(hours, at('2026-12-12T01:00:00'))).toBe(true);
+    expect(isOpenNow(hours, at('2026-12-12T03:00:00'))).toBe(false);
   });
 });
