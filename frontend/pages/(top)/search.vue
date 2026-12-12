@@ -499,7 +499,8 @@ const pSelectedSort = ref<CatalogSortBy>('relevance')
 const sSelectedSort = ref<ServiceSortBy>('relevance')
 const jSelectedSort = ref<JobSortBy>('relevance')
 
-const sortOptions: { value: CatalogSortBy; label: string }[] = [
+// "Más cerca" solo aparece si el comprador fijó su ubicación en el perfil.
+const sortOptions = computed<{ value: CatalogSortBy; label: string }[]>(() => [
   { value: 'relevance', label: 'Relevancia' },
   { value: 'price_asc', label: 'Menor precio' },
   { value: 'price_desc', label: 'Mayor precio' },
@@ -507,7 +508,11 @@ const sortOptions: { value: CatalogSortBy; label: string }[] = [
   { value: 'rating_desc', label: 'Mejor calificados' },
   { value: 'best_seller', label: 'Más vendidos' },
   { value: 'newest', label: 'Más recientes' },
-]
+  { value: 'fastest', label: 'Entrega más rápida' },
+  ...(user.value?.latitude != null && user.value?.longitude != null
+    ? [{ value: 'nearest' as const, label: 'Más cerca de mí' }]
+    : []),
+])
 const serviceSortOptions: { value: ServiceSortBy; label: string }[] = [
   { value: 'relevance', label: 'Relevancia' },
   { value: 'newest', label: 'Más recientes' },
