@@ -284,7 +284,7 @@ describe('ServicesService — service request status transitions', () => {
             providerId: 'provider-1',
             status: 'RESPONDED',
             modality: 'REMOTE',
-            preferredDate: new Date('2026-12-10T12:00:00.000Z'),
+            preferredDate: new Date('2099-12-10T12:00:00.000Z'),
             preferredTime: null,
             address: 'Dirección reservada',
             city: 'Caracas',
