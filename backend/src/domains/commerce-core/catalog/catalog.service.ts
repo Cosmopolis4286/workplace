@@ -26,11 +26,15 @@ import {
   rankByRelevance,
   searchTokens,
 } from './catalog-search.util';
-import { isOpenNow } from '../../../common/utils/business-hours.util';
+import {
+  DEFAULT_TIMEZONE,
+  isOpenNow,
+} from '../../../common/utils/business-hours.util';
 import {
   isComparableProduct,
   productMatchKey,
 } from '../../../common/utils/product-match.util';
+import { randomUUID } from 'crypto';
 import { EscrowFacade, ESCROW_FACADE } from '../../money/escrow/escrow.facade';
 import {
   PlatformFeesFacade,
@@ -367,6 +371,107 @@ export class CatalogService {
           username: c.user.username as string,
           updatedAt: c.user.updatedAt,
         })),
+    };
+  }
+
+  /** Día calendario (YYYY-MM-DD) en la zona de los comercios. */
+  private storeDay(date = new Date()): string {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: DEFAULT_TIMEZONE,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(date);
+  }
+
+  /**
+   * Cuenta una visita a la tienda (o a uno de sus productos). Solo suma un
+   * contador diario: no guarda quién visitó. No cuenta las visitas del dueño ni
+   * de tiendas ocultas, y nunca falla hacia el visitante.
+   */
+  async recordStoreView(slug: string, productId?: string, viewerId?: string) {
+    const commerce = await this.prisma.commerce.findUnique({
+      where: { slug: slug.toLowerCase() },
+      select: {
+        id: true,
+        userId: true,
+        isPublic: true,
+        user: { select: { isActive: true } },
+      },
+    });
+    if (!commerce || !commerce.isPublic || !commerce.user.isActive) return;
+    if (viewerId && viewerId === commerce.userId) return;
+
+    if (productId) {
+      // El producto debe ser de esta tienda: evita inflar contadores ajenos.
+      const product = await this.prisma.product.findFirst({
+        where: { id: productId, commerceId: commerce.id },
+        select: { id: true },
+      });
+      if (!product) return;
+    }
+
+    const column = productId ? 'productViews' : 'storeViews';
+    const day = this.storeDay();
+    // Upsert atómico: dos visitas simultáneas no se pisan.
+    if (column === 'productViews') {
+      await this.prisma.$executeRaw`
+        INSERT INTO "store_daily_stats" ("id", "commerceId", "day", "productViews")
+        VALUES (${randomUUID()}, ${commerce.id}, ${day}::date, 1)
+        ON CONFLICT ("commerceId", "day")
+        DO UPDATE SET "productViews" = "store_daily_stats"."productViews" + 1`;
+    } else {
+      await this.prisma.$executeRaw`
+        INSERT INTO "store_daily_stats" ("id", "commerceId", "day", "storeViews")
+        VALUES (${randomUUID()}, ${commerce.id}, ${day}::date, 1)
+        ON CONFLICT ("commerceId", "day")
+        DO UPDATE SET "storeViews" = "store_daily_stats"."storeViews" + 1`;
+    }
+  }
+
+  /** Visitas y pedidos de los últimos `days` días de un comercio. */
+  async getStoreStats(commerceId: string, days = 30) {
+    const span = Math.min(Math.max(Math.floor(days) || 30, 1), 90);
+    const dayMs = 24 * 60 * 60 * 1000;
+    const today = this.storeDay();
+    // Serie continua: los días sin visitas salen en cero.
+    const labels: string[] = [];
+    for (let i = span - 1; i >= 0; i--) {
+      labels.push(this.storeDay(new Date(Date.now() - i * dayMs)));
+    }
+    const [rows, orders] = await Promise.all([
+      this.prisma.storeDailyStat.findMany({
+        where: { commerceId, day: { gte: new Date(`${labels[0]}T00:00:00Z`) } },
+        select: { day: true, storeViews: true, productViews: true },
+      }),
+      this.prisma.catalogOrder.count({
+        where: {
+          commerceId,
+          createdAt: { gte: new Date(`${labels[0]}T00:00:00Z`) },
+        },
+      }),
+    ]);
+    const byDay = new Map(
+      rows.map((r) => [r.day.toISOString().slice(0, 10), r] as const)
+    );
+    const series = labels.map((day) => ({
+      day,
+      storeViews: byDay.get(day)?.storeViews ?? 0,
+      productViews: byDay.get(day)?.productViews ?? 0,
+    }));
+    const sum = (k: 'storeViews' | 'productViews') =>
+      series.reduce((acc, d) => acc + d[k], 0);
+    return {
+      data: {
+        days: span,
+        today,
+        series,
+        totals: {
+          storeViews: sum('storeViews'),
+          productViews: sum('productViews'),
+          orders,
+        },
+      },
     };
   }
 
