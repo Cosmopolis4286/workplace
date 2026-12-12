@@ -511,7 +511,7 @@ describe('ServicesService — service request status transitions', () => {
           service.createServiceRequest(
             {
               serviceId: 'service-1',
-              preferredDate: '2026-12-20',
+              preferredDate: '2099-12-20',
               clientPhone: '+584121234567',
             } as any,
             'client-1'
