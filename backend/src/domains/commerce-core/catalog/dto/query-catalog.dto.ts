@@ -1,4 +1,5 @@
 import {
+  IsBoolean,
   IsEnum,
   IsInt,
   IsNumber,
@@ -7,7 +8,7 @@ import {
   Max,
   Min,
 } from 'class-validator';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 
 export enum CatalogSortBy {
   RELEVANCE = 'relevance',
@@ -70,6 +71,12 @@ export class QueryCatalogDto {
   @IsOptional()
   @IsEnum(CatalogSortBy)
   sort?: CatalogSortBy = CatalogSortBy.RELEVANCE;
+
+  /** Solo productos de tiendas abiertas ahora (con horario estructurado). */
+  @IsOptional()
+  @Transform(({ value }) => value === true || value === 'true' || value === '1')
+  @IsBoolean()
+  openNow?: boolean;
 
   @IsOptional()
   @IsString()

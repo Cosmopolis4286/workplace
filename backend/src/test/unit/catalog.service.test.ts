@@ -1498,3 +1498,48 @@ describe('CatalogService.getStoreStats', () => {
     expect((await service.getStoreStats('c1', -5)).data.series).toHaveLength(1);
   });
 });
+
+describe('CatalogService — filtro "abierto ahora"', () => {
+  const alwaysOpen = {
+    timezone: 'America/Caracas',
+    days: Object.fromEntries(
+      ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].map((d) => [
+        d,
+        [{ open: '00:00', close: '23:59' }],
+      ])
+    ),
+  };
+  const alwaysClosed = { timezone: 'America/Caracas', days: {} };
+
+  let prisma: any;
+  let service: CatalogService;
+  beforeEach(() => {
+    prisma = {
+      product: {
+        findMany: jest.fn().mockResolvedValue([]),
+        count: jest.fn().mockResolvedValue(0),
+      },
+      commerce: {
+        findMany: jest.fn().mockResolvedValue([
+          { id: 'abierta', businessHours: alwaysOpen },
+          { id: 'cerrada', businessHours: alwaysClosed },
+        ]),
+      },
+    };
+    service = new CatalogService(prisma, {} as any, {} as any, {} as any);
+  });
+
+  it('con openNow solo busca productos de las tiendas abiertas', async () => {
+    await service.getProducts({ openNow: true, page: 1, limit: 20 } as any);
+    const where = prisma.product.findMany.mock.calls[0][0].where;
+    expect(where.commerceId).toEqual({ in: ['abierta'] });
+  });
+
+  it('sin openNow no consulta horarios ni restringe por tienda', async () => {
+    await service.getProducts({ page: 1, limit: 20 } as any);
+    expect(prisma.commerce.findMany).not.toHaveBeenCalled();
+    expect(prisma.product.findMany.mock.calls[0][0].where.commerceId).toBe(
+      undefined
+    );
+  });
+});

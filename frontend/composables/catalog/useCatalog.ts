@@ -67,6 +67,8 @@ export interface CatalogQuery {
   limit: number
   sort: CatalogSortBy
   nearMe: boolean
+  /** Solo tiendas abiertas ahora. */
+  openNow: boolean
   country: string
   state: string
   city: string
@@ -98,6 +100,7 @@ const query = ref<CatalogQuery>({
   limit: 20,
   sort: 'relevance',
   nearMe: false,
+  openNow: false,
   country: '',
   state: '',
   city: '',
@@ -169,6 +172,7 @@ export const useCatalog = () => {
       if (q.commerceId) params.set('commerceId', q.commerceId)
       if (q.priceMin !== null) params.set('priceMin', String(q.priceMin))
       if (q.priceMax !== null) params.set('priceMax', String(q.priceMax))
+      if (q.openNow) params.set('openNow', 'true')
       params.set('page', String(q.page))
       params.set('limit', String(q.limit))
       params.set('sort', q.sort)
@@ -280,9 +284,15 @@ export const useCatalog = () => {
   function resetFilters() {
     query.value = {
       search: '', kind: query.value.kind, categoryName: '', commerceId: '', priceMin: null, priceMax: null,
-      page: 1, limit: 20, sort: 'relevance', nearMe: false,
+      page: 1, limit: 20, sort: 'relevance', nearMe: false, openNow: false,
       country: '', state: '', city: '',
     }
+    loadProducts()
+  }
+
+  function toggleOpenNow() {
+    query.value.openNow = !query.value.openNow
+    query.value.page = 1
     loadProducts()
   }
 
@@ -353,6 +363,7 @@ export const useCatalog = () => {
     changeSort,
     resetFilters,
     toggleNearMe,
+    toggleOpenNow,
     filterByLocation,
     toggleFavorite,
     isFavorite,

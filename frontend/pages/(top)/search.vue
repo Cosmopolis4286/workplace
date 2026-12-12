@@ -31,6 +31,19 @@
       @update:model-value="pSetKind"
     />
 
+    <div v-if="activeTab === 'productos'" class="max-w-6xl mx-auto px-4 sm:px-6 pt-3">
+      <button
+        type="button"
+        :aria-pressed="pQuery.openNow"
+        class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors"
+        :class="pQuery.openNow ? 'border-green-600 bg-green-50 text-green-800' : 'border-gray-200 bg-white text-gray-600 hover:border-gray-300'"
+        @click="pToggleOpenNow"
+      >
+        <span class="h-2 w-2 rounded-full" :class="pQuery.openNow ? 'bg-green-600' : 'bg-gray-300'" />
+        Abierto ahora
+      </button>
+    </div>
+
     <CategoryTabsBar
       :active-tab="activeTab"
       :can-propose-category="canProposeCategory"
@@ -406,7 +419,7 @@ const {
   search: pSearch, filterByCategory: pFilterByCategory, filterByCommerce: pFilterByCommerce,
   filterByPriceRange: pFilterByPriceRange,
   changePage: pChangePage, changeSort: pChangeSort, resetFilters: pResetFilters,
-  filterByLocation: pFilterByLocation,
+  filterByLocation: pFilterByLocation, toggleOpenNow: pToggleOpenNow,
   kindCounts: pKindCounts, loadKindCounts: pLoadKindCounts, setKind: pSetKind, restoreKind: pRestoreKind,
   toggleFavorite, isFavorite, favorites: pFavorites,
 } = useCatalog()
