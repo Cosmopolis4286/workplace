@@ -2,6 +2,7 @@ import { EmailVerifiedGuard } from '../../../common/guards/email-verified.guard'
 import {
   Controller,
   Get,
+  HttpCode,
   Post,
   Patch,
   Param,
@@ -9,10 +10,12 @@ import {
   Body,
   UseGuards,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { CatalogService } from './catalog.service';
 import { RequireKycOperation } from '../../../common/decorators/require-kyc-operation.decorator';
 import { QueryCatalogDto, CatalogKind } from './dto/query-catalog.dto';
 import { CreateCatalogOrderDto } from './dto/create-catalog-order.dto';
+import { RecordStoreViewDto } from './dto/record-store-view.dto';
 import { OptionalJwtAuthGuard } from '../../../common/guards/optional-jwt-auth.guard';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
 import { KycApprovedGuard } from '../../../common/guards/kyc-approved.guard';
@@ -73,6 +76,36 @@ export class CatalogController {
   @UseGuards(OptionalJwtAuthGuard)
   getStoreBySlug(@Param('slug') slug: string, @CurrentUser() user: any) {
     return this.catalogService.getStoreBySlug(slug, user?.id);
+  }
+
+  // Cuenta una visita (solo un contador diario, sin datos del visitante).
+  // Pública y con límite por IP; nunca responde con error de negocio.
+  @Post('store/:slug/view')
+  @HttpCode(204)
+  @Throttle({ default: { limit: 40, ttl: 60000 } })
+  @UseGuards(OptionalJwtAuthGuard)
+  async recordStoreView(
+    @Param('slug') slug: string,
+    @Body() dto: RecordStoreViewDto,
+    @CurrentUser() user: any
+  ) {
+    await this.catalogService.recordStoreView(slug, dto.productId, user?.id);
+  }
+
+  // Visitas y pedidos del comercio del usuario (panel "Mi tienda").
+  @Get('my-store/stats')
+  @UseGuards(JwtAuthGuard, PermissionsGuard, CapabilityGuard)
+  @RequireCapability('HAS_COMMERCE')
+  @RequirePermission('catalog:manage_orders')
+  async getMyStoreStats(
+    @CurrentUser() user: any,
+    @Query('days') days?: string
+  ) {
+    const commerceId = await this.commerceResolver.resolve(user.id);
+    return this.catalogService.getStoreStats(
+      commerceId,
+      days ? parseInt(days, 10) : 30
+    );
   }
 
   @Get('tags')

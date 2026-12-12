@@ -217,6 +217,7 @@ import { useAuth } from '~/composables/auth/useAuth'
 import { useCheckoutResume } from '~/composables/catalog/useCheckoutResume'
 import { useDualPrice } from '~/composables/catalog/useDualPrice'
 import { buildDeliveryChips } from '~/utils/storeDelivery'
+import { safeSessionStorage, trackStoreView } from '~/utils/storeViewTracking'
 import { getOpenStatus, parseBusinessHours, weeklySummary } from '~/utils/businessHours'
 
 interface PublicStore {
@@ -240,7 +241,7 @@ interface PublicStore {
 }
 
 const route = useRoute()
-const { get } = useApi()
+const { get, post } = useApi()
 const { getAssetUrl } = useAssetUrl()
 const { isAuthenticated } = useAuth()
 const config = useRuntimeConfig()
@@ -333,6 +334,14 @@ async function fetchStore() {
     const res = await get<{ data: PublicStore }>(`/catalog/store/${encodeURIComponent(slug.value)}`)
     if (myId !== storeRequestId) return
     store.value = res.data
+    // Una vista de la vista previa del dueño (tienda oculta) no cuenta.
+    if (res.data.isPublic !== false) {
+      void trackStoreView({
+        slug: slug.value,
+        storage: safeSessionStorage(),
+        send: (path, body) => post(path, body),
+      })
+    }
   } catch (e) {
     if (myId !== storeRequestId) return
     store.value = null

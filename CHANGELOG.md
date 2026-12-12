@@ -4,6 +4,12 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Visitas de la tienda en "Mi tienda" (2026-12-12)
+
+- Nueva tarjeta "Visitas a tu tienda": visitas a la tienda, vistas de productos y pedidos de los últimos 30 días, con el gráfico por día.
+- Se cuenta una visita por pestaña y página (recargar no suma) y no cuentan las del propio dueño ni las de una tienda oculta.
+- Privacidad: solo se guarda un contador por día; nunca quién visitó, ni IP, ni agente. Migración nueva: `store_daily_stats`.
+
 ### Cada producto tiene su propia página (2026-12-12)
 
 - Nueva página `/loja/:tienda/p/:producto`: foto, precio en dos monedas, descripción, ingredientes y alérgenos, contenido del combo, "Pedir ahora", "Agregar al pedido", compartir y más productos de la tienda.
