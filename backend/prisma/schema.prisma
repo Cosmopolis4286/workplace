@@ -756,6 +756,9 @@ model Product {
   allergens       String[]
   tags            String[]
   brand           String?
+  // Código de barras (GTIN/EAN/UPC) solo con dígitos y verificador válido: dos
+  // tiendas con el mismo GTIN venden exactamente el mismo producto.
+  gtin            String?
   forSale         Boolean             @default(true)
   bnplEligible    Boolean             @default(true)
   // Override de CommerceSettings.minMarginPct para este producto específico
@@ -790,6 +793,7 @@ model Product {
 
   @@index([status, forSale, salesCount])
   @@index([commerceId])
+  @@index([gtin])
   @@index([categoryId])
   @@index([subcategoryId])
   @@map("products")

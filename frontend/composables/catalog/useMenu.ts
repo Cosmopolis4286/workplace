@@ -26,6 +26,7 @@ export interface Product {
   status: ProductStatus
   image?: string
   brand?: string
+  gtin?: string | null
   forSale: boolean
   bnplEligible: boolean
   preparationTime?: number
