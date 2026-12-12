@@ -30,6 +30,10 @@ import {
   DEFAULT_TIMEZONE,
   isOpenNow,
 } from '../../../common/utils/business-hours.util';
+import {
+  isComparableProduct,
+  productMatchKey,
+} from '../../../common/utils/product-match.util';
 import { randomUUID } from 'crypto';
 import { EscrowFacade, ESCROW_FACADE } from '../../money/escrow/escrow.facade';
 import {
@@ -567,6 +571,11 @@ export class CatalogService {
   }
 
   async getProducts(dto: QueryCatalogDto, viewerId?: string) {
+    const result = await this.findProducts(dto, viewerId);
+    return this.withOffers(result, viewerId);
+  }
+
+  private async findProducts(dto: QueryCatalogDto, viewerId?: string) {
     const {
       search,
       categoryName,
@@ -837,6 +846,7 @@ export class CatalogService {
     preparationTime: true,
     calories: true,
     unit: true,
+    brand: true,
     status: true,
     tags: true,
     isBundle: true,
@@ -936,6 +946,196 @@ export class CatalogService {
       page,
       limit,
       totalPages: Math.ceil(total / limit),
+    };
+  }
+
+  // ─── Mismo producto en otras tiendas ──────────────────────────────────────
+
+  private readonly offerSelect = {
+    id: true,
+    name: true,
+    brand: true,
+    unit: true,
+    price: true,
+    image: true,
+    preparationTime: true,
+    isBundle: true,
+    commerce: {
+      select: {
+        id: true,
+        name: true,
+        slug: true,
+        city: true,
+        avgRating: true,
+        reviewsCount: true,
+        businessHours: true,
+        settings: {
+          select: {
+            avgPrepTime: true,
+            avgDeliveryTime: true,
+            freeDeliveryMinimum: true,
+            deliveryZones: true,
+            pickupEnabled: true,
+          },
+        },
+      },
+    },
+  } as const;
+
+  /**
+   * Productos de mercado de otras tiendas que podrían ser el mismo (nombre y
+   * unidad iguales sin distinguir mayúsculas; la marca se compara después con
+   * `productMatchKey`). Una sola consulta para toda una página.
+   */
+  private async findOfferCandidates(
+    products: readonly {
+      name: string;
+      unit?: string | null;
+      brand?: string | null;
+      preparationTime?: number | null;
+      isBundle?: boolean | null;
+    }[],
+    viewerId?: string
+  ) {
+    const seen = new Set<string>();
+    const ors: Record<string, unknown>[] = [];
+    for (const p of products) {
+      if (!isComparableProduct(p)) continue;
+      const name = p.name.trim();
+      const unit = (p.unit ?? 'unidad').trim() || 'unidad';
+      const key = `${name.toLowerCase()}|${unit.toLowerCase()}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      ors.push({
+        name: { equals: name, mode: 'insensitive' },
+        unit: { equals: unit, mode: 'insensitive' },
+      });
+    }
+    if (!ors.length) return [];
+    return this.prisma.product.findMany({
+      where: {
+        ...publicProductWhere(viewerId),
+        preparationTime: null,
+        isBundle: false,
+        OR: ors,
+      },
+      select: this.offerSelect,
+      take: 300,
+    });
+  }
+
+  /** La oferta más barata de cada otra tienda para el mismo producto. */
+  private cheapestOffersFor<
+    C extends {
+      id: string;
+      price: unknown;
+      name: string;
+      brand: string | null;
+      unit: string | null;
+      commerce: { id: string };
+    },
+  >(
+    product: {
+      name: string;
+      brand?: string | null;
+      unit?: string | null;
+      commerceId: string;
+    },
+    candidates: readonly C[]
+  ): C[] {
+    const key = productMatchKey({ ...product, preparationTime: null });
+    if (!key) return [];
+    const byStore = new Map<string, C>();
+    for (const c of candidates) {
+      if (c.commerce.id === product.commerceId) continue;
+      if (productMatchKey({ ...c, preparationTime: null }) !== key) continue;
+      const current = byStore.get(c.commerce.id);
+      if (!current || Number(c.price) < Number(current.price)) {
+        byStore.set(c.commerce.id, c);
+      }
+    }
+    return [...byStore.values()].sort(
+      (a, b) => Number(a.price) - Number(b.price)
+    );
+  }
+
+  /**
+   * Añade a cada producto de mercado de la página `offers: { count, minPrice }`
+   * (otras tiendas que lo venden). Si algo falla la búsqueda sigue sin esto.
+   */
+  private async withOffers<T extends { data: any[] }>(
+    result: T,
+    viewerId?: string
+  ): Promise<T> {
+    try {
+      const candidates = await this.findOfferCandidates(
+        result.data.map((p) => ({ ...p, preparationTime: p.preparationTime })),
+        viewerId
+      );
+      if (!candidates.length) return result;
+      const data = result.data.map((p) => {
+        const offers = this.cheapestOffersFor(
+          {
+            name: p.name,
+            brand: p.brand,
+            unit: p.unit,
+            commerceId: p.commerce?.id,
+          },
+          candidates
+        );
+        return offers.length
+          ? {
+              ...p,
+              offers: {
+                count: offers.length,
+                minPrice: Number(offers[0].price),
+              },
+            }
+          : p;
+      });
+      return { ...result, data };
+    } catch (err) {
+      this.logger.warn(`No se pudieron calcular las ofertas: ${String(err)}`);
+      return result;
+    }
+  }
+
+  /** Otras tiendas que venden el mismo producto (de la más barata a la más cara). */
+  async getProductOffers(productId: string, viewerId?: string) {
+    const product = await this.prisma.product.findFirst({
+      where: { id: productId, ...publicProductWhere(viewerId) },
+      select: {
+        name: true,
+        brand: true,
+        unit: true,
+        preparationTime: true,
+        isBundle: true,
+        commerceId: true,
+      },
+    });
+    if (!product) throw new NotFoundException('Producto no encontrado');
+    if (!isComparableProduct(product)) return { data: [] };
+
+    const candidates = await this.findOfferCandidates([product], viewerId);
+    const offers = this.cheapestOffersFor(product, candidates).slice(0, 20);
+    return {
+      data: offers.map((o) => ({
+        productId: o.id,
+        price: Number(o.price),
+        unit: o.unit,
+        image: o.image,
+        commerce: {
+          id: o.commerce.id,
+          name: o.commerce.name,
+          slug: o.commerce.slug,
+          city: o.commerce.city,
+          rating: o.commerce.avgRating,
+          reviewsCount: o.commerce.reviewsCount,
+          businessHours: o.commerce.businessHours,
+          openNow: isOpenNow(o.commerce.businessHours),
+          settings: o.commerce.settings,
+        },
+      })),
     };
   }
 
