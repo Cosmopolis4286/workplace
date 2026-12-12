@@ -66,7 +66,7 @@
             <!-- Avatar (superpuesto sobre el banner) -->
             <div class="flex-shrink-0 relative -mt-14">
               <div class="h-28 w-28 rounded-full overflow-hidden ring-4 ring-white shadow-xl">
-                <img v-if="profile.avatar" :src="avatarSrc(profile.avatar)" :alt="profile.firstName" class="h-full w-full object-cover">
+                <img v-if="profile.avatar" :src="avatarSrc(profile.avatar, 320)" :alt="profile.firstName" class="h-full w-full object-cover">
                 <div v-else class="h-full w-full bg-gradient-to-br from-workplace-red to-red-700 flex items-center justify-center">
                   <span class="text-3xl font-bold text-white">{{ initials }}</span>
                 </div>
@@ -255,7 +255,7 @@
             <!-- Thumbnail -->
             <img loading="lazy" decoding="async"
               v-if="post.media[0]?.type === 'IMAGE'"
-              :src="mediaSrc(post.media[0].url)"
+              :src="mediaSrc(post.media[0].url, 320)"
               :alt="post.caption ?? ''"
               class="h-full w-full object-cover group-hover:scale-105 transition-transform duration-500"
             >
@@ -591,7 +591,7 @@
             <div class="relative sm:w-[55%] bg-black flex items-center justify-center min-h-[240px] sm:min-h-0 flex-shrink-0">
               <img
                 v-if="selectedPost.media[currentMediaIdx]?.type === 'IMAGE'"
-                :src="mediaSrc(selectedPost.media[currentMediaIdx].url)"
+                :src="mediaSrc(selectedPost.media[currentMediaIdx].url, 960)"
                 class="w-full h-full object-contain max-h-[50vh] sm:max-h-[92vh]"
               >
               <video
@@ -1213,11 +1213,11 @@ const layout = computed(() => isAuthenticated.value ? 'default' : 'public')
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-function avatarSrc(av: string) {
-  return getAssetUrl(av) ?? ''
+function avatarSrc(av: string, width: 160 | 320 = 160) {
+  return getAssetUrl(av, { width }) ?? ''
 }
-function mediaSrc(url: string) {
-  return getAssetUrl(url) ?? ''
+function mediaSrc(url: string, width?: 320 | 640 | 960) {
+  return getAssetUrl(url, width ? { width } : undefined) ?? ''
 }
 function formatDate(iso: string) {
   return new Intl.DateTimeFormat('es', { year: 'numeric', month: 'short', day: 'numeric' }).format(new Date(iso))
