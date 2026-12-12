@@ -125,3 +125,76 @@ export function normalizeBusinessHours(raw: unknown): BusinessHours | null {
 
   return total === 0 ? null : { timezone, days };
 }
+
+const WEEKDAY_INDEX: Record<string, number> = {
+  Mon: 0,
+  Tue: 1,
+  Wed: 2,
+  Thu: 3,
+  Fri: 4,
+  Sat: 5,
+  Sun: 6,
+};
+
+function localParts(now: Date, timezone: string) {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: isValidTimezone(timezone) ? timezone : DEFAULT_TIMEZONE,
+    weekday: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(now);
+  const get = (type: string) =>
+    parts.find((p) => p.type === type)?.value ?? '0';
+  return {
+    day: WEEKDAY_INDEX[get('weekday')] ?? 0,
+    minutes: (Number(get('hour')) % 24) * 60 + Number(get('minute')),
+  };
+}
+
+/**
+ * ¿Está abierto el comercio ahora? `null` = sin horario estructurado (no se
+ * sabe). Lee el JSON guardado sin confiar en su forma: un valor raro cuenta
+ * como "sin horario", nunca rompe la búsqueda.
+ */
+export function isOpenNow(
+  raw: unknown,
+  now: Date = new Date()
+): boolean | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const hours = raw as { timezone?: unknown; days?: unknown };
+  if (!hours.days || typeof hours.days !== 'object') return null;
+  const days = hours.days as Record<string, unknown>;
+  const rangesOf = (day: number): TimeRange[] => {
+    const list = days[WEEK_DAYS[day]];
+    if (!Array.isArray(list)) return [];
+    return list.filter(
+      (r): r is TimeRange =>
+        !!r &&
+        typeof r.open === 'string' &&
+        typeof r.close === 'string' &&
+        TIME.test(r.open) &&
+        TIME.test(r.close)
+    );
+  };
+  if (WEEK_DAYS.every((_, i) => rangesOf(i).length === 0)) return null;
+
+  const timezone =
+    typeof hours.timezone === 'string' ? hours.timezone : DEFAULT_TIMEZONE;
+  const { day, minutes } = localParts(now, timezone);
+
+  for (const r of rangesOf(day)) {
+    const open = toMinutes(r.open);
+    const close = toMinutes(r.close);
+    if (close <= open ? minutes >= open : minutes >= open && minutes < close) {
+      return true;
+    }
+  }
+  // Franja nocturna de ayer que sigue abierta después de medianoche.
+  for (const r of rangesOf((day + 6) % 7)) {
+    const open = toMinutes(r.open);
+    const close = toMinutes(r.close);
+    if (close <= open && minutes < close) return true;
+  }
+  return false;
+}

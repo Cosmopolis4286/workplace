@@ -73,3 +73,69 @@ export function rankByRelevance<T extends RankableProduct>(
     })
     .map((x) => x.item);
 }
+
+export interface StoreAwareItem {
+  commerceId?: string | null;
+  /** true/false según el horario; null/undefined = no se sabe. */
+  openNow?: boolean | null;
+}
+
+/**
+ * Orden final de una búsqueda con texto, sobre una lista ya ordenada por
+ * relevancia (como hacen iFood o Uber Eats):
+ *  1. Los comercios cerrados van después de los abiertos (o sin horario),
+ *     conservando el orden de relevancia dentro de cada grupo.
+ *  2. Ningún comercio ocupa más de `maxPerStore` lugares en una misma página:
+ *     el resto se aplaza a páginas siguientes (no se descarta), así 5 tiendas
+ *     que venden "Coca-Cola 2L" aparecen mezcladas y no una tras otra.
+ * El orden es determinista, así que la paginación sobre la lista completa es
+ * estable entre páginas.
+ */
+export function orderForSearch<T extends StoreAwareItem>(
+  ranked: readonly T[],
+  pageSize: number,
+  maxPerStore = 3
+): T[] {
+  const open = ranked.filter((p) => p.openNow !== false);
+  const closed = ranked.filter((p) => p.openNow === false);
+  return [
+    ...diversifyByStore(open, pageSize, maxPerStore),
+    ...diversifyByStore(closed, pageSize, maxPerStore),
+  ];
+}
+
+export function diversifyByStore<T extends StoreAwareItem>(
+  items: readonly T[],
+  pageSize: number,
+  maxPerStore: number
+): T[] {
+  if (pageSize <= 0 || maxPerStore <= 0) return [...items];
+  const result: T[] = [];
+  let remaining = [...items];
+
+  while (remaining.length) {
+    const window: T[] = [];
+    const skipped: T[] = [];
+    const perStore = new Map<string, number>();
+    let i = 0;
+    while (i < remaining.length && window.length < pageSize) {
+      const item = remaining[i++];
+      const key = item.commerceId ?? '';
+      const used = perStore.get(key) ?? 0;
+      if (!key || used < maxPerStore) {
+        window.push(item);
+        if (key) perStore.set(key, used + 1);
+      } else {
+        skipped.push(item);
+      }
+    }
+    // Si no hay más comercios para mezclar, el tope es "blando": se completa
+    // la página con lo aplazado en vez de dejarla corta y desalinear las demás.
+    while (window.length < pageSize && skipped.length) {
+      window.push(skipped.shift() as T);
+    }
+    result.push(...window);
+    remaining = [...skipped, ...remaining.slice(i)];
+  }
+  return result;
+}
