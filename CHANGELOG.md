@@ -4,6 +4,10 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### «Editar este producto» en la página del producto (2026-12-13)
+
+- El dueño ve, arriba de la página de cada producto de su tienda, un botón «Editar este producto» que abre el formulario del producto en Productos. Los visitantes no lo ven.
+
 ### El dueño edita su tienda desde la propia tienda y desde su perfil (2026-12-13)
 
 - En `/loja/:slug`, el dueño ve una barra «Esta es tu tienda» con el botón **Personalizar mi tienda** (y un engranaje junto a Compartir). Abre un panel lateral (hoja desde abajo en el móvil) con el interruptor «Tienda visible para los clientes» y toda la apariencia: color, logo y portada, aviso, estilo del catálogo. Los cambios se ven al instante, sin recargar.
