@@ -99,4 +99,14 @@ export class QueryCatalogDto {
   @IsOptional()
   @IsString()
   city?: string;
+
+  /** Municipio venezolano; permite acotar resultados antes de ampliar al estado. */
+  @IsOptional()
+  @IsString()
+  municipality?: string;
+
+  /** Parroquia; filtro más preciso para el directorio económico local. */
+  @IsOptional()
+  @IsString()
+  parish?: string;
 }
