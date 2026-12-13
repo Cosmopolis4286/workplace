@@ -1222,6 +1222,52 @@ describe('ServicesService — service request status transitions', () => {
   });
 
   describe('confirmServiceRequestCompletion', () => {
+    it('si otro cierre ya tomó la solicitud, no cobra ni libera de nuevo', async () => {
+      mockPrismaService.serviceRequest.findUnique.mockResolvedValue(
+        baseRequest({
+          status: 'CONTACTED',
+          providerCompletedAt: new Date(),
+          escrowStatus: 'HELD',
+          escrowAmount: 50,
+        })
+      );
+      mockPrismaService.serviceRequest.updateMany.mockResolvedValueOnce({
+        count: 0,
+      });
+
+      await expect(
+        service.confirmServiceRequestCompletion('req-1', 'client-1')
+      ).rejects.toThrow(ConflictException);
+      expect(mockEscrowService.release).not.toHaveBeenCalled();
+      expect(mockPlatformFeesService.chargeProviderFee).not.toHaveBeenCalled();
+    });
+
+    it('si liberar la garantía falla, la solicitud vuelve a su estado anterior', async () => {
+      mockPrismaService.serviceRequest.findUnique.mockResolvedValue(
+        baseRequest({
+          status: 'CONTACTED',
+          providerCompletedAt: new Date(),
+          escrowStatus: 'HELD',
+          escrowAmount: 50,
+        })
+      );
+      (mockEscrowService.release as jest.Mock).mockRejectedValueOnce(
+        new Error('wallet caído')
+      );
+
+      await expect(
+        service.confirmServiceRequestCompletion('req-1', 'client-1')
+      ).rejects.toThrow('wallet caído');
+      expect(
+        mockPrismaService.serviceRequest.updateMany
+      ).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          where: { id: 'req-1', status: 'CLOSED' },
+          data: expect.objectContaining({ status: 'CONTACTED' }),
+        })
+      );
+    });
+
     it('closes only after the provider has also declared completion', async () => {
       mockPrismaService.serviceRequest.findUnique.mockResolvedValue(
         baseRequest({ status: 'CONTACTED', providerCompletedAt: new Date() })
@@ -1451,6 +1497,49 @@ describe('ServicesService — service request status transitions', () => {
       expect(
         mockNotificationsService.notifyServiceRequestCancelled
       ).toHaveBeenCalled();
+    });
+
+    it('si otra cancelación ya tomó la solicitud, no reembolsa de nuevo', async () => {
+      mockPrismaService.serviceRequest.findUnique.mockResolvedValue(
+        baseRequest({
+          status: 'PENDING',
+          escrowStatus: 'HELD',
+          escrowAmount: 50,
+        })
+      );
+      mockPrismaService.serviceRequest.updateMany.mockResolvedValueOnce({
+        count: 0,
+      });
+
+      await expect(
+        service.cancelServiceRequest('req-1', 'client-1')
+      ).rejects.toThrow(ConflictException);
+      expect(mockEscrowService.refund).not.toHaveBeenCalled();
+    });
+
+    it('si el reembolso falla, devuelve la solicitud a su estado anterior', async () => {
+      mockPrismaService.serviceRequest.findUnique.mockResolvedValue(
+        baseRequest({
+          status: 'PENDING',
+          escrowStatus: 'HELD',
+          escrowAmount: 50,
+        })
+      );
+      (mockEscrowService.refund as jest.Mock).mockRejectedValueOnce(
+        new Error('wallet caído')
+      );
+
+      await expect(
+        service.cancelServiceRequest('req-1', 'client-1')
+      ).rejects.toThrow('wallet caído');
+      expect(
+        mockPrismaService.serviceRequest.updateMany
+      ).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          where: { id: 'req-1', status: 'CANCELLED' },
+          data: expect.objectContaining({ status: 'PENDING' }),
+        })
+      );
     });
   });
 
