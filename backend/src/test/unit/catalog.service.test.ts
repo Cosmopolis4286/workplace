@@ -1764,3 +1764,102 @@ describe('CatalogService — erratas y sinónimos en la búsqueda', () => {
     expect(res.correctedTo).toBeUndefined();
   });
 });
+
+describe('CatalogService — producto patrocinado en la búsqueda', () => {
+  const sponsoredProduct = (id: string, open: boolean | null) => ({
+    id,
+    name: 'Harina PAN',
+    price: 3,
+    preparationTime: null,
+    commerce: {
+      id: 'c9',
+      businessHours:
+        open === null
+          ? null
+          : {
+              timezone: 'America/Caracas',
+              days: open
+                ? Object.fromEntries(
+                    ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].map(
+                      (d) => [d, [{ open: '00:00', close: '23:59' }]]
+                    )
+                  )
+                : { mon: [{ open: '00:00', close: '00:01' }] },
+            },
+      user: { reviewsReceived: [] },
+    },
+  });
+  let prisma: any;
+  let service: CatalogService;
+  beforeEach(() => {
+    prisma = {
+      product: {
+        findMany: jest.fn().mockImplementation(async (args: any) =>
+          args.where.sponsoredPlacements
+            ? [sponsoredProduct('sp1', null), sponsoredProduct('sp2', false)]
+            : [
+                {
+                  id: 'sp1',
+                  preparationTime: null,
+                  commerce: { id: 'c9', user: { reviewsReceived: [] } },
+                },
+                {
+                  id: 'n2',
+                  preparationTime: null,
+                  commerce: { id: 'c1', user: { reviewsReceived: [] } },
+                },
+              ]
+        ),
+        count: jest.fn().mockResolvedValue(2),
+      },
+    };
+    service = new CatalogService(prisma, {} as any, {} as any, {} as any);
+  });
+
+  it('con texto de búsqueda en la página 1 devuelve uno patrocinado (no cerrado) y lo quita de la lista', async () => {
+    const res: any = await service.getProducts({
+      search: 'harina',
+      sort: 'newest',
+      page: 1,
+      limit: 20,
+    } as any);
+    expect(res.sponsored.id).toBe('sp1'); // sp2 está cerrado
+    expect(res.data.map((p: any) => p.id)).toEqual(['n2']);
+    const sponsoredCall = prisma.product.findMany.mock.calls.find(
+      (c: any) => c[0].where.sponsoredPlacements
+    );
+    expect(sponsoredCall[0].where.AND).toBeDefined();
+  });
+
+  it('sin texto ni categoría, en otra página o con zona, no hay patrocinado', async () => {
+    for (const dto of [
+      { sort: 'newest', page: 1, limit: 20 },
+      { search: 'harina', sort: 'newest', page: 2, limit: 20 },
+      { search: 'harina', city: 'Caracas', sort: 'newest', page: 1, limit: 20 },
+    ]) {
+      const res: any = await service.getProducts(dto as any);
+      expect(res.sponsored).toBeUndefined();
+    }
+  });
+
+  it('si falla buscar el patrocinado, la búsqueda sigue normal', async () => {
+    prisma.product.findMany.mockImplementation(async (args: any) => {
+      if (args.where.sponsoredPlacements) throw new Error('boom');
+      return [
+        {
+          id: 'n2',
+          preparationTime: null,
+          commerce: { id: 'c1', user: { reviewsReceived: [] } },
+        },
+      ];
+    });
+    const res: any = await service.getProducts({
+      search: 'harina',
+      sort: 'newest',
+      page: 1,
+      limit: 20,
+    } as any);
+    expect(res.sponsored).toBeUndefined();
+    expect(res.data).toHaveLength(1);
+  });
+});

@@ -184,6 +184,7 @@
                 :selectable="selectMode"
                 :selected="selectedIds.has(product.id)"
                 @edit="openEditProduct"
+                @promote="promoteProduct = $event"
                 @delete="confirmDeleteProduct"
                 @toggle-status="handleToggleStatus"
                 @toggle-select="toggleSelect"
@@ -245,6 +246,13 @@
       @save="handleSaveProduct"
     />
 
+    <!-- Patrocinar un producto en /search -->
+    <PromoteProductModal
+      :is-open="promoteProduct !== null"
+      :product="promoteProduct"
+      @close="promoteProduct = null"
+    />
+
     <!-- Bundle Modal -->
     <BundleModal
       :is-open="showBundleModal"
@@ -289,6 +297,7 @@ import { useSettings } from '~/composables/commerce/useSettings'
 import MenuProductCard from '~/components/catalog/MenuProductCard.vue'
 import DraggableWidget from '~/components/dashboard/DraggableWidget.vue'
 import ProductModal from '~/components/modals/ProductModal.vue'
+import PromoteProductModal from '~/components/modals/PromoteProductModal.vue'
 import BundleModal from '~/components/modals/BundleModal.vue'
 import CategoryModal from '~/components/modals/CategoryModal.vue'
 import PageHeader from '~/components/ui/PageHeader.vue'
@@ -336,6 +345,7 @@ function openPublicCatalog() {
 // ─── Modals state ────────────────────────────────────────────────────────────
 
 const showProductModal = ref(false)
+const promoteProduct = ref<{ id: string; name: string } | null>(null)
 const showBundleModal = ref(false)
 const showCategoryModal = ref(false)
 const selectedProduct = ref<Product | null>(null)

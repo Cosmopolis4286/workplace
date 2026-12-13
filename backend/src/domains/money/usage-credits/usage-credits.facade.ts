@@ -25,7 +25,10 @@ export interface UsageCreditsFacade {
     input: {
       userId: string;
       units: Prisma.Decimal | number;
-      concept: Extract<UsageCreditConcept, 'LEAD_FEE' | 'SUCCESS_FEE'>;
+      concept: Extract<
+        UsageCreditConcept,
+        'LEAD_FEE' | 'SUCCESS_FEE' | 'SPONSORED_SLOT'
+      >;
       reference: string;
       metadata?: Record<string, unknown>;
     }

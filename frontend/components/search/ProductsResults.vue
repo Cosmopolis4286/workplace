@@ -109,6 +109,13 @@
     <!-- Grid -->
     <div v-else class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-4">
       <CatalogProductCard
+        v-if="sponsored"
+        :key="`sponsored-${sponsored.id}`" :product="sponsored" sponsored
+        :isOwner="isOwnProduct(sponsored)" :isFavorite="isFavorite(sponsored.id)"
+        @view="$emit('view-product', sponsored)" @order="$emit('order-product', sponsored)" @toggle-favorite="$emit('toggle-favorite', $event)"
+        @toggle-status="$emit('toggle-product-status', $event)" @edit="$emit('edit-product', $event)" @delete="$emit('delete-product', $event)"
+      />
+      <CatalogProductCard
         v-for="product in visibleProducts" :key="product.id" :product="product"
         :isOwner="isOwnProduct(product)" :isFavorite="isFavorite(product.id)"
         @view="$emit('view-product', product)" @order="$emit('order-product', product)" @toggle-favorite="$emit('toggle-favorite', $event)"
@@ -147,6 +154,8 @@ const props = defineProps<{
   correction?: { from: string; to: string } | null
   recentlyViewedItems: RecentlyViewedItem[]
   visibleProducts: readonly CatalogProduct[]
+  /** Producto patrocinado de la búsqueda (uno, rotulado), o null. */
+  sponsored?: CatalogProduct | null
   showFavoritesOnly: boolean
   searchInput: string
   activeKind?: string

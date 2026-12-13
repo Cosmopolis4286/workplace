@@ -91,6 +91,8 @@ const total = ref(0)
 const totalPages = ref(0)
 const locationTier = ref<LocationTier>(null)
 /** Si la búsqueda traía una errata y se corrigió: lo escrito y lo buscado. */
+/** Producto patrocinado que acompaña a la búsqueda actual, si hay. */
+const sponsored = ref<CatalogProduct | null>(null)
 const correction = ref<{ from: string; to: string } | null>(null)
 const kindCounts = ref<{ prepared: number; grocery: number; all: number } | null>(null)
 const query = ref<CatalogQuery>({
@@ -201,11 +203,13 @@ export const useCatalog = () => {
         locationTier?: LocationTier
         correctedFrom?: string
         correctedTo?: string
+        sponsored?: CatalogProduct
       }>(`/catalog/products?${params}`)
 
       products.value = res.data
       total.value = res.total
       totalPages.value = res.totalPages
+      sponsored.value = res.sponsored ?? null
       correction.value = res.correctedFrom && res.correctedTo
         ? { from: res.correctedFrom, to: res.correctedTo }
         : null
@@ -360,6 +364,7 @@ export const useCatalog = () => {
     favorites: readonly(favorites),
     locationTier: readonly(locationTier),
     correction: readonly(correction),
+    sponsored: readonly(sponsored),
     // actions
     loadCategories,
     loadCommerces,
