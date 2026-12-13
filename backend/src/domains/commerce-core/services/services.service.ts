@@ -2299,69 +2299,94 @@ export class ServicesService {
         ? req.platformFeeAmount
         : null;
 
-    // Solicitud aceptada con cargo por oportunidad (créditos de uso): la
-    // comisión se descuenta en créditos. Con garantía retenida se sigue
-    // descontando de lo liberado; sin créditos suficientes, cae al estado de
-    // cuenta (abajo) — al cliente no se le bloquea el cierre.
-    const paidInCredits =
-      !escrowHeld &&
-      (await this.leadFees.chargeSuccessFeeInCredits({
-        serviceRequestId: id,
-        providerId: req.providerId,
-        feeAmount: feeData?.feeAmount ?? (clientFee ? toNumber(clientFee) : 0),
-        metadata: {
+    // Toma la solicitud (estado actual → CLOSED) ANTES de mover dinero: dos
+    // cierres a la vez (las dos partes confirmando, o la confirmación y el
+    // cierre automático) no cobran la comisión ni liberan la garantía dos
+    // veces. Si algo falla más abajo, se devuelve al estado anterior para que
+    // se pueda reintentar.
+    const claimed = await this.prisma.serviceRequest.updateMany({
+      where: { id, status: req.status, escrowStatus: req.escrowStatus },
+      data: { status: 'CLOSED', statusUpdatedAt: new Date() },
+    });
+    if (claimed.count !== 1) {
+      throw new ConflictException('La solicitud ya cambió de estado');
+    }
+    try {
+      // Solicitud aceptada con cargo por oportunidad (créditos de uso): la
+      // comisión se descuenta en créditos. Con garantía retenida se sigue
+      // descontando de lo liberado; sin créditos suficientes, cae al estado de
+      // cuenta (abajo) — al cliente no se le bloquea el cierre.
+      const paidInCredits =
+        !escrowHeld &&
+        (await this.leadFees.chargeSuccessFeeInCredits({
           serviceRequestId: id,
-          ...(clientFee ? { payer: 'CLIENT' } : {}),
-        },
-      }));
+          providerId: req.providerId,
+          feeAmount:
+            feeData?.feeAmount ?? (clientFee ? toNumber(clientFee) : 0),
+          metadata: {
+            serviceRequestId: id,
+            ...(clientFee ? { payer: 'CLIENT' } : {}),
+          },
+        }));
 
-    // Charge fee and update status atomically — if fee charge fails, status stays CONTACTED
-    if (feeData && !paidInCredits) {
-      // Con garantía retenida, la comisión se descuenta de lo que se libera
-      // (abajo): ya queda cobrada y no va al estado de cuenta.
-      await this.platformFees.chargeProviderFee(
-        'SERVICE_REQUEST',
-        req.providerId,
-        feeData.feeAmount,
-        `FEE-SVC-${id}`,
-        { serviceRequestId: id },
-        {
-          collected:
-            req.escrowStatus === 'HELD' && isPositive(req.escrowAmount),
-        }
-      );
-    }
-
-    // Comisión que pagó el cliente (ya incluida en el precio): el proveedor
-    // la recibió junto con el pago, así que se le registra a él. Con garantía
-    // se descuenta de lo liberado (COLLECTED); sin garantía va a su estado de
-    // cuenta. Antes no se registraba en ningún lado y la plataforma nunca la
-    // cobraba.
-    if (clientFee && !paidInCredits) {
-      await this.platformFees.chargeProviderFee(
-        'SERVICE_REQUEST',
-        req.providerId,
-        toNumber(clientFee),
-        `FEE-SVC-${id}`,
-        { serviceRequestId: id, payer: 'CLIENT' },
-        { collected: escrowHeld }
-      );
-    }
-
-    // Libera el escrow al proveedor, neto de la comisión (la paguen el
-    // proveedor o el cliente): esa retención ES el cobro (registrado arriba
-    // como COLLECTED), no se factura de nuevo en su estado de cuenta.
-    if (escrowHeld) {
-      const feeWithheld = feeData?.feeAmount ?? clientFee ?? 0;
-      const releaseAmount = sub(req.escrowAmount!, feeWithheld);
-      if (gt(releaseAmount, 0)) {
-        await this.escrow.release({
-          entityType: 'SERVICE_REQUEST',
-          entityId: id,
-          payeeId: req.providerId,
-          amount: releaseAmount,
-        });
+      // Charge fee and update status atomically — if fee charge fails, status stays CONTACTED
+      if (feeData && !paidInCredits) {
+        // Con garantía retenida, la comisión se descuenta de lo que se libera
+        // (abajo): ya queda cobrada y no va al estado de cuenta.
+        await this.platformFees.chargeProviderFee(
+          'SERVICE_REQUEST',
+          req.providerId,
+          feeData.feeAmount,
+          `FEE-SVC-${id}`,
+          { serviceRequestId: id },
+          {
+            collected:
+              req.escrowStatus === 'HELD' && isPositive(req.escrowAmount),
+          }
+        );
       }
+
+      // Comisión que pagó el cliente (ya incluida en el precio): el proveedor
+      // la recibió junto con el pago, así que se le registra a él. Con garantía
+      // se descuenta de lo liberado (COLLECTED); sin garantía va a su estado de
+      // cuenta. Antes no se registraba en ningún lado y la plataforma nunca la
+      // cobraba.
+      if (clientFee && !paidInCredits) {
+        await this.platformFees.chargeProviderFee(
+          'SERVICE_REQUEST',
+          req.providerId,
+          toNumber(clientFee),
+          `FEE-SVC-${id}`,
+          { serviceRequestId: id, payer: 'CLIENT' },
+          { collected: escrowHeld }
+        );
+      }
+
+      // Libera el escrow al proveedor, neto de la comisión (la paguen el
+      // proveedor o el cliente): esa retención ES el cobro (registrado arriba
+      // como COLLECTED), no se factura de nuevo en su estado de cuenta.
+      if (escrowHeld) {
+        const feeWithheld = feeData?.feeAmount ?? clientFee ?? 0;
+        const releaseAmount = sub(req.escrowAmount!, feeWithheld);
+        if (gt(releaseAmount, 0)) {
+          await this.escrow.release({
+            entityType: 'SERVICE_REQUEST',
+            entityId: id,
+            payeeId: req.providerId,
+            amount: releaseAmount,
+          });
+        }
+      }
+    } catch (err) {
+      // El dinero no se movió (o falló a medias): se devuelve la solicitud al
+      // estado anterior para poder reintentar el cierre.
+      await this.prisma.serviceRequest
+        .updateMany({
+          where: { id, status: 'CLOSED' },
+          data: { status: req.status, statusUpdatedAt: req.statusUpdatedAt },
+        })
+        .catch(() => {});
+      throw err;
     }
 
     // Si el escrow seguía PENDING_FUNDS (el cliente nunca alcanzó a cubrir la
@@ -2424,14 +2449,35 @@ export class ServicesService {
       throw new ForbiddenException('No tienes permiso');
     this.assertValidStatusTransition(req.status, 'CANCELLED');
 
+    // Toma la solicitud (estado actual → CANCELLED) antes de reembolsar: dos
+    // cancelaciones a la vez no reembolsan dos veces. Si el reembolso falla se
+    // devuelve al estado anterior para poder reintentar.
+    const claimed = await this.prisma.serviceRequest.updateMany({
+      where: { id, status: req.status, escrowStatus: req.escrowStatus },
+      data: { status: 'CANCELLED', statusUpdatedAt: new Date() },
+    });
+    if (claimed.count !== 1) {
+      throw new ConflictException('La solicitud ya cambió de estado');
+    }
+
     const escrowUpdate: any = {};
     if (req.escrowStatus === 'HELD' && isPositive(req.escrowAmount)) {
-      await this.escrow.refund({
-        entityType: 'SERVICE_REQUEST',
-        entityId: id,
-        payerId: userId,
-        amount: req.escrowAmount,
-      });
+      try {
+        await this.escrow.refund({
+          entityType: 'SERVICE_REQUEST',
+          entityId: id,
+          payerId: userId,
+          amount: req.escrowAmount,
+        });
+      } catch (err) {
+        await this.prisma.serviceRequest
+          .updateMany({
+            where: { id, status: 'CANCELLED' },
+            data: { status: req.status, statusUpdatedAt: req.statusUpdatedAt },
+          })
+          .catch(() => {});
+        throw err;
+      }
       escrowUpdate.escrowStatus = 'REFUNDED';
     } else if (req.escrowStatus === 'PENDING_FUNDS') {
       escrowUpdate.escrowStatus = 'NONE';
