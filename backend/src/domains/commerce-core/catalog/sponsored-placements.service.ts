@@ -9,7 +9,10 @@ import {
 import { Prisma, ProductStatus } from '@prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { CommerceResolverService } from '../../../common/commerce-resolver/commerce-resolver.service';
-import { FeatureGrantsService } from '../../money/feature-grants/feature-grants.service';
+import {
+  FEATURE_GRANTS_FACADE,
+  type FeatureGrantsFacade,
+} from '../../money/feature-grants/feature-grants.facade';
 import {
   InsufficientUsageCreditsError,
   USAGE_CREDITS_FACADE,
@@ -35,7 +38,8 @@ export class SponsoredPlacementsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly commerceResolver: CommerceResolverService,
-    private readonly featureGrants: FeatureGrantsService,
+    @Inject(FEATURE_GRANTS_FACADE)
+    private readonly featureGrants: FeatureGrantsFacade,
     @Inject(USAGE_CREDITS_FACADE)
     private readonly credits: UsageCreditsFacade
   ) {}
