@@ -683,7 +683,9 @@ export class CatalogService {
     if (
       (dto.page ?? 1) !== 1 ||
       (!tokens.length && !dto.categoryName) ||
+      dto.parish ||
       dto.city ||
+      dto.municipality ||
       dto.state ||
       dto.country
     ) {
