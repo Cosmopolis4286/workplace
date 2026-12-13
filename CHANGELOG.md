@@ -4,6 +4,13 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Compartir: elegir entre el QR de la tienda y el del perfil (2026-12-13)
+
+- El modal de compartir tiene un selector Tienda / Perfil. Por defecto es la tienda (lo que ven los clientes); el perfil sirve para tarjetas, bio de redes o currículum.
+- El enlace, el QR, el mensaje de WhatsApp y el nombre del archivo del QR cambian según la opción. La imagen para el estado solo está con la tienda.
+- Aparece en «Mi tienda» y en la página pública de la tienda; sin perfil disponible, el modal queda como antes.
+- El nombre del archivo del QR ya no deja letras cortadas por los acentos.
+
 ### Política de privacidad: visitas a tiendas y seguidores (2026-12-13)
 
 - La política explica que se cuentan las visitas a tiendas solo como número diario agregado (sin identidad ni IP) y que la lista de seguidores de un perfil es pública.

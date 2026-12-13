@@ -54,7 +54,7 @@
         </ul>
       </div>
 
-      <ShareStoreModal v-if="storeUrl" v-model="showShare" :url="storeUrl" :title="commerce.name" />
+      <ShareStoreModal v-if="storeUrl" v-model="showShare" :url="storeUrl" :profile-url="profileUrl" :title="commerce.name" />
     </section>
 
     <!-- Visitas y pedidos: cuánta gente llega a la tienda y cuánta pide -->
@@ -220,6 +220,9 @@ const storeUrl = computed(() => {
   const slug = commerce.value?.slug
   return slug && import.meta.client ? `${window.location.origin}/loja/${slug}` : ''
 })
+const profileUrl = computed(() =>
+  username.value && import.meta.client ? `${window.location.origin}/p/${username.value}` : undefined
+)
 const published = computed(() => !!commerce.value?.slug && commerce.value?.isPublic !== false)
 
 // Qué se ve y dónde: la tienda manda. Con la tienda oculta o sin dirección no

@@ -207,6 +207,7 @@
     <ShareStoreModal
       v-model="showShareModal"
       :url="shareUrl"
+      :profile-url="profileShareUrl"
       :title="store?.name"
       :highlights="statusHighlights"
     />
@@ -342,6 +343,10 @@ const hoursRows = computed(() => (businessHours.value ? weeklySummary(businessHo
 const showShareModal = ref(false)
 const reportTarget = ref<{ id: string } | null>(null)
 const shareUrl = computed(() => `${config.public.siteUrl}/loja/${slug.value}`)
+const profileShareUrl = computed(() => {
+  const u = store.value?.user.username
+  return u ? `${config.public.siteUrl}/p/${u}` : undefined
+})
 // Primeros 3 productos con precio, para la imagen del estado de WhatsApp.
 const statusHighlights = computed(() =>
   catalogProducts.value.slice(0, 3).map((p: any) => ({
