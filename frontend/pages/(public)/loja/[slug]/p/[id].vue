@@ -1,8 +1,17 @@
 <template>
   <NuxtLayout :name="layout">
     <div class="store-themed max-w-5xl mx-auto px-4 py-6" :style="themeStyle">
-      <nav v-if="store" class="mb-4 text-sm text-gray-500" aria-label="Ruta">
+      <nav v-if="store" class="mb-4 flex items-center justify-between gap-3 text-sm text-gray-500" aria-label="Ruta">
         <NuxtLink :to="`/loja/${slug}`" class="hover:text-workplace-red hover:underline">← {{ store.name }}</NuxtLink>
+        <!-- Solo el dueño: lleva al formulario de este producto en /menu -->
+        <NuxtLink
+          v-if="isOwner && product"
+          :to="`/menu?edit=${product.id}`"
+          class="inline-flex items-center gap-1.5 rounded-xl border-2 border-gray-200 px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-50"
+        >
+          <PencilSquareIcon class="h-4 w-4" />
+          Editar este producto
+        </NuxtLink>
       </nav>
 
       <div v-if="loading" class="card-premium p-6 animate-pulse grid gap-6 md:grid-cols-2">
@@ -165,7 +174,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
-import { StarIcon, ShareIcon } from '@heroicons/vue/24/outline'
+import { StarIcon, ShareIcon, PencilSquareIcon } from '@heroicons/vue/24/outline'
 import CatalogOrderModal from '~/components/modals/CatalogOrderModal.vue'
 import { useApi, ApiError } from '~/composables/core/useApi'
 import { useAssetUrl } from '~/composables/core/useAssetUrl'
@@ -217,11 +226,17 @@ const config = useRuntimeConfig()
 const themeStyle = computed(() => brandStyle(product.value?.commerce?.brandColor))
 const { get, post } = useApi()
 const { getAssetUrl } = useAssetUrl()
-const { isAuthenticated } = useAuth()
+const { isAuthenticated, user: currentUser } = useAuth()
 const { loadRate, primary: primaryPrice, secondary: secondaryPrice } = useDualPrice()
 const { consumeCheckoutDraft } = useCheckoutResume()
 
 const layout = computed(() => isAuthenticated.value ? 'default' : 'public')
+
+// El dueño de la tienda ve un acceso directo para editar el producto.
+const isOwner = computed(() => {
+  const owner = product.value?.commerce?.user?.username
+  return !!owner && isAuthenticated.value && currentUser.value?.username === owner
+})
 const slug = computed(() => String(route.params.slug ?? ''))
 const id = computed(() => String(route.params.id ?? ''))
 
