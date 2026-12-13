@@ -274,6 +274,23 @@ model Commerce {
   // tabla nueva para algo que no se consulta ni se filtra, solo se muestra.
   socialLinks       Json?
 
+  // Personalización de la tienda pública (/loja/:slug). Todo opcional: sin
+  // tocar nada la tienda se ve como siempre.
+  // Clave de la paleta de marca (ver common/utils/store-theme.util), nunca un
+  // color libre: así todos los colores tienen buen contraste y no hay CSS libre.
+  brandColor         String?
+  // Aviso corto arriba de la tienda ("Envíos gratis hoy"), con fin opcional.
+  announcement       String?
+  announcementEndsAt DateTime?
+  // Cómo se muestra el catálogo: grid | list | large.
+  catalogLayout      String  @default("grid")
+  // Categorías como filtro (filter) o como secciones con título (sections).
+  catalogGrouping    String  @default("filter")
+  // Logo y portada propios de la tienda. Null = usar la foto y la portada del
+  // perfil del dueño.
+  storeLogo          String?
+  storeBanner        String?
+
   groupBuyingAccess GroupBuyingAccess?
 
   userId             String                 @unique
@@ -744,6 +761,8 @@ model Product {
   compareAtPrice  Decimal?            @db.Decimal(20, 2)
   // Fin de la oferta: al vencer, `price` vuelve a `compareAtPrice` (ver OfferExpiryScheduler).
   offerEndsAt     DateTime?
+  // Destacado por el dueño: sale primero en la franja "Destacados" de la tienda (máx. 6).
+  isFeatured      Boolean             @default(false)
   cost            Decimal             @default(0) @db.Decimal(20, 8)
   stock           Int                 @default(0)
   minStock        Int                 @default(5)

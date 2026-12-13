@@ -45,6 +45,11 @@ export class CreateProductDto {
   @IsDateString()
   offerEndsAt?: string | null;
 
+  // Destacado en la tienda pública (máximo 6 por tienda).
+  @IsOptional()
+  @IsBoolean()
+  isFeatured?: boolean;
+
   @IsOptional()
   @IsNumber()
   @Min(0)

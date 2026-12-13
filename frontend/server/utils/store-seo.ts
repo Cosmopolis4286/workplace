@@ -23,6 +23,8 @@ export interface SeoStore {
   country?: string | null
   businessHours?: unknown
   socialLinks?: Record<string, unknown> | null
+  storeLogo?: string | null
+  storeBanner?: string | null
   user?: { avatar?: string | null; coverImage?: string | null; username?: string | null } | null
 }
 
@@ -154,7 +156,11 @@ export function buildStoreHtml(opts: { store: SeoStore; siteUrl: string; assetBa
     : `Catálogo de ${store.name} en WorkPlace`
   const description = clip(store.description || fallback, 200)
   const url = `${siteUrl}/loja/${store.slug}`
-  const image = absolute(assetBase, store.user?.avatar) || absolute(assetBase, store.user?.coverImage)
+  const image =
+    absolute(assetBase, store.storeLogo) ||
+    absolute(assetBase, store.user?.avatar) ||
+    absolute(assetBase, store.storeBanner) ||
+    absolute(assetBase, store.user?.coverImage)
 
   const hasRating = !!store.avgRating && (store.reviewsCount ?? 0) > 0
   const structured: Record<string, unknown> = {

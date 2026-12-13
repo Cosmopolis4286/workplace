@@ -14,8 +14,16 @@ import {
   Min,
   Max,
   ArrayMaxSize,
+  IsIn,
+  IsDateString,
 } from 'class-validator';
 import { Type } from 'class-transformer';
+import {
+  MAX_ANNOUNCEMENT_LENGTH,
+  STORE_BRAND_COLORS,
+  STORE_CATALOG_GROUPINGS,
+  STORE_CATALOG_LAYOUTS,
+} from '../../../../common/utils/store-theme.util';
 
 // Valores libres de escribir ("@tienda", un número, una URL); el servicio los
 // normaliza a una URL https de cada red o rechaza el dato (ver social-links.util).
@@ -132,6 +140,33 @@ export class UpdateCommerceInfoDto {
   @ValidateNested()
   @Type(() => SocialLinksDto)
   socialLinks?: SocialLinksDto;
+
+  // ─── Personalización de la tienda pública ──────────────────────────────────
+  // null quita el valor (vuelve al aspecto por defecto).
+  @IsOptional()
+  @ValidateIf((_o, v) => v !== null)
+  @IsIn([...STORE_BRAND_COLORS])
+  brandColor?: string | null;
+
+  // Aviso corto arriba de la tienda; vacío o null lo quita.
+  @IsOptional()
+  @ValidateIf((_o, v) => v !== null)
+  @IsString()
+  @MaxLength(MAX_ANNOUNCEMENT_LENGTH)
+  announcement?: string | null;
+
+  @IsOptional()
+  @ValidateIf((_o, v) => v !== null)
+  @IsDateString()
+  announcementEndsAt?: string | null;
+
+  @IsOptional()
+  @IsIn([...STORE_CATALOG_LAYOUTS])
+  catalogLayout?: string;
+
+  @IsOptional()
+  @IsIn([...STORE_CATALOG_GROUPINGS])
+  catalogGrouping?: string;
 }
 
 // Contenido del perfil público profesional (/pro/:slug) — mismo patrón que

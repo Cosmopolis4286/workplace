@@ -4,6 +4,14 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Personaliza tu tienda: color, fotos, aviso, estilo y destacados (2026-12-13)
+
+- Nueva sección «Apariencia de tu tienda» en Mi tienda: color de marca (9 colores con buen contraste), logo y portada propios (o usar los del perfil), un aviso destacado con fin opcional (máx. 140 caracteres) y el estilo del catálogo (cuadrícula, lista o tarjetas grandes; categorías como filtros o como secciones).
+- Productos destacados: «★ Destacar en mi tienda» en el formulario del producto (hasta 6). Salen primero en una franja «Destacados».
+- El color de marca también tiñe la página de cada producto. El color es una clave de paleta validada por la API, nunca CSS libre.
+- Si la API rechaza guardar un producto (p. ej. un séptimo destacado), ahora se avisa con un mensaje en vez de cerrar el formulario en silencio.
+- Migración: nuevas columnas en `commerces` (brandColor, announcement, announcementEndsAt, catalogLayout, catalogGrouping, storeLogo, storeBanner) y `products.isFeatured`.
+
 ### Política de privacidad: visitas a tiendas y seguidores (2026-12-13)
 
 - La política explica que se cuentan las visitas a tiendas solo como número diario agregado (sin identidad ni IP) y que la lista de seguidores de un perfil es pública.

@@ -1,6 +1,6 @@
 <template>
   <NuxtLayout :name="layout">
-    <div class="max-w-5xl mx-auto px-4 py-6">
+    <div class="store-themed max-w-5xl mx-auto px-4 py-6" :style="themeStyle">
 
       <!-- Loading skeleton -->
       <div v-if="loading" class="space-y-6">
@@ -49,6 +49,15 @@
           class="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800"
         >
           <strong>Vista previa:</strong> tu tienda está oculta y solo tú la ves. Los clientes no pueden encontrarla ni pedir hasta que la publiques en Configuración.
+        </div>
+        <!-- Aviso del dueño (envíos gratis hoy, cerrado por feriado…) -->
+        <div
+          v-if="store.announcement"
+          role="status"
+          class="mb-4 flex items-start gap-2 rounded-xl bg-workplace-red px-4 py-3 text-sm font-semibold text-white shadow"
+        >
+          <span aria-hidden="true">📣</span>
+          <span>{{ store.announcement }}</span>
         </div>
         <!-- ── Header de la tienda ─────────────────────────────────────── -->
         <div class="card-premium overflow-hidden mb-6">
@@ -182,6 +191,8 @@
           :commerce-id="store.id"
           :slug="slug"
           :settings="store.settings"
+          :layout="store.catalogLayout"
+          :grouping="store.catalogGrouping"
           @loaded="catalogProducts = $event"
         />
 
@@ -225,6 +236,7 @@ import { StarIcon, MapPinIcon, PhoneIcon, ShareIcon } from '@heroicons/vue/24/ou
 import StoreCatalog from '~/components/catalog/StoreCatalog.vue'
 import StoreReviews from '~/components/catalog/StoreReviews.vue'
 import ShareStoreModal from '~/components/modals/ShareStoreModal.vue'
+import { brandStyle } from '~/utils/storeTheme'
 import ReportProblemModal from '~/components/modals/ReportProblemModal.vue'
 import { useApi, ApiError } from '~/composables/core/useApi'
 import { useAssetUrl } from '~/composables/core/useAssetUrl'
@@ -252,6 +264,12 @@ interface PublicStore {
   description: string | null
   socialLinks: { instagram?: string; facebook?: string; whatsapp?: string; tiktok?: string } | null
   user: { username: string | null; avatar: string | null; coverImage: string | null }
+  brandColor?: string | null
+  announcement?: string | null
+  catalogLayout?: string | null
+  catalogGrouping?: string | null
+  storeLogo?: string | null
+  storeBanner?: string | null
   settings: { avgPrepTime: number | null; avgDeliveryTime: number | null; deliveryFee: number | null; freeDeliveryMinimum: number | null; currency?: string | null; deliveryZones?: { name: string; fee: number }[]; pickupEnabled?: boolean } | null
   isPublic?: boolean
   followersCount?: number
@@ -321,8 +339,10 @@ async function toggleFollow() {
   }
 }
 
-const coverSrc = computed(() => getAssetUrl(store.value?.user?.coverImage))
-const avatarSrc = computed(() => getAssetUrl(store.value?.user?.avatar))
+// Logo y portada propios de la tienda; sin ellos, los del perfil del dueño.
+const coverSrc = computed(() => getAssetUrl(store.value?.storeBanner || store.value?.user?.coverImage))
+const avatarSrc = computed(() => getAssetUrl(store.value?.storeLogo || store.value?.user?.avatar))
+const themeStyle = computed(() => brandStyle(store.value?.brandColor))
 const initials = computed(() => (store.value?.name ?? '?').trim().charAt(0).toUpperCase())
 
 const deliveryChips = computed(() =>

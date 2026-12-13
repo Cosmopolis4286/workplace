@@ -593,11 +593,11 @@ const closeProductModal = () => {
 }
 
 const handleSaveProduct = async (productData: Partial<Product>) => {
-  if (selectedProduct.value) {
-    await updateProduct(selectedProduct.value.id, productData)
-  } else {
-    await createProduct(productData)
-  }
+  const saved = selectedProduct.value
+    ? await updateProduct(selectedProduct.value.id, productData)
+    : await createProduct(productData)
+  // Antes un rechazo de la API (p. ej. más de 6 destacados) pasaba sin avisar.
+  if (!saved) toast.error('No se guardó el producto', error.value ?? undefined)
   closeProductModal()
 }
 

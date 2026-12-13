@@ -43,6 +43,7 @@ import {
   synonymsOf,
   wordsOf,
 } from '../../../common/utils/search-fuzzy.util';
+import { activeAnnouncement } from '../../../common/utils/store-theme.util';
 import { gtinVariants } from '../../../common/utils/gtin.util';
 import { randomUUID } from 'crypto';
 import { EscrowFacade, ESCROW_FACADE } from '../../money/escrow/escrow.facade';
@@ -530,6 +531,14 @@ export class CatalogService {
         isPublic: true,
         socialLinks: true,
         showPublicContact: true,
+        // Personalización de la tienda
+        brandColor: true,
+        announcement: true,
+        announcementEndsAt: true,
+        catalogLayout: true,
+        catalogGrouping: true,
+        storeLogo: true,
+        storeBanner: true,
         settings: {
           select: {
             avgPrepTime: true,
@@ -579,7 +588,15 @@ export class CatalogService {
       throw new NotFoundException('Tienda no encontrada');
     }
 
-    const { _count, userId, user, showPublicContact, ...store } = commerce;
+    const {
+      _count,
+      userId,
+      user,
+      showPublicContact,
+      announcement,
+      announcementEndsAt,
+      ...store
+    } = commerce;
     // ¿El visitante ya sigue al dueño? (solo con sesión)
     const isFollowing =
       !!currentUserId &&
@@ -608,6 +625,8 @@ export class CatalogService {
     return {
       data: {
         ...rest,
+        // El aviso solo sale mientras no haya vencido.
+        announcement: activeAnnouncement(announcement, announcementEndsAt),
         user: {
           username: user.username,
           avatar: user.avatar,
@@ -814,6 +833,11 @@ export class CatalogService {
 
     if (commerceId) {
       where.commerceId = commerceId;
+    }
+
+    // Destacados del dueño (franja "Destacados" de la tienda).
+    if (dto.featured) {
+      where.isFeatured = true;
     }
 
     // "Abierto ahora": el horario es un JSON, así que se calcula en memoria
@@ -1136,6 +1160,7 @@ export class CatalogService {
     status: true,
     tags: true,
     isBundle: true,
+    isFeatured: true,
     // Para mostrar "Nuevo" y "Popular" con datos reales, no inventados.
     createdAt: true,
     salesCount: true,
@@ -1468,6 +1493,8 @@ export class CatalogService {
             type: true,
             address: true,
             phone: true,
+            // Color de marca: la página del producto usa el de su tienda.
+            brandColor: true,
             settings: { select: { currency: true } },
             user: {
               select: {

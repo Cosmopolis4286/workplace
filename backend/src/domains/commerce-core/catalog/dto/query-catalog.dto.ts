@@ -82,6 +82,12 @@ export class QueryCatalogDto {
   @IsBoolean()
   openNow?: boolean;
 
+  /** Solo los productos que el dueño destacó en su tienda. */
+  @IsOptional()
+  @Transform(({ value }) => value === true || value === 'true' || value === '1')
+  @IsBoolean()
+  featured?: boolean;
+
   @IsOptional()
   @IsString()
   country?: string;

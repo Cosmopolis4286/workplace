@@ -101,6 +101,9 @@
       </template>
     </section>
 
+    <!-- Cómo se ve la tienda: color, fotos, aviso y estilo del catálogo -->
+    <StoreAppearance v-if="hasCommerce && commerce?.slug" :store-url="storeUrl" />
+
     <section class="grid grid-cols-1 gap-5 md:grid-cols-2">
       <article v-if="hasCommerce" class="card-premium p-6">
         <div class="mb-4 flex items-center gap-3">
@@ -193,6 +196,7 @@ import { computed, onMounted, ref } from 'vue'
 import { BuildingStorefrontIcon, BriefcaseIcon } from '@heroicons/vue/24/outline'
 import PageHeader from '~/components/ui/PageHeader.vue'
 import ShareStoreModal from '~/components/modals/ShareStoreModal.vue'
+import StoreAppearance from '~/components/store/StoreAppearance.vue'
 import { useSettings } from '~/composables/commerce/useSettings'
 import { useModules } from '~/composables/commerce/useModules'
 

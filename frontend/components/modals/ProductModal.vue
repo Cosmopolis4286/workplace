@@ -299,6 +299,14 @@
                   </button>
                 </div>
 
+                <label class="flex items-center justify-between gap-3 p-4 bg-gray-50 rounded-lg cursor-pointer">
+                  <span>
+                    <span class="block text-sm font-medium text-gray-700">★ Destacar en mi tienda</span>
+                    <span class="block text-xs text-gray-500">Sale primero, en la franja «Destacados» (hasta 6 productos).</span>
+                  </span>
+                  <input v-model="form.isFeatured" type="checkbox" class="h-5 w-5 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500">
+                </label>
+
                 <div v-if="bnplEnabled" class="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
                   <div>
                     <label class="block text-sm font-medium text-gray-700">Financiable con Cashea/Krece</label>
@@ -463,6 +471,7 @@ const form = ref({
   calories: 0,
   forSale: true,
   bnplEligible: true,
+  isFeatured: false,
   ingredients: [],
   allergens: [],
   tags: []
@@ -488,6 +497,7 @@ const resetForm = () => {
     calories: 0,
     forSale: true,
     bnplEligible: true,
+    isFeatured: false,
     ingredients: [],
     allergens: [],
     tags: []
