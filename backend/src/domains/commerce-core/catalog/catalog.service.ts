@@ -811,6 +811,8 @@ export class CatalogService {
       country,
       state,
       city,
+      municipality,
+      parish,
     } = dto;
     const skip = (page - 1) * limit;
 
@@ -855,10 +857,10 @@ export class CatalogService {
       };
     }
 
-    if (city || state || country) {
+    if (parish || city || municipality || state || country) {
       return this.getProductsNearMe(
         where,
-        { country, state, city },
+        { country, state, municipality, city, parish },
         page,
         limit,
         sort
@@ -1055,12 +1057,12 @@ export class CatalogService {
    */
   private async getProductsNearMe(
     baseWhere: Record<string, unknown>,
-    location: { country?: string; state?: string; city?: string },
+    location: { country?: string; state?: string; municipality?: string; city?: string; parish?: string },
     page: number,
     limit: number,
     sort: CatalogSortBy
   ) {
-    const { country, state, city } = location;
+    const { country, state, municipality, city, parish } = location;
     const skip = (page - 1) * limit;
 
     let orderBy: Record<string, unknown> = { createdAt: 'desc' };
@@ -1069,13 +1071,23 @@ export class CatalogService {
     else if (sort === CatalogSortBy.NAME) orderBy = { name: 'asc' };
 
     const tiers: {
-      tier: 'city' | 'state' | 'country';
+      tier: 'parish' | 'city' | 'municipality' | 'state' | 'country';
       commerce: Record<string, unknown>;
     }[] = [];
+    if (parish)
+      tiers.push({
+        tier: 'parish',
+        commerce: { parish: { equals: parish, mode: 'insensitive' } },
+      });
     if (city)
       tiers.push({
         tier: 'city',
         commerce: { city: { equals: city, mode: 'insensitive' } },
+      });
+    if (municipality)
+      tiers.push({
+        tier: 'municipality',
+        commerce: { municipality: { equals: municipality, mode: 'insensitive' } },
       });
     if (state)
       tiers.push({
