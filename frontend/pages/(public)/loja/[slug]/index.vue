@@ -44,11 +44,35 @@
       </div>
 
       <template v-else>
+        <!-- Barra del dueño: editar su tienda sin salir de aquí -->
         <div
-          v-if="store.isPublic === false"
-          class="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800"
+          v-if="isOwner"
+          class="mb-4 flex flex-col gap-3 rounded-2xl border border-gray-200 bg-white p-3 shadow-sm sm:flex-row sm:items-center sm:justify-between"
         >
-          <strong>Vista previa:</strong> tu tienda está oculta y solo tú la ves. Los clientes no pueden encontrarla ni pedir hasta que la publiques en Configuración.
+          <p class="text-sm text-gray-700">
+            <strong class="text-gray-900">Esta es tu tienda.</strong>
+            <span v-if="store.isPublic === false" class="text-amber-700"> Está escondida: solo tú la ves.</span>
+            <span v-else> Así la ven tus clientes.</span>
+          </p>
+          <div class="flex flex-wrap gap-2">
+            <button
+              v-if="store.isPublic === false"
+              type="button"
+              class="rounded-xl bg-green-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-green-700 disabled:opacity-60"
+              :disabled="publishing"
+              @click="publishNow"
+            >
+              {{ publishing ? 'Publicando…' : 'Publicar ahora' }}
+            </button>
+            <button
+              type="button"
+              class="inline-flex items-center gap-1.5 rounded-xl bg-workplace-red px-3.5 py-2 text-xs font-bold text-white hover:bg-red-700"
+              @click="showEditor = true"
+            >
+              <Cog6ToothIcon class="h-4 w-4" />
+              Personalizar mi tienda
+            </button>
+          </div>
         </div>
         <!-- Aviso del dueño (envíos gratis hoy, cerrado por feriado…) -->
         <div
@@ -91,6 +115,15 @@
                       @click="toggleFollow"
                     >
                       {{ store.isFollowing ? 'Siguiendo' : 'Seguir' }}
+                    </button>
+                    <button
+                      v-if="isOwner"
+                      class="flex h-8 w-8 items-center justify-center rounded-xl border-2 border-gray-200 text-gray-600 hover:bg-gray-50 transition-colors"
+                      title="Personalizar mi tienda"
+                      aria-label="Personalizar mi tienda"
+                      @click="showEditor = true"
+                    >
+                      <Cog6ToothIcon class="h-4 w-4" />
                     </button>
                     <button
                       class="flex items-center gap-1.5 px-3 py-1.5 border-2 border-gray-200 text-gray-600 text-xs font-semibold rounded-xl hover:bg-gray-50 transition-colors"
@@ -214,6 +247,8 @@
       @update:model-value="reportTarget = null"
     />
 
+    <StoreEditorModal v-if="isOwner" v-model="showEditor" :store-url="shareUrl" @saved="refreshStore" />
+
     <!-- ── Modal: Compartir ─────────────────────────────────────────────── -->
     <ShareStoreModal
       v-model="showShareModal"
@@ -233,7 +268,9 @@ import { ref, computed, watch, onMounted, nextTick } from 'vue'
 // defecto y con sesión se veía el panel dentro del panel (doble menú y
 // encabezado, como en la captura).
 definePageMeta({ layout: false })
-import { StarIcon, MapPinIcon, PhoneIcon, ShareIcon } from '@heroicons/vue/24/outline'
+import { StarIcon, MapPinIcon, PhoneIcon, ShareIcon, Cog6ToothIcon } from '@heroicons/vue/24/outline'
+import StoreEditorModal from '~/components/store/StoreEditorModal.vue'
+import { useSettings } from '~/composables/commerce/useSettings'
 import StoreCatalog from '~/components/catalog/StoreCatalog.vue'
 import StoreReviews from '~/components/catalog/StoreReviews.vue'
 import ShareStoreModal from '~/components/modals/ShareStoreModal.vue'
@@ -312,6 +349,33 @@ const canFollow = computed(() => {
   if (!st?.user.username || st.isPublic === false) return false
   return !(isAuthenticated.value && currentUser.value?.username === st.user.username)
 })
+// El dueño ve la tienda con su barra de edición.
+const isOwner = computed(() => {
+  const username = store.value?.user.username
+  return !!username && isAuthenticated.value && currentUser.value?.username === username
+})
+const showEditor = ref(false)
+const publishing = ref(false)
+const { saveCommerceInfo } = useSettings()
+
+// Recarga la tienda sin el esqueleto de carga: tras editar se ve el resultado al instante.
+async function refreshStore() {
+  try {
+    const res = await get<{ data: PublicStore }>(`/catalog/store/${encodeURIComponent(slug.value)}`)
+    store.value = res.data
+  } catch {
+    // Si falla, se queda la versión anterior; el siguiente cambio vuelve a intentarlo.
+  }
+}
+async function publishNow() {
+  publishing.value = true
+  try {
+    if (await saveCommerceInfo({ isPublic: true })) await refreshStore()
+  } finally {
+    publishing.value = false
+  }
+}
+
 const followLoading = ref(false)
 async function toggleFollow() {
   const st = store.value

@@ -634,7 +634,25 @@
               </div>
               <!-- Body -->
               <div class="px-5 py-5 space-y-4">
-                <p class="text-xs text-gray-500">Estos ajustes solo controlan las secciones del perfil. La tienda (/loja) se publica o se oculta desde Configuración; si está oculta, el catálogo tampoco se ve aquí.</p>
+                <!-- Acceso directo a la tienda, sin ir a Mi tienda -->
+                <div v-if="ownStoreSlug" class="rounded-2xl bg-gray-50 p-4">
+                  <p class="text-sm font-bold text-gray-900">Tu tienda</p>
+                  <p class="mt-0.5 text-xs text-gray-500">Cambia su color, fotos, aviso y estilo, o escóndela, sin salir de aquí.</p>
+                  <div class="mt-3 flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      class="rounded-xl bg-red-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-red-700"
+                      @click="openStoreEditor"
+                    >
+                      Personalizar mi tienda
+                    </button>
+                    <NuxtLink :to="`/loja/${ownStoreSlug}`" class="rounded-xl border-2 border-gray-200 px-3.5 py-2 text-xs font-bold text-gray-700 hover:bg-white">
+                      Ver mi tienda
+                    </NuxtLink>
+                  </div>
+                </div>
+
+                <p class="text-xs text-gray-500">Estos ajustes solo controlan las secciones del perfil. Si tu tienda está escondida, el catálogo tampoco se ve aquí.</p>
 
                 <!-- Toggle: Catálogo -->
                 <div class="flex items-center justify-between py-3 border-b border-gray-100">
@@ -688,6 +706,12 @@
       </Transition>
     </Teleport>
 
+    <StoreEditorModal
+      v-if="isOwnProfile && ownStoreSlug"
+      v-model="showStoreEditor"
+      :store-url="ownStoreUrl"
+    />
+
     <!-- ── Modal: seguidores / siguiendo ────────────────────────────────── -->
     <ProfileFollowListModal
       :mode="showFollowersModal ? 'followers' : showFollowingModal ? 'following' : null"
@@ -738,6 +762,8 @@ import ProfileReviewsTab from '~/components/profile/ProfileReviewsTab.vue'
 import StoreCatalog from '~/components/catalog/StoreCatalog.vue'
 import CatalogServiceRequestModal from '~/components/modals/CatalogServiceRequestModal.vue'
 import ShareStoreModal from '~/components/modals/ShareStoreModal.vue'
+import StoreEditorModal from '~/components/store/StoreEditorModal.vue'
+import { useSettings } from '~/composables/commerce/useSettings'
 import NewPostModal from '~/components/profile/NewPostModal.vue'
 
 // Perfil público (/p/:username): quién eres. La tienda (/loja/:slug) es dónde se
@@ -968,7 +994,19 @@ const showSettingsPanel = ref(false)
 const settingsForm = reactive({ showCatalog: true, showServices: true })
 const savingSettings = ref(false)
 
+// Tienda del dueño: el panel ofrece editarla sin ir a Mi tienda.
+const { commerce: ownCommerce, loadSettings: loadOwnSettings } = useSettings()
+const ownStoreSlug = computed(() => ownCommerce.value?.slug ?? null)
+const showStoreEditor = ref(false)
+const ownStoreUrl = computed(() => (ownStoreSlug.value ? `${config.public.siteUrl}/loja/${ownStoreSlug.value}` : undefined))
+function openStoreEditor() {
+  showSettingsPanel.value = false
+  showStoreEditor.value = true
+}
+
 function openSettingsPanel() {
+  // Solo para saber si hay tienda; si falla, el panel sigue funcionando sin ese bloque.
+  void loadOwnSettings()
   settingsForm.showCatalog = profile.value?.profileSettings?.showCatalog ?? true
   settingsForm.showServices = profile.value?.profileSettings?.showServices ?? true
   showSettingsPanel.value = true

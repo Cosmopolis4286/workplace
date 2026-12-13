@@ -1,6 +1,6 @@
 <template>
-  <section class="card-premium p-6" aria-labelledby="appearance-title">
-    <div class="flex items-start justify-between gap-3">
+  <section :class="embedded ? '' : 'card-premium p-6'" :aria-labelledby="embedded ? undefined : 'appearance-title'">
+    <div v-if="!embedded" class="flex items-start justify-between gap-3">
       <div>
         <h2 id="appearance-title" class="text-lg font-bold text-gray-900">Apariencia de tu tienda</h2>
         <p class="mt-1 text-sm text-gray-500">Dale tu estilo: color, fotos, un aviso y cómo se ve tu catálogo.</p>
@@ -9,7 +9,7 @@
     </div>
 
     <!-- Fotos: propias de la tienda o las del perfil -->
-    <div class="mt-5 grid gap-4 sm:grid-cols-[auto_1fr]">
+    <div :class="['grid gap-4 sm:grid-cols-[auto_1fr]', embedded ? '' : 'mt-5']">
       <div>
         <p class="mb-1.5 text-sm font-semibold text-gray-800">Logo</p>
         <div class="flex items-center gap-3">
@@ -148,7 +148,13 @@ import {
   normalizeGrouping, normalizeLayout,
 } from '~/utils/storeTheme'
 
-defineProps<{ storeUrl?: string }>()
+defineProps<{
+  storeUrl?: string
+  // Dentro de un modal: sin tarjeta ni encabezado propios.
+  embedded?: boolean
+}>()
+// Algo se guardó (apariencia, logo o portada): quien lo muestra puede refrescarse.
+const emit = defineEmits<{ saved: [] }>()
 
 const MAX_ANNOUNCEMENT = 140
 
@@ -210,7 +216,10 @@ async function save() {
     catalogGrouping: draft.catalogGrouping,
   } as any)
   saving.value = false
-  if (ok) Object.assign(draft, fromCommerce())
+  if (ok) {
+    Object.assign(draft, fromCommerce())
+    emit('saved')
+  }
 }
 
 async function onFile(kind: 'logo' | 'banner', ev: Event) {
@@ -225,6 +234,7 @@ async function onFile(kind: 'logo' | 'banner', ev: Event) {
     const updated = await post<{ storeLogo: string | null; storeBanner: string | null }>(`/settings/commerce/image/${kind}`, fd)
     if (commerce.value) commerce.value = { ...commerce.value, storeLogo: updated.storeLogo, storeBanner: updated.storeBanner }
     toast.success(kind === 'logo' ? 'Logo actualizado' : 'Portada actualizada')
+    emit('saved')
   } catch (err: any) {
     toast.error('No pudimos subir la imagen', err?.message)
   } finally {
@@ -238,6 +248,7 @@ async function removeImage(kind: 'logo' | 'banner') {
     const updated = await del<{ storeLogo: string | null; storeBanner: string | null }>(`/settings/commerce/image/${kind}`)
     if (commerce.value) commerce.value = { ...commerce.value, storeLogo: updated.storeLogo, storeBanner: updated.storeBanner }
     toast.success(kind === 'logo' ? 'Ahora usa la foto de tu perfil' : 'Ahora usa la portada de tu perfil')
+    emit('saved')
   } catch (err: any) {
     toast.error('No pudimos quitar la imagen', err?.message)
   } finally {
