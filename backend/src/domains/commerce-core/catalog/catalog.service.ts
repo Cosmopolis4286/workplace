@@ -1059,7 +1059,13 @@ export class CatalogService {
    */
   private async getProductsNearMe(
     baseWhere: Record<string, unknown>,
-    location: { country?: string; state?: string; municipality?: string; city?: string; parish?: string },
+    location: {
+      country?: string;
+      state?: string;
+      municipality?: string;
+      city?: string;
+      parish?: string;
+    },
     page: number,
     limit: number,
     sort: CatalogSortBy
@@ -1089,7 +1095,9 @@ export class CatalogService {
     if (municipality)
       tiers.push({
         tier: 'municipality',
-        commerce: { municipality: { equals: municipality, mode: 'insensitive' } },
+        commerce: {
+          municipality: { equals: municipality, mode: 'insensitive' },
+        },
       });
     if (state)
       tiers.push({
