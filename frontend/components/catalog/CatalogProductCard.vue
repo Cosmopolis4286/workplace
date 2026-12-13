@@ -23,6 +23,12 @@
         </svg>
       </div>
 
+      <!-- Publicidad: siempre rotulada, nunca disfrazada de resultado orgánico -->
+      <span
+        v-if="sponsored"
+        class="absolute bottom-2 left-2 rounded-full bg-black/70 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white"
+      >Patrocinado</span>
+
       <!-- Categoría badge (top-left) -->
       <div class="absolute top-2 left-2">
         <span
@@ -222,7 +228,7 @@ import { buildDeliveryChips } from '~/utils/storeDelivery'
 import { isCheaperElsewhere, offersLabel } from '~/utils/storeOffers'
 
 import { discountPercent, previousPrice } from '~/utils/promo'
-const props = defineProps<{ product: CatalogProduct; isOwner?: boolean; isFavorite?: boolean }>()
+const props = defineProps<{ product: CatalogProduct; isOwner?: boolean; isFavorite?: boolean; sponsored?: boolean }>()
 defineEmits<{
   view: [product: CatalogProduct]
   order: [product: CatalogProduct]

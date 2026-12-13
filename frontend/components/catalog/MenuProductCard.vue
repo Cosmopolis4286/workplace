@@ -97,6 +97,14 @@
 
         <div class="flex space-x-1">
           <button
+            v-if="product.status === 'AVAILABLE' && product.forSale !== false"
+            title="Patrocinar en las búsquedas"
+            @click="$emit('promote', product)"
+            class="p-1.5 text-amber-600 hover:text-amber-700 hover:bg-amber-50 rounded-md transition-colors"
+          >
+            <MegaphoneIcon class="h-4 w-4" />
+          </button>
+          <button
             @click="$emit('edit', product)"
             class="p-1.5 text-workplace-red hover:text-workplace-darkRed hover:bg-red-50 rounded-md transition-colors"
           >
@@ -123,7 +131,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted } from 'vue'
-import { PencilIcon, TrashIcon } from '@heroicons/vue/24/outline'
+import { PencilIcon, TrashIcon, MegaphoneIcon } from '@heroicons/vue/24/outline'
 import { useDefaultRate } from '~/composables/wallets/useDefaultRate'
 import type { Product } from '~/composables/catalog/useMenu'
 
@@ -143,6 +151,7 @@ defineEmits<{
   edit: [product: Product]
   delete: [productId: string]
   'toggle-status': [productId: string]
+  promote: [product: Product]
   'toggle-select': [productId: string]
 }>()
 

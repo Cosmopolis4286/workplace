@@ -6,6 +6,9 @@ import { NotificationsModule } from '../../engagement/notifications/notification
 import { PrismaModule } from '../../../prisma/prisma.module';
 import { EscrowModule } from '../../money/escrow/escrow.module';
 import { PlatformFeesModule } from '../../money/platform-fees/platform-fees.module';
+import { UsageCreditsModule } from '../../money/usage-credits/usage-credits.module';
+import { FeatureGrantsModule } from '../../money/feature-grants/feature-grants.module';
+import { SponsoredPlacementsService } from './sponsored-placements.service';
 
 @Module({
   imports: [
@@ -13,9 +16,15 @@ import { PlatformFeesModule } from '../../money/platform-fees/platform-fees.modu
     NotificationsModule,
     EscrowModule,
     PlatformFeesModule,
+    UsageCreditsModule,
+    FeatureGrantsModule,
   ],
   controllers: [CatalogController],
-  providers: [CatalogService, CatalogEscrowDeadlinesScheduler],
+  providers: [
+    CatalogService,
+    CatalogEscrowDeadlinesScheduler,
+    SponsoredPlacementsService,
+  ],
   exports: [CatalogService],
 })
 export class CatalogModule {}
