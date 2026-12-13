@@ -1,4 +1,4 @@
-import { normalizeCompareAtPrice } from './promo'
+import { fromLocalInput, normalizeCompareAtPrice } from './promo'
 
 // Campos que la API acepta al crear o editar un producto (CreateProductDto).
 // El formulario parte del producto completo (id, category, salesCount…), y la
@@ -24,5 +24,7 @@ export function toProductPayload(form: Record<string, any>): Record<string, any>
     else if (/^https?:\/\//i.test(image)) payload.image = image
   }
   payload.compareAtPrice = normalizeCompareAtPrice(form.compareAtPrice)
+  // Sin oferta no hay fecha; con oferta, la API exige el fin (datetime-local → ISO).
+  payload.offerEndsAt = payload.compareAtPrice === null ? null : fromLocalInput(form.offerEndsAt)
   return payload
 }

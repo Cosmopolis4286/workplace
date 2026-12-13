@@ -8,6 +8,7 @@ import {
   IsArray,
   IsEnum,
   IsBoolean,
+  IsDateString,
   Min,
   MaxLength,
 } from 'class-validator';
@@ -37,6 +38,12 @@ export class CreateProductDto {
   @IsNumber()
   @Min(0)
   compareAtPrice?: number | null;
+
+  // Fin de la oferta (obligatorio si hay precio anterior). Al vencer, el precio
+  // de venta vuelve al precio anterior. null la quita junto con la oferta.
+  @IsOptional()
+  @IsDateString()
+  offerEndsAt?: string | null;
 
   @IsOptional()
   @IsNumber()

@@ -61,6 +61,40 @@ export function assertCompareAtPrice(
 }
 
 /**
+ * Fin de oferta: obligatorio y futuro cuando se fija un precio anterior.
+ * Devuelve la fecha a guardar (null sin oferta) o undefined si no hay nada
+ * que tocar (ofertas anteriores sin fecha siguen editables sin tocar la oferta).
+ */
+export function resolveOfferEnd(
+  dto: { compareAtPrice?: number | null; offerEndsAt?: string | null },
+  current: { compareAtPrice: unknown; offerEndsAt: Date | null } | null,
+  now = new Date()
+): Date | null | undefined {
+  const touched =
+    dto.compareAtPrice !== undefined || dto.offerEndsAt !== undefined;
+  if (!touched) return undefined;
+  const nextCompare =
+    dto.compareAtPrice !== undefined
+      ? dto.compareAtPrice
+      : (current?.compareAtPrice ?? null);
+  if (nextCompare == null) return null;
+  const raw =
+    dto.offerEndsAt !== undefined
+      ? dto.offerEndsAt
+      : (current?.offerEndsAt ?? null);
+  if (raw == null) {
+    throw new BadRequestException('Indica hasta cuándo dura la oferta');
+  }
+  const ends = new Date(raw);
+  if (Number.isNaN(ends.getTime()) || ends.getTime() <= now.getTime()) {
+    throw new BadRequestException(
+      'El fin de la oferta debe ser una fecha futura'
+    );
+  }
+  return ends;
+}
+
+/**
  * GTIN del formulario → valor a guardar. `undefined` = no se tocó; vacío/null =
  * quitarlo; un código inválido se rechaza (un GTIN mal cargado compararía
  * productos distintos como si fueran el mismo).
@@ -347,6 +381,7 @@ export class MenuService {
     const { categoryId, gtin: rawGtin, ...rest } = dto;
     const gtin = parseGtinInput(rawGtin);
     assertCompareAtPrice(dto.price, dto.compareAtPrice);
+    const offerEndsAt = resolveOfferEnd(dto, null);
     if ((dto.maxStock ?? 100) < (dto.minStock ?? 5)) {
       throw new ConflictException(
         'El stock máximo no puede ser menor que el stock mínimo'
@@ -362,6 +397,7 @@ export class MenuService {
       data: {
         ...rest,
         ...(gtin !== undefined ? { gtin } : {}),
+        ...(offerEndsAt !== undefined ? { offerEndsAt } : {}),
         tags: normalizeTags(dto.tags) ?? [],
         categoryId,
         commerceId,
@@ -447,14 +483,21 @@ export class MenuService {
     // dueño sube el precio hasta alcanzarlo sin tocar la oferta, la oferta
     // terminó: se quita en vez de rechazar el cambio.
     const nextPrice = dto.price ?? Number(current.price);
+    let offerEndsAt: Date | null | undefined;
     if (dto.compareAtPrice !== undefined) {
       assertCompareAtPrice(nextPrice, dto.compareAtPrice);
-    } else if (
+    }
+    if (dto.compareAtPrice !== undefined || dto.offerEndsAt !== undefined) {
+      offerEndsAt = resolveOfferEnd(dto, current);
+    }
+    if (
+      dto.compareAtPrice === undefined &&
       dto.price !== undefined &&
       current.compareAtPrice != null &&
       Number(current.compareAtPrice) <= nextPrice
     ) {
       rest.compareAtPrice = null;
+      offerEndsAt = null;
     }
     // Si cambia stock/mínimo o se reactiva, el estado se recalcula: no se
     // acepta AVAILABLE a mano sobre un producto sin existencias.
@@ -479,6 +522,7 @@ export class MenuService {
       data: {
         ...rest,
         ...(gtin !== undefined ? { gtin } : {}),
+        ...(offerEndsAt !== undefined ? { offerEndsAt } : {}),
         tags: normalizeTags(dto.tags),
         ...(categoryId ? { categoryId } : {}),
       },

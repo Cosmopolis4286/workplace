@@ -4,6 +4,14 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Las ofertas terminan solas (2026-12-13)
+
+- Al poner un precio anterior, ahora hay que indicar "Oferta válida hasta" (fecha futura). Sin fecha, la API responde 400.
+- Cada 5 minutos se cierran las ofertas vencidas: el precio de venta vuelve al precio anterior y la oferta se quita. Es una sola sentencia atómica, así que no se aplica dos veces.
+- El dueño recibe un aviso en la bandeja (sin push) con los productos cuya oferta terminó.
+- Las ofertas creadas antes de este cambio no tienen fecha y siguen activas; al editar su oferta se pide la fecha.
+- Migración: `products.offerEndsAt` (con índice).
+
 ### Los seguidores se enteran de las ofertas nuevas (2026-12-12)
 
 - Cuando una tienda abre una oferta (un producto pasa a tener precio anterior con al menos 10% de descuento), sus seguidores reciben un aviso en la campana con el producto, el precio y el % de descuento, y un enlace a su página.

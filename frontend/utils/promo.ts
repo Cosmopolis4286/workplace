@@ -30,3 +30,26 @@ export function normalizeCompareAtPrice(value: Money): number | null {
   const n = toNumber(value)
   return n === null || n <= 0 ? null : n
 }
+
+/** ISO de la API → valor de <input type="datetime-local"> (hora local). */
+export function toLocalInput(iso: string | null | undefined): string {
+  if (!iso) return ''
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return ''
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
+/** Valor de datetime-local → ISO para la API, o null si está vacío o es inválido. */
+export function fromLocalInput(local: string | null | undefined): string | null {
+  if (!local) return null
+  const d = new Date(local)
+  return Number.isNaN(d.getTime()) ? null : d.toISOString()
+}
+
+/** Una oferta necesita fecha de fin futura. */
+export function offerEndMissing(compareAtPrice: Money, local: string | null | undefined, now = Date.now()): boolean {
+  if (normalizeCompareAtPrice(compareAtPrice) === null) return false
+  const iso = fromLocalInput(local)
+  return iso === null || new Date(iso).getTime() <= now
+}

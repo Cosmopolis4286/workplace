@@ -7,6 +7,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import {
   MenuService,
   assertCompareAtPrice,
+  resolveOfferEnd,
 } from '../../domains/commerce-core/menu/menu.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CommerceResolverService } from '../../common/commerce-resolver/commerce-resolver.service';
@@ -20,6 +21,8 @@ import {
   StockUpdateType,
 } from '../../domains/commerce-core/menu/dto/update-stock.dto';
 import { I18nService } from 'nestjs-i18n';
+
+const FUTURE = new Date(Date.now() + 7 * 864e5).toISOString();
 
 describe('MenuService', () => {
   let service: MenuService;
@@ -387,11 +390,46 @@ describe('MenuService', () => {
           name: 'X',
           price: 10,
           compareAtPrice: 15,
+          offerEndsAt: FUTURE,
           categoryId: 'cat-123',
         } as CreateProductDto);
+        const data = mockPrismaService.product.create.mock.calls[0][0].data;
+        expect(data.compareAtPrice).toBe(15);
+        expect(data.offerEndsAt).toEqual(new Date(FUTURE));
+      });
+
+      it('createProduct exige fecha de fin cuando hay precio anterior', async () => {
+        await expect(
+          service.createProduct('user-123', {
+            name: 'X',
+            price: 10,
+            compareAtPrice: 15,
+            categoryId: 'cat-123',
+          } as CreateProductDto)
+        ).rejects.toBeInstanceOf(BadRequestException);
+        expect(mockPrismaService.product.create).not.toHaveBeenCalled();
+      });
+
+      it('resolveOfferEnd valida la fecha de fin de la oferta', () => {
+        const none = { compareAtPrice: null, offerEndsAt: null };
+        expect(resolveOfferEnd({}, none)).toBeUndefined();
+        expect(resolveOfferEnd({ compareAtPrice: null }, none)).toBeNull();
         expect(
-          mockPrismaService.product.create.mock.calls[0][0].data.compareAtPrice
-        ).toBe(15);
+          resolveOfferEnd({ compareAtPrice: 9, offerEndsAt: FUTURE }, none)
+        ).toEqual(new Date(FUTURE));
+        expect(() => resolveOfferEnd({ compareAtPrice: 9 }, none)).toThrow(
+          BadRequestException
+        );
+        expect(() =>
+          resolveOfferEnd(
+            { compareAtPrice: 9, offerEndsAt: '2020-01-01T00:00:00Z' },
+            none
+          )
+        ).toThrow(BadRequestException);
+        // Oferta anterior sin fecha: se puede editar el producto sin tocarla.
+        expect(
+          resolveOfferEnd({}, { compareAtPrice: 9, offerEndsAt: null })
+        ).toBe(undefined);
       });
 
       function current(over: any = {}) {
@@ -420,9 +458,9 @@ describe('MenuService', () => {
       it('updateProduct quita la oferta si el precio sube hasta alcanzarla', async () => {
         current();
         await service.updateProduct('user-123', 'p1', { price: 15 });
-        expect(
-          mockPrismaService.product.update.mock.calls[0][0].data.compareAtPrice
-        ).toBeNull();
+        const data = mockPrismaService.product.update.mock.calls[0][0].data;
+        expect(data.compareAtPrice).toBeNull();
+        expect(data.offerEndsAt).toBeNull();
       });
 
       it('updateProduct conserva la oferta si el nuevo precio sigue por debajo', async () => {
@@ -437,9 +475,9 @@ describe('MenuService', () => {
       it('updateProduct quita la oferta con compareAtPrice null', async () => {
         current();
         await service.updateProduct('user-123', 'p1', { compareAtPrice: null });
-        expect(
-          mockPrismaService.product.update.mock.calls[0][0].data.compareAtPrice
-        ).toBeNull();
+        const data = mockPrismaService.product.update.mock.calls[0][0].data;
+        expect(data.compareAtPrice).toBeNull();
+        expect(data.offerEndsAt).toBeNull();
       });
     });
 
@@ -487,6 +525,7 @@ describe('MenuService', () => {
         service.updateProduct('user-123', 'p1', {
           price: 8,
           compareAtPrice: 10,
+          offerEndsAt: FUTURE,
         });
 
       it('avisa a los seguidores al abrir una oferta, solo a la bandeja', async () => {
