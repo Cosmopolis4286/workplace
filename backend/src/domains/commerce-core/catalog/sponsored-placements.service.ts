@@ -120,7 +120,7 @@ export class SponsoredPlacementsService {
         `Elige una duración válida: ${SPONSORED_SLOT_DAY_OPTIONS.join(', ')} días`
       );
     }
-    const { commerceId, ownerId, isOwner } = await this.commerceContext(userId);
+    const { commerceId, isOwner } = await this.commerceContext(userId);
     if (!isOwner) {
       throw new ForbiddenException(
         'Solo el dueño del comercio puede patrocinar productos'
