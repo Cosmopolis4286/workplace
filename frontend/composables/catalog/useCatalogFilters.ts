@@ -16,7 +16,9 @@ interface UseCatalogFiltersOptions {
   filterByCategory: (name: string) => void
   filterByCommerce: (id: string) => void
   filterByPriceRange: (min: number | null, max: number | null) => void
-  filterByLocation?: (country: string, state: string, city: string) => void
+  filterByLocation?: (
+    country: string, state: string, city: string, municipality?: string, parish?: string,
+  ) => void
   search: (term: string) => void
 }
 
@@ -81,12 +83,12 @@ export function useCatalogFilters(options: UseCatalogFiltersOptions) {
       })
     }
 
-    if (!q.nearMe && (q.country || q.state || q.city)) {
-      const label = [q.city, q.state, q.country].filter(Boolean).join(', ')
+    if (!q.nearMe && (q.country || q.state || q.city || q.municipality || q.parish)) {
+      const label = [q.parish, q.city, q.municipality, q.state, q.country].filter(Boolean).join(', ')
       chips.push({
         id: 'location',
         label: `Zona: ${label}`,
-        onRemove: () => filterByLocation?.('', '', ''),
+        onRemove: () => filterByLocation?.('', '', '', '', ''),
       })
     }
 

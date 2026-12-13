@@ -544,18 +544,20 @@ const { activeChips: pActiveChips } = useCatalogFilters({
 
 // ─── Zona (selector país/estado/ciudad) ────────────────────────────────────────
 const activeLocationQuery = computed(() => {
-  if (activeTab.value === 'productos') return { country: pQuery.value.country, state: pQuery.value.state, city: pQuery.value.city }
+  if (activeTab.value === 'productos') return { country: pQuery.value.country, state: pQuery.value.state, city: pQuery.value.city, municipality: pQuery.value.municipality, parish: pQuery.value.parish }
   if (activeTab.value === 'servicios') return { country: sQuery.value.country, state: sQuery.value.state, city: sQuery.value.city }
   return { country: jQuery.value.country, state: jQuery.value.state, city: jQuery.value.city }
 })
 
 const hasActiveLocationFilter = computed(() => {
   const q = activeLocationQuery.value
-  return !!(q.country || q.state || q.city)
+  return !!(q.country || q.state || q.city || ('municipality' in q && q.municipality) || ('parish' in q && q.parish))
 })
 
-function onLocationApply(country: string, state: string, city: string) {
-  if (activeTab.value === 'productos') pFilterByLocation(country, state, city)
+// Municipio y parroquia solo filtran productos (el backend de servicios y
+// empleos todavía no los admite); allí se ignoran.
+function onLocationApply(country: string, state: string, city: string, municipality = '', parish = '') {
+  if (activeTab.value === 'productos') pFilterByLocation(country, state, city, municipality, parish)
   else if (activeTab.value === 'servicios') sFilterByLocation(country, state, city)
   else jFilterByLocation(country, state, city)
 }
@@ -600,17 +602,19 @@ const jActiveModality = computed(() => jQuery.value.modality)
 
 // ─── Zona / Cerca de mí ─────────────────────────────────────────────────────
 function locationTierLabel(
-  tier: 'city' | 'state' | 'country' | null | undefined,
-  loc: { city: string; state: string; country: string },
+  tier: 'parish' | 'city' | 'municipality' | 'state' | 'country' | null | undefined,
+  loc: { city: string; state: string; country: string; municipality?: string; parish?: string },
 ): string | null {
-  if (tier === 'city') return `Mostrando resultados en ${loc.city}`
-  if (tier === 'state') return `Sin resultados en esa ciudad. Mostrando resultados en ${loc.state}`
+  if (tier === 'parish') return `Mostrando resultados en ${loc.parish}`
+  if (tier === 'city') return loc.parish ? `Sin resultados en esa parroquia. Mostrando resultados en ${loc.city}` : `Mostrando resultados en ${loc.city}`
+  if (tier === 'municipality') return `Sin resultados en esa ciudad. Mostrando resultados en el municipio ${loc.municipality}`
+  if (tier === 'state') return `Sin resultados en esa zona. Mostrando resultados en ${loc.state}`
   if (tier === 'country') return `Sin resultados en esa zona. Mostrando resultados en ${loc.country}`
   return null
 }
 const pLocationTierLabel = computed(() => {
   const q = pQuery.value
-  if (!q.nearMe && !q.country && !q.state && !q.city) return null
+  if (!q.nearMe && !q.country && !q.state && !q.city && !q.municipality && !q.parish) return null
   const loc = q.nearMe ? { city: user.value?.city ?? '', state: user.value?.state ?? '', country: user.value?.country ?? '' } : q
   return locationTierLabel(pLocationTier.value, loc)
 })
