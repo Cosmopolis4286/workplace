@@ -4,6 +4,10 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Política de privacidad: visitas a tiendas y seguidores (2026-12-13)
+
+- La política explica que se cuentan las visitas a tiendas solo como número diario agregado (sin identidad ni IP) y que la lista de seguidores de un perfil es pública.
+
 ### Las ofertas terminan solas (2026-12-13)
 
 - Al poner un precio anterior, ahora hay que indicar "Oferta válida hasta" (fecha futura). Sin fecha, la API responde 400.
