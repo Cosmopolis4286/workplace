@@ -74,9 +74,12 @@ export interface CatalogQuery {
   country: string
   state: string
   city: string
+  /** Venezuela: municipio y parroquia (opcionales, acotan más que la ciudad). */
+  municipality: string
+  parish: string
 }
 
-export type LocationTier = 'city' | 'state' | 'country' | null
+export type LocationTier = 'parish' | 'city' | 'municipality' | 'state' | 'country' | null
 
 // ─── Singleton state ────────────────────────────────────────────────────────
 const products = ref<CatalogProduct[]>([])
@@ -110,6 +113,8 @@ const query = ref<CatalogQuery>({
   country: '',
   state: '',
   city: '',
+  municipality: '',
+  parish: '',
 })
 
 // ─── Favorites (localStorage) ─────────────────────────────────────────────
@@ -190,7 +195,9 @@ export const useCatalog = () => {
         if (u?.state) params.set('state', u.state)
         if (u?.country) params.set('country', u.country)
       } else {
+        if (q.parish) params.set('parish', q.parish)
         if (q.city) params.set('city', q.city)
+        if (q.municipality) params.set('municipality', q.municipality)
         if (q.state) params.set('state', q.state)
         if (q.country) params.set('country', q.country)
       }
@@ -213,7 +220,7 @@ export const useCatalog = () => {
       correction.value = res.correctedFrom && res.correctedTo
         ? { from: res.correctedFrom, to: res.correctedTo }
         : null
-      locationTier.value = (q.nearMe || q.country || q.state || q.city) ? (res.locationTier ?? null) : null
+      locationTier.value = (q.nearMe || q.country || q.state || q.city || q.municipality || q.parish) ? (res.locationTier ?? null) : null
     } catch (e: unknown) {
       error.value = e instanceof Error ? e.message : 'Error al cargar productos'
     } finally {
@@ -298,7 +305,7 @@ export const useCatalog = () => {
     query.value = {
       search: '', kind: query.value.kind, categoryName: '', commerceId: '', priceMin: null, priceMax: null,
       page: 1, limit: 20, sort: 'relevance', nearMe: false, openNow: false,
-      country: '', state: '', city: '',
+      country: '', state: '', city: '', municipality: '', parish: '',
     }
     loadProducts()
   }
@@ -315,10 +322,14 @@ export const useCatalog = () => {
     loadProducts()
   }
 
-  function filterByLocation(country: string, state: string, city: string) {
+  function filterByLocation(
+    country: string, state: string, city: string, municipality = '', parish = '',
+  ) {
     query.value.country = country
     query.value.state = state
     query.value.city = city
+    query.value.municipality = municipality
+    query.value.parish = parish
     query.value.nearMe = false
     query.value.page = 1
     loadProducts()

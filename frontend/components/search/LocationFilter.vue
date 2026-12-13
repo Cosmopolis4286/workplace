@@ -40,7 +40,7 @@
         class="w-full px-3 py-2 text-xs border border-gray-200 rounded-xl outline-none bg-white text-gray-700 disabled:bg-gray-50 disabled:text-gray-400"
         :class="accentFocusClass"
         :disabled="!stateIso || municipios.length === 0"
-        @change="cityName = ''"
+        @change="cityName = ''; parishName = ''"
       >
         <option value="">Municipio (todos)</option>
         <option v-for="m in municipios" :key="m.isoCode" :value="m.isoCode">{{ m.name }}</option>
@@ -51,9 +51,21 @@
         class="w-full px-3 py-2 text-xs border border-gray-200 rounded-xl outline-none bg-white text-gray-700 disabled:bg-gray-50 disabled:text-gray-400"
         :class="accentFocusClass"
         :disabled="!municipioId || cities.length === 0"
+        @change="parishName = ''"
       >
         <option value="">Ciudad (todas)</option>
         <option v-for="c in cities" :key="c.isoCode" :value="c.name">{{ c.name }}</option>
+      </select>
+
+      <!-- Parroquia de la ciudad elegida (solo filtra productos). -->
+      <select
+        v-model="parishName"
+        class="w-full px-3 py-2 text-xs border border-gray-200 rounded-xl outline-none bg-white text-gray-700 disabled:bg-gray-50 disabled:text-gray-400"
+        :class="accentFocusClass"
+        :disabled="!cityName || parishes.length === 0"
+      >
+        <option value="">Parroquia (todas)</option>
+        <option v-for="p in parishes" :key="p.id" :value="p.name">{{ p.name }}</option>
       </select>
     </div>
 
@@ -65,7 +77,7 @@
       Aplicar
     </button>
     <button
-      v-if="modelCountry || modelState || modelCity"
+      v-if="modelCountry || modelState || modelCity || modelMunicipality || modelParish"
       class="w-full mt-1.5 text-[11px] font-medium text-gray-400 hover:text-gray-600 py-1"
       @click="clear"
     >
@@ -84,17 +96,22 @@ const props = withDefaults(defineProps<{
   modelCountry: string
   modelState: string
   modelCity: string
+  modelMunicipality?: string
+  modelParish?: string
   accent?: Accent
 }>(), {
   accent: 'red',
+  modelMunicipality: '',
+  modelParish: '',
 })
 
 const emit = defineEmits<{
-  apply: [country: string, state: string, city: string]
+  apply: [country: string, state: string, city: string, municipality: string, parish: string]
 }>()
 
 const { getCountries, getStatesByCountry, getMunicipiosByState, getCitiesByMunicipio, findCountryByName, findStateByName } = useLocationData()
 const { user } = useAuth()
+const { getCiudades: getVeCiudades, getParroquias: getVeParroquias } = useVeLocations()
 
 const countries = ref<LocationOption[]>([])
 getCountries().then((c) => { countries.value = c })
@@ -103,6 +120,7 @@ const countryIso = ref('')
 const stateIso = ref('')
 const municipioId = ref('')
 const cityName = ref('')
+const parishName = ref('')
 
 async function syncFromProps() {
   if (props.modelCountry) {
@@ -117,14 +135,25 @@ async function syncFromProps() {
   } else {
     stateIso.value = ''
   }
+  municipioId.value = ''
+  if (props.modelMunicipality && stateIso.value) {
+    municipios.value = await getMunicipiosByState(stateIso.value).catch(() => [])
+    municipioId.value =
+      municipios.value.find(m => m.name.toLowerCase() === props.modelMunicipality.toLowerCase())?.isoCode ?? ''
+  }
   cityName.value = props.modelCity || ''
+  parishName.value = props.modelParish || ''
 }
 syncFromProps()
-watch([() => props.modelCountry, () => props.modelState, () => props.modelCity], syncFromProps)
+watch(
+  [() => props.modelCountry, () => props.modelState, () => props.modelCity, () => props.modelMunicipality, () => props.modelParish],
+  syncFromProps,
+)
 
 const states = ref<LocationOption[]>([])
 const municipios = ref<LocationOption[]>([])
 const cities = ref<LocationOption[]>([])
+const parishes = ref<{ id: string; name: string }[]>([])
 watch(countryIso, async (iso) => {
   states.value = await getStatesByCountry(iso).catch(() => [])
 }, { immediate: true })
@@ -135,14 +164,29 @@ watch(municipioId, async (id) => {
   cities.value = await getCitiesByMunicipio(id).catch(() => [])
 }, { immediate: true })
 
+// Parroquias de la ciudad elegida (el catálogo las pide por id de ciudad).
+watch([municipioId, cityName], async ([mun, city]) => {
+  parishes.value = []
+  if (!mun || !city) return
+  try {
+    const ciudades = await getVeCiudades(mun)
+    const ciudad = ciudades.find(c => c.name === city)
+    parishes.value = ciudad ? await getVeParroquias(ciudad.id) : []
+  } catch {
+    parishes.value = []
+  }
+}, { immediate: true })
+
 function onCountryChange() {
   stateIso.value = ''
   municipioId.value = ''
   cityName.value = ''
+  parishName.value = ''
 }
 function onStateChange() {
   municipioId.value = ''
   cityName.value = ''
+  parishName.value = ''
 }
 
 const hasProfileLocation = computed(() => !!(user.value?.city || user.value?.state || user.value?.country))
@@ -170,13 +214,22 @@ async function useMyLocation() {
       municipios.value.find(m => m.name.toLowerCase() === municipality.toLowerCase())?.isoCode ?? ''
   }
   cityName.value = u.city || ''
+  parishName.value = (u as { parish?: string | null }).parish || ''
   apply()
 }
 
 function apply() {
   const countryObj = countries.value.find(c => c.isoCode === countryIso.value)
   const stateObj = states.value.find(s => s.isoCode === stateIso.value)
-  emit('apply', countryObj?.name ?? '', stateObj?.name ?? '', cityName.value)
+  const municipioObj = municipios.value.find(m => m.isoCode === municipioId.value)
+  emit(
+    'apply',
+    countryObj?.name ?? '',
+    stateObj?.name ?? '',
+    cityName.value,
+    municipioObj?.name ?? '',
+    parishName.value,
+  )
 }
 
 function clear() {
@@ -184,7 +237,8 @@ function clear() {
   stateIso.value = ''
   municipioId.value = ''
   cityName.value = ''
-  emit('apply', '', '', '')
+  parishName.value = ''
+  emit('apply', '', '', '', '', '')
 }
 
 const accentFocusClass = computed<string>(() => ({

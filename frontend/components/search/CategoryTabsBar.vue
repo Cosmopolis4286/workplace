@@ -146,6 +146,8 @@
               :model-country="activeLocationQuery.country"
               :model-state="activeLocationQuery.state"
               :model-city="activeLocationQuery.city"
+              :model-municipality="activeLocationQuery.municipality"
+              :model-parish="activeLocationQuery.parish"
               :accent="activeTab === 'productos' ? 'red' : activeTab === 'servicios' ? 'blue' : 'emerald'"
               @apply="onLocationApply"
             />
@@ -185,7 +187,7 @@ const props = defineProps<{
   userCategoryName: string | null
 
   hasActiveLocationFilter: boolean
-  activeLocationQuery: { country: string; state: string; city: string }
+  activeLocationQuery: { country: string; state: string; city: string; municipality?: string; parish?: string }
 }>()
 
 const emit = defineEmits<{
@@ -197,7 +199,7 @@ const emit = defineEmits<{
   'j-clear-category': []
   'j-filter-by-category': [id: string]
   'open-propose-category': []
-  'apply-location': [country: string, state: string, city: string]
+  'apply-location': [country: string, state: string, city: string, municipality: string, parish: string]
 }>()
 
 const locationFilterOpen = ref(false)
@@ -211,8 +213,8 @@ function handleClickOutside(e: MouseEvent) {
 onMounted(() => document.addEventListener('click', handleClickOutside))
 onUnmounted(() => document.removeEventListener('click', handleClickOutside))
 
-function onLocationApply(country: string, state: string, city: string) {
-  emit('apply-location', country, state, city)
+function onLocationApply(country: string, state: string, city: string, municipality: string, parish: string) {
+  emit('apply-location', country, state, city, municipality, parish)
   locationFilterOpen.value = false
 }
 </script>
