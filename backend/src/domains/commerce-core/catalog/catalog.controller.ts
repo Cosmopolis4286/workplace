@@ -12,6 +12,8 @@ import {
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { CatalogService } from './catalog.service';
+import { SponsoredPlacementsService } from './sponsored-placements.service';
+import { PurchaseSponsoredPlacementDto } from './dto/purchase-sponsored-placement.dto';
 import { RequireKycOperation } from '../../../common/decorators/require-kyc-operation.decorator';
 import { QueryCatalogDto, CatalogKind } from './dto/query-catalog.dto';
 import { CreateCatalogOrderDto } from './dto/create-catalog-order.dto';
@@ -37,7 +39,8 @@ function parseKind(kind?: string): CatalogKind | undefined {
 export class CatalogController {
   constructor(
     private readonly catalogService: CatalogService,
-    private readonly commerceResolver: CommerceResolverService
+    private readonly commerceResolver: CommerceResolverService,
+    private readonly sponsored: SponsoredPlacementsService
   ) {}
 
   @Get('categories')
@@ -106,6 +109,32 @@ export class CatalogController {
       commerceId,
       days ? parseInt(days, 10) : 30
     );
+  }
+
+  // Productos patrocinados de /search: precios y saldo, mis puestos y compra.
+  @Get('sponsored/quote')
+  @UseGuards(JwtAuthGuard, PermissionsGuard, CapabilityGuard)
+  @RequireCapability('HAS_COMMERCE')
+  sponsoredQuote(@CurrentUser() user: any) {
+    return this.sponsored.quote(user.id);
+  }
+
+  @Get('sponsored/mine')
+  @UseGuards(JwtAuthGuard, PermissionsGuard, CapabilityGuard)
+  @RequireCapability('HAS_COMMERCE')
+  sponsoredMine(@CurrentUser() user: any) {
+    return this.sponsored.listMine(user.id);
+  }
+
+  @Post('sponsored')
+  @UseGuards(JwtAuthGuard, PermissionsGuard, CapabilityGuard)
+  @RequireCapability('HAS_COMMERCE')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  purchaseSponsored(
+    @Body() dto: PurchaseSponsoredPlacementDto,
+    @CurrentUser() user: any
+  ) {
+    return this.sponsored.purchase(user.id, dto.productId, dto.days);
   }
 
   @Get('tags')

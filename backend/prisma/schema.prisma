@@ -324,6 +324,7 @@ model Commerce {
   @@index([avgRating])
   @@index([slug])
   @@map("commerces")
+  sponsoredPlacements SponsoredPlacement[]
 }
 
 // ─── User Profiles (perfiles múltiples) ────────────────────────────────────
@@ -802,6 +803,7 @@ model Product {
   @@index([categoryId])
   @@index([subcategoryId])
   @@map("products")
+  sponsoredPlacements SponsoredPlacement[]
 }
 
 // Componentes de un Product con isBundle=true. bundleProductId es el pack,
@@ -4352,6 +4354,7 @@ enum UsageCreditConcept {
   EXPIRATION
   REVERSAL
   ADJUSTMENT
+  SPONSORED_SLOT
 }
 
 model UsageCreditPurchase {
@@ -4518,4 +4521,32 @@ model ConversationMessage {
   @@index([threadType, threadId, createdAt])
   @@index([senderId])
   @@map("conversation_messages")
+}
+
+// Cómo se pagó un puesto patrocinado: con créditos de uso ("puntos") o porque
+// el plan del vendedor lo incluye (feature "search_sponsor").
+enum SponsoredPlacementSource {
+  CREDITS
+  PLAN
+}
+
+// Un producto destacado ("Patrocinado") arriba de los resultados de /search
+// que coinciden con él, durante un periodo. Activo = startsAt <= ahora < endsAt.
+model SponsoredPlacement {
+  id         String                   @id @default(uuid())
+  commerceId String
+  commerce   Commerce                 @relation(fields: [commerceId], references: [id], onDelete: Cascade)
+  productId  String
+  product    Product                  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  source     SponsoredPlacementSource
+  // Créditos cobrados (0 si lo cubre el plan).
+  credits    Decimal                  @default(0) @db.Decimal(20, 2)
+  startsAt   DateTime                 @default(now())
+  endsAt     DateTime
+  createdAt  DateTime                 @default(now())
+
+  @@index([productId, endsAt])
+  @@index([commerceId, endsAt])
+  @@index([endsAt])
+  @@map("sponsored_placements")
 }

@@ -193,6 +193,28 @@ function kindWhere(kind?: CatalogKind): Record<string, unknown> {
   return {};
 }
 
+/**
+ * Cada palabra debe aparecer en algún campo (nombre, descripción, categoría,
+ * comercio o etiquetas), con sus sinónimos ("gaseosa" también encuentra
+ * "refresco"). Compartido por la búsqueda y por el puesto patrocinado.
+ */
+function tokenConditions(tokens: string[]) {
+  return tokens.map((token) => ({
+    OR: [
+      { name: { contains: token, mode: 'insensitive' } },
+      { description: { contains: token, mode: 'insensitive' } },
+      { category: { name: { contains: token, mode: 'insensitive' } } },
+      { commerce: { name: { contains: token, mode: 'insensitive' } } },
+      { tags: tagSearchCondition(token) },
+      ...synonymsOf(token).flatMap((synonym) => [
+        { name: { contains: synonym, mode: 'insensitive' } },
+        { category: { name: { contains: synonym, mode: 'insensitive' } } },
+        { tags: tagSearchCondition(synonym) },
+      ]),
+    ],
+  }));
+}
+
 @Injectable()
 export class CatalogService {
   private readonly logger = new Logger(CatalogService.name);
@@ -622,7 +644,74 @@ export class CatalogService {
         }
       }
     }
-    return this.withOffers(result, viewerId);
+    const withOffers = await this.withOffers(result, viewerId);
+    return this.withSponsored(withOffers, dto, viewerId);
+  }
+
+  /**
+   * Producto patrocinado de la búsqueda: uno solo, solo en la primera página
+   * y solo cuando la búsqueda trae texto o categoría (no en el listado
+   * general), de una tienda que no esté cerrada. Si hay varios, se rota al
+   * azar entre ellos. Va aparte de los resultados y se quita de la lista para
+   * no repetirlo. Si algo falla, la búsqueda sigue sin patrocinado.
+   */
+  private async withSponsored<T extends { data: any[] }>(
+    result: T,
+    dto: QueryCatalogDto,
+    viewerId?: string
+  ): Promise<T & { sponsored?: unknown }> {
+    const tokens = dto.search ? searchTokens(dto.search) : [];
+    if (
+      (dto.page ?? 1) !== 1 ||
+      (!tokens.length && !dto.categoryName) ||
+      dto.city ||
+      dto.state ||
+      dto.country
+    ) {
+      return result;
+    }
+    try {
+      const now = new Date();
+      const where: Record<string, unknown> = {
+        ...publicProductWhere(viewerId),
+        ...kindWhere(dto.kind),
+        sponsoredPlacements: {
+          some: { startsAt: { lte: now }, endsAt: { gt: now } },
+        },
+      };
+      if (tokens.length) where.AND = tokenConditions(tokens);
+      if (dto.categoryName) {
+        where.category = {
+          name: { equals: dto.categoryName, mode: 'insensitive' },
+        };
+      }
+      if (dto.commerceId) where.commerceId = dto.commerceId;
+      if (dto.priceMin !== undefined || dto.priceMax !== undefined) {
+        where.price = {
+          ...(dto.priceMin !== undefined ? { gte: dto.priceMin } : {}),
+          ...(dto.priceMax !== undefined ? { lte: dto.priceMax } : {}),
+        };
+      }
+      const candidates = await this.prisma.product.findMany({
+        where,
+        select: this.productSelect,
+        take: 20,
+      });
+      const eligible = candidates.filter((p) => {
+        const open = isOpenNow(p.commerce.businessHours);
+        return dto.openNow ? open === true : open !== false;
+      });
+      if (!eligible.length) return result;
+      const pick = eligible[Math.floor(Math.random() * eligible.length)];
+      return {
+        ...result,
+        data: result.data.filter((p) => p.id !== pick.id),
+        sponsored: attachProductRating(pick),
+      };
+    } catch (err) {
+      this.logger.warn(`No se pudo elegir el patrocinado: ${String(err)}`);
+      return result;
+    }
   }
 
   private vocabularyCache: { at: number; words: Map<string, number> } | null =
@@ -716,21 +805,7 @@ export class CatalogService {
     // encuentra "Arepa de queso". Antes se buscaba la frase como un solo texto.
     const tokens = search ? searchTokens(search) : [];
     if (tokens.length) {
-      where.AND = tokens.map((token) => ({
-        OR: [
-          { name: { contains: token, mode: 'insensitive' } },
-          { description: { contains: token, mode: 'insensitive' } },
-          { category: { name: { contains: token, mode: 'insensitive' } } },
-          { commerce: { name: { contains: token, mode: 'insensitive' } } },
-          { tags: tagSearchCondition(token) },
-          // "gaseosa" también encuentra "refresco" (y al revés).
-          ...synonymsOf(token).flatMap((synonym) => [
-            { name: { contains: synonym, mode: 'insensitive' } },
-            { category: { name: { contains: synonym, mode: 'insensitive' } } },
-            { tags: tagSearchCondition(synonym) },
-          ]),
-        ],
-      }));
+      where.AND = tokenConditions(tokens);
     }
 
     if (categoryName) {
