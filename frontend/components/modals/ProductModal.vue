@@ -111,6 +111,21 @@
                       Déjalo vacío si no hay oferta. El cobro siempre usa el precio de venta.
                     </p>
                   </div>
+                  <div v-if="offerPercent">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Oferta válida hasta *</label>
+                    <input
+                      v-model="form.offerEndsAt"
+                      type="datetime-local"
+                      class="input-field"
+                      required
+                    >
+                    <p v-if="offerEndInvalid" class="text-xs text-amber-600 mt-1">
+                      Indica una fecha futura. Al vencer, el precio vuelve al precio anterior.
+                    </p>
+                    <p v-else class="text-xs text-gray-400 mt-1">
+                      Al vencer, el precio de venta vuelve al precio anterior.
+                    </p>
+                  </div>
 
                   <div>
                     <label class="block text-sm font-medium text-gray-700 mb-1">Costo (USD)</label>
@@ -383,7 +398,7 @@ import { CameraIcon } from '@heroicons/vue/24/outline'
 import { useDefaultRate } from '~/composables/wallets/useDefaultRate'
 import { useCamera } from '~/composables/core/useCamera'
 import { useMenu } from '~/composables/catalog/useMenu'
-import { discountPercent, normalizeCompareAtPrice } from '~/utils/promo'
+import { discountPercent, normalizeCompareAtPrice, offerEndMissing, toLocalInput } from '~/utils/promo'
 import { toProductPayload } from '~/utils/productPayload'
 import TagsInput from '~/components/ui/TagsInput.vue'
 import ReplacementCostCard from '~/components/products/ReplacementCostCard.vue'
@@ -425,6 +440,10 @@ const offerInvalid = computed(() => {
   return c !== null && c <= Number(form.value.price)
 })
 
+const offerEndInvalid = computed(
+  () => !!offerPercent.value && offerEndMissing(form.value.compareAtPrice, form.value.offerEndsAt)
+)
+
 const form = ref({
   name: '',
   categoryId: '',
@@ -432,6 +451,7 @@ const form = ref({
   gtin: '',
   price: 0,
   compareAtPrice: null,
+  offerEndsAt: '',
   cost: 0,
   stock: 0,
   minStock: 5,
@@ -456,6 +476,7 @@ const resetForm = () => {
     gtin: '',
     price: 0,
     compareAtPrice: null,
+    offerEndsAt: '',
     cost: 0,
     stock: 0,
     minStock: 5,
@@ -478,7 +499,8 @@ watch(() => props.product, (product) => {
     form.value = {
       ...product,
       tags: product.tags ?? [],
-      compareAtPrice: product.compareAtPrice != null ? Number(product.compareAtPrice) : null
+      compareAtPrice: product.compareAtPrice != null ? Number(product.compareAtPrice) : null,
+      offerEndsAt: toLocalInput(product.offerEndsAt)
     }
   } else {
     resetForm()
@@ -491,6 +513,7 @@ const closeModal = () => {
 }
 
 const handleSubmit = () => {
+  if (offerEndInvalid.value) return
   emit('save', toProductPayload(form.value))
   closeModal()
 }
