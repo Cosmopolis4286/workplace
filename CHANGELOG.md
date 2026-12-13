@@ -4,6 +4,13 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### El dueño edita su tienda desde la propia tienda y desde su perfil (2026-12-13)
+
+- En `/loja/:slug`, el dueño ve una barra «Esta es tu tienda» con el botón **Personalizar mi tienda** (y un engranaje junto a Compartir). Abre un panel lateral (hoja desde abajo en el móvil) con el interruptor «Tienda visible para los clientes» y toda la apariencia: color, logo y portada, aviso, estilo del catálogo. Los cambios se ven al instante, sin recargar.
+- Si la tienda está escondida, la barra lo dice y ofrece **Publicar ahora** en un clic.
+- En el engranaje del perfil público hay un bloque «Tu tienda» con el mismo acceso: ya no hace falta ir a Mi tienda.
+- Escape cierra el panel. Los visitantes no ven nada de esto.
+
 ### Personaliza tu tienda: color, fotos, aviso, estilo y destacados (2026-12-13)
 
 - Nueva sección «Apariencia de tu tienda» en Mi tienda: color de marca (9 colores con buen contraste), logo y portada propios (o usar los del perfil), un aviso destacado con fin opcional (máx. 140 caracteres) y el estilo del catálogo (cuadrícula, lista o tarjetas grandes; categorías como filtros o como secciones).
