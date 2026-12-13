@@ -373,6 +373,32 @@ describe('MenuService', () => {
         expect(() => assertCompareAtPrice(10, 8)).toThrow(BadRequestException);
       });
 
+      it('createProduct rechaza destacar un séptimo producto', async () => {
+        mockPrismaService.product.count.mockResolvedValue(6);
+        await expect(
+          service.createProduct('user-123', {
+            name: 'X',
+            price: 10,
+            isFeatured: true,
+            categoryId: 'cat-123',
+          } as CreateProductDto)
+        ).rejects.toBeInstanceOf(ConflictException);
+        expect(mockPrismaService.product.create).not.toHaveBeenCalled();
+      });
+
+      it('createProduct deja destacar mientras haya lugar', async () => {
+        mockPrismaService.product.count.mockResolvedValue(2);
+        await service.createProduct('user-123', {
+          name: 'X',
+          price: 10,
+          isFeatured: true,
+          categoryId: 'cat-123',
+        } as CreateProductDto);
+        expect(
+          mockPrismaService.product.create.mock.calls[0][0].data.isFeatured
+        ).toBe(true);
+      });
+
       it('createProduct rechaza un precio anterior que no es mayor', async () => {
         await expect(
           service.createProduct('user-123', {

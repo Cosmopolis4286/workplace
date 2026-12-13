@@ -1,4 +1,23 @@
-import { Controller, Get, Patch, Body, Query, UseGuards } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Query,
+  UploadedFile,
+  UseGuards,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { diskStorage } from 'multer';
+import { join } from 'path';
+import { existsSync, mkdirSync } from 'fs';
+import { extensionForMimetype } from '../../../common/utils/upload-extension.util';
+import { VerifyUploadContentInterceptor } from '../../../common/interceptors/verify-upload-content.interceptor';
 import { SettingsService } from './settings.service';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../../../common/guards/permissions.guard';
@@ -41,6 +60,66 @@ export class SettingsController {
     @Body() dto: UpdateCommerceInfoDto
   ) {
     return this.settingsService.updateCommerceInfo(user.id, dto);
+  }
+
+  // Logo y portada propios de la tienda pública. Sin imagen propia se usa la
+  // foto y la portada del perfil del dueño.
+  @Post('commerce/image/:kind')
+  @RequirePermission('settings:edit')
+  @RequireCapability('HAS_COMMERCE')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      storage: diskStorage({
+        destination: (_req, _file, cb) => {
+          const uploadPath = join(process.cwd(), 'uploads', 'stores');
+          if (!existsSync(uploadPath))
+            mkdirSync(uploadPath, { recursive: true });
+          cb(null, uploadPath);
+        },
+        filename: (_req, file, cb) => {
+          const unique = Date.now() + '-' + Math.round(Math.random() * 1e9);
+          cb(null, unique + extensionForMimetype(file.mimetype));
+        },
+      }),
+      fileFilter: (_req, file, cb) => {
+        if (
+          !file.mimetype.match(/^image\/(jpeg|png|webp)$/) ||
+          !extensionForMimetype(file.mimetype)
+        ) {
+          return cb(
+            new BadRequestException(
+              'Solo se permiten imágenes (jpeg, png, webp)'
+            ),
+            false
+          );
+        }
+        cb(null, true);
+      },
+      limits: { fileSize: 8 * 1024 * 1024 }, // 8 MB
+    }),
+    VerifyUploadContentInterceptor
+  )
+  uploadStoreImage(
+    @CurrentUser() user: { id: string },
+    @Param('kind') kind: string,
+    @UploadedFile() file: Express.Multer.File
+  ) {
+    if (!file) throw new BadRequestException('No se recibió ningún archivo');
+    return this.settingsService.setStoreImage(
+      user.id,
+      kind,
+      `/uploads/stores/${file.filename}`
+    );
+  }
+
+  @Delete('commerce/image/:kind')
+  @RequirePermission('settings:edit')
+  @RequireCapability('HAS_COMMERCE')
+  removeStoreImage(
+    @CurrentUser() user: { id: string },
+    @Param('kind') kind: string
+  ) {
+    return this.settingsService.setStoreImage(user.id, kind, null);
   }
 
   // Sin @RequireCapability: a diferencia de 'commerce' (exige HAS_COMMERCE), este

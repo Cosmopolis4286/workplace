@@ -30,6 +30,7 @@ import {
   PLAN_LIMITS_FACADE,
 } from '../../money/plans/plan-limits.facade';
 import { normalizeTags } from '../../../common/utils/tags.util';
+import { MAX_FEATURED_PRODUCTS } from '../../../common/utils/store-theme.util';
 
 // Estado derivado del stock: lo único que decide si un producto con
 // existencias es AVAILABLE o LOW_STOCK. UNAVAILABLE (pausado a mano o por
@@ -56,6 +57,15 @@ export function assertCompareAtPrice(
   if (!(compareAtPrice > price)) {
     throw new BadRequestException(
       'El precio anterior debe ser mayor que el precio actual'
+    );
+  }
+}
+
+/** Un destacado más solo cabe si no se llegó al máximo de la tienda. */
+export function assertFeaturedRoom(otherFeatured: number) {
+  if (otherFeatured >= MAX_FEATURED_PRODUCTS) {
+    throw new ConflictException(
+      `Ya tienes ${MAX_FEATURED_PRODUCTS} productos destacados. Quita uno para destacar otro.`
     );
   }
 }
@@ -382,6 +392,13 @@ export class MenuService {
     const gtin = parseGtinInput(rawGtin);
     assertCompareAtPrice(dto.price, dto.compareAtPrice);
     const offerEndsAt = resolveOfferEnd(dto, null);
+    if (dto.isFeatured) {
+      assertFeaturedRoom(
+        await this.prisma.product.count({
+          where: { commerceId, isFeatured: true },
+        })
+      );
+    }
     if ((dto.maxStock ?? 100) < (dto.minStock ?? 5)) {
       throw new ConflictException(
         'El stock máximo no puede ser menor que el stock mínimo'
@@ -483,6 +500,13 @@ export class MenuService {
     // dueño sube el precio hasta alcanzarlo sin tocar la oferta, la oferta
     // terminó: se quita en vez de rechazar el cambio.
     const nextPrice = dto.price ?? Number(current.price);
+    if (dto.isFeatured === true && !current.isFeatured) {
+      assertFeaturedRoom(
+        await this.prisma.product.count({
+          where: { commerceId, isFeatured: true, id: { not: productId } },
+        })
+      );
+    }
     let offerEndsAt: Date | null | undefined;
     if (dto.compareAtPrice !== undefined) {
       assertCompareAtPrice(nextPrice, dto.compareAtPrice);

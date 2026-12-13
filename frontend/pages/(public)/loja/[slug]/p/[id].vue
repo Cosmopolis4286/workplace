@@ -1,6 +1,6 @@
 <template>
   <NuxtLayout :name="layout">
-    <div class="max-w-5xl mx-auto px-4 py-6">
+    <div class="store-themed max-w-5xl mx-auto px-4 py-6" :style="themeStyle">
       <nav v-if="store" class="mb-4 text-sm text-gray-500" aria-label="Ruta">
         <NuxtLink :to="`/loja/${slug}`" class="hover:text-workplace-red hover:underline">← {{ store.name }}</NuxtLink>
       </nav>
@@ -174,6 +174,7 @@ import { useDualPrice } from '~/composables/catalog/useDualPrice'
 import { useStoreCart } from '~/composables/catalog/useStoreCart'
 import { useCheckoutResume } from '~/composables/catalog/useCheckoutResume'
 import { discountPercent, previousPrice } from '~/utils/promo'
+import { brandStyle } from '~/utils/storeTheme'
 import { safeSessionStorage, trackStoreView } from '~/utils/storeViewTracking'
 import type { CatalogProduct } from '~/composables/catalog/useCatalog'
 
@@ -199,6 +200,7 @@ interface ProductDetail {
     id: string
     name: string
     slug: string | null
+    brandColor?: string | null
     settings?: { currency?: string | null } | null
     user: { username: string | null; rating: number | null; reviewsCount: number }
   }
@@ -212,6 +214,7 @@ interface StoreSettings {
 
 const route = useRoute()
 const config = useRuntimeConfig()
+const themeStyle = computed(() => brandStyle(product.value?.commerce?.brandColor))
 const { get, post } = useApi()
 const { getAssetUrl } = useAssetUrl()
 const { isAuthenticated } = useAuth()

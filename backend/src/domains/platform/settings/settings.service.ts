@@ -102,7 +102,17 @@ export class SettingsService {
     // socialLinks llega como instancia de SocialLinksDto (class-transformer);
     // Prisma exige un plain object para un campo Json (InputJsonObject), no
     // una clase con tipado nominal — se serializa explícitamente.
-    const { socialLinks, businessHours, ...rest } = dto;
+    const {
+      socialLinks,
+      businessHours,
+      announcement,
+      announcementEndsAt,
+      ...rest
+    } = dto;
+    const announcementData = normalizeAnnouncement(
+      announcement,
+      announcementEndsAt
+    );
     // Se guardan como URL https canónica de cada red (nunca `javascript:`).
     const links = normalizeSocialLinks(socialLinks);
     const hours = normalizeBusinessHours(businessHours);
@@ -110,6 +120,7 @@ export class SettingsService {
       where: { id: commerce.id },
       data: {
         ...rest,
+        ...announcementData,
         ...(links !== undefined && { socialLinks: links }),
         ...(businessHours !== undefined && {
           businessHours: hours
@@ -117,6 +128,22 @@ export class SettingsService {
             : Prisma.DbNull,
         }),
       },
+    });
+    await this.redis.del(userFindByIdCacheKey(userId));
+    return updated;
+  }
+
+  // ─── Logo y portada propios de la tienda ────────────────────────────────────
+
+  async setStoreImage(userId: string, kind: string, path: string | null) {
+    if (kind !== 'logo' && kind !== 'banner') {
+      throw new BadRequestException('Tipo de imagen no válido');
+    }
+    const commerce = await this.commerceStrategy.getCommerce(userId);
+    const updated = await this.prisma.commerce.update({
+      where: { id: commerce.id },
+      data: kind === 'logo' ? { storeLogo: path } : { storeBanner: path },
+      select: { id: true, storeLogo: true, storeBanner: true },
     });
     await this.redis.del(userFindByIdCacheKey(userId));
     return updated;
@@ -307,4 +334,38 @@ export class SettingsService {
     const strategy = await this.resolveStrategy(userId);
     return strategy.updateModuleSettings(userId, dto);
   }
+}
+
+/**
+ * Aviso de la tienda: texto vacío = quitarlo (y su fecha); la fecha de fin, si
+ * se envía, debe ser futura. `undefined` = no se tocó.
+ */
+export function normalizeAnnouncement(
+  announcement: string | null | undefined,
+  endsAt: string | null | undefined,
+  now = new Date()
+): { announcement?: string | null; announcementEndsAt?: Date | null } {
+  const out: {
+    announcement?: string | null;
+    announcementEndsAt?: Date | null;
+  } = {};
+  if (announcement !== undefined) {
+    const text = announcement?.trim() || null;
+    out.announcement = text;
+    if (!text) out.announcementEndsAt = null;
+  }
+  if (endsAt !== undefined && out.announcementEndsAt === undefined) {
+    if (endsAt === null) {
+      out.announcementEndsAt = null;
+    } else {
+      const date = new Date(endsAt);
+      if (Number.isNaN(date.getTime()) || date.getTime() <= now.getTime()) {
+        throw new BadRequestException(
+          'El fin del aviso debe ser una fecha futura'
+        );
+      }
+      out.announcementEndsAt = date;
+    }
+  }
+  return out;
 }

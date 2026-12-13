@@ -30,6 +30,14 @@ export interface CommerceInfo {
   socialLinks?: SocialLinks | null
   latitude?: number | null
   longitude?: number | null
+  // Personalización de la tienda pública
+  brandColor?: string | null
+  announcement?: string | null
+  announcementEndsAt?: string | null
+  catalogLayout?: string
+  catalogGrouping?: string
+  storeLogo?: string | null
+  storeBanner?: string | null
 }
 
 export interface SlugAvailability {
