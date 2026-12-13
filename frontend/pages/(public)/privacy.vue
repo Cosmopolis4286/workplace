@@ -14,7 +14,7 @@
           </div>
           <div>
             <h1 class="text-2xl font-bold text-gray-900">Política de Privacidad</h1>
-            <p class="text-sm text-gray-400 mt-1">Última actualización: enero 2026</p>
+            <p class="text-sm text-gray-400 mt-1">Última actualización: diciembre 2026</p>
             <p class="text-gray-500 mt-3 leading-relaxed">
               En WorkPlace Manager nos comprometemos a proteger tu privacidad y la de tu negocio.
               Esta política explica cómo recopilamos, usamos y protegemos tu información.
@@ -91,6 +91,8 @@ const sections = [
       'Datos del comercio: nombre, dirección y configuración operativa.',
       'Datos de negocio: pedidos, clientes, productos, empleados y gastos que tú ingresas.',
       'Datos de uso: páginas visitadas y acciones realizadas dentro de la plataforma.',
+      'Visitas a tiendas públicas: contamos cuántas veces se abre una tienda o un producto por día, solo como número agregado para su dueño. No guardamos tu identidad, tu IP ni tu historial de visitas, y la visita del propio dueño no se cuenta.',
+      'Seguir perfiles y tiendas: la lista de seguidores de un perfil es pública, igual que el conteo que se muestra en la tienda. Si sigues una tienda recibes avisos de sus ofertas en tu bandeja, y puedes dejar de seguirla cuando quieras.',
     ],
   },
   {
