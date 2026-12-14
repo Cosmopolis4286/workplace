@@ -191,6 +191,7 @@ const emit = defineEmits<{
 }>()
 
 const { user } = useAuth()
+const route = useRoute()
 
 const deliveryOptions: { value: 'HOME_DELIVERY' | 'PICKUP' | 'DIGITAL'; label: string; emoji: string }[] = [
   { value: 'HOME_DELIVERY', label: 'Domicilio', emoji: '🛵' },
@@ -239,6 +240,14 @@ async function submit() {
     return
   }
   if (props.groups.length === 0) return
+
+  // Visitante sin sesión: el carrito ya está guardado en el navegador, así que
+  // se pide entrar y se vuelve aquí a terminar el pedido.
+  if (!user.value) {
+    emit('update:modelValue', false)
+    navigateTo(`/login?redirect=${encodeURIComponent(route.fullPath)}`)
+    return
+  }
 
   sending.value = true
   try {
