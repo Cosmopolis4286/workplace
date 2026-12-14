@@ -8,6 +8,9 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 - En Productos, cada tarjeta tiene un botón «Duplicar»: crea una copia («… (copia)») al final de su categoría, sin destacar, sin oferta y sin código de barras. No aplica a packs y respeta el límite del plan.
 - La tienda pública ahora respeta el orden que el dueño arma arrastrando productos en su menú (categoría y luego posición). «Novedades» queda como opción del selector de orden.
+### El dueño responde a las reseñas desde su tienda (2026-12-14)
+
+- En la tienda pública, el dueño ve «Responder» / «Editar» / «Eliminar respuesta» en cada reseña y un aviso con las reseñas sin responder. Eliminar pide confirmación con el modal de la app. Los visitantes solo ven las respuestas publicadas.
 
 ### «Editar este producto» en la página del producto (2026-12-13)
 

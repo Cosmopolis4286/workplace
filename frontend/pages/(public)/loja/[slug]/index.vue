@@ -234,6 +234,7 @@
           :key="`reviews-${store.id}`"
           :username="store.user.username"
           :store-name="store.name"
+          :is-owner="isOwner"
         />
       </template>
     </div>
