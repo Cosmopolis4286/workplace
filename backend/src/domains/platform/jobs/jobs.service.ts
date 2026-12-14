@@ -58,6 +58,9 @@ export interface JobWithEmployer extends Job {
   };
 }
 
+export type JobLocationTier =
+  'parish' | 'city' | 'municipality' | 'state' | 'country';
+
 export interface JobFilters {
   search?: string;
   categoryId?: string;
@@ -68,6 +71,8 @@ export interface JobFilters {
   country?: string;
   state?: string;
   city?: string;
+  municipality?: string;
+  parish?: string;
 }
 
 export interface JobQuery extends JobFilters {
@@ -305,7 +310,7 @@ export class JobsService {
     data: JobWithEmployer[];
     total: number;
     totalPages: number;
-    locationTier?: 'city' | 'state' | 'country' | null;
+    locationTier?: JobLocationTier | null;
   }> {
     const {
       search,
@@ -316,6 +321,8 @@ export class JobsService {
       country,
       state,
       city,
+      municipality,
+      parish,
     } = query;
     const page = Number(query.page) || 1;
     const limit = Math.min(48, Math.max(1, Number(query.limit) || 16));
@@ -357,10 +364,10 @@ export class JobsService {
         orderBy.createdAt = 'desc';
     }
 
-    if (city || state || country) {
+    if (parish || city || municipality || state || country) {
       return this.getCatalogJobsNearMe(
         where,
-        { country, state, city },
+        { country, state, city, municipality, parish },
         page,
         limit,
         orderBy
@@ -387,11 +394,17 @@ export class JobsService {
 
   /**
    * Filtra empleos por ubicación del empleador con fallback en cascada:
-   * ciudad exacta → estado → país.
+   * parroquia → ciudad → municipio → estado → país (solo los niveles pedidos).
    */
   private async getCatalogJobsNearMe(
     baseWhere: any,
-    location: { country?: string; state?: string; city?: string },
+    location: {
+      country?: string;
+      state?: string;
+      city?: string;
+      municipality?: string;
+      parish?: string;
+    },
     page: number,
     limit: number,
     orderBy: any
@@ -399,16 +412,28 @@ export class JobsService {
     data: JobWithEmployer[];
     total: number;
     totalPages: number;
-    locationTier: 'city' | 'state' | 'country' | null;
+    locationTier: JobLocationTier | null;
   }> {
-    const { country, state, city } = location;
+    const { country, state, city, municipality, parish } = location;
     const skip = (page - 1) * limit;
 
-    const tiers: { tier: 'city' | 'state' | 'country'; employer: any }[] = [];
+    const tiers: { tier: JobLocationTier; employer: any }[] = [];
+    if (parish)
+      tiers.push({
+        tier: 'parish',
+        employer: { parish: { equals: parish, mode: 'insensitive' } },
+      });
     if (city)
       tiers.push({
         tier: 'city',
         employer: { city: { equals: city, mode: 'insensitive' } },
+      });
+    if (municipality)
+      tiers.push({
+        tier: 'municipality',
+        employer: {
+          municipality: { equals: municipality, mode: 'insensitive' },
+        },
       });
     if (state)
       tiers.push({

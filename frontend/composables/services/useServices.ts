@@ -52,7 +52,7 @@ export interface CatalogService {
 }
 
 export type ServiceSortBy = 'relevance' | 'price_asc' | 'price_desc' | 'name' | 'newest'
-type LocationTier = 'city' | 'state' | 'country' | null
+type LocationTier = 'parish' | 'city' | 'municipality' | 'state' | 'country' | null
 
 export interface ServiceQuery {
   search: string
@@ -64,6 +64,8 @@ export interface ServiceQuery {
   country: string
   state: string
   city: string
+  municipality: string
+  parish: string
 }
 
 // ─── Module-level singleton state ─────────────────────────────────────────────
@@ -88,6 +90,8 @@ const query = ref<ServiceQuery>({
   country: '',
   state: '',
   city: '',
+  municipality: '',
+  parish: '',
 })
 
 let searchDebounce: ReturnType<typeof setTimeout> | null = null
@@ -141,7 +145,9 @@ export const useServices = () => {
         if (u?.state) params.set('state', u.state)
         if (u?.country) params.set('country', u.country)
       } else {
+        if (q.parish) params.set('parish', q.parish)
         if (q.city) params.set('city', q.city)
+        if (q.municipality) params.set('municipality', q.municipality)
         if (q.state) params.set('state', q.state)
         if (q.country) params.set('country', q.country)
       }
@@ -152,7 +158,7 @@ export const useServices = () => {
       services.value = res.data
       total.value = res.total
       totalPages.value = res.totalPages
-      locationTier.value = (q.nearMe || q.country || q.state || q.city) ? (res.locationTier ?? null) : null
+      locationTier.value = (q.nearMe || q.country || q.state || q.city || q.municipality || q.parish) ? (res.locationTier ?? null) : null
     } catch (e: any) {
       error.value = e?.message ?? 'Error al cargar servicios'
     } finally {
@@ -196,7 +202,7 @@ export const useServices = () => {
   function resetFilters() {
     query.value = {
       search: '', categoryId: null, userId: null, sort: 'relevance', page: 1, nearMe: false,
-      country: '', state: '', city: '',
+      country: '', state: '', city: '', municipality: '', parish: '',
     }
     loadServices()
   }
@@ -207,10 +213,14 @@ export const useServices = () => {
     loadServices()
   }
 
-  function filterByLocation(country: string, state: string, city: string) {
+  function filterByLocation(
+    country: string, state: string, city: string, municipality = '', parish = '',
+  ) {
     query.value.country = country
     query.value.state = state
     query.value.city = city
+    query.value.municipality = municipality
+    query.value.parish = parish
     query.value.nearMe = false
     query.value.page = 1
     loadServices()

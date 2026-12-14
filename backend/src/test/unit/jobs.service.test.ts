@@ -530,6 +530,30 @@ describe('JobsService', () => {
       });
       expect(where.OR).toBeUndefined();
     });
+
+    it('la parroquia filtra primero y, sin resultados, sube al municipio', async () => {
+      mockPrismaService.job.findMany = jest
+        .fn()
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([{ id: 'j1' }]);
+      mockPrismaService.job.count = jest
+        .fn()
+        .mockResolvedValueOnce(0)
+        .mockResolvedValueOnce(1);
+      const res: any = await service.getCatalogJobs({
+        parish: 'Sierra Imataca',
+        municipality: 'Casacoima',
+        state: 'Delta Amacuro',
+      } as any);
+      const calls = mockPrismaService.job.findMany.mock.calls;
+      expect(calls[0][0].where.employer).toEqual({
+        parish: { equals: 'Sierra Imataca', mode: 'insensitive' },
+      });
+      expect(calls[1][0].where.employer).toEqual({
+        municipality: { equals: 'Casacoima', mode: 'insensitive' },
+      });
+      expect(res.locationTier).toBe('municipality');
+    });
   });
 
   describe('postulaciones: contacto y avisos', () => {
