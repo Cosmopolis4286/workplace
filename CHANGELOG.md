@@ -8,6 +8,9 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 - «Mi tienda» muestra el rendimiento por periodo (7, 30 o 90 días) con la comparación frente al periodo anterior (▲/▼), la tasa de pedidos por cada 100 visitas, los días con pedidos en el gráfico y los rankings «Más vistos» y «Más pedidos».
 - Las vistas por producto se guardan como un contador diario anónimo (nunca quién las hizo). Los pedidos cancelados ya no cuentan como pedidos.
+### El dueño responde a las reseñas desde su tienda (2026-12-14)
+
+- En la tienda pública, el dueño ve «Responder» / «Editar» / «Eliminar respuesta» en cada reseña y un aviso con las reseñas sin responder. Eliminar pide confirmación con el modal de la app. Los visitantes solo ven las respuestas publicadas.
 
 ### «Editar este producto» en la página del producto (2026-12-13)
 
