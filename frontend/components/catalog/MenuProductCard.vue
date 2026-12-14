@@ -105,6 +105,15 @@
             <MegaphoneIcon class="h-4 w-4" />
           </button>
           <button
+            v-if="!product.isBundle"
+            title="Duplicar producto"
+            aria-label="Duplicar producto"
+            @click="$emit('duplicate', product.id)"
+            class="p-1.5 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-md transition-colors"
+          >
+            <DocumentDuplicateIcon class="h-4 w-4" />
+          </button>
+          <button
             @click="$emit('edit', product)"
             class="p-1.5 text-workplace-red hover:text-workplace-darkRed hover:bg-red-50 rounded-md transition-colors"
           >
@@ -131,7 +140,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted } from 'vue'
-import { PencilIcon, TrashIcon, MegaphoneIcon } from '@heroicons/vue/24/outline'
+import { PencilIcon, TrashIcon, MegaphoneIcon, DocumentDuplicateIcon } from '@heroicons/vue/24/outline'
 import { useDefaultRate } from '~/composables/wallets/useDefaultRate'
 import type { Product } from '~/composables/catalog/useMenu'
 
@@ -149,6 +158,7 @@ onMounted(load)
 
 defineEmits<{
   edit: [product: Product]
+  duplicate: [productId: string]
   delete: [productId: string]
   'toggle-status': [productId: string]
   promote: [product: Product]

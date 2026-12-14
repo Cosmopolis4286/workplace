@@ -43,6 +43,7 @@ describe('MenuService', () => {
     },
     product: {
       findMany: jest.fn(),
+      findFirst: jest.fn(),
       findUnique: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),
@@ -349,6 +350,109 @@ describe('MenuService', () => {
         const result = await service.createProduct(userId, createProductDto);
 
         expect(result).toEqual(mockProduct);
+      });
+    });
+
+    describe('duplicateProduct', () => {
+      const source = {
+        id: 'p1',
+        name: 'Arepa',
+        description: 'Con queso',
+        price: 5,
+        cost: 2,
+        stock: 10,
+        minStock: 2,
+        maxStock: 50,
+        unit: 'unidad',
+        status: 'AVAILABLE',
+        image: '/uploads/a.jpg',
+        preparationTime: 10,
+        calories: null,
+        ingredients: [],
+        allergens: [],
+        tags: ['sin gluten'],
+        brand: null,
+        forSale: true,
+        bnplEligible: true,
+        minMarginPct: null,
+        categoryId: 'cat-1',
+        subcategoryId: null,
+        isBundle: false,
+        isFeatured: true,
+        gtin: '7501031311309',
+        salesCount: 9,
+      };
+
+      beforeEach(() => {
+        mockPrismaService.commerce.findUnique.mockResolvedValue({
+          id: 'commerce-123',
+        });
+        mockPlanLimitsService.assertProductLimit.mockResolvedValue(undefined);
+        mockPrismaService.product.count.mockResolvedValue(4);
+        mockPrismaService.product.create.mockImplementation(async (a: any) => ({
+          id: 'p2',
+          ...a.data,
+        }));
+      });
+
+      it('copia el producto al final de su categoría, sin destacar ni código de barras', async () => {
+        mockPrismaService.product.findFirst.mockResolvedValue(source);
+        await service.duplicateProduct('user-1', 'p1');
+        const data = mockPrismaService.product.create.mock.calls[0][0].data;
+        expect(data.name).toBe('Arepa (copia)');
+        expect(data.sortOrder).toBe(4);
+        expect(data.commerceId).toBe('commerce-123');
+        expect(data.categoryId).toBe('cat-1');
+        expect(data.price).toBe(5);
+        expect(data.tags).toEqual(['sin gluten']);
+        expect(data).not.toHaveProperty('gtin');
+        expect(data).not.toHaveProperty('isFeatured');
+        expect(data).not.toHaveProperty('salesCount');
+        expect(data).not.toHaveProperty('offerEndsAt');
+      });
+
+      it('solo busca productos del propio comercio', async () => {
+        mockPrismaService.product.findFirst.mockResolvedValue(null);
+        await expect(
+          service.duplicateProduct('user-1', 'ajeno')
+        ).rejects.toThrow('Producto no encontrado');
+        expect(mockPrismaService.product.findFirst).toHaveBeenCalledWith({
+          where: { id: 'ajeno', commerceId: 'commerce-123' },
+        });
+        expect(mockPrismaService.product.create).not.toHaveBeenCalled();
+      });
+
+      it('no duplica packs', async () => {
+        mockPrismaService.product.findFirst.mockResolvedValue({
+          ...source,
+          isBundle: true,
+        });
+        await expect(service.duplicateProduct('user-1', 'p1')).rejects.toThrow(
+          /packs/
+        );
+        expect(mockPrismaService.product.create).not.toHaveBeenCalled();
+      });
+
+      it('respeta el límite de productos del plan', async () => {
+        mockPrismaService.product.findFirst.mockResolvedValue(source);
+        mockPlanLimitsService.assertProductLimit.mockRejectedValue(
+          new Error('limit')
+        );
+        await expect(service.duplicateProduct('user-1', 'p1')).rejects.toThrow(
+          'limit'
+        );
+        expect(mockPrismaService.product.create).not.toHaveBeenCalled();
+      });
+
+      it('recorta nombres muy largos para que la copia no se pase', async () => {
+        mockPrismaService.product.findFirst.mockResolvedValue({
+          ...source,
+          name: 'x'.repeat(200),
+        });
+        await service.duplicateProduct('user-1', 'p1');
+        const data = mockPrismaService.product.create.mock.calls[0][0].data;
+        expect(data.name.length).toBe(120);
+        expect(data.name.endsWith(' (copia)')).toBe(true);
       });
     });
 

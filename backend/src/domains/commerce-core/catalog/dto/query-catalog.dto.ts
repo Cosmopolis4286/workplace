@@ -18,6 +18,8 @@ export enum CatalogSortBy {
   RATING_DESC = 'rating_desc',
   BEST_SELLER = 'best_seller',
   NEWEST = 'newest',
+  /** Orden elegido por el dueño en su menú (categoría y luego posición). */
+  MANUAL = 'manual',
   /** Menor tiempo estimado (preparación + entrega). */
   FASTEST = 'fastest',
   /** Tienda más cercana al comprador (necesita su ubicación guardada). */

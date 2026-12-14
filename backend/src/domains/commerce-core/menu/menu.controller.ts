@@ -163,6 +163,16 @@ export class MenuController {
     return this.menuService.createBundle(user.id, dto);
   }
 
+  // Copia un producto propio (queda al final de su categoría).
+  @Post('products/:id/duplicate')
+  @RequirePermission('menu:create')
+  duplicateProduct(
+    @CurrentUser() user: { id: string },
+    @Param('id') id: string
+  ) {
+    return this.menuService.duplicateProduct(user.id, id);
+  }
+
   @Put('products/:id')
   @RequirePermission('menu:edit')
   updateProduct(

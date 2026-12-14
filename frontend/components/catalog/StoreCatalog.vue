@@ -287,7 +287,8 @@ watch(() => cart.isEmpty.value, (empty) => { if (empty) showCart.value = false }
 // ─── Búsqueda, categorías y orden ───────────────────────────────────────────
 // El backend ya filtra por texto, categoría y orden; solo faltaba exponerlo.
 const SORT_OPTIONS = [
-  { value: '', label: 'Novedades' },
+  { value: '', label: 'Orden de la tienda' },
+  { value: 'newest', label: 'Novedades' },
   { value: 'best_seller', label: 'Más vendidos' },
   { value: 'price_asc', label: 'Menor precio' },
   { value: 'price_desc', label: 'Mayor precio' },
