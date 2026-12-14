@@ -45,3 +45,11 @@ describe('storePoster helpers', () => {
     expect(measure(out)).toBeLessThanOrEqual(100)
   })
 })
+
+import { shareServiceMessage } from '../../utils/shareLinks'
+describe('shareServiceMessage', () => {
+  it('incluye el nombre cuando existe', () => {
+    expect(shareServiceMessage('Diseño de logo', 'https://x.app/servicio/1')).toBe('Mira este servicio en WorkPlace: Diseño de logo 👉 https://x.app/servicio/1')
+    expect(shareServiceMessage(undefined, 'https://x.app/servicio/1')).toContain('https://x.app/servicio/1')
+  })
+})

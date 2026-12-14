@@ -9,6 +9,8 @@ export interface SitemapEntries {
   // Productos con página propia (/loja/:slug/p/:id). Opcional: un backend
   // anterior no lo envía.
   products?: { id: string; slug: string; updatedAt?: string | Date | null }[]
+  // Servicios publicados (/servicio/:id). Opcional por el mismo motivo.
+  services?: { id: string; updatedAt?: string | Date | null }[]
 }
 
 const SLUG = /^[A-Za-z0-9_-]{1,80}$/
@@ -22,7 +24,10 @@ function lastmod(value?: string | Date | null): string {
 }
 
 export function buildSitemapXml(siteUrl: string, entries: SitemapEntries): string {
-  const urls: string[] = [`<url><loc>${escapeHtml(siteUrl)}/</loc></url>`]
+  const urls: string[] = [
+    `<url><loc>${escapeHtml(siteUrl)}/</loc></url>`,
+    `<url><loc>${escapeHtml(siteUrl)}/explorar</loc></url>`,
+  ]
   for (const s of entries.stores) {
     if (!SLUG.test(s.slug)) continue
     urls.push(`<url><loc>${escapeHtml(siteUrl)}/loja/${s.slug}</loc>${lastmod(s.updatedAt)}</url>`)
@@ -30,6 +35,10 @@ export function buildSitemapXml(siteUrl: string, entries: SitemapEntries): strin
   for (const p of entries.products ?? []) {
     if (!SLUG.test(p.slug) || !PRODUCT_ID.test(p.id)) continue
     urls.push(`<url><loc>${escapeHtml(siteUrl)}/loja/${p.slug}/p/${p.id}</loc>${lastmod(p.updatedAt)}</url>`)
+  }
+  for (const sv of entries.services ?? []) {
+    if (!PRODUCT_ID.test(sv.id)) continue
+    urls.push(`<url><loc>${escapeHtml(siteUrl)}/servicio/${sv.id}</loc>${lastmod(sv.updatedAt)}</url>`)
   }
   for (const p of entries.profiles) {
     if (!USERNAME.test(p.username)) continue
@@ -47,6 +56,8 @@ export function buildRobotsTxt(siteUrl: string): string {
   const lines = [
     'User-agent: *',
     'Allow: /$',
+    'Allow: /explorar',
+    'Allow: /servicio/',
     'Allow: /loja/',
     'Allow: /p/',
     'Allow: /pro/',

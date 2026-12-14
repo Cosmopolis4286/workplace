@@ -19,6 +19,8 @@ import {
   CatalogKind,
 } from './dto/query-catalog.dto';
 import { CreateCatalogOrderDto } from './dto/create-catalog-order.dto';
+import { QueryDirectoryDto } from './dto/query-directory.dto';
+import { accentVariants } from '../../../common/utils/search-tokens.util';
 import { NotificationsService } from '../../engagement/notifications/notifications.service';
 import { tagSearchCondition } from '../../../common/utils/tags.util';
 import {
@@ -355,6 +357,100 @@ export class CatalogService {
     };
   }
 
+  // Directorio público de negocios: solo tiendas publicadas (slug, visibles y
+  // de una cuenta activa). Devuelve además las localidades con negocios para
+  // los filtros. Nada que no se vea ya en /loja/:slug.
+  async getDirectory(dto: QueryDirectoryDto) {
+    const page = Math.max(1, parseInt(dto.page ?? '1', 10));
+    const limit = Math.min(24, Math.max(1, parseInt(dto.limit ?? '12', 10)));
+    const base: Prisma.CommerceWhereInput = {
+      slug: { not: null },
+      isPublic: true,
+      user: { isActive: true },
+    };
+    const and: Prisma.CommerceWhereInput[] = [];
+    for (const token of dto.search ? searchTokens(dto.search) : []) {
+      const fields: Prisma.CommerceWhereInput[] = [];
+      for (const v of accentVariants(token)) {
+        const contains = { contains: v, mode: 'insensitive' as const };
+        fields.push(
+          { name: contains },
+          { description: contains },
+          { type: contains }
+        );
+      }
+      and.push({ OR: fields });
+    }
+    if (dto.locality?.trim()) {
+      const loc = { equals: dto.locality.trim(), mode: 'insensitive' as const };
+      and.push({ OR: [{ city: loc }, { municipality: loc }, { parish: loc }] });
+    }
+    if (dto.type?.trim()) {
+      and.push({ type: { equals: dto.type.trim(), mode: 'insensitive' } });
+    }
+    const where: Prisma.CommerceWhereInput = and.length
+      ? { ...base, AND: and }
+      : base;
+
+    const [rows, total, localityGroups] = await Promise.all([
+      this.prisma.commerce.findMany({
+        where,
+        select: {
+          id: true,
+          name: true,
+          slug: true,
+          type: true,
+          description: true,
+          city: true,
+          municipality: true,
+          parish: true,
+          state: true,
+          avgRating: true,
+          reviewsCount: true,
+          storeLogo: true,
+          updatedAt: true,
+          _count: { select: { products: { where: PUBLIC_PRODUCT_FILTER } } },
+        },
+        orderBy: [{ reviewsCount: 'desc' }, { updatedAt: 'desc' }],
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+      this.prisma.commerce.count({ where }),
+      this.prisma.commerce.groupBy({
+        by: ['city'],
+        where: { ...base, city: { not: null } },
+        _count: { _all: true },
+        orderBy: { _count: { city: 'desc' } },
+        take: 12,
+      }),
+    ]);
+
+    return {
+      data: rows.map((c) => ({
+        id: c.id,
+        name: c.name,
+        slug: c.slug as string,
+        type: c.type,
+        description: c.description ? c.description.slice(0, 160) : null,
+        city: c.city,
+        municipality: c.municipality,
+        parish: c.parish,
+        state: c.state,
+        avgRating: c.avgRating,
+        reviewsCount: c.reviewsCount,
+        storeLogo: c.storeLogo,
+        productCount: c._count.products,
+        updatedAt: c.updatedAt,
+      })),
+      total,
+      page,
+      totalPages: Math.ceil(total / limit),
+      localities: localityGroups
+        .filter((g) => !!g.city)
+        .map((g) => ({ name: g.city as string, count: g._count._all })),
+    };
+  }
+
   // Lista pública para el sitemap: solo tiendas publicadas (con slug, visibles
   // y de una cuenta activa) y el perfil de sus dueños. Nada que no se vea ya
   // sin sesión en /loja/:slug o /p/:username.
@@ -388,7 +484,15 @@ export class CatalogService {
       orderBy: { updatedAt: 'desc' },
       take: 5000,
     });
+    // Servicios publicados (/servicio/:id), solo de cuentas activas.
+    const services = await this.prisma.service.findMany({
+      where: { status: 'ACTIVE', user: { isActive: true } },
+      select: { id: true, updatedAt: true },
+      orderBy: { updatedAt: 'desc' },
+      take: 5000,
+    });
     return {
+      services: services.map((x) => ({ id: x.id, updatedAt: x.updatedAt })),
       products: products.map((p) => ({
         id: p.id,
         slug: p.commerce.slug as string,

@@ -34,7 +34,7 @@ describe('sitemap', () => {
     })
     expect(xml).toContain('<loc>https://x.app/loja/luz/p/abc-123</loc><lastmod>2026-12-03</lastmod>')
     expect(xml).not.toContain('../x')
-    expect(xml.match(/<url>/g)).toHaveLength(2) // portada + 1 producto
+    expect(xml.match(/<url>/g)).toHaveLength(3) // portada + explorar + 1 producto
   })
 
   it('un backend anterior sin productos sigue funcionando', () => {

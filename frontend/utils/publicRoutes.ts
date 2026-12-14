@@ -6,6 +6,7 @@ export const PUBLIC_ROUTES: string[] = [
   '/recover-password', '/reset-password',
   '/verify-email', '/auth/google/callback', '/auth/2fa-verify',
   '/privacy', '/terms', '/support', '/account-deletion',
+  '/explorar',
 ]
 
 export function isPublicRoute(path: string): boolean {

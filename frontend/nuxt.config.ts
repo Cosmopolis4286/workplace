@@ -117,6 +117,23 @@ export default defineNuxtConfig({
       navigateFallback: '/',
       globPatterns: ['**/*.{js,css,html,png,svg,ico}'],
       maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
+      // Lecturas públicas del directorio y del catálogo de servicios: se
+      // muestra la última copia al instante y se refresca en segundo plano, así
+      // un visitante con señal inestable (o sin ella) no ve una pantalla vacía.
+      runtimeCaching: [
+        {
+          urlPattern: ({ url, request }: { url: URL; request: Request }) =>
+            request.method === 'GET' &&
+            (url.pathname.endsWith('/api/catalog/directory') ||
+              url.pathname.includes('/api/services/catalog')),
+          handler: 'StaleWhileRevalidate',
+          options: {
+            cacheName: 'wp-public-catalog',
+            expiration: { maxEntries: 60, maxAgeSeconds: 60 * 60 * 24 * 3 },
+            cacheableResponse: { statuses: [200] },
+          },
+        },
+      ],
     },
     client: {
       installPrompt: true
