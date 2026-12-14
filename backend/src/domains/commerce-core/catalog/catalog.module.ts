@@ -8,6 +8,7 @@ import { EscrowModule } from '../../money/escrow/escrow.module';
 import { PlatformFeesModule } from '../../money/platform-fees/platform-fees.module';
 import { UsageCreditsModule } from '../../money/usage-credits/usage-credits.module';
 import { FeatureGrantsModule } from '../../money/feature-grants/feature-grants.module';
+import { ReviewReminderScheduler } from './review-reminder.scheduler';
 import { SponsoredPlacementsService } from './sponsored-placements.service';
 
 @Module({
@@ -23,6 +24,7 @@ import { SponsoredPlacementsService } from './sponsored-placements.service';
   providers: [
     CatalogService,
     CatalogEscrowDeadlinesScheduler,
+    ReviewReminderScheduler,
     SponsoredPlacementsService,
   ],
   exports: [CatalogService],

@@ -4,6 +4,9 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Recordatorio para reseñar tras un pedido (2026-12-14)
+
+- Un día después de cerrar un pedido de catálogo, el comprador recibe un aviso («¿Qué tal tu pedido?») con enlace para reseñar la tienda. Se envía una sola vez, no se insiste pasadas dos semanas, y no se avisa si ya reseñó la tienda o ya se le avisó por otro pedido de ella. Respeta sus preferencias de notificación.
 ### Duplicar productos y orden de la tienda (2026-12-14)
 
 - En Productos, cada tarjeta tiene un botón «Duplicar»: crea una copia («… (copia)») al final de su categoría, sin destacar, sin oferta y sin código de barras. No aplica a packs y respeta el límite del plan.
