@@ -59,26 +59,48 @@
 
     <!-- Visitas y pedidos: cuánta gente llega a la tienda y cuánta pide -->
     <section v-if="hasCommerce && commerce?.slug" class="card-premium p-6">
-      <div class="flex items-center justify-between gap-3">
-        <h2 class="text-lg font-bold text-gray-900">Visitas a tu tienda</h2>
-        <span class="text-xs text-gray-500">Últimos {{ stats?.days ?? 30 }} días</span>
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <h2 class="text-lg font-bold text-gray-900">Rendimiento de tu tienda</h2>
+        <div class="inline-flex rounded-lg bg-gray-100 p-0.5" role="group" aria-label="Periodo">
+          <button
+            v-for="p in STATS_PERIODS"
+            :key="p.days"
+            type="button"
+            class="rounded-md px-3 py-1 text-xs font-semibold transition-colors"
+            :class="statsDays === p.days ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-800'"
+            :aria-pressed="statsDays === p.days"
+            @click="setStatsDays(p.days)"
+          >
+            {{ p.label }}
+          </button>
+        </div>
       </div>
-      <p v-if="statsFailed" class="mt-3 text-sm text-gray-500">No pudimos cargar las visitas ahora.</p>
+      <p v-if="statsFailed" class="mt-3 text-sm text-gray-500">No pudimos cargar las estadísticas ahora.</p>
       <template v-else-if="stats">
-        <dl class="mt-4 grid grid-cols-3 gap-3">
-          <div class="rounded-xl bg-gray-50 p-3">
-            <dt class="text-xs text-gray-500">Visitas a la tienda</dt>
-            <dd class="text-2xl font-black text-gray-900">{{ stats.totals.storeViews }}</dd>
-          </div>
-          <div class="rounded-xl bg-gray-50 p-3">
-            <dt class="text-xs text-gray-500">Vistas de productos</dt>
-            <dd class="text-2xl font-black text-gray-900">{{ stats.totals.productViews }}</dd>
-          </div>
-          <div class="rounded-xl bg-gray-50 p-3">
-            <dt class="text-xs text-gray-500">Pedidos</dt>
-            <dd class="text-2xl font-black text-gray-900">{{ stats.totals.orders }}</dd>
+        <dl class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div v-for="m in statCards" :key="m.key" class="rounded-xl bg-gray-50 p-3">
+            <dt class="text-xs text-gray-500">{{ m.label }}</dt>
+            <dd class="flex items-baseline gap-2">
+              <span class="text-2xl font-black text-gray-900">{{ m.value }}</span>
+              <span
+                v-if="m.delta"
+                class="text-xs font-semibold"
+                :class="{
+                  'text-green-600': m.delta.dir === 'up' || m.delta.dir === 'new',
+                  'text-red-600': m.delta.dir === 'down',
+                  'text-gray-500': m.delta.dir === 'flat',
+                }"
+                :title="`Frente a los ${stats.days} días anteriores`"
+              >
+                {{ m.delta.dir === 'up' ? '▲' : m.delta.dir === 'down' ? '▼' : '' }} {{ m.delta.label }}
+              </span>
+            </dd>
           </div>
         </dl>
+        <p class="mt-2 text-xs text-gray-500">
+          {{ conversionText(stats.conversionPct) }}. Los cambios comparan con los {{ stats.days }} días anteriores.
+        </p>
+
         <div
           class="mt-4 flex h-20 items-end gap-0.5"
           role="img"
@@ -87,16 +109,43 @@
           <div
             v-for="d in stats.series"
             :key="d.day"
-            class="min-h-[2px] flex-1 rounded-t bg-workplace-red/70"
+            class="min-h-[2px] flex-1 rounded-t"
+            :class="d.orders > 0 ? 'bg-green-500/80' : 'bg-workplace-red/70'"
             :style="{ height: `${Math.max(2, (d.storeViews / maxDaily) * 100)}%` }"
-            :title="`${d.day}: ${d.storeViews} visitas`"
+            :title="`${d.day}: ${d.storeViews} visitas${d.orders ? `, ${d.orders} pedido(s)` : ''}`"
           />
         </div>
+        <p class="mt-1 text-xs text-gray-400"><span class="text-green-600">■</span> Días con pedidos</p>
+
+        <div v-if="stats.topViewed.length || stats.topSold.length" class="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div v-if="stats.topViewed.length">
+            <h3 class="text-sm font-semibold text-gray-800">Más vistos</h3>
+            <ol class="mt-2 space-y-1.5">
+              <li v-for="(p, i) in stats.topViewed" :key="p.productId" class="flex items-center justify-between gap-3 text-sm">
+                <span class="truncate text-gray-700">{{ i + 1 }}. {{ p.name }}</span>
+                <span class="shrink-0 text-xs text-gray-500">{{ p.count }} vistas</span>
+              </li>
+            </ol>
+          </div>
+          <div v-if="stats.topSold.length">
+            <h3 class="text-sm font-semibold text-gray-800">Más pedidos</h3>
+            <ol class="mt-2 space-y-1.5">
+              <li v-for="(p, i) in stats.topSold" :key="p.productId" class="flex items-center justify-between gap-3 text-sm">
+                <span class="truncate text-gray-700">{{ i + 1 }}. {{ p.name }}</span>
+                <span class="shrink-0 text-xs text-gray-500">{{ p.count }} u.</span>
+              </li>
+            </ol>
+          </div>
+        </div>
+        <p v-if="stats.topViewed.length && stats.topSold.length === 0" class="mt-3 text-xs text-gray-500">
+          Tienen visitas pero nadie ha pedido todavía: revisa precios, fotos y descripción de los más vistos.
+        </p>
+
         <p v-if="stats.totals.storeViews === 0" class="mt-3 text-sm text-gray-500">
           Aún no hay visitas. Comparte el enlace de tu tienda para empezar.
         </p>
         <p v-else class="mt-3 text-xs text-gray-500">
-          Tus propias visitas no se cuentan. Solo guardamos cuántas visitas hubo por día, nunca quién las hizo.
+          Tus propias visitas no se cuentan. Solo guardamos cuántas visitas hubo por día y por producto, nunca quién las hizo.
         </p>
       </template>
     </section>
@@ -199,6 +248,7 @@ import ShareStoreModal from '~/components/modals/ShareStoreModal.vue'
 import StoreAppearance from '~/components/store/StoreAppearance.vue'
 import { useSettings } from '~/composables/commerce/useSettings'
 import { useModules } from '~/composables/commerce/useModules'
+import { STATS_PERIODS, conversionText, storeDelta } from '~/utils/storeStats'
 
 definePageMeta({ middleware: 'auth' })
 useHead({ title: 'Mi tienda — WorkPlace' })
@@ -295,24 +345,48 @@ async function loadProfileSettings() {
   }
 }
 
-// Visitas y pedidos del comercio (últimos 30 días).
+// Rendimiento de la tienda: visitas, pedidos y rankings del periodo elegido.
 interface StoreStats {
   days: number
-  series: { day: string; storeViews: number; productViews: number }[]
+  series: { day: string; storeViews: number; productViews: number; orders: number }[]
   totals: { storeViews: number; productViews: number; orders: number }
+  previous: { storeViews: number; productViews: number; orders: number }
+  conversionPct: number | null
+  topViewed: { productId: string; name: string; count: number }[]
+  topSold: { productId: string; name: string; count: number }[]
 }
 const stats = ref<StoreStats | null>(null)
 const statsFailed = ref(false)
+const statsDays = ref<number>(30)
 const maxDaily = computed(() => Math.max(1, ...(stats.value?.series.map((d) => d.storeViews) ?? [1])))
+const statCards = computed(() => {
+  const s = stats.value
+  if (!s) return []
+  return [
+    { key: 'storeViews', label: 'Visitas a la tienda', value: s.totals.storeViews, delta: storeDelta(s.totals.storeViews, s.previous.storeViews) },
+    { key: 'productViews', label: 'Vistas de productos', value: s.totals.productViews, delta: storeDelta(s.totals.productViews, s.previous.productViews) },
+    { key: 'orders', label: 'Pedidos', value: s.totals.orders, delta: storeDelta(s.totals.orders, s.previous.orders) },
+  ]
+})
+// Una respuesta vieja no pisa la del periodo recién elegido.
+let statsRequest = 0
 async function loadStats() {
   if (!commerce.value?.slug) return
+  const mine = ++statsRequest
   try {
     const { get } = useApi()
-    const res = await get<{ data: StoreStats }>('/catalog/my-store/stats?days=30')
+    const res = await get<{ data: StoreStats }>(`/catalog/my-store/stats?days=${statsDays.value}`)
+    if (mine !== statsRequest) return
     stats.value = res.data
+    statsFailed.value = false
   } catch {
-    statsFailed.value = true
+    if (mine === statsRequest) statsFailed.value = true
   }
+}
+function setStatsDays(days: number) {
+  if (statsDays.value === days) return
+  statsDays.value = days
+  loadStats()
 }
 
 onMounted(async () => {
