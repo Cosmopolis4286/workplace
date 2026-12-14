@@ -1089,6 +1089,40 @@ describe('CatalogService', () => {
       expect(where.preparationTime).toBeNull();
     });
 
+    it('la vitrina de una tienda sin orden explícito usa el orden manual del dueño', async () => {
+      await service.getProducts({
+        page: 1,
+        limit: 10,
+        commerceId: 'c1',
+      } as any);
+      const orderBy =
+        mockPrismaService.product.findMany.mock.calls[0][0].orderBy;
+      expect(orderBy).toEqual([
+        { category: { sortOrder: 'asc' } },
+        { sortOrder: 'asc' },
+        { name: 'asc' },
+      ]);
+    });
+
+    it('la búsqueda general sin tienda sigue ordenando por novedades', async () => {
+      await service.getProducts({ page: 1, limit: 10 } as any);
+      const orderBy =
+        mockPrismaService.product.findMany.mock.calls[0][0].orderBy;
+      expect(orderBy).toEqual({ createdAt: 'desc' });
+    });
+
+    it('en una tienda, "newest" explícito sigue siendo novedades', async () => {
+      await service.getProducts({
+        page: 1,
+        limit: 10,
+        commerceId: 'c1',
+        sort: 'newest',
+      } as any);
+      const orderBy =
+        mockPrismaService.product.findMany.mock.calls[0][0].orderBy;
+      expect(orderBy).toEqual({ createdAt: 'desc' });
+    });
+
     it('sin kind no restringe por tiempo de preparación', async () => {
       await service.getProducts({ page: 1, limit: 10 } as any);
       const where = mockPrismaService.product.findMany.mock.calls[0][0].where;

@@ -259,6 +259,18 @@ export const useMenu = () => {
     }
   }
 
+  // Copia un producto propio; queda al final de su categoría para editarlo.
+  async function duplicateProduct(id: string): Promise<Product | null> {
+    try {
+      const product = await post<Product>(`/menu/products/${id}/duplicate`, {})
+      await Promise.all([loadProducts(), loadStats()])
+      return product
+    } catch (err: any) {
+      error.value = err?.message ?? 'Error al duplicar el producto'
+      return null
+    }
+  }
+
   async function createBundle(data: CreateBundlePayload): Promise<Product | null> {
     try {
       const bundle = await post<Product>('/menu/bundles', data)
@@ -456,5 +468,6 @@ export const useMenu = () => {
     bulkMoveCategory,
     reorderCategories,
     reorderProducts,
+    duplicateProduct,
   }
 }
