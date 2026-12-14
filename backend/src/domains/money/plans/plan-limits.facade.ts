@@ -26,6 +26,9 @@ export interface PlanLimits {
 export interface PlanLimitsFacade {
   getPlanLimits(userId: string): Promise<PlanLimits>;
   getSelectableModules(userId: string): Promise<string[]>;
+  getLockedModules(
+    userId: string
+  ): Promise<{ module: string; reason: 'PLAN' | 'RUBRO' }[]>;
   assertModuleAccess(userId: string, module: string): Promise<void>;
   assertProductLimit(userId: string, commerceId: string): Promise<void>;
   // Estado de cuenta vencido o suspendido → no puede publicar ni reactivar.
