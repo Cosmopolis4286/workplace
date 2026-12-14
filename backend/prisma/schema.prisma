@@ -2671,6 +2671,10 @@ model ServiceInquiry {
   clientPhone      String?
   message          String?
   providerResponse String?
+  // Motivo al cerrar/cancelar la consulta (lo escribe quien la cierra).
+  closeReason      String?
+  // Aviso al prestador de una consulta sin responder (una sola vez).
+  reminderSentAt   DateTime?
   status           ServiceInquiryStatus   @default(OPEN)
   createdAt        DateTime               @default(now())
   updatedAt        DateTime               @updatedAt
@@ -2764,6 +2768,8 @@ model ServiceRequest {
   // El proveedor marcó el trabajo como terminado: el cliente tiene 72 h para
   // confirmar o reportar un problema; si no responde, se cierra solo (cron).
   providerCompletedAt   DateTime?
+  // Segundo aviso para que el cliente califique al prestador tras el cierre.
+  reviewReminderSentAt  DateTime?
   requesterCompletedAt  DateTime?
   completionDeadlineAt  DateTime?
   estimatedStartAt      DateTime?

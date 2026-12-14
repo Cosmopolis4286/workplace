@@ -46,12 +46,13 @@ export interface CatalogService {
     city?: string | null
     rating: number | null
     reviewsCount: number
+    completedCount?: number
     category: { name: string } | null
     subcategory: { name: string } | null
   }
 }
 
-export type ServiceSortBy = 'relevance' | 'price_asc' | 'price_desc' | 'name' | 'newest'
+export type ServiceSortBy = 'relevance' | 'price_asc' | 'price_desc' | 'name' | 'newest' | 'rating'
 type LocationTier = 'parish' | 'city' | 'municipality' | 'state' | 'country' | null
 
 export interface ServiceQuery {
@@ -66,6 +67,10 @@ export interface ServiceQuery {
   city: string
   municipality: string
   parish: string
+  priceMin: string
+  priceMax: string
+  modality: '' | 'IN_PERSON' | 'REMOTE'
+  minRating: '' | '1' | '2' | '3' | '4' | '4.5'
 }
 
 // ─── Module-level singleton state ─────────────────────────────────────────────
@@ -92,6 +97,10 @@ const query = ref<ServiceQuery>({
   city: '',
   municipality: '',
   parish: '',
+  priceMin: '',
+  priceMax: '',
+  modality: '',
+  minRating: '',
 })
 
 let searchDebounce: ReturnType<typeof setTimeout> | null = null
@@ -137,6 +146,10 @@ export const useServices = () => {
       if (q.search) params.set('search', q.search)
       if (q.categoryId) params.set('categoryId', q.categoryId)
       if (q.userId) params.set('userId', q.userId)
+      if (q.priceMin) params.set('priceMin', q.priceMin)
+      if (q.priceMax) params.set('priceMax', q.priceMax)
+      if (q.modality) params.set('modality', q.modality)
+      if (q.minRating) params.set('minRating', q.minRating)
 
       if (q.nearMe) {
         const { user } = useAuth()
@@ -193,6 +206,12 @@ export const useServices = () => {
     loadServices()
   }
 
+  function setFilters(patch: Partial<Pick<ServiceQuery, 'priceMin' | 'priceMax' | 'modality' | 'minRating'>>) {
+    Object.assign(query.value, patch)
+    query.value.page = 1
+    loadServices()
+  }
+
   function changePage(page: number) {
     query.value.page = page
     loadServices()
@@ -203,6 +222,7 @@ export const useServices = () => {
     query.value = {
       search: '', categoryId: null, userId: null, sort: 'relevance', page: 1, nearMe: false,
       country: '', state: '', city: '', municipality: '', parish: '',
+      priceMin: '', priceMax: '', modality: '', minRating: '',
     }
     loadServices()
   }
@@ -266,6 +286,7 @@ export const useServices = () => {
     filterByCategory,
     filterByProvider,
     changeSort,
+    setFilters,
     changePage,
     resetFilters,
     toggleNearMe,

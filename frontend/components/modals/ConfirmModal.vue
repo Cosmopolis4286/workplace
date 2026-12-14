@@ -7,6 +7,21 @@
         <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6">
           <h3 class="text-base font-semibold text-gray-900 mb-2">{{ state.title }}</h3>
           <p v-if="state.message" class="text-sm text-gray-500 mb-6 whitespace-pre-line">{{ state.message }}</p>
+          <div v-if="state.reasonConfig" class="mb-4">
+            <label class="block text-xs font-medium text-gray-600 mb-1" for="confirm-reason">
+              {{ state.reasonConfig.label }}<span v-if="!state.reasonConfig.required" class="text-gray-400"> (opcional)</span>
+            </label>
+            <textarea
+              id="confirm-reason"
+              v-model="state.reasonText"
+              rows="3"
+              :maxlength="state.reasonConfig.maxLength ?? 300"
+              :placeholder="state.reasonConfig.placeholder"
+              :disabled="state.loading"
+              class="w-full text-sm border border-gray-200 rounded-xl px-3 py-2 outline-none focus:border-blue-400 resize-none"
+            />
+            <p class="text-[11px] text-gray-400 mt-1">Se le muestra a la otra parte. No incluyas teléfonos, correos ni enlaces externos.</p>
+          </div>
           <div v-if="state.error" class="mb-4 p-3 bg-red-50 border border-red-100 rounded-xl text-red-600 text-xs">
             {{ state.error }}
           </div>

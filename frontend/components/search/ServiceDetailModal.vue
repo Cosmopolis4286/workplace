@@ -58,10 +58,12 @@
                 <span v-if="service.user.rating" class="text-xs font-semibold text-gray-600">{{ service.user.rating.toFixed(1) }}</span>
                 <span v-else class="text-xs text-gray-400">Sin reseñas</span>
                 <span v-if="service.user.reviewsCount > 0" class="text-[11px] text-gray-400">({{ service.user.reviewsCount }})</span>
+                <span v-if="service.user.completedCount" class="text-[11px] text-gray-400">· {{ service.user.completedCount }} {{ service.user.completedCount === 1 ? 'trabajo completado' : 'trabajos completados' }}</span>
               </div>
+              <span v-for="m in serviceModalityLabels(service.modalities)" :key="m" class="text-xs font-medium bg-gray-100 text-gray-600 px-3 py-1.5 rounded-xl">{{ m }}</span>
               <span v-if="service.duration" class="flex items-center gap-1.5 text-xs font-medium bg-blue-50 text-blue-700 px-3 py-1.5 rounded-xl">
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                {{ service.duration }} min estimados
+                {{ formatServiceDuration(service.duration) }} estimados
               </span>
             </div>
             <!-- Tags -->
@@ -78,12 +80,15 @@
                 v-if="!isOwnService"
                 class="flex-1 py-2.5 bg-blue-600 text-white text-sm font-black rounded-xl hover:bg-blue-700 active:scale-95 transition-all duration-200 shadow-sm shadow-blue-200"
                 @click="$emit('request')">
-                Solicitar Servicio
+                Consultar al prestador
               </button>
               <span v-else class="flex-1 text-center text-sm font-semibold text-gray-400 py-2.5 bg-gray-100 rounded-xl">
                 Este es tu servicio
               </span>
             </div>
+            <p v-if="!isOwnService" class="text-[11px] text-gray-400 text-center mt-2">
+              Primero envías una consulta sin costo; la contratación se formaliza después, en el chat.
+            </p>
             <button
               v-if="!isOwnService"
               type="button"
@@ -101,6 +106,7 @@
 
 <script setup lang="ts">
 import { useAssetUrl } from '~/composables/core/useAssetUrl'
+import { formatServiceDuration, serviceModalityLabels } from '~/utils/serviceFormat'
 import { useDateFormat } from '~/composables/core/useDateFormat'
 import type { CatalogService } from '~/composables/services/useServices'
 import type { ExchangeRate } from '~/composables/wallets/useExchangeRates'

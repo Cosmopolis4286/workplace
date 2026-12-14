@@ -26,6 +26,13 @@ export class ServiceRequestLifecycleScheduler {
           `Garantías vencidas: ${cancelled} solicitudes canceladas, ${increasesExpired} aumentos sin efecto`
         );
       }
+      const stale = await this.services.handleStaleInquiries();
+      if (stale.reminded + stale.expired > 0) {
+        this.logger.log(
+          `Consultas: ${stale.reminded} avisos, ${stale.expired} vencidas`
+        );
+      }
+      await this.services.sendReviewFollowUps();
       const { expired } = await this.services.expireInactiveRequests();
       if (expired > 0) {
         this.logger.log(`Solicitudes inactivas vencidas: ${expired}`);

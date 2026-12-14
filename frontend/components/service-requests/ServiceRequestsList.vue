@@ -209,6 +209,7 @@ export interface ServiceRequest {
   serviceId?: string
   providerId?: string
   providerName: string
+  providerUsername?: string | null
   requesterId?: string | null
   modality: string
   preferredDate: string

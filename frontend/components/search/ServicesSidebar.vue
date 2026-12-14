@@ -50,9 +50,12 @@
           </button>
         </div>
       </div>
+      <div class="bg-gray-50 rounded-2xl p-4">
+        <ServiceFilterFields :filters="filters" @change="$emit('set-filters', $event)" />
+      </div>
       <SortDropdown :model-value="selectedSort" :options="sortOptions" accent="blue" @update:model-value="$emit('apply-sort', $event)" />
       <button
-        v-if="activeCategoryId || activeProviderId || searchInput"
+        v-if="hasActive"
         class="w-full text-xs font-semibold text-blue-600 py-2.5 px-4 rounded-xl border border-blue-200 hover:bg-blue-50 transition-colors"
         @click="$emit('reset-filters')"
       >
@@ -98,9 +101,12 @@
         </button>
       </div>
     </div>
+    <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-4">
+      <ServiceFilterFields :filters="filters" @change="$emit('set-filters', $event)" />
+    </div>
     <SortDropdown :model-value="selectedSort" :options="sortOptions" accent="blue" @update:model-value="$emit('apply-sort', $event)" />
     <button
-      v-if="activeCategoryId || activeProviderId || searchInput"
+      v-if="hasActive"
       class="w-full text-xs font-semibold text-blue-600 py-2.5 px-4 rounded-xl border border-blue-200 hover:bg-blue-50 transition-colors"
       @click="$emit('reset-filters')"
     >
@@ -110,11 +116,12 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
+import ServiceFilterFields, { type ServiceFilterValues } from '~/components/search/ServiceFilterFields.vue'
 import SortDropdown from '~/components/search/SortDropdown.vue'
 import type { ServiceProvider, ServiceSortBy } from '~/composables/services/useServices'
 
-defineProps<{
+const props = defineProps<{
   providers: ServiceProvider[]
   activeProviderId: string | null
   activeCategoryId: string | null
@@ -122,15 +129,20 @@ defineProps<{
   selectedSort: ServiceSortBy
   sortOptions: { value: ServiceSortBy; label: string }[]
   searchInput: string
+  filters: ServiceFilterValues
 }>()
 
 defineEmits<{
+  'set-filters': [patch: Partial<ServiceFilterValues>]
   'clear-provider': []
   'filter-by-provider': [id: string]
   'apply-sort': [value: string]
   'reset-filters': []
 }>()
 
+const hasActive = computed(() =>
+  !!(props.activeCategoryId || props.activeProviderId || props.searchInput
+    || props.filters.priceMin || props.filters.priceMax || props.filters.modality || props.filters.minRating))
 const open = ref(false)
 defineExpose({ open })
 </script>

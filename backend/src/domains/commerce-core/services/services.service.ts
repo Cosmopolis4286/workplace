@@ -48,7 +48,11 @@ import {
   normalizeTags,
   tagSearchCondition,
 } from '../../../common/utils/tags.util';
-import { searchTokens } from '../../../common/utils/search-tokens.util';
+import {
+  accentVariants,
+  searchTokens,
+} from '../../../common/utils/search-tokens.util';
+import { relevanceScore, smoothedRating } from './service-ranking.util';
 import { fetchImageFromUrlSafely } from '../../../common/utils/safe-url-image-fetch.util';
 import { writeFile, mkdir } from 'fs/promises';
 import { existsSync } from 'fs';
@@ -100,27 +104,9 @@ const SERVICE_SELECT = {
       city: true,
       category: { select: { name: true } },
       subcategory: { select: { name: true } },
-      reviewsReceived: { select: { rating: true } },
     },
   },
 };
-
-function attachRating<
-  T extends {
-    user: { reviewsReceived: { rating: number }[]; [k: string]: any };
-    [k: string]: any;
-  },
->(item: T) {
-  const reviews = item.user.reviewsReceived;
-  const rating = reviews.length
-    ? Number(
-        (reviews.reduce((s, r) => s + r.rating, 0) / reviews.length).toFixed(2)
-      )
-    : null;
-  const reviewsCount = reviews.length;
-  const { reviewsReceived: _, ...userWithoutReviews } = item.user;
-  return { ...item, user: { ...userWithoutReviews, rating, reviewsCount } };
-}
 
 // Toda la conversación entre cliente y proveedor se hace por el chat de la
 // solicitud: el proveedor nunca recibe el teléfono ni el correo del cliente.
@@ -290,53 +276,176 @@ export class ServicesService {
     };
   }
 
+  // Calificación (solo reseñas visibles) y trabajos completados de cada
+  // prestador, en dos consultas agregadas. Antes cada tarjeta cargaba TODAS las
+  // reseñas del prestador —incluidas las ocultas por moderación— para promediarlas.
+  private async providerStats(userIds: string[]) {
+    const ids = [...new Set(userIds)];
+    const stats = new Map<
+      string,
+      { avg: number | null; count: number; completed: number }
+    >();
+    if (ids.length === 0) return stats;
+    const [reviews, closed] = await Promise.all([
+      this.prisma.review.groupBy({
+        by: ['targetId'],
+        where: { targetId: { in: ids }, isHidden: false },
+        _avg: { rating: true },
+        _count: { _all: true },
+      }),
+      this.prisma.serviceRequest.groupBy({
+        by: ['providerId'],
+        where: { providerId: { in: ids }, status: 'CLOSED' },
+        _count: { _all: true },
+      }),
+    ]);
+    for (const id of ids) stats.set(id, { avg: null, count: 0, completed: 0 });
+    for (const r of reviews) {
+      const s = stats.get(r.targetId)!;
+      s.avg = r._avg.rating ? Number(r._avg.rating.toFixed(2)) : null;
+      s.count = r._count._all;
+    }
+    for (const c of closed) stats.get(c.providerId)!.completed = c._count._all;
+    return stats;
+  }
+
+  private attachStats<T extends { user: { id: string } & Record<string, any> }>(
+    items: T[],
+    stats: Awaited<ReturnType<ServicesService['providerStats']>>
+  ) {
+    return items.map((item) => {
+      const s = stats.get(item.user.id);
+      return {
+        ...item,
+        user: {
+          ...item.user,
+          rating: s?.avg ?? null,
+          reviewsCount: s?.count ?? 0,
+          completedCount: s?.completed ?? 0,
+        },
+      };
+    });
+  }
+
+  // Cada palabra debe aparecer en algún campo, en cualquier orden y sin
+  // importar los acentos ("diseno" encuentra "Diseño").
+  private catalogSearchConditions(search?: string): Prisma.ServiceWhereInput[] {
+    return (search ? searchTokens(search) : []).map((token) => {
+      const fields: Prisma.ServiceWhereInput[] = [];
+      for (const v of accentVariants(token)) {
+        const contains = { contains: v, mode: 'insensitive' as const };
+        fields.push(
+          { name: contains },
+          { description: contains },
+          { category: { name: contains } }
+        );
+      }
+      fields.push({ tags: tagSearchCondition(token) });
+      return { OR: fields };
+    });
+  }
+
   async getCatalogServices(dto: QueryServicesDto) {
     const page = Math.max(1, parseInt(dto.page ?? '1'));
     const limit = Math.min(48, Math.max(1, parseInt(dto.limit ?? '16')));
-    const skip = (page - 1) * limit;
 
     // Solo servicios de cuentas activas: al suspender una cuenta, sus
     // servicios dejan de verse y de recibir solicitudes (y vuelven al reactivar).
+    const and: Prisma.ServiceWhereInput[] = this.catalogSearchConditions(
+      dto.search
+    );
     const where: Prisma.ServiceWhereInput = {
       status: ServiceStatus.ACTIVE,
       user: { isActive: true },
     };
-
-    // Cada palabra debe aparecer en algún campo, en cualquier orden.
-    const tokens = dto.search ? searchTokens(dto.search) : [];
-    if (tokens.length) {
-      where.AND = tokens.map((token) => ({
-        OR: [
-          { name: { contains: token, mode: 'insensitive' as const } },
-          { description: { contains: token, mode: 'insensitive' as const } },
-          {
-            category: {
-              name: { contains: token, mode: 'insensitive' as const },
-            },
-          },
-          { tags: tagSearchCondition(token) },
-        ],
-      }));
-    }
     if (dto.categoryId) where.categoryId = dto.categoryId;
     if (dto.userId) where.userId = dto.userId;
-    if (dto.priceMax) where.price = { lte: parseFloat(dto.priceMax) };
+    const price: Prisma.DecimalFilter = {};
+    if (dto.priceMin) price.gte = parseFloat(dto.priceMin);
+    if (dto.priceMax) price.lte = parseFloat(dto.priceMax);
+    if (price.gte !== undefined || price.lte !== undefined) where.price = price;
+    if (dto.modality) {
+      // "Cualquiera" o sin modalidades declaradas cubre a todas.
+      and.push({
+        OR: [
+          { modalities: { hasSome: [dto.modality, 'ANY'] } },
+          { modalities: { isEmpty: true } },
+        ],
+      });
+    }
+    if (dto.minRating) {
+      const min = parseFloat(dto.minRating);
+      const good = await this.prisma.review.groupBy({
+        by: ['targetId'],
+        where: { isHidden: false },
+        having: { rating: { _avg: { gte: min } } },
+      });
+      and.push({ userId: { in: good.map((g) => g.targetId) } });
+    }
+    if (and.length) where.AND = and;
 
-    let orderBy: Prisma.ServiceOrderByWithRelationInput = { createdAt: 'desc' };
-    if (dto.sort === ServiceSortBy.PRICE_ASC) orderBy = { price: 'asc' };
-    else if (dto.sort === ServiceSortBy.PRICE_DESC) orderBy = { price: 'desc' };
-    else if (dto.sort === ServiceSortBy.NAME) orderBy = { name: 'asc' };
+    const sort = dto.sort ?? ServiceSortBy.RELEVANCE;
+    const location =
+      dto.parish || dto.city || dto.municipality || dto.state || dto.country;
+    if (location) {
+      return this.getCatalogServicesNearMe(where, dto, page, limit, sort);
+    }
+    const res = await this.queryCatalogPage(where, sort, page, limit);
+    return { ...res, page, limit, totalPages: Math.ceil(res.total / limit) };
+  }
 
-    if (
-      dto.parish ||
-      dto.city ||
-      dto.municipality ||
-      dto.state ||
-      dto.country
-    ) {
-      return this.getCatalogServicesNearMe(where, dto, page, limit, orderBy);
+  private static readonly RANK_CANDIDATES = 500;
+
+  // Una página del catálogo. «Relevancia» y «Mejor calificados» se ordenan por
+  // un puntaje que combina reseñas y trabajos hechos (ver service-ranking.util):
+  // no se puede expresar en un ORDER BY, así que se puntúan los candidatos más
+  // recientes y se pagina en memoria.
+  private async queryCatalogPage(
+    where: Prisma.ServiceWhereInput,
+    sort: ServiceSortBy,
+    page: number,
+    limit: number
+  ) {
+    const skip = (page - 1) * limit;
+    if (sort === ServiceSortBy.RELEVANCE || sort === ServiceSortBy.RATING) {
+      const [candidates, total] = await Promise.all([
+        this.prisma.service.findMany({
+          where,
+          select: { id: true, userId: true, createdAt: true },
+          orderBy: { createdAt: 'desc' },
+          take: ServicesService.RANK_CANDIDATES,
+        }),
+        this.prisma.service.count({ where }),
+      ]);
+      const stats = await this.providerStats(candidates.map((c) => c.userId));
+      const scored = candidates.map((c) => {
+        const st = stats.get(c.userId)!;
+        const score =
+          sort === ServiceSortBy.RATING
+            ? smoothedRating(st.avg, st.count) + st.completed / 1000
+            : relevanceScore({
+                ratingAvg: st.avg,
+                ratingCount: st.count,
+                completed: st.completed,
+                createdAt: c.createdAt,
+              });
+        return { id: c.id, score };
+      });
+      scored.sort((a, b) => b.score - a.score);
+      const ids = scored.slice(skip, skip + limit).map((x) => x.id);
+      const rows = await this.prisma.service.findMany({
+        where: { id: { in: ids } },
+        select: SERVICE_SELECT,
+      });
+      const byId = new Map(rows.map((r) => [r.id, r]));
+      const ordered = ids.map((id) => byId.get(id)!).filter(Boolean);
+      return { data: this.attachStats(ordered, stats), total };
     }
 
+    let orderBy: Prisma.ServiceOrderByWithRelationInput = { createdAt: 'desc' };
+    if (sort === ServiceSortBy.PRICE_ASC) orderBy = { price: 'asc' };
+    else if (sort === ServiceSortBy.PRICE_DESC) orderBy = { price: 'desc' };
+    else if (sort === ServiceSortBy.NAME) orderBy = { name: 'asc' };
     const [data, total] = await Promise.all([
       this.prisma.service.findMany({
         where,
@@ -347,90 +456,80 @@ export class ServicesService {
       }),
       this.prisma.service.count({ where }),
     ]);
-
-    return {
-      data: data.map(attachRating),
-      total,
-      page,
-      limit,
-      totalPages: Math.ceil(total / limit),
-    };
+    const stats = await this.providerStats(data.map((d) => d.user.id));
+    return { data: this.attachStats(data, stats), total };
   }
 
   /**
    * Filtra servicios por ubicación del proveedor con fallback en cascada:
    * parroquia → ciudad → municipio → estado → país (solo los niveles pedidos).
+   * Los servicios remotos se ofrecen siempre: no dependen de dónde esté el
+   * prestador (antes desaparecían al filtrar por zona).
    */
   private async getCatalogServicesNearMe(
     baseWhere: Prisma.ServiceWhereInput,
     dto: QueryServicesDto,
     page: number,
     limit: number,
-    orderBy: Prisma.ServiceOrderByWithRelationInput
+    sort: ServiceSortBy
   ) {
-    const skip = (page - 1) * limit;
     const tiers: {
       tier: 'parish' | 'city' | 'municipality' | 'state' | 'country';
       user: Prisma.UserWhereInput;
     }[] = [];
+    const eq = (v: string) => ({ equals: v, mode: 'insensitive' as const });
     if (dto.parish)
-      tiers.push({
-        tier: 'parish',
-        user: { parish: { equals: dto.parish, mode: 'insensitive' } },
-      });
-    if (dto.city)
-      tiers.push({
-        tier: 'city',
-        user: { city: { equals: dto.city, mode: 'insensitive' } },
-      });
+      tiers.push({ tier: 'parish', user: { parish: eq(dto.parish) } });
+    if (dto.city) tiers.push({ tier: 'city', user: { city: eq(dto.city) } });
     if (dto.municipality)
       tiers.push({
         tier: 'municipality',
-        user: {
-          municipality: { equals: dto.municipality, mode: 'insensitive' },
-        },
+        user: { municipality: eq(dto.municipality) },
       });
     if (dto.state)
-      tiers.push({
-        tier: 'state',
-        user: { state: { equals: dto.state, mode: 'insensitive' } },
-      });
+      tiers.push({ tier: 'state', user: { state: eq(dto.state) } });
     if (dto.country)
-      tiers.push({
-        tier: 'country',
-        user: { country: { equals: dto.country, mode: 'insensitive' } },
-      });
+      tiers.push({ tier: 'country', user: { country: eq(dto.country) } });
 
+    const remote: Prisma.ServiceWhereInput = {
+      modalities: { has: 'REMOTE' },
+    };
+    const withAnd = (
+      extra: Prisma.ServiceWhereInput
+    ): Prisma.ServiceWhereInput => ({
+      ...baseWhere,
+      AND: [...((baseWhere.AND as Prisma.ServiceWhereInput[]) ?? []), extra],
+    });
+
+    // El nivel lo decide quién atiende en persona en esa zona; los remotos se
+    // suman a ese nivel sin impedir que se amplíe la zona.
     for (const { tier, user } of tiers) {
-      const where: Prisma.ServiceWhereInput = { ...baseWhere, user };
-      const [data, total] = await Promise.all([
-        this.prisma.service.findMany({
-          where,
-          select: SERVICE_SELECT,
-          skip,
-          take: limit,
-          orderBy,
-        }),
-        this.prisma.service.count({ where }),
-      ]);
-      if (total > 0) {
-        return {
-          data: data.map(attachRating),
-          total,
-          page,
-          limit,
-          totalPages: Math.ceil(total / limit),
-          locationTier: tier,
-        };
-      }
+      const local = await this.prisma.service.count({
+        where: {
+          ...baseWhere,
+          user: { ...(baseWhere.user as object), ...user },
+        },
+      });
+      if (local === 0) continue;
+      const where = withAnd({
+        OR: [{ user: { ...user } }, remote],
+      });
+      const res = await this.queryCatalogPage(where, sort, page, limit);
+      return {
+        ...res,
+        page,
+        limit,
+        totalPages: Math.ceil(res.total / limit),
+        locationTier: tier,
+      };
     }
 
+    const res = await this.queryCatalogPage(withAnd(remote), sort, page, limit);
     return {
-      data: [],
-      total: 0,
+      ...res,
       page,
       limit,
-      totalPages: 0,
+      totalPages: Math.ceil(res.total / limit),
       locationTier: null,
     };
   }
@@ -441,7 +540,8 @@ export class ServicesService {
       select: SERVICE_SELECT,
     });
     if (!s) throw new NotFoundException('Servicio no encontrado');
-    return attachRating(s);
+    const stats = await this.providerStats([s.user.id]);
+    return this.attachStats([s], stats)[0];
   }
 
   // ─── My Services (authenticated) ─────────────────────────────────────────
@@ -992,7 +1092,8 @@ export class ServicesService {
   async updateServiceInquiryStatus(
     inquiryId: string,
     actorId: string,
-    action: 'CANCEL' | 'CLOSE'
+    action: 'CANCEL' | 'CLOSE',
+    reason?: string
   ) {
     const inquiry = await this.prisma.serviceInquiry.findUnique({
       where: { id: inquiryId },
@@ -1034,7 +1135,10 @@ export class ServicesService {
           ? { OR: [{ requesterId: actorId }, { providerId: actorId }] }
           : {}),
       },
-      data: { status: targetStatus },
+      data: {
+        status: targetStatus,
+        ...(reason?.trim() ? { closeReason: reason.trim() } : {}),
+      },
     });
 
     if (updated.count !== 1) {
@@ -1059,7 +1163,8 @@ export class ServicesService {
         recipientId,
         inquiry.service.name,
         inquiry.id,
-        targetStatus
+        targetStatus,
+        reason
       );
     } catch (error) {
       this.logger.warn(
@@ -1650,7 +1755,11 @@ export class ServicesService {
   >(
     requests: T[]
   ): Promise<
-    (T & { providerAvatar: string | null; clientAvatar: string | null })[]
+    (T & {
+      providerAvatar: string | null;
+      providerUsername: string | null;
+      clientAvatar: string | null;
+    })[]
   > {
     const userIds = [
       ...new Set(
@@ -1663,18 +1772,21 @@ export class ServicesService {
       return requests.map((r) => ({
         ...r,
         providerAvatar: null,
+        providerUsername: null,
         clientAvatar: null,
       }));
 
     const users = await this.prisma.user.findMany({
       where: { id: { in: userIds } },
-      select: { id: true, avatar: true },
+      select: { id: true, avatar: true, username: true },
     });
     const avatarById = new Map(users.map((u) => [u.id, u.avatar]));
+    const usernameById = new Map(users.map((u) => [u.id, u.username]));
 
     return requests.map((r) => ({
       ...r,
       providerAvatar: avatarById.get(r.providerId) ?? null,
+      providerUsername: usernameById.get(r.providerId) ?? null,
       clientAvatar: r.requesterId
         ? (avatarById.get(r.requesterId) ?? null)
         : null,
@@ -1812,6 +1924,8 @@ export class ServicesService {
     'PREPARING',
     'PAUSED',
   ];
+  private static readonly INQUIRY_REMIND_DAYS = 1;
+  private static readonly INQUIRY_EXPIRE_DAYS = 14;
   private static readonly STALE_UNANSWERED_DAYS = 14;
   private static readonly STALE_ACCEPTED_DAYS = 30;
 
@@ -2152,7 +2266,8 @@ export class ServicesService {
             req.requesterId,
             req.providerName,
             req.serviceName,
-            data.status as any
+            data.status as any,
+            data.statusReason
           )
           .catch(() => {});
       }
@@ -2162,7 +2277,8 @@ export class ServicesService {
           .notifyServiceRequestRejected(
             req.requesterId,
             req.providerName,
-            req.serviceName
+            req.serviceName,
+            data.statusReason
           )
           .catch(() => {});
       }
@@ -2555,7 +2671,7 @@ export class ServicesService {
   // normal esto es antes de que exista precio/escrow (se fijan en CONTACTED),
   // pero el reembolso condicional de abajo es defensa en profundidad por si
   // las transiciones válidas cambian más adelante.
-  async cancelServiceRequest(id: string, userId: string) {
+  async cancelServiceRequest(id: string, userId: string, reason?: string) {
     const req = await this.prisma.serviceRequest.findUnique({ where: { id } });
     if (!req) throw new NotFoundException('Solicitud no encontrada');
     const isRequester = req.requesterId === userId;
@@ -2633,6 +2749,7 @@ export class ServicesService {
         previousStatus: req.status,
         newStatus: 'CANCELLED',
         changedBy: userId,
+        ...(reason?.trim() ? { reason: reason.trim() } : {}),
       },
     });
 
@@ -2641,7 +2758,8 @@ export class ServicesService {
         .notifyServiceRequestCancelled(
           req.providerId,
           req.clientName,
-          req.serviceName
+          req.serviceName,
+          reason
         )
         .catch(() => {});
     } else if (req.requesterId) {
@@ -2649,12 +2767,141 @@ export class ServicesService {
         .notifyServiceRequestCancelledByProvider(
           req.requesterId,
           req.providerName,
-          req.serviceName
+          req.serviceName,
+          reason
         )
         .catch(() => {});
     }
 
     return updated;
+  }
+
+  // Cron: una consulta sin respuesta le avisa al prestador a las 24 h (una
+  // vez) y se cierra sola a los 14 días, para que el cliente no quede esperando
+  // ni bloqueado por «ya tienes una consulta abierta».
+  async handleStaleInquiries(now = new Date()) {
+    const day = 24 * 60 * 60 * 1000;
+    const remindBefore = new Date(
+      now.getTime() - ServicesService.INQUIRY_REMIND_DAYS * day
+    );
+    const expireBefore = new Date(
+      now.getTime() - ServicesService.INQUIRY_EXPIRE_DAYS * day
+    );
+
+    const toRemind = await this.prisma.serviceInquiry.findMany({
+      where: {
+        status: 'OPEN',
+        reminderSentAt: null,
+        createdAt: { lte: remindBefore, gt: expireBefore },
+      },
+      select: {
+        id: true,
+        providerId: true,
+        service: { select: { name: true } },
+      },
+      take: 200,
+    });
+    let reminded = 0;
+    for (const inq of toRemind) {
+      const claimed = await this.prisma.serviceInquiry.updateMany({
+        where: { id: inq.id, status: 'OPEN', reminderSentAt: null },
+        data: { reminderSentAt: now },
+      });
+      if (claimed.count !== 1) continue;
+      reminded++;
+      this.notifications
+        .notifyServiceInquiryUnanswered(
+          inq.providerId,
+          inq.service.name,
+          inq.id
+        )
+        .catch(() => {});
+    }
+
+    const stale = await this.prisma.serviceInquiry.findMany({
+      where: { status: 'OPEN', createdAt: { lte: expireBefore } },
+      select: {
+        id: true,
+        requesterId: true,
+        service: { select: { name: true } },
+      },
+      take: 200,
+    });
+    let expired = 0;
+    for (const inq of stale) {
+      const claimed = await this.prisma.serviceInquiry.updateMany({
+        where: { id: inq.id, status: 'OPEN' },
+        data: {
+          status: 'CLOSED',
+          closeReason: 'El prestador no respondió a tiempo',
+        },
+      });
+      if (claimed.count !== 1) continue;
+      expired++;
+      this.notifications
+        .notifyServiceInquiryExpired(inq.requesterId, inq.service.name, inq.id)
+        .catch(() => {});
+    }
+    return { reminded, expired };
+  }
+
+  // Cron: segundo aviso de reseña a los 3 días del cierre (el primero sale al
+  // cerrar). Solo si el cliente aún no calificó al prestador; se manda una vez.
+  async sendReviewFollowUps(now = new Date()) {
+    const day = 24 * 60 * 60 * 1000;
+    const due = await this.prisma.serviceRequest.findMany({
+      where: {
+        status: 'CLOSED',
+        requesterId: { not: null },
+        reviewReminderSentAt: null,
+        statusUpdatedAt: {
+          lte: new Date(now.getTime() - 3 * day),
+          gt: new Date(now.getTime() - 21 * day),
+        },
+      },
+      select: {
+        id: true,
+        requesterId: true,
+        providerId: true,
+        providerName: true,
+      },
+      take: 200,
+    });
+    if (due.length === 0) return { sent: 0 };
+    const reviewed = await this.prisma.review.findMany({
+      where: {
+        authorId: { in: due.map((d) => d.requesterId!) },
+        targetId: { in: due.map((d) => d.providerId) },
+      },
+      select: { authorId: true, targetId: true },
+    });
+    const done = new Set(reviewed.map((r) => `${r.authorId}:${r.targetId}`));
+    const usernames = new Map(
+      (
+        await this.prisma.user.findMany({
+          where: { id: { in: [...new Set(due.map((d) => d.providerId))] } },
+          select: { id: true, username: true },
+        })
+      ).map((u) => [u.id, u.username])
+    );
+    let sent = 0;
+    for (const r of due) {
+      const claimed = await this.prisma.serviceRequest.updateMany({
+        where: { id: r.id, reviewReminderSentAt: null },
+        data: { reviewReminderSentAt: now },
+      });
+      if (claimed.count !== 1) continue;
+      if (done.has(`${r.requesterId}:${r.providerId}`)) continue;
+      sent++;
+      this.notifications
+        .notifyReviewReminderFollowUp(
+          r.requesterId!,
+          r.providerName,
+          usernames.get(r.providerId)
+        )
+        .catch(() => {});
+    }
+    return { sent };
   }
 
   // Cron: solicitudes sin dinero de por medio que nadie mueve. Sin esto una

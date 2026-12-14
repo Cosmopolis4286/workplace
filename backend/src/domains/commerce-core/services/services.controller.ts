@@ -35,6 +35,7 @@ import { CreateServiceCategoryDto } from './dto/create-service-category.dto';
 import { CreateServiceRequestDto } from './dto/create-service-request.dto';
 import { CreateServiceInquiryDto } from './dto/create-service-inquiry.dto';
 import { RespondServiceInquiryDto } from './dto/respond-service-inquiry.dto';
+import { CancelServiceRequestDto } from './dto/cancel-service-request.dto';
 import { UpdateServiceInquiryStatusDto } from './dto/update-service-inquiry-status.dto';
 import { ConvertServiceInquiryDto } from './dto/convert-service-inquiry.dto';
 import { UpdateServiceRequestDto } from './dto/update-service-request.dto';
@@ -479,7 +480,8 @@ export class ServicesController {
     return this.servicesService.updateServiceInquiryStatus(
       id,
       user.id,
-      dto.action
+      dto.action,
+      dto.reason
     );
   }
 
@@ -670,8 +672,12 @@ export class ServicesController {
 
   @Patch('requests/:id/cancel')
   @UseGuards(JwtAuthGuard)
-  cancelRequest(@Param('id') id: string, @CurrentUser() user: any) {
-    return this.servicesService.cancelServiceRequest(id, user.id);
+  cancelRequest(
+    @Param('id') id: string,
+    @CurrentUser() user: any,
+    @Body() dto: CancelServiceRequestDto
+  ) {
+    return this.servicesService.cancelServiceRequest(id, user.id, dto?.reason);
   }
 
   @Get('requests/:id/dispute')

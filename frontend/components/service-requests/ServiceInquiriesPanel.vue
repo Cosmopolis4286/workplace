@@ -52,6 +52,10 @@
         <p class="mt-1 whitespace-pre-wrap text-sm text-green-900">{{ inquiry.providerResponse }}</p>
       </div>
 
+      <p v-if="inquiry.closeReason && ['CLOSED', 'CANCELLED'].includes(inquiry.status)" class="mt-3 rounded-xl bg-gray-50 p-3 text-xs text-gray-600">
+        <strong>Motivo:</strong> {{ inquiry.closeReason }}
+      </p>
+
       <div v-if="inquiry.status === 'OPEN' || inquiry.status === 'RESPONDED'" class="mt-4 flex flex-wrap justify-end gap-2">
         <button
           v-if="asRole === 'client'"
@@ -158,6 +162,7 @@ type Inquiry = {
   city?: string | null
   message?: string | null
   providerResponse?: string | null
+  closeReason?: string | null
   contactHidden?: boolean
   createdAt: string
   service?: { name: string }
@@ -262,19 +267,26 @@ async function convertInquiry(inquiry: Inquiry) {
 
 async function changeStatus(inquiry: Inquiry, action: 'CANCEL' | 'CLOSE') {
   const isCancel = action === 'CANCEL'
+  let reasonText = ''
   const go = await confirm({
     title: isCancel ? 'Cancelar consulta' : 'Cerrar consulta',
     message: `¿Quieres ${isCancel ? 'cancelar' : 'cerrar'} esta consulta? La conversación quedará en solo lectura.`,
     confirmText: isCancel ? 'Cancelar consulta' : 'Cerrar consulta',
     cancelText: 'Volver',
     variant: isCancel ? 'danger' : 'warning',
+    reason: {
+      label: isCancel ? 'Motivo de la cancelación' : 'Mensaje de cierre',
+      placeholder: isCancel ? 'Ej.: ya resolví el servicio por otro medio' : 'Ej.: por ahora no puedo atender este servicio',
+      maxLength: 300,
+    },
+    onConfirm: async (reason) => { reasonText = reason ?? '' },
   })
   if (!go) return
 
   statusChangingId.value = inquiry.id
   error.value = ''
   try {
-    await patch(`/services/requests/inquiries/${inquiry.id}/status`, { action })
+    await patch(`/services/requests/inquiries/${inquiry.id}/status`, reasonText ? { action, reason: reasonText } : { action })
     if (openConversationId.value === inquiry.id) openConversationId.value = ''
     await load()
   } catch (e: any) {

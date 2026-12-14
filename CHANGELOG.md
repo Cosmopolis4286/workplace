@@ -4,6 +4,15 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Búsqueda de servicios y feedback prestador–cliente (2026-12-14)
+
+- **Consulta vs. contratación, sin ambigüedad.** El botón pasa a «Consultar al prestador», con la aclaración de que primero se envía una consulta sin costo; el aviso de éxito dice «Consulta enviada» y lleva a «Mis consultas».
+- **Motivos que sí llegan.** Rechazar, pausar y cancelar (solicitud, trato o consulta) piden un motivo opcional con el confirmador de la app; la otra parte lo ve en la notificación y en el detalle. Cerrar una consulta admite un mensaje de cierre.
+- **Calificar desde la solicitud cerrada** («Calificar al prestador») y un segundo recordatorio a los 3 días si aún no calificaste.
+- **Calificación y orden reales.** La estrella ya no cuenta reseñas ocultas ni carga todas las reseñas por tarjeta; «Relevancia» pondera calificación, trabajos completados y novedad, y hay «Mejor calificados».
+- **Filtros nuevos**: modalidad, precio mínimo/máximo y calificación mínima (escritorio y móvil). Los servicios remotos siguen apareciendo al filtrar por zona y la búsqueda ignora acentos. Las tarjetas muestran modalidad, trabajos completados y duración legible (h/d).
+- **Consultas sin respuesta**: aviso al prestador a las 24 h y vencimiento a los 14 días con aviso al cliente. Requiere migración `20261214180000_services_feedback_loop`.
+
 ### Servicios y solicitudes: auditoría completa (2026-12-14)
 
 - **Borrar un servicio ya no borra sus solicitudes.** Antes la eliminación arrastraba en cascada solicitudes, mensajes, reseñas e incluso garantías retenidas. Ahora solo se elimina un servicio que nunca tuvo solicitudes; con historial se **archiva** (Inactivo), y con solicitudes en curso se explica qué hacer. Pausar avisa de las solicitudes abiertas.

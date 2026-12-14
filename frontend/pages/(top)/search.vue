@@ -113,6 +113,8 @@
           :selected-sort="sSelectedSort"
           :sort-options="serviceSortOptions"
           :search-input="searchInput"
+          :filters="sFilters"
+          @set-filters="sSetFilters"
           @clear-provider="sClearProvider"
           @filter-by-provider="sFilterByProvider"
           @apply-sort="sApplySort"
@@ -342,7 +344,8 @@
         leave-active-class="duration-200 ease-in" leave-from-class="opacity-100" leave-to-class="opacity-0">
         <div v-if="serviceToast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[300] bg-blue-600 text-white text-sm font-semibold px-5 py-3 rounded-2xl shadow-xl flex items-center gap-2">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
-          ¡Solicitud enviada! El proveedor se pondrá en contacto contigo.
+          <span>Consulta enviada. El prestador te responderá por el chat.</span>
+          <NuxtLink to="/service-requests?view=inquiries&as=client" class="underline underline-offset-2 whitespace-nowrap" @click="serviceToast = false">Ver mis consultas</NuxtLink>
         </div>
       </Transition>
 
@@ -431,7 +434,7 @@ const {
   locationTier: sLocationTier,
   loadCategories: sLoadCategories, loadProviders: sLoadProviders, loadServices: sLoadServices,
   search: sSearch, filterByCategory: sFilterByCategory, filterByProvider: sFilterByProvider,
-  changePage: sChangePage, changeSort: sChangeSort, resetFilters: sResetFilters,
+  changePage: sChangePage, changeSort: sChangeSort, resetFilters: sResetFilters, setFilters: sSetFilters,
   filterByLocation: sFilterByLocation,
   trackServiceEvent,
 } = useServices()
@@ -514,6 +517,7 @@ const sortOptions = computed<{ value: CatalogSortBy; label: string }[]>(() => [
 ])
 const serviceSortOptions: { value: ServiceSortBy; label: string }[] = [
   { value: 'relevance', label: 'Relevancia' },
+  { value: 'rating', label: 'Mejor calificados' },
   { value: 'newest', label: 'Más recientes' },
   { value: 'price_asc', label: 'Menor precio' },
   { value: 'price_desc', label: 'Mayor precio' },
@@ -789,6 +793,12 @@ function pApplyPriceRange(min: number | null, max: number | null) { pFilterByPri
 
 function sClearCategory() { sFilterByCategory(null) }
 function sClearProvider() { sFilterByProvider(null) }
+const sFilters = computed(() => ({
+  priceMin: sQuery.value.priceMin,
+  priceMax: sQuery.value.priceMax,
+  modality: sQuery.value.modality,
+  minRating: sQuery.value.minRating,
+}))
 function sApplySort(val: string) { sSelectedSort.value = val as ServiceSortBy; sChangeSort(val as ServiceSortBy) }
 function jClearCategory() { jFilterByCategory(null) }
 function jClearType() { jFilterByType(null) }
@@ -995,7 +1005,7 @@ function openServiceRequestModal(srv: CatalogService) {
 }
 function onServiceRequestSuccess() {
   serviceToast.value = true
-  setTimeout(() => { serviceToast.value = false }, 4000)
+  setTimeout(() => { serviceToast.value = false }, 7000)
   // Trackear REQUEST (evento ya guardado como ServiceRequest en BD, pero registramos el evento también)
   if (serviceRequestTarget.value && !isOwnService(serviceRequestTarget.value)) {
     trackServiceEvent(serviceRequestTarget.value.id, 'REQUEST')
