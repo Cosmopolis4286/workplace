@@ -589,6 +589,83 @@ describe('PlanLimitsService', () => {
     });
   });
 
+  describe('getLockedModules', () => {
+    const planWith = (modules: string[]) =>
+      mockPrismaService.subscription.findFirst.mockResolvedValue({
+        plan: {
+          name: 'Pro',
+          maxProducts: 50,
+          maxEmployees: 5,
+          maxBranches: 2,
+          maxOrders: 500,
+          maxStorage: 1000,
+          enabledModules: modules,
+        },
+      });
+
+    it('distingue lo que no trae el plan de lo que no permite el rubro', async () => {
+      mockPrismaService.user.findUnique.mockResolvedValue({
+        role: Role.PROFESIONAL,
+        categoryId: 'cat-1',
+        subcategoryId: null,
+      });
+      // El plan trae services pero no jobs; el rubro solo permite dashboard y menu.
+      planWith(['dashboard', 'menu', 'services']);
+      mockPrismaService.userCategory.findUnique.mockResolvedValue({
+        allowedModules: ['dashboard', 'menu'],
+      });
+      mockPrismaService.commerce.findUnique.mockResolvedValue({
+        settings: null,
+      });
+
+      const locked = await service.getLockedModules(userId);
+
+      expect(locked).toContainEqual({ module: 'services', reason: 'RUBRO' });
+      expect(locked).toContainEqual({ module: 'jobs', reason: 'PLAN' });
+      expect(locked.map((l) => l.module)).not.toContain('dashboard');
+      expect(locked.map((l) => l.module)).not.toContain('menu');
+    });
+
+    it('un módulo que el usuario solo ocultó él mismo no cuenta como bloqueado', async () => {
+      mockPrismaService.user.findUnique.mockResolvedValue({
+        role: Role.PROFESIONAL,
+        categoryId: null,
+        subcategoryId: null,
+      });
+      planWith(['dashboard', 'services']);
+      mockPrismaService.commerce.findUnique.mockResolvedValue({
+        settings: { disabledModules: ['services'] },
+      });
+      const locked = await service.getLockedModules(userId);
+      expect(locked.map((l) => l.module)).not.toContain('services');
+    });
+
+    it('no lista los módulos apagados para todos (no se pueden pedir)', async () => {
+      mockPrismaService.user.findUnique.mockResolvedValue({
+        role: Role.PROFESIONAL,
+        categoryId: null,
+        subcategoryId: null,
+      });
+      planWith(['dashboard']);
+      mockSystemModulesService.getDisabledModules.mockResolvedValue([
+        'wallets',
+      ]);
+      mockPrismaService.commerce.findUnique.mockResolvedValue({
+        settings: null,
+      });
+      const locked = await service.getLockedModules(userId);
+      expect(locked.map((l) => l.module)).not.toContain('wallets');
+    });
+
+    it.each([Role.SUPERADMIN, Role.ADMIN, Role.NORMAL])(
+      '%s lo tiene todo: nada bloqueado',
+      async (role) => {
+        mockPrismaService.user.findUnique.mockResolvedValue({ role });
+        await expect(service.getLockedModules(userId)).resolves.toEqual([]);
+      }
+    );
+  });
+
   describe('estado de cuenta vencido', () => {
     it('bloquea crear productos y activar servicios hasta pagar', async () => {
       mockPrismaService.sellerStatement.count.mockResolvedValueOnce(1);

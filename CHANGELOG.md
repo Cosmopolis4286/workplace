@@ -4,6 +4,11 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Módulos que tu cuenta no incluye: explicación y solicitud al admin (2026-12-14)
+
+- En Módulos aparece «No incluidos en tu cuenta»: cada módulo que falta dice si es por el plan o por el rubro, y hay un botón «Solicitar activación» que avisa a los administradores (una vez cada 7 días por módulo). Un comercio que también presta servicios llega ahí desde Mi tienda («¿También prestas servicios?»).
+- Mi tienda: los accesos a «Mis servicios» y «Solicitudes» usaban nombres de módulo equivocados y nunca se mostraban; ya aparecen cuando la cuenta tiene el módulo, también para un negocio sin perfil profesional.
+
 ### Estadísticas de la tienda más útiles (2026-12-14)
 
 - «Mi tienda» muestra el rendimiento por periodo (7, 30 o 90 días) con la comparación frente al periodo anterior (▲/▼), la tasa de pedidos por cada 100 visitas, los días con pedidos en el gráfico y los rankings «Más vistos» y «Más pedidos».

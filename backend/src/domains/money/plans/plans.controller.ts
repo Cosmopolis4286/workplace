@@ -13,6 +13,9 @@ import {
 } from '@nestjs/common';
 import { PlansService } from './plans.service';
 import { PlanLimitsService } from './plan-limits.service';
+import { ModuleRequestsService } from './module-requests.service';
+import { RequestModuleDto } from './dto/request-module.dto';
+import { Throttle } from '@nestjs/throttler';
 import {
   SYSTEM_MODULES_FACADE,
   SystemModulesFacade,
@@ -37,6 +40,7 @@ export class PlansController {
   constructor(
     private readonly plansService: PlansService,
     private readonly planLimitsService: PlanLimitsService,
+    private readonly moduleRequests: ModuleRequestsService,
     @Inject(SYSTEM_MODULES_FACADE)
     private readonly systemModulesService: SystemModulesFacade
   ) {}
@@ -64,6 +68,21 @@ export class PlansController {
   }
 
   // ─── Authenticated user endpoints ────────────────────────────────────────
+
+  /** Módulos que le faltan al usuario (plan o rubro) y si ya los pidió. */
+  @Get('locked-modules')
+  @UseGuards(JwtAuthGuard)
+  getLockedModules(@CurrentUser() user: any) {
+    return this.moduleRequests.listLocked(user.id);
+  }
+
+  /** Pide a los admins que activen un módulo que el plan o el rubro no incluyen. */
+  @Post('module-requests')
+  @UseGuards(JwtAuthGuard)
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
+  requestModule(@CurrentUser() user: any, @Body() dto: RequestModuleDto) {
+    return this.moduleRequests.request(user.id, dto.module);
+  }
 
   @Get('my-subscription')
   @UseGuards(JwtAuthGuard)

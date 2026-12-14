@@ -175,13 +175,13 @@
         </div>
       </article>
 
-      <article v-if="hasProfessionalProfile" class="card-premium p-6">
+      <article v-if="hasProfessionalProfile || (hasCommerce && modulesReady && hasModule('services'))" class="card-premium p-6">
         <div class="mb-4 flex items-center gap-3">
           <div class="rounded-xl bg-blue-50 p-3 text-blue-700">
             <BriefcaseIcon class="h-6 w-6" />
           </div>
           <div>
-            <h2 class="text-lg font-bold text-gray-900">Perfil profesional</h2>
+            <h2 class="text-lg font-bold text-gray-900">{{ hasProfessionalProfile ? 'Perfil profesional' : 'Servicios de tu negocio' }}</h2>
             <p class="text-sm text-gray-500">Servicios, solicitudes y reputación</p>
           </div>
         </div>
@@ -189,9 +189,29 @@
           Administra tus servicios y atiende las solicitudes de tus clientes sin mezclar esta información con el catálogo comercial.
         </p>
         <div class="flex flex-wrap gap-2">
-          <NuxtLink v-if="canUse('my-services', 'services:view')" to="/my-services" class="store-action">Mis servicios</NuxtLink>
-          <NuxtLink v-if="canUse('service-requests', 'service_requests:view')" to="/service-requests" class="store-action">Solicitudes</NuxtLink>
+          <NuxtLink v-if="canUse('services', 'services:view')" to="/my-services" class="store-action">Mis servicios</NuxtLink>
+          <NuxtLink v-if="canUse('service_requests', 'service_requests:view')" to="/service-requests" class="store-action">Solicitudes</NuxtLink>
         </div>
+      </article>
+
+      <!-- Un comercio que también presta servicios: si su cuenta no lo incluye, se explica cómo pedirlo -->
+      <article
+        v-if="hasCommerce && !hasProfessionalProfile && modulesReady && !hasModule('services')"
+        class="card-premium p-6"
+      >
+        <div class="mb-4 flex items-center gap-3">
+          <div class="rounded-xl bg-blue-50 p-3 text-blue-700">
+            <BriefcaseIcon class="h-6 w-6" />
+          </div>
+          <div>
+            <h2 class="text-lg font-bold text-gray-900">¿También prestas servicios?</h2>
+            <p class="text-sm text-gray-500">Publica servicios y recibe solicitudes desde tu negocio</p>
+          </div>
+        </div>
+        <p class="mb-5 text-sm text-gray-600">
+          Tu cuenta todavía no incluye el módulo de Servicios. Mira por qué y pide a un administrador que lo active.
+        </p>
+        <NuxtLink to="/modules?module=services" class="store-action">Ver cómo activarlo</NuxtLink>
       </article>
     </section>
 
@@ -389,8 +409,13 @@ function setStatsDays(days: number) {
   loadStats()
 }
 
+// Hasta que carga el plan, hasModule() dice "no": sin esto la tarjeta de
+// «¿También prestas servicios?» parpadearía a quien sí lo tiene.
+const modulesReady = ref(false)
+
 onMounted(async () => {
   await Promise.all([loadModules(), hasCommerce.value ? loadSettings() : Promise.resolve()])
+  modulesReady.value = true
   await Promise.all([loadProductCount(), loadProfileSettings(), loadStats()])
 })
 </script>

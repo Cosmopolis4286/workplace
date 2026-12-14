@@ -94,6 +94,46 @@
           Desactivar un módulo lo retira de tu menú y de tus pantallas hasta que lo vuelvas a activar; no cambia tu plan ni borra tus datos.
         </p>
       </div>
+
+      <!-- Lo que la cuenta no tiene: por qué y cómo pedirlo (solo un administrador puede activarlo) -->
+      <div v-if="locked.length" id="no-incluidos" class="card-premium mt-6 p-6">
+        <h3 class="text-xl font-bold text-gray-900">No incluidos en tu cuenta</h3>
+        <p class="mt-1 text-sm text-gray-500">
+          Estos módulos no los puedes encender tú: dependen de tu plan o de tu rubro. Si los necesitas, pídelos y un administrador lo revisará.
+        </p>
+        <ul class="mt-4 divide-y divide-gray-100">
+          <li
+            v-for="m in sortedLocked"
+            :key="m.module"
+            :data-module="m.module"
+            class="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between"
+            :class="focusModule === m.module ? 'rounded-xl bg-amber-50 px-3 ring-1 ring-amber-200' : ''"
+          >
+            <div class="min-w-0">
+              <div class="font-semibold text-gray-900 text-sm">{{ MODULE_LABELS[m.module] ?? m.module }}</div>
+              <div class="text-xs font-medium text-gray-600">{{ lockReasonText(m.reason) }}</div>
+              <div class="text-xs text-gray-400">{{ lockHelpText(m.reason) }}</div>
+            </div>
+            <div class="flex flex-shrink-0 flex-wrap items-center gap-2">
+              <NuxtLink v-if="m.reason === 'PLAN'" to="/my-plan" class="text-xs font-semibold text-workplace-red hover:underline">Ver planes</NuxtLink>
+              <template v-if="stateOf(m).kind === 'waiting'">
+                <span class="rounded-full bg-green-50 px-3 py-1.5 text-xs font-semibold text-green-700">
+                  Solicitado el {{ formatDay((stateOf(m) as any).since) }}
+                </span>
+              </template>
+              <button
+                v-else
+                type="button"
+                class="rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 transition-colors hover:border-workplace-red hover:text-workplace-red disabled:cursor-wait disabled:opacity-60"
+                :disabled="requesting !== null"
+                @click="requestModule(m)"
+              >
+                {{ requesting === m.module ? 'Enviando…' : stateOf(m).kind === 'retry' ? 'Volver a pedirlo' : 'Solicitar activación' }}
+              </button>
+            </div>
+          </li>
+        </ul>
+      </div>
     </template>
   </div>
 </template>
@@ -107,12 +147,50 @@ import PageHeader from '~/components/ui/PageHeader.vue'
 import { useSettings } from '~/composables/commerce/useSettings'
 import { useModules } from '~/composables/commerce/useModules'
 import { useModuleCatalog } from '~/composables/commerce/useModuleCatalog'
+import { useApi } from '~/composables/core/useApi'
+import { useToast } from '~/composables/ui/useToast'
+import { getApiErrorMessage } from '~/composables/core/useApiErrors'
+import { lockHelpText, lockReasonText, requestState, sortLocked, type LockedModule } from '~/utils/lockedModules'
 
 const { error, successMsg, saving, loadModuleSettings, saveModuleSettings } = useSettings()
 const { invalidate: invalidateModules, loadModules } = useModules()
 const { labels: MODULE_LABELS, load: loadModuleCatalog } = useModuleCatalog()
 
 const loading = ref(true)
+const route = useRoute()
+const { get, post } = useApi()
+const toast = useToast()
+
+// Módulos que la cuenta no tiene. `?module=services` (desde Mi tienda) lo destaca.
+const locked = ref<LockedModule[]>([])
+const requesting = ref<string | null>(null)
+const focusModule = computed(() => (typeof route.query.module === 'string' ? route.query.module : null))
+const sortedLocked = computed(() => sortLocked(locked.value, focusModule.value, MODULE_LABELS.value))
+const stateOf = (m: LockedModule) => requestState(m.requestedAt)
+const formatDay = (d: Date) => d.toLocaleDateString('es', { day: 'numeric', month: 'short' })
+
+async function loadLocked() {
+  try {
+    const res = await get<{ data: LockedModule[] }>('/plans/locked-modules')
+    locked.value = res.data
+  } catch {
+    locked.value = [] // sin la lista, la pantalla sigue sirviendo para activar/desactivar
+  }
+}
+
+async function requestModule(m: LockedModule) {
+  if (requesting.value) return
+  requesting.value = m.module
+  try {
+    const res = await post<{ data: { requestedAt: string; notified: boolean } }>('/plans/module-requests', { module: m.module })
+    m.requestedAt = res.data.requestedAt
+    toast.success('Solicitud enviada', 'Un administrador la revisará y te avisaremos si cambia tu cuenta.')
+  } catch (err) {
+    toast.error('No pudimos enviar la solicitud', getApiErrorMessage(err, 'Inténtalo de nuevo'))
+  } finally {
+    requesting.value = null
+  }
+}
 const availableModules = ref<string[]>([])
 const disabledModules = ref<string[]>([])
 
@@ -146,7 +224,7 @@ async function toggle(module: string) {
 
 onMounted(async () => {
   loading.value = true
-  await loadModuleCatalog()
+  await Promise.all([loadModuleCatalog(), loadLocked()])
   const data = await loadModuleSettings()
   if (data) {
     availableModules.value = data.availableModules

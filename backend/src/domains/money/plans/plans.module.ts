@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { NotificationsModule } from '../../engagement/notifications/notifications.module';
 import { PlansController } from './plans.controller';
 import { PlansService } from './plans.service';
+import { ModuleRequestsService } from './module-requests.service';
 import { PlanLimitsService } from './plan-limits.service';
 import { PLAN_LIMITS_FACADE } from './plan-limits.facade';
 import { PLANS_FACADE } from './plans.facade';
@@ -13,6 +14,7 @@ import { SubscriptionsScheduler } from './subscriptions.scheduler';
   providers: [
     PlansService,
     PlanLimitsService,
+    ModuleRequestsService,
     { provide: PLAN_LIMITS_FACADE, useExisting: PlanLimitsService },
     { provide: PLANS_FACADE, useExisting: PlansService },
     SubscriptionsScheduler,

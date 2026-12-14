@@ -223,6 +223,41 @@ export class PlanLimitsService implements PlanLimitsFacade {
     return categoryFiltered.filter((m) => !globallyDisabled.includes(m));
   }
 
+  /**
+   * Módulos de negocio que el usuario NO tiene y por qué: 'PLAN' si su plan no
+   * los incluye, 'RUBRO' si el plan sí pero su categoría no. Los apagados para
+   * todos (kill-switch global) no se listan: no se pueden pedir. Admins y
+   * usuarios NORMAL lo tienen todo.
+   */
+  async getLockedModules(
+    userId: string
+  ): Promise<{ module: string; reason: 'PLAN' | 'RUBRO' }[]> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { role: true },
+    });
+    if (
+      user?.role === Role.SUPERADMIN ||
+      user?.role === Role.ADMIN ||
+      user?.role === Role.NORMAL
+    ) {
+      return [];
+    }
+    const [business, globallyDisabled, selectable, sub] = await Promise.all([
+      this.systemModulesService.listBusinessModules(),
+      this.systemModulesService.getDisabledModules(),
+      this.getSelectableModules(userId),
+      this.currentPlan(userId),
+    ]);
+    const planModules = sub?.plan.enabledModules ?? FREE_MODULES;
+    return business
+      .filter((m) => !globallyDisabled.includes(m) && !selectable.includes(m))
+      .map((module) => ({
+        module,
+        reason: planModules.includes(module) ? 'RUBRO' : 'PLAN',
+      }));
+  }
+
   // plan.enabledModules ∩ category.allowedModules — el techo de RUBRO/PLAN,
   // nada más. El PAPEL (comercio vs. profesional) ya no se filtra acá: lo
   // decide la matriz de permisos (employees:*, cash:*... solo los concede el

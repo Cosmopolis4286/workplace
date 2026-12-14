@@ -115,6 +115,7 @@ model User {
   followers               Follow[]                 @relation("UserFollowers")
   reviewsGiven            Review[]                 @relation("ReviewsGiven")
   reviewsReceived         Review[]                 @relation("ReviewsReceived")
+  moduleRequests          ModuleRequest[]
   services                Service[]
   catalogOrders           CatalogOrder[]
   serviceRequests         ServiceRequest[]
@@ -2393,6 +2394,21 @@ model UserPermission {
 // `isBusinessModule`: si participa en plan∩categoría (Plan.enabledModules /
 // UserCategory.allowedModules) — false para módulos "de sistema" (users,
 // permissions, audit...) que solo agrupan permisos y nunca están en un plan.
+// Pedido de un usuario para que un admin le active un módulo que su plan o rubro
+// no incluyen (ver ModuleRequestsService). `reason`: PLAN | RUBRO al pedirlo.
+model ModuleRequest {
+  id          String   @id @default(uuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  module      String
+  reason      String
+  requestedAt DateTime @default(now())
+
+  @@unique([userId, module])
+  @@index([requestedAt])
+  @@map("module_requests")
+}
+
 model SystemModule {
   id               String   @id @default(uuid())
   module           String   @unique
