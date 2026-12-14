@@ -297,9 +297,6 @@
       <!-- Modal proponer categoría -->
       <ProposeCategoryModal :is-open="proposeModalOpen" :target="proposeCategoryTarget" @close="proposeModalOpen = false" @success="onProposeCategorySuccess" />
 
-      <!-- Carrito drawer (solo en tab productos) -->
-      <CartDrawer v-if="activeTab === 'productos'" />
-
       <!-- Botón flotante carrito (solo en tab productos) -->
       <Transition
         enter-active-class="duration-300 ease-out"

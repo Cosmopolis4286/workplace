@@ -61,6 +61,9 @@
             <ArrowTopRightOnSquareIcon class="h-3.5 w-3.5 text-workplace-red/70" />
           </a>
 
+          <!-- Carrito -->
+          <HeaderCartButton />
+
           <!-- Notifications -->
           <NotificationPanel />
 
