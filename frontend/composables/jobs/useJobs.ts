@@ -72,7 +72,7 @@ export interface CreateJobData {
 }
 
 export type JobSortBy = 'relevance' | 'newest' | 'salary_asc' | 'salary_desc'
-type LocationTier = 'city' | 'state' | 'country' | null
+type LocationTier = 'parish' | 'city' | 'municipality' | 'state' | 'country' | null
 
 export interface JobQuery {
   search: string
@@ -85,6 +85,8 @@ export interface JobQuery {
   country: string
   state: string
   city: string
+  municipality: string
+  parish: string
 }
 
 // ─── Module-level singleton state ─────────────────────────────────────────────
@@ -119,6 +121,8 @@ const query = ref<JobQuery>({
   country: '',
   state: '',
   city: '',
+  municipality: '',
+  parish: '',
 })
 
 let searchDebounce: ReturnType<typeof setTimeout> | null = null
@@ -233,7 +237,9 @@ export const useJobs = () => {
         if (u?.state) params.set('state', u.state)
         if (u?.country) params.set('country', u.country)
       } else {
+        if (q.parish) params.set('parish', q.parish)
         if (q.city) params.set('city', q.city)
+        if (q.municipality) params.set('municipality', q.municipality)
         if (q.state) params.set('state', q.state)
         if (q.country) params.set('country', q.country)
       }
@@ -244,7 +250,7 @@ export const useJobs = () => {
       jobs.value = res.data
       total.value = res.total
       totalPages.value = res.totalPages
-      locationTier.value = (q.nearMe || q.country || q.state || q.city) ? (res.locationTier ?? null) : null
+      locationTier.value = (q.nearMe || q.country || q.state || q.city || q.municipality || q.parish) ? (res.locationTier ?? null) : null
     } catch (e: any) {
       error.value = e?.message ?? 'Error al cargar empleos'
     } finally {
@@ -303,6 +309,8 @@ export const useJobs = () => {
       country: '',
       state: '',
       city: '',
+      municipality: '',
+      parish: '',
     }
     loadJobs()
   }
@@ -313,10 +321,14 @@ export const useJobs = () => {
     loadJobs()
   }
 
-  function filterByLocation(country: string, state: string, city: string) {
+  function filterByLocation(
+    country: string, state: string, city: string, municipality = '', parish = '',
+  ) {
     query.value.country = country
     query.value.state = state
     query.value.city = city
+    query.value.municipality = municipality
+    query.value.parish = parish
     query.value.nearMe = false
     query.value.page = 1
     loadJobs()
