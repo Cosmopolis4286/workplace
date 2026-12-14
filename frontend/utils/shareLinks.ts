@@ -32,3 +32,9 @@ export function slugify(text: string | undefined, fallback = 'tienda'): string {
 export function shareFileName(kind: 'qr' | 'cartel' | 'estado', title: string | undefined, target: ShareTarget): string {
   return `${kind}-${slugify(title)}${target === 'profile' ? '-perfil' : ''}.png`
 }
+
+/** Mensaje de WhatsApp al compartir la ficha pública de un servicio. */
+export function shareServiceMessage(name: string | undefined, url: string): string {
+  const n = name?.trim()
+  return n ? `Mira este servicio en WorkPlace: ${n} 👉 ${url}` : `Mira este servicio en WorkPlace 👉 ${url}`
+}

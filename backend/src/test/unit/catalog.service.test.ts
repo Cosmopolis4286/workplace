@@ -1285,10 +1285,20 @@ describe('CatalogService.getSitemapEntries', () => {
           },
         ]),
       },
+      service: {
+        findMany: jest
+          .fn()
+          .mockResolvedValue([{ id: 's1', updatedAt: new Date('2026-12-04') }]),
+      },
     };
     const service = new CatalogService(prisma, {} as any, {} as any, {} as any);
 
     const res = await service.getSitemapEntries();
+    expect(prisma.service.findMany.mock.calls[0][0].where).toEqual({
+      status: 'ACTIVE',
+      user: { isActive: true },
+    });
+    expect(res.services.map((x) => x.id)).toEqual(['s1']);
 
     expect(prisma.commerce.findMany.mock.calls[0][0].where).toEqual({
       slug: { not: null },
@@ -1961,5 +1971,70 @@ describe('CatalogService — producto patrocinado en la búsqueda', () => {
     } as any);
     expect(res.sponsored).toBeUndefined();
     expect(res.data).toHaveLength(1);
+  });
+});
+
+describe('CatalogService.getDirectory', () => {
+  function build(rows: any[] = [], total = rows.length) {
+    const prisma: any = {
+      commerce: {
+        findMany: jest.fn().mockResolvedValue(rows),
+        count: jest.fn().mockResolvedValue(total),
+        groupBy: jest.fn().mockResolvedValue([
+          { city: 'El Triunfo', _count: { _all: 3 } },
+          { city: null, _count: { _all: 1 } },
+        ]),
+      },
+    };
+    return {
+      prisma,
+      service: new CatalogService(prisma, {} as any, {} as any, {} as any),
+    };
+  }
+
+  it('solo lista tiendas publicadas de cuentas activas y devuelve las localidades', async () => {
+    const { prisma, service } = build([
+      {
+        id: 'c1',
+        name: 'Abasto Luz',
+        slug: 'luz',
+        type: 'Abasto',
+        description: 'x'.repeat(300),
+        city: 'El Triunfo',
+        municipality: 'Casacoima',
+        parish: null,
+        state: 'Delta Amacuro',
+        avgRating: 4.5,
+        reviewsCount: 2,
+        storeLogo: null,
+        updatedAt: new Date(),
+        _count: { products: 7 },
+      },
+    ]);
+    const res = await service.getDirectory({});
+    expect(prisma.commerce.findMany.mock.calls[0][0].where).toEqual({
+      slug: { not: null },
+      isPublic: true,
+      user: { isActive: true },
+    });
+    expect(res.data[0]).toMatchObject({ slug: 'luz', productCount: 7 });
+    expect(res.data[0].description).toHaveLength(160);
+    expect(res.localities).toEqual([{ name: 'El Triunfo', count: 3 }]);
+  });
+
+  it('filtra por localidad (ciudad, municipio o parroquia) y busca sin acentos', async () => {
+    const { prisma, service } = build();
+    await service.getDirectory({
+      locality: 'Sierra Imataca',
+      search: 'ferreteria',
+      limit: '99',
+    });
+    const call = prisma.commerce.findMany.mock.calls[0][0];
+    expect(call.take).toBe(24);
+    const text = JSON.stringify(call.where.AND);
+    expect(text).toContain('Sierra Imataca');
+    expect(text).toContain('"city"');
+    expect(text).toContain('"parish"');
+    expect(text).toContain('ferretería');
   });
 });

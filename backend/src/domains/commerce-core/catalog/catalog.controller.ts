@@ -18,6 +18,7 @@ import { RequireKycOperation } from '../../../common/decorators/require-kyc-oper
 import { QueryCatalogDto, CatalogKind } from './dto/query-catalog.dto';
 import { CreateCatalogOrderDto } from './dto/create-catalog-order.dto';
 import { RecordStoreViewDto } from './dto/record-store-view.dto';
+import { QueryDirectoryDto } from './dto/query-directory.dto';
 import { OptionalJwtAuthGuard } from '../../../common/guards/optional-jwt-auth.guard';
 import { assertGuestPage } from '../../../common/utils/guest-limits.util';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
@@ -68,6 +69,13 @@ export class CatalogController {
   @UseGuards(OptionalJwtAuthGuard)
   getKindCounts() {
     return this.catalogService.getKindCounts();
+  }
+
+  // Directorio público de negocios (sin sesión): búsqueda + localidad.
+  @Get('directory')
+  @Throttle({ default: { limit: 60, ttl: 60000 } })
+  getDirectory(@Query() dto: QueryDirectoryDto) {
+    return this.catalogService.getDirectory(dto);
   }
 
   // Público y sin sesión: alimenta /sitemap.xml del frontend.

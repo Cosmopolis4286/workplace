@@ -12,14 +12,20 @@
                 <span class="text-white font-black text-lg">i</span>
               </div>
             </div>
-            <div class="ml-3">
-              <span class="text-2xl font-black bg-gradient-to-r from-workplace-red to-red-600 bg-clip-text text-transparent">WorkPlace</span>
-              <span class="text-xl font-bold text-gray-700 ml-1">Manager</span>
+            <div class="ml-2 sm:ml-3">
+              <span class="text-lg sm:text-2xl font-black bg-gradient-to-r from-workplace-red to-red-600 bg-clip-text text-transparent">WorkPlace</span>
+              <span class="hidden sm:inline text-xl font-bold text-gray-700 ml-1">Manager</span>
             </div>
           </NuxtLink>
 
           <!-- Acciones -->
-          <div class="flex items-center gap-3">
+          <div class="flex items-center gap-1 sm:gap-3">
+            <NuxtLink
+              to="/explorar"
+              class="hidden sm:flex items-center gap-1.5 px-2 sm:px-3 py-2 text-xs sm:text-sm whitespace-nowrap font-semibold text-gray-700 hover:text-workplace-red transition-colors duration-200"
+            >
+              Explorar
+            </NuxtLink>
             <NuxtLink
               to="/download"
               class="hidden sm:flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-gray-700 hover:text-workplace-red transition-colors duration-200"
@@ -38,13 +44,13 @@
             <template v-else>
               <NuxtLink
                 to="/login"
-                class="px-4 py-2 text-sm font-semibold text-gray-700 hover:text-workplace-red transition-colors duration-200"
+                class="px-2 sm:px-4 py-2 text-xs sm:text-sm whitespace-nowrap font-semibold text-gray-700 hover:text-workplace-red transition-colors duration-200"
               >
                 Iniciar sesión
               </NuxtLink>
               <NuxtLink
                 to="/register"
-                class="px-4 py-2 text-sm font-semibold text-white bg-gradient-to-r from-workplace-red to-red-600 rounded-xl shadow hover:shadow-md hover:from-red-600 hover:to-red-700 transition-all duration-200"
+                class="px-3 sm:px-4 py-2 text-xs sm:text-sm whitespace-nowrap font-semibold text-white bg-gradient-to-r from-workplace-red to-red-600 rounded-xl shadow hover:shadow-md hover:from-red-600 hover:to-red-700 transition-all duration-200"
               >
                 Registrarse
               </NuxtLink>

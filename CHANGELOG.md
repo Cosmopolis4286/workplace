@@ -4,6 +4,13 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Descubrir sin cuenta: directorio público y fichas compartibles (2026-12-14)
+
+- **Nuevo `/explorar`** (sin registro): negocios y servicios con búsqueda sin acentos y filtro por localidad (El Triunfo, Sierra Imataca…), pensado para el piloto de Casacoima. Actuar (consultar, pedir) sigue pidiendo cuenta. Nuevo endpoint público `GET /catalog/directory` con límite de uso.
+- **Ficha pública del servicio** con modalidad, duración, trabajos completados y botones «Compartir por WhatsApp» / «Copiar enlace»; el botón pasa a «Consultar al prestador».
+- **Aparece en Google y en las vistas previas de WhatsApp**: metaetiquetas para `/servicio/:id` (como tiendas y perfiles) y servicios + `/explorar` en el sitemap.
+- **Mejor con señal inestable**: las lecturas públicas del directorio y del catálogo de servicios se guardan en el dispositivo y se refrescan en segundo plano.
+- Plan completo del piloto en `docs/plans/red-economica-casacoima.md`.
 ### Solicitudes de servicio: lectura más clara (2026-12-14)
 
 - **Estado del proceso en 5 etapas** (Recibida → Aceptada → En curso → Confirmación → Cerrada) que caben sin scroll horizontal, con el paso exacto actual («Ahora: Programada · hace 1 semana»), su tiempo y qué sigue. La pausa se marca en ámbar.

@@ -29,6 +29,14 @@
           </p>
           <p v-if="service.description" class="text-sm text-gray-700 whitespace-pre-line">{{ service.description }}</p>
 
+          <div class="flex flex-wrap gap-2 text-xs">
+            <span v-for="m in serviceModalityLabels(service.modalities)" :key="m" class="rounded-full bg-gray-100 px-3 py-1 font-medium text-gray-600">{{ m }}</span>
+            <span v-if="service.duration" class="rounded-full bg-blue-50 px-3 py-1 font-medium text-blue-700">⏱ {{ formatServiceDuration(service.duration) }} estimados</span>
+            <span v-if="service.user.completedCount" class="rounded-full bg-green-50 px-3 py-1 font-medium text-green-700">
+              ✓ {{ service.user.completedCount }} {{ service.user.completedCount === 1 ? 'trabajo completado' : 'trabajos completados' }}
+            </span>
+          </div>
+
           <div class="flex items-center gap-3 border-t border-gray-100 pt-4">
             <div class="min-w-0 flex-1">
               <p class="text-sm font-semibold text-gray-900 truncate">{{ providerName }}</p>
@@ -44,18 +52,32 @@
           </div>
 
           <p v-if="isOwn" class="text-sm text-gray-500">Este es tu propio servicio.</p>
-          <button
-            v-else
-            class="w-full sm:w-auto px-6 py-3 rounded-xl bg-workplace-red text-white font-semibold hover:bg-red-700 transition-colors"
-            @click="requestService"
-          >
-            {{ isAuthenticated ? 'Solicitar este servicio' : 'Inicia sesión para solicitarlo' }}
-          </button>
+          <div class="flex flex-wrap items-center gap-2">
+            <button
+              v-if="!isOwn"
+              class="w-full sm:w-auto px-6 py-3 rounded-xl bg-workplace-red text-white font-semibold hover:bg-red-700 transition-colors"
+              @click="requestService"
+            >
+              {{ isAuthenticated ? 'Consultar al prestador' : 'Inicia sesión para consultar' }}
+            </button>
+            <a
+              :href="whatsappShare"
+              target="_blank"
+              rel="noopener"
+              class="inline-flex items-center justify-center gap-1.5 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm font-semibold text-green-700 hover:bg-green-100"
+            >Compartir por WhatsApp</a>
+            <button
+              type="button"
+              class="rounded-xl border border-gray-200 px-4 py-3 text-sm font-semibold text-gray-600 hover:bg-gray-50"
+              @click="copyLink"
+            >{{ copied ? '¡Enlace copiado!' : 'Copiar enlace' }}</button>
+          </div>
+          <p v-if="!isOwn" class="text-xs text-gray-400">Primero envías una consulta sin costo; la contratación se formaliza después, en el chat.</p>
         </div>
       </article>
 
       <CatalogServiceRequestModal v-model="showModal" :service="service" @success="onSuccess" />
-      <p v-if="sent" class="mt-4 text-sm text-green-700 text-center">Solicitud enviada. Sigue su estado en Solicitudes de servicio.</p>
+      <p v-if="sent" class="mt-4 text-sm text-green-700 text-center">Consulta enviada. Sigue la respuesta en <NuxtLink to="/service-requests?view=inquiries&as=client" class="underline">Mis consultas</NuxtLink>.</p>
     </div>
   </NuxtLayout>
 </template>
@@ -65,6 +87,8 @@ import { computed, onMounted, ref } from 'vue'
 import { useApi } from '~/composables/core/useApi'
 import { useAuth } from '~/composables/auth/useAuth'
 import { useAssetUrl } from '~/composables/core/useAssetUrl'
+import { formatServiceDuration, serviceModalityLabels } from '~/utils/serviceFormat'
+import { shareServiceMessage } from '~/utils/shareLinks'
 import type { CatalogService } from '~/composables/services/useServices'
 
 // Dirección estable de un servicio publicado: sirve para compartirlo y para
@@ -80,6 +104,18 @@ const service = ref<CatalogService | null>(null)
 const loading = ref(true)
 const showModal = ref(false)
 const sent = ref(false)
+const copied = ref(false)
+const pageUrl = computed(() => (import.meta.client ? `${window.location.origin}/servicio/${encodeURIComponent(String(route.params.id))}` : ''))
+const whatsappShare = computed(() =>
+  `https://wa.me/?text=${encodeURIComponent(shareServiceMessage(service.value?.name, pageUrl.value))}`,
+)
+async function copyLink() {
+  try {
+    await navigator.clipboard.writeText(pageUrl.value)
+    copied.value = true
+    setTimeout(() => { copied.value = false }, 2500)
+  } catch { /* sin portapapeles: el enlace sigue en la barra del navegador */ }
+}
 
 const layout = computed(() => (isAuthenticated.value ? 'default' : 'public'))
 const imageSrc = computed(() => getAssetUrl(service.value?.images?.[0]))
