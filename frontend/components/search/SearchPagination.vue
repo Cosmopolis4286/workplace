@@ -1,5 +1,6 @@
 <template>
-  <div v-if="totalPages > 1" class="flex items-center justify-center gap-1.5 mt-8">
+  <div v-if="effectiveTotalPages > 1" class="flex flex-col items-center mt-8">
+  <div class="flex items-center justify-center gap-1.5">
     <button
       class="w-9 h-9 flex items-center justify-center rounded-xl border border-gray-200 bg-white text-gray-600 transition-all disabled:opacity-30 disabled:cursor-not-allowed"
       :class="accentHoverClass"
@@ -15,9 +16,14 @@
     <button
       class="w-9 h-9 flex items-center justify-center rounded-xl border border-gray-200 bg-white text-gray-600 transition-all disabled:opacity-30 disabled:cursor-not-allowed"
       :class="accentHoverClass"
-      :disabled="currentPage >= totalPages" @click="$emit('change-page', currentPage + 1)">
+      :disabled="currentPage >= effectiveTotalPages" @click="$emit('change-page', currentPage + 1)">
       <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
     </button>
+  </div>
+  <NuxtLink v-if="guestCapped" :to="`/login?redirect=${encodeURIComponent(route.fullPath)}`"
+    class="mt-3 text-sm font-semibold text-gray-600 hover:text-gray-900 underline underline-offset-2">
+    Inicia sesión para ver más resultados
+  </NuxtLink>
   </div>
 </template>
 
@@ -39,9 +45,18 @@ defineEmits<{
   'change-page': [page: number]
 }>()
 
+// Sin sesión solo se recorren las primeras páginas (el servidor lo exige también).
+const GUEST_MAX_PAGE = 5
+const { user } = useAuth()
+const route = useRoute()
+const guestCapped = computed(() => !user.value && props.totalPages > GUEST_MAX_PAGE)
+const effectiveTotalPages = computed(() =>
+  user.value ? props.totalPages : Math.min(props.totalPages, GUEST_MAX_PAGE),
+)
+
 const visiblePages = computed<PageEntry[]>(() => {
   const cur = props.currentPage
-  const max = props.totalPages
+  const max = effectiveTotalPages.value
   if (max <= 7) return Array.from({ length: max }, (_, i) => i + 1)
   const pages: PageEntry[] = [1]
   if (cur > 3) pages.push('...')

@@ -31,8 +31,10 @@ import { OptionalJwtAuthGuard } from '../../../common/guards/optional-jwt-auth.g
 import { RequirePermission } from '../../../common/decorators/require-permission.decorator';
 import { RequireCategoryScope } from '../../../common/decorators/require-category-scope.decorator';
 import { Roles } from '../../../common/decorators/roles.decorator';
+import { Throttle } from '@nestjs/throttler';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { RateLimit } from '../../../common/guards/rate-limit.guard';
+import { assertGuestPage } from '../../../common/utils/guest-limits.util';
 import { Role } from '@prisma/client';
 
 @Controller('jobs')
@@ -90,8 +92,15 @@ export class JobsController {
 
   // ─── Catalog (Public) ───────────────────────────────────────────────────────
 
+  // Público: sin sesión se limita la profundidad de páginas y el ritmo (por IP).
   @Get('catalog')
-  async getCatalog(@Query() query: JobQuery) {
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  @UseGuards(OptionalJwtAuthGuard)
+  async getCatalog(
+    @Query() query: JobQuery,
+    @CurrentUser() user?: { id: string }
+  ) {
+    assertGuestPage(user, query.page);
     return this.jobsService.getCatalogJobs(query);
   }
 
