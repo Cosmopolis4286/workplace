@@ -4,6 +4,12 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Mi tienda al siguiente nivel: QR que sí funciona, menos repetición (2026-12-14)
+
+- El QR ya se genera y comparte: se muestra directo en Mi tienda (Tienda/Perfil), con «Enviar por WhatsApp», «Copiar link», «Descargar QR» y «Imprimir cartel» (hoja lista para pegar en el local, con el color de tu marca). Si falla, avisa y deja «Reintentar» en vez de un spinner infinito; en desarrollo se precarga la librería que causaba el fallo. El modal de compartir de la tienda pública usa el mismo componente y ahora se cierra con Esc.
+- Encabezado nuevo: logo, estado, enlace copiable, interruptor para publicar/ocultar sin salir de la página y un único «Siguiente paso» (con toda la lista desplegable). Los pendientes llevan directo a Configuración → Mi negocio (antes caían en «Cuenta y avisos»).
+- Pestañas Resumen / Apariencia / Rendimiento (`?tab=`). Se quitaron la tarjeta «Dónde se ve tu negocio», los enlaces repetidos a Configuración y los accesos duplicados; los botones de la tienda (`store-action`) ahora tienen estilo en toda la app.
+
 ### Módulos que tu cuenta no incluye: explicación y solicitud al admin (2026-12-14)
 
 - En Módulos aparece «No incluidos en tu cuenta»: cada módulo que falta dice si es por el plan o por el rubro, y hay un botón «Solicitar activación» que avisa a los administradores (una vez cada 7 días por módulo). Un comercio que también presta servicios llega ahí desde Mi tienda («¿También prestas servicios?»).

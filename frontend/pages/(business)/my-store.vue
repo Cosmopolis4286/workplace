@@ -1,17 +1,23 @@
 <template>
-  <div class="space-y-8">
+  <div class="space-y-6">
     <PageHeader
       title="Mi tienda"
       description="Administra tu presencia comercial y profesional desde un solo lugar."
       :icon="BuildingStorefrontIcon"
     />
 
-    <!-- Tu tienda en vivo: lo que ve un cliente, y qué falta para que venda -->
-    <section v-if="hasCommerce && commerce" class="card-premium p-6">
-      <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-        <div class="min-w-0">
-          <div class="flex items-center gap-2">
-            <h2 class="text-lg font-bold text-gray-900">Tu tienda en vivo</h2>
+    <!-- Tu tienda en vivo: estado, enlace y el siguiente paso -->
+    <section v-if="hasCommerce && commerce" class="card-premium overflow-hidden p-0">
+      <div class="flex flex-col gap-4 p-6 sm:flex-row sm:items-center">
+        <div class="h-16 w-16 flex-shrink-0 overflow-hidden rounded-2xl bg-gray-100 ring-1 ring-gray-200">
+          <img v-if="logoSrc" :src="logoSrc" alt="" class="h-full w-full object-cover">
+          <div v-else class="flex h-full w-full items-center justify-center text-2xl font-black text-gray-400">
+            {{ (commerce.name || 'T').charAt(0).toUpperCase() }}
+          </div>
+        </div>
+        <div class="min-w-0 flex-1">
+          <div class="flex flex-wrap items-center gap-2">
+            <h2 class="truncate text-lg font-bold text-gray-900">{{ commerce.name || 'Tu tienda' }}</h2>
             <span
               class="rounded-full px-2.5 py-0.5 text-xs font-semibold"
               :class="published ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'"
@@ -19,46 +25,162 @@
               {{ published ? 'Publicada' : commerce.slug ? 'Oculta' : 'Sin publicar' }}
             </span>
           </div>
-          <p v-if="storeUrl" class="mt-2 break-all text-sm text-gray-600">{{ storeUrl }}</p>
-          <p v-else class="mt-2 text-sm text-gray-500">
-            Elige una dirección web para tu tienda y tus clientes podrán encontrarla y compartirla.
+          <button
+            v-if="storeUrl"
+            type="button"
+            class="mt-1 block max-w-full truncate text-left text-sm text-gray-600 hover:text-workplace-red"
+            title="Copiar enlace"
+            @click="copyUrl"
+          >
+            {{ copied ? '¡Enlace copiado!' : storeUrl }}
+          </button>
+          <p v-else class="mt-1 text-sm text-gray-500">
+            Elige una dirección web y tus clientes podrán encontrar y compartir tu tienda.
           </p>
         </div>
-        <div class="flex flex-wrap gap-2">
+        <div class="flex flex-wrap items-center gap-2">
           <template v-if="storeUrl">
-            <button class="store-action" @click="copyUrl">{{ copied ? '¡Copiado!' : 'Copiar enlace' }}</button>
-            <button class="store-action" @click="showShare = true">Compartir</button>
             <a :href="storeUrl" target="_blank" rel="noopener" class="store-action">Ver como cliente</a>
+            <button type="button" class="store-action" @click="tab = 'resumen'; scrollToShare()">Compartir / QR</button>
           </template>
-          <NuxtLink v-else to="/settings" class="store-action">Elegir dirección</NuxtLink>
+          <NuxtLink v-else :to="BUSINESS_SETTINGS_LINK" class="store-action">Elegir dirección</NuxtLink>
         </div>
       </div>
 
-      <div class="mt-5 border-t border-gray-100 pt-5">
-        <div class="mb-3 flex items-center justify-between">
-          <p class="text-sm font-semibold text-gray-800">Para que tu tienda venda</p>
-          <p class="text-xs text-gray-500">{{ doneCount }} de {{ checklist.length }} listo</p>
+      <!-- Publicar / ocultar sin salir de la página -->
+      <div v-if="commerce.slug" class="flex items-center justify-between gap-3 border-t border-gray-100 bg-gray-50 px-6 py-3">
+        <div class="min-w-0">
+          <p class="text-sm font-semibold text-gray-800">Tienda visible al público</p>
+          <p class="text-xs text-gray-500">{{ storeStatusText }}</p>
         </div>
-        <div class="mb-4 h-1.5 overflow-hidden rounded-full bg-gray-100">
-          <div class="h-full rounded-full bg-workplace-red transition-all" :style="{ width: `${(doneCount / checklist.length) * 100}%` }" />
-        </div>
-        <ul class="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          <li v-for="item in checklist" :key="item.label" class="flex items-center gap-2 text-sm">
-            <span
-              class="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full text-xs"
-              :class="item.done ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-400'"
-            >{{ item.done ? '✓' : '' }}</span>
-            <NuxtLink v-if="!item.done" :to="item.to" class="font-medium text-workplace-red hover:underline">{{ item.label }}</NuxtLink>
-            <span v-else class="text-gray-500">{{ item.label }}</span>
-          </li>
-        </ul>
+        <button
+          type="button"
+          role="switch"
+          :aria-checked="published"
+          aria-label="Tienda visible al público"
+          :disabled="togglingVisibility"
+          class="relative h-6 w-11 flex-shrink-0 rounded-full transition-colors disabled:opacity-60"
+          :class="published ? 'bg-green-500' : 'bg-gray-300'"
+          @click="toggleVisibility"
+        >
+          <span class="absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform" :class="published ? 'translate-x-5' : ''" />
+        </button>
       </div>
 
-      <ShareStoreModal v-if="storeUrl" v-model="showShare" :url="storeUrl" :profile-url="profileUrl" :title="commerce.name" />
+      <!-- Siguiente paso -->
+      <div class="border-t border-gray-100 px-6 py-4">
+        <div v-if="next" class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div class="min-w-0 flex-1">
+            <p class="text-xs font-semibold uppercase tracking-wide text-gray-500">
+              Siguiente paso · {{ doneCount }} de {{ checklist.length }} listo
+            </p>
+            <p class="mt-0.5 text-sm font-semibold text-gray-900">{{ next.label }}</p>
+            <div class="mt-2 h-1.5 overflow-hidden rounded-full bg-gray-100" role="progressbar" :aria-valuenow="progress" aria-valuemin="0" aria-valuemax="100">
+              <div class="h-full rounded-full bg-workplace-red transition-all" :style="{ width: `${progress}%` }" />
+            </div>
+          </div>
+          <button v-if="next.action === 'publish'" type="button" class="store-action" :disabled="togglingVisibility" @click="toggleVisibility">
+            Publicar ahora
+          </button>
+          <NuxtLink v-else-if="next.to" :to="next.to" class="store-action">Completar</NuxtLink>
+        </div>
+        <p v-else class="text-sm font-semibold text-green-700">✓ Tu tienda está lista para vender.</p>
+        <details v-if="next" class="mt-3 text-sm">
+          <summary class="cursor-pointer text-xs font-semibold text-gray-500 hover:text-gray-800">Ver toda la lista</summary>
+          <ul class="mt-2 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+            <li v-for="item in checklist" :key="item.key" class="flex items-center gap-2">
+              <span
+                class="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full text-xs"
+                :class="item.done ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-400'"
+              >{{ item.done ? '✓' : '' }}</span>
+              <NuxtLink v-if="!item.done && item.to" :to="item.to" class="font-medium text-workplace-red hover:underline">{{ item.label }}</NuxtLink>
+              <span v-else :class="item.done ? 'text-gray-500' : 'text-gray-700'">{{ item.label }}</span>
+            </li>
+          </ul>
+        </details>
+      </div>
     </section>
 
+    <!-- Pestañas: resumen, apariencia y rendimiento -->
+    <div v-if="hasCommerce && commerce?.slug" class="flex gap-1 overflow-x-auto border-b border-gray-200" role="tablist">
+      <button
+        v-for="t in TABS"
+        :key="t.key"
+        type="button"
+        role="tab"
+        :aria-selected="tab === t.key"
+        class="-mb-px whitespace-nowrap border-b-2 px-4 py-2 text-sm font-semibold transition-colors"
+        :class="tab === t.key ? 'border-workplace-red text-workplace-red' : 'border-transparent text-gray-500 hover:text-gray-800'"
+        @click="setTab(t.key)"
+      >
+        {{ t.label }}
+      </button>
+    </div>
+
+    <template v-if="tab === 'resumen' || !(hasCommerce && commerce?.slug)">
+      <div class="grid grid-cols-1 gap-5 lg:grid-cols-5">
+        <!-- Compartir: QR, cartel, WhatsApp -->
+        <section v-if="hasCommerce && storeUrl" id="compartir" class="card-premium p-6 lg:col-span-3">
+          <h2 class="text-lg font-bold text-gray-900">Comparte tu tienda</h2>
+          <p class="mb-4 mt-1 text-sm text-gray-500">Pon el QR en tu local, en tus empaques o mándalo por WhatsApp.</p>
+          <StoreShareKit :url="storeUrl" :profile-url="profileUrl" :title="commerce?.name" :brand="brandHex" />
+        </section>
+
+        <div class="space-y-5" :class="hasCommerce && storeUrl ? 'lg:col-span-2' : 'lg:col-span-5'">
+          <!-- Resumen de rendimiento -->
+          <section v-if="hasCommerce && commerce?.slug && stats" class="card-premium p-6">
+            <div class="flex items-center justify-between">
+              <h2 class="text-lg font-bold text-gray-900">Últimos {{ stats.days }} días</h2>
+              <button type="button" class="text-xs font-semibold text-workplace-red hover:underline" @click="setTab('rendimiento')">Ver detalle</button>
+            </div>
+            <dl class="mt-3 grid grid-cols-3 gap-2">
+              <div v-for="m in statCards" :key="m.key" class="rounded-xl bg-gray-50 p-3">
+                <dt class="truncate text-xs text-gray-500">{{ m.label }}</dt>
+                <dd class="text-xl font-black text-gray-900">{{ m.value }}</dd>
+              </div>
+            </dl>
+            <p v-if="stats.totals.storeViews === 0" class="mt-3 text-xs text-gray-500">Aún no hay visitas: comparte tu QR para empezar.</p>
+          </section>
+
+          <!-- Accesos rápidos: solo lo que el plan y el rubro incluyen -->
+          <section v-if="quickLinks.length" class="card-premium p-6">
+            <h2 class="text-lg font-bold text-gray-900">{{ hasCommerce ? 'Gestiona tu negocio' : 'Perfil profesional' }}</h2>
+            <div class="mt-3 flex flex-wrap gap-2">
+              <NuxtLink v-for="l in quickLinks" :key="l.to" :to="l.to" class="store-action">{{ l.label }}</NuxtLink>
+            </div>
+          </section>
+
+          <!-- Un comercio que también presta servicios: si su cuenta no lo incluye, se explica cómo pedirlo -->
+          <section v-if="hasCommerce && !hasProfessionalProfile && modulesReady && !hasModule('services')" class="card-premium p-6">
+            <div class="flex items-center gap-3">
+              <div class="rounded-xl bg-blue-50 p-3 text-blue-700"><BriefcaseIcon class="h-6 w-6" /></div>
+              <div>
+                <h2 class="text-lg font-bold text-gray-900">¿También prestas servicios?</h2>
+                <p class="text-sm text-gray-500">Publica servicios y recibe solicitudes desde tu negocio</p>
+              </div>
+            </div>
+            <p class="mb-4 mt-3 text-sm text-gray-600">
+              Tu cuenta todavía no incluye el módulo de Servicios. Mira por qué y pide a un administrador que lo active.
+            </p>
+            <NuxtLink to="/modules?module=services" class="store-action">Ver cómo activarlo</NuxtLink>
+          </section>
+
+          <!-- Dónde se ve el catálogo, en una línea -->
+          <section v-if="hasCommerce && commerce?.slug" class="card-premium p-6">
+            <h2 class="text-sm font-bold text-gray-900">Dónde se ve tu catálogo</h2>
+            <p class="mt-1 text-sm" :class="catalogInProfile ? 'text-green-700' : 'text-gray-500'">{{ catalogInProfileText }}</p>
+            <NuxtLink v-if="username" :to="`/p/${username}`" class="mt-2 inline-flex text-sm font-semibold text-workplace-red hover:underline">
+              Ver mi perfil público
+            </NuxtLink>
+          </section>
+        </div>
+      </div>
+    </template>
+
+    <StoreAppearance v-if="hasCommerce && commerce?.slug && tab === 'apariencia'" :store-url="storeUrl" />
+
     <!-- Visitas y pedidos: cuánta gente llega a la tienda y cuánta pide -->
-    <section v-if="hasCommerce && commerce?.slug" class="card-premium p-6">
+    <section v-if="tab === 'rendimiento'" class="card-premium p-6">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <h2 class="text-lg font-bold text-gray-900">Rendimiento de tu tienda</h2>
         <div class="inline-flex rounded-lg bg-gray-100 p-0.5" role="group" aria-label="Periodo">
@@ -150,108 +272,6 @@
       </template>
     </section>
 
-    <!-- Cómo se ve la tienda: color, fotos, aviso y estilo del catálogo -->
-    <StoreAppearance v-if="hasCommerce && commerce?.slug" :store-url="storeUrl" />
-
-    <section class="grid grid-cols-1 gap-5 md:grid-cols-2">
-      <article v-if="hasCommerce" class="card-premium p-6">
-        <div class="mb-4 flex items-center gap-3">
-          <div class="rounded-xl bg-red-50 p-3 text-workplace-red">
-            <BuildingStorefrontIcon class="h-6 w-6" />
-          </div>
-          <div>
-            <h2 class="text-lg font-bold text-gray-900">Tienda comercial</h2>
-            <p class="text-sm text-gray-500">Productos, inventario y pedidos</p>
-          </div>
-        </div>
-        <p class="mb-5 text-sm text-gray-600">
-          Gestiona el catálogo y las operaciones de tu comercio. Solo ves los accesos que tu plan y tu rubro incluyen.
-        </p>
-        <div class="flex flex-wrap gap-2">
-          <NuxtLink v-if="canUse('menu', 'menu:view')" to="/menu" class="store-action">Productos</NuxtLink>
-          <NuxtLink v-if="canUse('inventory', 'inventory:view')" to="/inventory" class="store-action">Inventario</NuxtLink>
-          <NuxtLink v-if="canUse('orders', 'orders:view')" to="/orders" class="store-action">Pedidos</NuxtLink>
-          <NuxtLink v-if="canUse('orders', 'sales:view')" to="/sales" class="store-action">Ventas</NuxtLink>
-        </div>
-      </article>
-
-      <article v-if="hasProfessionalProfile || (hasCommerce && modulesReady && hasModule('services'))" class="card-premium p-6">
-        <div class="mb-4 flex items-center gap-3">
-          <div class="rounded-xl bg-blue-50 p-3 text-blue-700">
-            <BriefcaseIcon class="h-6 w-6" />
-          </div>
-          <div>
-            <h2 class="text-lg font-bold text-gray-900">{{ hasProfessionalProfile ? 'Perfil profesional' : 'Servicios de tu negocio' }}</h2>
-            <p class="text-sm text-gray-500">Servicios, solicitudes y reputación</p>
-          </div>
-        </div>
-        <p class="mb-5 text-sm text-gray-600">
-          Administra tus servicios y atiende las solicitudes de tus clientes sin mezclar esta información con el catálogo comercial.
-        </p>
-        <div class="flex flex-wrap gap-2">
-          <NuxtLink v-if="canUse('services', 'services:view')" to="/my-services" class="store-action">Mis servicios</NuxtLink>
-          <NuxtLink v-if="canUse('service_requests', 'service_requests:view')" to="/service-requests" class="store-action">Solicitudes</NuxtLink>
-        </div>
-      </article>
-
-      <!-- Un comercio que también presta servicios: si su cuenta no lo incluye, se explica cómo pedirlo -->
-      <article
-        v-if="hasCommerce && !hasProfessionalProfile && modulesReady && !hasModule('services')"
-        class="card-premium p-6"
-      >
-        <div class="mb-4 flex items-center gap-3">
-          <div class="rounded-xl bg-blue-50 p-3 text-blue-700">
-            <BriefcaseIcon class="h-6 w-6" />
-          </div>
-          <div>
-            <h2 class="text-lg font-bold text-gray-900">¿También prestas servicios?</h2>
-            <p class="text-sm text-gray-500">Publica servicios y recibe solicitudes desde tu negocio</p>
-          </div>
-        </div>
-        <p class="mb-5 text-sm text-gray-600">
-          Tu cuenta todavía no incluye el módulo de Servicios. Mira por qué y pide a un administrador que lo active.
-        </p>
-        <NuxtLink to="/modules?module=services" class="store-action">Ver cómo activarlo</NuxtLink>
-      </article>
-    </section>
-
-    <section class="card-premium p-6">
-      <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 class="text-lg font-bold text-gray-900">Dónde se ve tu negocio</h2>
-          <p class="mt-1 max-w-2xl text-sm text-gray-600">
-            Tu perfil es tu presentación y tu tienda es donde se compra. El catálogo es el mismo en los dos; la tienda decide si se ve.
-          </p>
-        </div>
-        <NuxtLink to="/settings" class="store-action self-start">Abrir configuración</NuxtLink>
-      </div>
-      <div class="mt-5 grid grid-cols-1 gap-3 border-t border-gray-100 pt-5 sm:grid-cols-2">
-        <div class="rounded-xl bg-gray-50 p-4">
-          <p class="font-semibold text-gray-800">Perfil público</p>
-          <p class="mt-1 text-sm text-gray-500">Identidad, publicaciones, servicios y reputación. Siempre visible.</p>
-          <p v-if="hasCommerce" class="mt-2 text-sm" :class="catalogInProfile ? 'text-green-700' : 'text-gray-500'">
-            {{ catalogInProfileText }}
-          </p>
-          <NuxtLink v-if="username" :to="`/p/${username}`" class="mt-3 inline-flex text-sm font-semibold text-workplace-red hover:underline">
-            Ver mi perfil
-          </NuxtLink>
-          <span v-else class="mt-3 inline-block text-xs text-gray-400">Configura tu nombre de usuario en Mi Perfil.</span>
-        </div>
-        <div class="rounded-xl bg-gray-50 p-4">
-          <p class="font-semibold text-gray-800">Tienda pública</p>
-          <p class="mt-1 text-sm text-gray-500">Catálogo comercial, precios, entrega y pedidos.</p>
-          <p v-if="hasCommerce" class="mt-2 text-sm" :class="published ? 'text-green-700' : 'text-amber-700'">
-            {{ storeStatusText }}
-          </p>
-          <NuxtLink v-if="hasCommerce" to="/settings" class="mt-3 inline-flex text-sm font-semibold text-workplace-red hover:underline">
-            Configurar tienda y URL pública
-          </NuxtLink>
-          <span v-else class="mt-3 inline-block text-xs text-gray-400">
-            Tu perfil profesional no necesita una tienda comercial para publicar servicios.
-          </span>
-        </div>
-      </div>
-    </section>
 
     <p v-if="!hasCommerce && !hasProfessionalProfile" class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
       Tu cuenta todavía no tiene un perfil comercial o profesional activo. Puedes revisar las opciones disponibles en
@@ -261,14 +281,16 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import { BuildingStorefrontIcon, BriefcaseIcon } from '@heroicons/vue/24/outline'
 import PageHeader from '~/components/ui/PageHeader.vue'
-import ShareStoreModal from '~/components/modals/ShareStoreModal.vue'
+import StoreShareKit from '~/components/store/StoreShareKit.vue'
 import StoreAppearance from '~/components/store/StoreAppearance.vue'
 import { useSettings } from '~/composables/commerce/useSettings'
 import { useModules } from '~/composables/commerce/useModules'
 import { STATS_PERIODS, conversionText, storeDelta } from '~/utils/storeStats'
+import { BRAND_COLORS } from '~/utils/storeTheme'
+import { BUSINESS_SETTINGS_LINK, buildChecklist, nextStep, progressPct } from '~/utils/storeChecklist'
 
 definePageMeta({ middleware: 'auth' })
 useHead({ title: 'Mi tienda — WorkPlace' })
@@ -286,8 +308,7 @@ const username = computed(() => user.value?.username ?? '')
 const { hasModule, loadModules } = useModules()
 const canUse = (module: string, permission: string) => hasModule(module) && can(permission)
 
-const { commerce, loadSettings } = useSettings()
-const showShare = ref(false)
+const { commerce, loadSettings, saveCommerceInfo } = useSettings()
 const copied = ref(false)
 
 const storeUrl = computed(() => {
@@ -316,18 +337,75 @@ const catalogInProfileText = computed(() => {
     : 'Tu catálogo está oculto en el perfil (puedes activarlo en tu perfil, en Ajustes).'
 })
 
-const checklist = computed(() => {
-  const c = commerce.value
-  return [
-    { label: 'Dirección web de la tienda', done: !!c?.slug, to: '/settings' },
-    { label: 'Descripción del negocio', done: !!c?.description?.trim(), to: '/settings' },
-    { label: 'Dirección y teléfono', done: !!c?.address?.trim() && !!c?.phone?.trim(), to: '/settings' },
-    { label: 'Ubicación en el mapa', done: c?.latitude != null && c?.longitude != null, to: '/settings' },
-    { label: 'Tienda visible al público', done: c?.isPublic !== false, to: '/settings' },
-    { label: 'Primer producto', done: productCount.value > 0, to: '/menu' },
-  ]
-})
+const checklist = computed(() =>
+  buildChecklist({
+    slug: commerce.value?.slug,
+    description: commerce.value?.description,
+    address: commerce.value?.address,
+    phone: commerce.value?.phone,
+    latitude: commerce.value?.latitude,
+    longitude: commerce.value?.longitude,
+    isPublic: commerce.value?.isPublic,
+    productCount: productCount.value,
+  }),
+)
 const doneCount = computed(() => checklist.value.filter((i) => i.done).length)
+const next = computed(() => nextStep(checklist.value))
+const progress = computed(() => progressPct(checklist.value))
+
+const brandHex = computed(() => BRAND_COLORS.find((k) => k.key === commerce.value?.brandColor)?.main)
+const { getAssetUrl } = useAssetUrl()
+const logoSrc = computed(() => {
+  const raw = commerce.value?.storeLogo || user.value?.avatar
+  return raw ? getAssetUrl(raw) : ''
+})
+
+// Publicar / ocultar la tienda sin salir de la página.
+const togglingVisibility = ref(false)
+async function toggleVisibility() {
+  if (!commerce.value || togglingVisibility.value) return
+  togglingVisibility.value = true
+  try {
+    await saveCommerceInfo({ isPublic: !published.value })
+  } finally {
+    togglingVisibility.value = false
+  }
+}
+
+// Pestañas (?tab=): se puede enlazar directo a una.
+type TabKey = 'resumen' | 'apariencia' | 'rendimiento'
+const TABS: { key: TabKey; label: string }[] = [
+  { key: 'resumen', label: 'Resumen' },
+  { key: 'apariencia', label: 'Apariencia' },
+  { key: 'rendimiento', label: 'Rendimiento' },
+]
+const route = useRoute()
+const router = useRouter()
+const initialTab = String(route.query.tab ?? '')
+const tab = ref<TabKey>(TABS.some((t) => t.key === initialTab) ? (initialTab as TabKey) : 'resumen')
+function setTab(key: TabKey) {
+  tab.value = key
+  router.replace({ query: { ...route.query, tab: key === 'resumen' ? undefined : key } })
+}
+function scrollToShare() {
+  nextTick(() => document.getElementById('compartir')?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+}
+
+// Accesos a otras pantallas: solo los que el plan, el rubro y los permisos permiten.
+const quickLinks = computed(() => {
+  const links: { to: string; label: string }[] = []
+  if (hasCommerce.value) {
+    if (canUse('menu', 'menu:view')) links.push({ to: '/menu', label: 'Productos' })
+    if (canUse('inventory', 'inventory:view')) links.push({ to: '/inventory', label: 'Inventario' })
+    if (canUse('orders', 'orders:view')) links.push({ to: '/orders', label: 'Pedidos' })
+    if (canUse('orders', 'sales:view')) links.push({ to: '/sales', label: 'Ventas' })
+  }
+  if (hasProfessionalProfile.value || (hasCommerce.value && modulesReady.value && hasModule('services'))) {
+    if (canUse('services', 'services:view')) links.push({ to: '/my-services', label: 'Mis servicios' })
+    if (canUse('service_requests', 'service_requests:view')) links.push({ to: '/service-requests', label: 'Solicitudes' })
+  }
+  return links
+})
 
 // Productos públicos: los cuenta la tienda pública (los mismos que ve un cliente).
 const productCount = ref(0)
@@ -419,9 +497,3 @@ onMounted(async () => {
   await Promise.all([loadProductCount(), loadProfileSettings(), loadStats()])
 })
 </script>
-
-<style scoped>
-.store-action {
-  @apply inline-flex items-center rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-semibold text-gray-700 transition-colors hover:border-workplace-red hover:text-workplace-red;
-}
-</style>

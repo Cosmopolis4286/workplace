@@ -95,6 +95,12 @@ export default defineNuxtConfig({
   },
 
   vite: {
+    // `qrcode` se importa dinámicamente (compartir tienda): sin esto, el servidor
+    // de desarrollo lo descubre al primer clic, re-optimiza y recarga la página
+    // o falla la importación, y el QR nunca aparece.
+    optimizeDeps: {
+      include: ['qrcode'],
+    },
     server: {
       fs: {
         allow: ['..']
