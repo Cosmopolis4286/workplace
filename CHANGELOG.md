@@ -4,6 +4,14 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Servicios y solicitudes: auditoría completa (2026-12-14)
+
+- **Borrar un servicio ya no borra sus solicitudes.** Antes la eliminación arrastraba en cascada solicitudes, mensajes, reseñas e incluso garantías retenidas. Ahora solo se elimina un servicio que nunca tuvo solicitudes; con historial se **archiva** (Inactivo), y con solicitudes en curso se explica qué hacer. Pausar avisa de las solicitudes abiertas.
+- **Solicitudes de servicio**: la lista ya no se queda en las primeras 20. Filtros por estado en el servidor con conteos reales, «Cargar más», búsqueda, y todos los estados cubiertos (nuevo «En curso» y «Por confirmar»). La barra lateral pasa de un flujo fijo a «Qué sigue» con lo que requiere atención, y cada fila indica el siguiente paso.
+- **Solicitudes atascadas**: cliente o proveedor pueden cancelar de común acuerdo un trato ya aceptado si no hay garantía retenida, y las solicitudes sin avances se vencen solas (14 días sin respuesta, 30 aceptadas sin moverse), con aviso a ambos.
+- Rechazar una solicitud pide confirmación; «Vista» se marca tras unos segundos con el detalle abierto, no al primer clic.
+- **Mis servicios**: cada tarjeta muestra sus solicitudes (con enlace filtrado), «Ver como cliente», copiar enlace, duplicar y archivar; nueva tarjeta de solicitudes en curso, estado vacío con guía y el aviso de cuenta de cobro lleva a la pestaña correcta. Corrige que al editar un servicio no se precargaba su categoría.
+
 ### Módulos que tu cuenta no incluye: explicación y solicitud al admin (2026-12-14)
 
 - En Módulos aparece «No incluidos en tu cuenta»: cada módulo que falta dice si es por el plan o por el rubro, y hay un botón «Solicitar activación» que avisa a los administradores (una vez cada 7 días por módulo). Un comercio que también presta servicios llega ahí desde Mi tienda («¿También prestas servicios?»).

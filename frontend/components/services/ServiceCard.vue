@@ -70,6 +70,20 @@
       <span v-if="service.tags.length > 4" class="text-xs text-gray-400">+{{ service.tags.length - 4 }}</span>
     </div>
 
+    <!-- Solicitudes de este servicio -->
+    <NuxtLink
+      v-if="service.requestCount"
+      :to="`/service-requests?service=${service.id}`"
+      class="flex items-center justify-between rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-600 hover:bg-gray-100"
+    >
+      <span>
+        {{ service.requestCount }} solicitud{{ service.requestCount === 1 ? '' : 'es' }}
+        <template v-if="service.openRequestCount"> · <strong class="text-blue-700">{{ service.openRequestCount }} en curso</strong></template>
+      </span>
+      <span class="font-semibold text-workplace-red">Ver →</span>
+    </NuxtLink>
+    <p v-else-if="service.status === 'ACTIVE'" class="text-xs text-gray-400">Aún no recibes solicitudes: comparte el enlace de este servicio.</p>
+
     <!-- Actions -->
     <div class="flex items-center justify-between pt-2 border-t border-gray-100">
       <button
@@ -81,7 +95,35 @@
       >
         {{ service.status === 'ACTIVE' ? 'Pausar' : 'Activar' }}
       </button>
-      <div class="flex gap-1">
+      <div class="flex flex-wrap justify-end gap-0.5">
+        <a
+          v-if="service.status === 'ACTIVE'"
+          :href="`/servicio/${service.id}`"
+          target="_blank"
+          rel="noopener"
+          class="p-1.5 text-gray-400 hover:text-green-600 hover:bg-green-50 rounded-lg transition-colors"
+          title="Ver como cliente"
+          aria-label="Ver como cliente"
+        >
+          <ArrowTopRightOnSquareIcon class="h-4 w-4" />
+        </a>
+        <button
+          v-if="service.status === 'ACTIVE'"
+          @click="$emit('copy-link', service)"
+          class="p-1.5 text-gray-400 hover:text-green-600 hover:bg-green-50 rounded-lg transition-colors"
+          title="Copiar enlace"
+          aria-label="Copiar enlace"
+        >
+          <LinkIcon class="h-4 w-4" />
+        </button>
+        <button
+          @click="$emit('duplicate', service)"
+          class="p-1.5 text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors"
+          title="Duplicar"
+          aria-label="Duplicar"
+        >
+          <DocumentDuplicateIcon class="h-4 w-4" />
+        </button>
         <button
           @click="$emit('view-metrics', service)"
           class="p-1.5 text-gray-400 hover:text-purple-600 hover:bg-purple-50 rounded-lg transition-colors"
@@ -97,9 +139,19 @@
           <PencilIcon class="h-4 w-4" />
         </button>
         <button
+          v-if="service.requestCount && service.status !== 'INACTIVE'"
+          @click="$emit('archive', service)"
+          class="p-1.5 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-lg transition-colors"
+          title="Archivar (conserva el historial)"
+          aria-label="Archivar"
+        >
+          <ArchiveBoxIcon class="h-4 w-4" />
+        </button>
+        <button
           @click="$emit('delete', service)"
           class="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
           title="Eliminar"
+          aria-label="Eliminar"
         >
           <TrashIcon class="h-4 w-4" />
         </button>
@@ -110,7 +162,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { ClockIcon, ChartBarIcon, PencilIcon, TrashIcon } from '@heroicons/vue/24/outline'
+import { ClockIcon, ChartBarIcon, PencilIcon, TrashIcon, ArrowTopRightOnSquareIcon, LinkIcon, DocumentDuplicateIcon, ArchiveBoxIcon } from '@heroicons/vue/24/outline'
 import { SERVICE_STATUS_LABELS, SERVICE_STATUS_CLASSES, type Service } from '~/composables/services/useMyServices'
 import { useDateFormat } from '~/composables/core/useDateFormat'
 import { useAssetUrl } from '~/composables/core/useAssetUrl'
@@ -127,6 +179,9 @@ defineEmits<{
   'view-metrics': [service: Service]
   edit: [service: Service]
   delete: [service: Service]
+  duplicate: [service: Service]
+  archive: [service: Service]
+  'copy-link': [service: Service]
 }>()
 
 const { formatNumber } = useDateFormat()

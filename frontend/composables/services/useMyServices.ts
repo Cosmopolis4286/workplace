@@ -33,6 +33,7 @@ export interface Service {
   categoryId?: string
   category?: MyServiceCategory
   requestCount?: number
+  openRequestCount?: number
   createdAt: string
 }
 

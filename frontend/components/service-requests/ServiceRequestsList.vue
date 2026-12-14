@@ -1,6 +1,29 @@
 <template>
   <div class="lg:col-span-2 space-y-4">
 
+    <!-- Búsqueda y filtro por servicio -->
+    <div class="flex flex-wrap items-center gap-2">
+      <div class="relative min-w-[220px] flex-1">
+        <MagnifyingGlassIcon class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+        <input
+          :value="search"
+          type="search"
+          placeholder="Buscar por cliente, proveedor o servicio…"
+          aria-label="Buscar solicitudes"
+          class="w-full rounded-lg border border-gray-200 bg-white py-2 pl-9 pr-3 text-sm focus:border-red-400 focus:outline-none focus:ring-2 focus:ring-red-500/20"
+          @input="emit('update:search', ($event.target as HTMLInputElement).value)"
+        >
+      </div>
+      <button
+        v-if="serviceFilterName"
+        type="button"
+        class="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100"
+        @click="emit('clear-service')"
+      >
+        Servicio: {{ serviceFilterName }} <span aria-hidden="true">✕</span><span class="sr-only">Quitar filtro</span>
+      </button>
+    </div>
+
     <!-- Filtros de estado -->
     <div class="card p-1 flex gap-1 overflow-x-auto scrollbar-none">
       <button
@@ -42,9 +65,14 @@
       <div v-else-if="filtered.length === 0" class="p-12 text-center">
         <ClipboardDocumentListIcon class="h-12 w-12 text-gray-300 mx-auto mb-3" />
         <p class="text-gray-500 font-medium">
-          {{ viewAs === 'provider' ? 'No hay solicitudes recibidas' : 'No has enviado solicitudes' }}
+          {{ activeFilter !== 'ALL' || search || serviceFilterName
+            ? 'No hay solicitudes con este filtro'
+            : viewAs === 'provider' ? 'No hay solicitudes recibidas' : 'No has enviado solicitudes' }}
         </p>
-        <p class="text-sm text-gray-400 mt-1">
+        <p v-if="activeFilter !== 'ALL' || search || serviceFilterName" class="text-sm text-gray-400 mt-1">
+          Prueba con «Todas» o cambia la búsqueda.
+        </p>
+        <p v-else class="text-sm text-gray-400 mt-1">
           {{ viewAs === 'provider'
             ? 'Cuando alguien contacte tus servicios, aparecerá aquí.'
             : 'Explora el catálogo y solicita servicios de otros proveedores.' }}
@@ -103,6 +131,7 @@
               <DocumentTextIcon class="h-3 w-3 text-gray-400 flex-shrink-0" />
               <span class="text-xs text-gray-400 line-clamp-1 italic">{{ req.providerNotes }}</span>
             </div>
+            <p v-if="hintFor(req)" class="mt-1 text-[11px] font-medium text-blue-600">{{ hintFor(req) }}</p>
             <!-- Tiempo relativo de la solicitud -->
             <p class="text-[11px] text-gray-300 mt-1.5 flex items-center gap-1" :title="formatDateTime(req.createdAt)">
               <ClockIcon class="h-3 w-3" />
@@ -140,9 +169,13 @@
       </template>
     </div>
 
-    <!-- Total -->
+    <div v-if="!loading && hasMore" class="flex justify-center">
+      <button class="btn-secondary" :disabled="loadingMore" @click="emit('load-more')">
+        {{ loadingMore ? 'Cargando…' : 'Cargar más' }}
+      </button>
+    </div>
     <p v-if="!loading && filtered.length > 0" class="text-xs text-gray-400 text-right px-1">
-      {{ total }} solicitud{{ total !== 1 ? 'es' : '' }} en total · Haz clic para ver detalles
+      Mostrando {{ filtered.length }} de {{ total }} · Haz clic para ver detalles
     </p>
   </div>
 </template>
@@ -151,7 +184,7 @@
 import { ref } from 'vue'
 import {
   ClipboardDocumentListIcon, ClockIcon, ChevronRightIcon,
-  DocumentTextIcon, CalendarIcon, MapPinIcon, PhoneIcon,
+  DocumentTextIcon, CalendarIcon, MapPinIcon, PhoneIcon, MagnifyingGlassIcon,
 } from '@heroicons/vue/24/outline'
 import {
   SERVICE_REQUEST_STATUS_LABELS,
@@ -159,6 +192,7 @@ import {
   SERVICE_REQUEST_STATUS_ICONS,
   type ServiceRequestStatus,
 } from '~/config/serviceRequestStatus.config'
+import { nextStepHint } from '~/utils/serviceRequestFilters'
 import type { ExchangeRate } from '~/composables/wallets/useExchangeRates'
 
 export interface ServiceRequestItem {
@@ -172,6 +206,7 @@ export interface ServiceRequestItem {
 export interface ServiceRequest {
   id: string
   serviceName: string
+  serviceId?: string
   providerId?: string
   providerName: string
   requesterId?: string | null
@@ -199,8 +234,12 @@ const props = defineProps<{
   filtered: ServiceRequest[]
   filters: { value: string; label: string }[]
   activeFilter: string
-  countByStatus: (status: string) => number
+  countByStatus: (value: string) => number
   loading: boolean
+  loadingMore?: boolean
+  hasMore?: boolean
+  search?: string
+  serviceFilterName?: string
   total: number
   viewAs: 'provider' | 'client'
   isNormal: boolean
@@ -215,6 +254,9 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   'update:activeFilter': [value: string]
+  'update:search': [value: string]
+  'clear-service': []
+  'load-more': []
   'open-detail': [req: ServiceRequest]
   'switch-view': [view: 'provider' | 'client']
 }>()
@@ -227,6 +269,10 @@ const MODALITY_LABELS: Record<string, string> = {
   IN_PERSON: '📍 Presencial',
   REMOTE:    '💻 Remoto',
   ANY:       '🤝 Cualquiera',
+}
+
+function hintFor(req: ServiceRequest): string {
+  return nextStepHint(req.status, props.viewAs, (req as { escrowStatus?: string }).escrowStatus)
 }
 
 // Swipe horizontal sobre la lista alterna entre Recibidas/Enviadas (solo para proveedores).

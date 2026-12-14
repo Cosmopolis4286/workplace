@@ -85,6 +85,8 @@ const SERVICE_SELECT = {
   modalities: true,
   itemFields: true,
   createdAt: true,
+  // El formulario de edición precarga la categoría desde aquí.
+  categoryId: true,
   category: { select: { id: true, name: true, color: true, icon: true } },
   user: {
     select: {
@@ -468,7 +470,35 @@ export class ServicesService {
       }),
       this.prisma.service.count({ where }),
     ]);
-    return { data, total, page, limit, totalPages: Math.ceil(total / limit) };
+    // Solicitudes por servicio (total y en curso) para mostrarlas en la tarjeta
+    // y avisar antes de pausar o archivar algo con trabajo abierto.
+    const ids = data.map((d) => d.id);
+    const grouped = ids.length
+      ? await this.prisma.serviceRequest.groupBy({
+          by: ['serviceId', 'status'],
+          where: { serviceId: { in: ids } },
+          _count: { _all: true },
+        })
+      : [];
+    const open = new Set<string>(ServicesService.OPEN_REQUEST_STATUSES);
+    const counts = new Map<string, { total: number; open: number }>();
+    for (const g of grouped) {
+      const c = counts.get(g.serviceId) ?? { total: 0, open: 0 };
+      c.total += g._count._all;
+      if (open.has(g.status)) c.open += g._count._all;
+      counts.set(g.serviceId, c);
+    }
+    return {
+      data: data.map((d) => ({
+        ...d,
+        requestCount: counts.get(d.id)?.total ?? 0,
+        openRequestCount: counts.get(d.id)?.open ?? 0,
+      })),
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
+    };
   }
 
   async getMyServicesStats(userId: string) {
@@ -577,8 +607,31 @@ export class ServicesService {
     });
   }
 
+  // Borrar un servicio borra en cascada sus solicitudes (historial, mensajes,
+  // reseñas y hasta garantías retenidas), así que solo se permite si nunca
+  // tuvo solicitudes. Con historial se archiva (INACTIVE): deja de verse en el
+  // catálogo pero conserva todo.
   async deleteService(id: string, userId: string) {
     await this.assertOwner(id, userId);
+    const [open, total] = await Promise.all([
+      this.prisma.serviceRequest.count({
+        where: {
+          serviceId: id,
+          status: { in: ServicesService.OPEN_REQUEST_STATUSES as any },
+        },
+      }),
+      this.prisma.serviceRequest.count({ where: { serviceId: id } }),
+    ]);
+    if (open > 0) {
+      throw new ConflictException(
+        `No puedes eliminar este servicio: tiene ${open} solicitud${open === 1 ? '' : 'es'} en curso. Termínala${open === 1 ? '' : 's'} o pausa el servicio.`
+      );
+    }
+    if (total > 0) {
+      throw new ConflictException(
+        'Este servicio tiene historial de solicitudes y reseñas que se perderían. Archívalo (Inactivo) en vez de eliminarlo.'
+      );
+    }
     await this.prisma.service.delete({ where: { id } });
   }
 
@@ -1528,13 +1581,34 @@ export class ServicesService {
     userId: string,
     page = 1,
     limit = 20,
-    asRole: 'provider' | 'client' = 'provider'
+    asRole: 'provider' | 'client' = 'provider',
+    filters: { status?: string; serviceId?: string; search?: string } = {}
   ) {
     limit = Math.min(100, Math.max(1, limit));
     const skip = (page - 1) * limit;
-    const where =
+    const base: Prisma.ServiceRequestWhereInput =
       asRole === 'client' ? { requesterId: userId } : { providerId: userId };
-    const [data, total] = await Promise.all([
+    if (filters.serviceId) base.serviceId = filters.serviceId;
+    const term = filters.search?.trim();
+    if (term) {
+      base.OR = [
+        { clientName: { contains: term, mode: 'insensitive' } },
+        { providerName: { contains: term, mode: 'insensitive' } },
+        { serviceName: { contains: term, mode: 'insensitive' } },
+      ];
+    }
+    // `status` admite varios valores separados por coma (un grupo de estados).
+    const known = new Set(
+      Object.keys(ServicesService.VALID_STATUS_TRANSITIONS)
+    );
+    const statuses = (filters.status ?? '')
+      .split(',')
+      .map((x) => x.trim())
+      .filter((x) => known.has(x));
+    const where: Prisma.ServiceRequestWhereInput = statuses.length
+      ? { ...base, status: { in: statuses as any } }
+      : base;
+    const [data, total, grouped] = await Promise.all([
       this.prisma.serviceRequest.findMany({
         where,
         skip,
@@ -1547,11 +1621,21 @@ export class ServicesService {
         },
       }),
       this.prisma.serviceRequest.count({ where }),
+      // Conteos por estado de TODA la vista (no de la página ni del filtro de
+      // estado): alimentan los filtros y el resumen sin cargar todo.
+      this.prisma.serviceRequest.groupBy({
+        by: ['status'],
+        where: base,
+        _count: { _all: true },
+      }),
     ]);
+    const counts: Record<string, number> = {};
+    for (const g of grouped) counts[g.status] = g._count._all;
     const withAvatars = await this.withAvatars(data);
     return {
       data: withAvatars.map((r) => withClientContactForViewer(r, userId)),
       total,
+      counts,
       page,
       limit,
       totalPages: Math.ceil(total / limit),
@@ -1719,6 +1803,17 @@ export class ServicesService {
     CANCELLED: [],
     REJECTED: [],
   };
+
+  // Estados desde los que cliente o proveedor pueden cancelar de común acuerdo
+  // (siempre sin garantía retenida).
+  private static readonly MUTUAL_CANCEL_STATUSES = [
+    'CONTACTED',
+    'SCHEDULED',
+    'PREPARING',
+    'PAUSED',
+  ];
+  private static readonly STALE_UNANSWERED_DAYS = 14;
+  private static readonly STALE_ACCEPTED_DAYS = 30;
 
   private static readonly TERMINAL_STATUSES = [
     'CLOSED',
@@ -2463,9 +2558,30 @@ export class ServicesService {
   async cancelServiceRequest(id: string, userId: string) {
     const req = await this.prisma.serviceRequest.findUnique({ where: { id } });
     if (!req) throw new NotFoundException('Solicitud no encontrada');
-    if (req.requesterId !== userId)
+    const isRequester = req.requesterId === userId;
+    const isProvider = req.providerId === userId;
+    if (!isRequester && !isProvider)
       throw new ForbiddenException('No tienes permiso');
-    this.assertValidStatusTransition(req.status, 'CANCELLED');
+    // Antes de que el proveedor acepte, solo el cliente cancela (el proveedor
+    // rechaza). Ya aceptada y sin dinero retenido ni en juego, cualquiera de
+    // los dos puede salirse del trato: antes quedaba abierta para siempre y,
+    // por la regla de duplicados, el cliente no podía pedir ese servicio otra
+    // vez. Con garantía el camino es la disputa.
+    if (ServicesService.MUTUAL_CANCEL_STATUSES.includes(req.status)) {
+      if (req.escrowStatus !== 'NONE') {
+        throw new ForbiddenException(
+          'Esta solicitud tiene una garantía: ábrela como disputa o espera a que se resuelva.'
+        );
+      }
+      if (req.providerCompletedAt) {
+        throw new ForbiddenException(
+          'El proveedor ya marcó el trabajo como terminado: confírmalo o repórtalo.'
+        );
+      }
+    } else {
+      if (!isRequester) throw new ForbiddenException('No tienes permiso');
+      this.assertValidStatusTransition(req.status, 'CANCELLED');
+    }
 
     // Toma la solicitud (estado actual → CANCELLED) antes de reembolsar: dos
     // cancelaciones a la vez no reembolsan dos veces. Si el reembolso falla se
@@ -2520,15 +2636,97 @@ export class ServicesService {
       },
     });
 
-    this.notifications
-      .notifyServiceRequestCancelled(
-        req.providerId,
-        req.clientName,
-        req.serviceName
-      )
-      .catch(() => {});
+    if (isRequester) {
+      this.notifications
+        .notifyServiceRequestCancelled(
+          req.providerId,
+          req.clientName,
+          req.serviceName
+        )
+        .catch(() => {});
+    } else if (req.requesterId) {
+      this.notifications
+        .notifyServiceRequestCancelledByProvider(
+          req.requesterId,
+          req.providerName,
+          req.serviceName
+        )
+        .catch(() => {});
+    }
 
     return updated;
+  }
+
+  // Cron: solicitudes sin dinero de por medio que nadie mueve. Sin esto una
+  // solicitud abandonada quedaba abierta para siempre y bloqueaba al cliente.
+  // Solo escrowStatus NONE y sin trabajo terminado; el estado EN PROGRESO no
+  // vence (un trabajo largo es normal).
+  async expireInactiveRequests(now = new Date()) {
+    const day = 24 * 60 * 60 * 1000;
+    const rules: { statuses: string[]; days: number }[] = [
+      {
+        statuses: ['PENDING', 'SEEN'],
+        days: ServicesService.STALE_UNANSWERED_DAYS,
+      },
+      {
+        statuses: ['CONTACTED', 'SCHEDULED', 'PREPARING', 'PAUSED'],
+        days: ServicesService.STALE_ACCEPTED_DAYS,
+      },
+    ];
+    let expired = 0;
+    for (const rule of rules) {
+      const cutoff = new Date(now.getTime() - rule.days * day);
+      const stale = await this.prisma.serviceRequest.findMany({
+        where: {
+          status: { in: rule.statuses as any },
+          escrowStatus: 'NONE',
+          providerCompletedAt: null,
+          OR: [
+            { statusUpdatedAt: { lte: cutoff } },
+            { statusUpdatedAt: null, createdAt: { lte: cutoff } },
+          ],
+        },
+        select: {
+          id: true,
+          status: true,
+          providerId: true,
+          requesterId: true,
+          serviceName: true,
+        },
+        take: 200,
+      });
+      for (const req of stale) {
+        try {
+          const claimed = await this.prisma.serviceRequest.updateMany({
+            where: { id: req.id, status: req.status, escrowStatus: 'NONE' },
+            data: { status: 'CANCELLED', statusUpdatedAt: now },
+          });
+          if (claimed.count !== 1) continue;
+          await this.prisma.serviceRequestStatusHistory.create({
+            data: {
+              serviceRequestId: req.id,
+              previousStatus: req.status,
+              newStatus: 'CANCELLED',
+              changedBy: 'system',
+            },
+          });
+          expired++;
+          this.notifications
+            .notifyServiceRequestExpired(
+              req.providerId,
+              req.requesterId,
+              req.serviceName,
+              rule.days
+            )
+            .catch(() => {});
+        } catch (err) {
+          this.logger.warn(
+            `Vencimiento de la solicitud ${req.id} falló: ${(err as Error).message}`
+          );
+        }
+      }
+    }
+    return { expired };
   }
 
   // El cliente O el proveedor pueden disputar una garantía retenida (HELD)

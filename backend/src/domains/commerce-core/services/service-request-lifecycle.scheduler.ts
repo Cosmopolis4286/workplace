@@ -26,6 +26,10 @@ export class ServiceRequestLifecycleScheduler {
           `Garantías vencidas: ${cancelled} solicitudes canceladas, ${increasesExpired} aumentos sin efecto`
         );
       }
+      const { expired } = await this.services.expireInactiveRequests();
+      if (expired > 0) {
+        this.logger.log(`Solicitudes inactivas vencidas: ${expired}`);
+      }
     } catch (error) {
       this.logger.error('Service request lifecycle check failed:', error);
     }

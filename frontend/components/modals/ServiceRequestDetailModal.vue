@@ -457,6 +457,13 @@
             </div>
           </div>
 
+          <!-- Cancelar de común acuerdo (cliente o proveedor, sin garantía) -->
+          <div v-if="canMutualCancel" class="px-4 pb-1 text-center">
+            <button class="text-xs text-gray-500 hover:text-red-600 font-semibold" @click="mutualCancel">
+              Cancelar este trato
+            </button>
+          </div>
+
           <!-- Reportar problema (cliente) -->
           <div v-if="!isProvider && !['CANCELLED', 'REJECTED'].includes(req.status)" class="px-4 pb-3 text-center">
             <button class="text-xs text-gray-400 hover:text-red-500 font-medium" @click="showReportModal = true">
@@ -521,6 +528,7 @@ import {
   BanknotesIcon,
 } from '@heroicons/vue/24/outline'
 import { useApi } from '~/composables/core/useApi'
+import { useConfirm } from '~/composables/ui/useConfirm'
 import { getApiErrorMessage } from '~/composables/core/useApiErrors'
 import { useAuth } from '~/composables/auth/useAuth'
 import { useExchangeRates } from '~/composables/wallets/useExchangeRates'
@@ -874,7 +882,22 @@ const updating = ref(false)
 // Con créditos de uso, aceptar (CONTACTED) pasa por ver y aceptar el cargo
 // por oportunidad; el backend rechaza el cambio directo.
 const showLeadFee = ref(false)
+const { confirm } = useConfirm()
 function onAction(status: string) {
+  if (status === 'REJECTED') {
+    // Rechazar es definitivo y el cliente recibe un aviso: no se hace de un clic.
+    confirm({
+      title: 'Rechazar solicitud',
+      message: `¿Rechazar la solicitud de ${props.req.clientName}? No se puede deshacer y el cliente será avisado para que busque otro proveedor.`,
+      confirmText: 'Rechazar',
+      variant: 'danger',
+      onConfirm: async () => {
+        await doStatusChange('REJECTED')
+        return actionError.value ?? undefined
+      },
+    })
+    return
+  }
   if (status === 'CONTACTED' && features.value.usageCredits) {
     clearError()
     showLeadFee.value = true
@@ -1003,6 +1026,29 @@ async function markDone() {
 const canCancel = computed(() => !props.isProvider && ['PENDING', 'SEEN'].includes(props.req.status))
 const confirmingCancel = ref(false)
 const cancelling = ref(false)
+
+// Ya aceptada, sin garantía retenida y sin trabajo terminado, cualquiera de las
+// dos partes puede salirse del trato (antes quedaba abierta para siempre).
+const canMutualCancel = computed(
+  () =>
+    ['CONTACTED', 'SCHEDULED', 'PREPARING', 'PAUSED'].includes(props.req.status) &&
+    (props.req.escrowStatus ?? 'NONE') === 'NONE' &&
+    !props.req.providerCompletedAt,
+)
+function mutualCancel() {
+  confirm({
+    title: 'Cancelar el trato',
+    message: props.isProvider
+      ? `¿Cancelar este trabajo con ${props.req.clientName}? El cliente será avisado y la solicitud se cerrará.`
+      : `¿Cancelar tu solicitud con ${props.req.providerName}? El proveedor será avisado y podrás pedir el servicio de nuevo.`,
+    confirmText: 'Sí, cancelar',
+    variant: 'danger',
+    onConfirm: async () => {
+      await cancelRequest()
+      return actionError.value ?? undefined
+    },
+  })
+}
 
 async function cancelRequest() {
   cancelling.value = true
