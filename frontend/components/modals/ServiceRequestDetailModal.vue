@@ -307,6 +307,7 @@
                 :active="show"
                 :current-user-id="currentUserId"
                 :contact-name="isProvider ? req.clientName : req.providerName"
+                :is-provider="isProvider"
                 :time-ago="timeAgo"
               />
 
@@ -464,6 +465,13 @@
               >
                 ★ Calificar al prestador
               </NuxtLink>
+              <NuxtLink
+                v-if="req.status === 'CLOSED' && req.serviceId"
+                :to="`/search?tab=servicios&service=${req.serviceId}`"
+                class="flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold bg-white text-blue-700 ring-1 ring-blue-200 hover:bg-blue-50 flex-shrink-0"
+              >
+                Volver a contratar
+              </NuxtLink>
               <button
                 v-if="canCancel"
                 class="text-xs font-semibold text-gray-500 hover:text-red-600 flex-shrink-0"
@@ -588,6 +596,7 @@ interface ServiceRequestItem {
 
 interface ServiceRequest {
   id: string
+  serviceId?: string
   serviceName: string
   providerName: string
   providerUsername?: string | null

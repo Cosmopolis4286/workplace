@@ -141,6 +141,10 @@
             <p class="text-[11px] text-gray-300 mt-1.5 flex items-center gap-1" :title="formatDateTime(req.createdAt)">
               <ClockIcon class="h-3 w-3" />
               {{ timeAgo(req.createdAt) }}
+              <span
+                v-if="viewAs === 'provider' && isStale(req)"
+                class="ml-1 rounded-full bg-red-50 px-1.5 py-0.5 text-[10px] font-bold text-red-600"
+              >Sin responder: responde pronto</span>
             </p>
           </div>
 
@@ -267,6 +271,11 @@ const visibleFilters = computed(() => {
     (f) => f.value === 'ALL' || f.value === props.activeFilter || props.countByStatus(f.value) > 0,
   )
 })
+
+// Una solicitud sin respuesta por más de 24 h se marca para que no se enfríe.
+function isStale(req: ServiceRequest) {
+  return ['PENDING', 'SEEN'].includes(req.status) && Date.now() - new Date(req.createdAt).getTime() > 24 * 3600 * 1000
+}
 
 const emit = defineEmits<{
   'update:activeFilter': [value: string]
