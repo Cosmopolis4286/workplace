@@ -751,6 +751,19 @@ model StoreDailyStat {
   @@map("store_daily_stats")
 }
 
+// Vistas de la página de un producto, por día (contador anónimo).
+model ProductDailyView {
+  id        String   @id @default(uuid())
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  day       DateTime @db.Date
+  views     Int      @default(0)
+
+  @@unique([productId, day])
+  @@index([day])
+  @@map("product_daily_views")
+}
+
 model Product {
   id              String              @id @default(uuid())
   name            String
@@ -823,6 +836,7 @@ model Product {
   @@index([subcategoryId])
   @@map("products")
   sponsoredPlacements SponsoredPlacement[]
+  dailyViews          ProductDailyView[]
 }
 
 // Componentes de un Product con isBundle=true. bundleProductId es el pack,

@@ -1454,7 +1454,8 @@ describe('CatalogService.recordStoreView', () => {
       id: 'p1',
       commerceId: 'c1',
     });
-    expect(ok.prisma.$executeRaw).toHaveBeenCalledTimes(1);
+    // contador de la tienda + contador del propio producto
+    expect(ok.prisma.$executeRaw).toHaveBeenCalledTimes(2);
 
     const foreign = build({ product: null });
     foreign.prisma.product.findFirst.mockResolvedValue(null);
@@ -1485,46 +1486,111 @@ describe('CatalogService.recordStoreView', () => {
 });
 
 describe('CatalogService.getStoreStats', () => {
-  it('devuelve una serie continua con ceros y los totales', async () => {
-    const service0 = new CatalogService(
-      {} as any,
-      {} as any,
-      {} as any,
-      {} as any
-    );
-    const today = (service0 as any).storeDay();
+  const dayAgo = (n: number) =>
+    (
+      new CatalogService({} as any, {} as any, {} as any, {} as any) as any
+    ).storeDay(new Date(Date.now() - n * 86400000));
+  const at = (n: number) => new Date(`${dayAgo(n)}T00:00:00Z`);
+
+  function build(over: any = {}) {
     const prisma: any = {
       storeDailyStat: {
-        findMany: jest.fn().mockResolvedValue([
-          {
-            day: new Date(`${today}T00:00:00Z`),
-            storeViews: 5,
-            productViews: 2,
-          },
-        ]),
+        findMany: jest.fn().mockResolvedValue(over.stats ?? []),
       },
-      catalogOrder: { count: jest.fn().mockResolvedValue(3) },
+      catalogOrder: {
+        findMany: jest.fn().mockResolvedValue(over.orders ?? []),
+      },
+      productDailyView: {
+        groupBy: jest.fn().mockResolvedValue(over.viewed ?? []),
+      },
+      catalogOrderItem: {
+        groupBy: jest.fn().mockResolvedValue(over.sold ?? []),
+      },
+      product: { findMany: jest.fn().mockResolvedValue(over.products ?? []) },
     };
-    const service = new CatalogService(prisma, {} as any, {} as any, {} as any);
+    return {
+      prisma,
+      service: new CatalogService(prisma, {} as any, {} as any, {} as any),
+    };
+  }
 
+  it('devuelve una serie continua con ceros, pedidos por día y los totales', async () => {
+    const { service } = build({
+      stats: [{ day: at(0), storeViews: 5, productViews: 2 }],
+      orders: [{ createdAt: new Date() }, { createdAt: new Date() }],
+    });
     const { data } = await service.getStoreStats('c1', 7);
-
     expect(data.series).toHaveLength(7);
     expect(data.series[6]).toEqual({
-      day: today,
+      day: dayAgo(0),
       storeViews: 5,
       productViews: 2,
+      orders: 2,
     });
     expect(data.series[0].storeViews).toBe(0);
-    expect(data.totals).toEqual({ storeViews: 5, productViews: 2, orders: 3 });
+    expect(data.totals).toEqual({ storeViews: 5, productViews: 2, orders: 2 });
+    expect(data.conversionPct).toBe(40);
+  });
+
+  it('compara con el periodo anterior de igual largo', async () => {
+    const { service } = build({
+      stats: [
+        { day: at(0), storeViews: 10, productViews: 4 },
+        { day: at(8), storeViews: 6, productViews: 1 }, // 7 días: periodo anterior
+        { day: at(30), storeViews: 99, productViews: 99 }, // fuera de ambos
+      ],
+      orders: [{ createdAt: new Date() }, { createdAt: at(9) }],
+    });
+    const { data } = await service.getStoreStats('c1', 7);
+    expect(data.totals.storeViews).toBe(10);
+    expect(data.previous).toEqual({
+      storeViews: 6,
+      productViews: 1,
+      orders: 1,
+    });
+  });
+
+  it('sin visitas no hay tasa de conversión', async () => {
+    const { service } = build();
+    expect(
+      (await service.getStoreStats('c1', 7)).data.conversionPct
+    ).toBeNull();
+  });
+
+  it('no cuenta pedidos cancelados y consulta solo este comercio', async () => {
+    const { prisma, service } = build();
+    await service.getStoreStats('c1', 7);
+    const where = prisma.catalogOrder.findMany.mock.calls[0][0].where;
+    expect(where.commerceId).toBe('c1');
+    expect(where.status).toEqual({ not: 'CANCELLED' });
+    expect(
+      prisma.productDailyView.groupBy.mock.calls[0][0].where.product
+    ).toEqual({ commerceId: 'c1' });
+  });
+
+  it('arma los rankings con nombres y omite productos borrados', async () => {
+    const { service } = build({
+      viewed: [
+        { productId: 'p1', _sum: { views: 9 } },
+        { productId: 'gone', _sum: { views: 4 } },
+      ],
+      sold: [{ productId: 'p2', _sum: { quantity: 3 } }],
+      products: [
+        { id: 'p1', name: 'Arepa' },
+        { id: 'p2', name: 'Empanada' },
+      ],
+    });
+    const { data } = await service.getStoreStats('c1', 30);
+    expect(data.topViewed).toEqual([
+      { productId: 'p1', name: 'Arepa', count: 9 },
+    ]);
+    expect(data.topSold).toEqual([
+      { productId: 'p2', name: 'Empanada', count: 3 },
+    ]);
   });
 
   it('limita el rango a 1–90 días', async () => {
-    const prisma: any = {
-      storeDailyStat: { findMany: jest.fn().mockResolvedValue([]) },
-      catalogOrder: { count: jest.fn().mockResolvedValue(0) },
-    };
-    const service = new CatalogService(prisma, {} as any, {} as any, {} as any);
+    const { service } = build();
     expect((await service.getStoreStats('c1', 9999)).data.series).toHaveLength(
       90
     );

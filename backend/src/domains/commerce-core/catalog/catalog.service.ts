@@ -453,6 +453,12 @@ export class CatalogService {
         VALUES (${randomUUID()}, ${commerce.id}, ${day}::date, 1)
         ON CONFLICT ("commerceId", "day")
         DO UPDATE SET "productViews" = "store_daily_stats"."productViews" + 1`;
+      // Y el contador del propio producto, para el ranking de más vistos.
+      await this.prisma.$executeRaw`
+        INSERT INTO "product_daily_views" ("id", "productId", "day", "views")
+        VALUES (${randomUUID()}, ${productId}, ${day}::date, 1)
+        ON CONFLICT ("productId", "day")
+        DO UPDATE SET "views" = "product_daily_views"."views" + 1`;
     } else {
       await this.prisma.$executeRaw`
         INSERT INTO "store_daily_stats" ("id", "commerceId", "day", "storeViews")
@@ -462,48 +468,142 @@ export class CatalogService {
     }
   }
 
-  /** Visitas y pedidos de los últimos `days` días de un comercio. */
+  /**
+   * Visitas, pedidos y rankings de los últimos `days` días de un comercio, con
+   * el periodo anterior de igual largo para comparar. Los pedidos cancelados no
+   * cuentan: no son ventas.
+   */
   async getStoreStats(commerceId: string, days = 30) {
     const span = Math.min(Math.max(Math.floor(days) || 30, 1), 90);
     const dayMs = 24 * 60 * 60 * 1000;
     const today = this.storeDay();
+    const dayAt = (ago: number) =>
+      this.storeDay(new Date(Date.now() - ago * dayMs));
     // Serie continua: los días sin visitas salen en cero.
     const labels: string[] = [];
-    for (let i = span - 1; i >= 0; i--) {
-      labels.push(this.storeDay(new Date(Date.now() - i * dayMs)));
-    }
-    const [rows, orders] = await Promise.all([
+    for (let i = span - 1; i >= 0; i--) labels.push(dayAt(i));
+    const start = labels[0];
+    const prevStart = dayAt(2 * span - 1);
+    const startDate = new Date(`${start}T00:00:00Z`);
+
+    const [rows, orderRows, viewed, sold] = await Promise.all([
       this.prisma.storeDailyStat.findMany({
-        where: { commerceId, day: { gte: new Date(`${labels[0]}T00:00:00Z`) } },
+        where: { commerceId, day: { gte: new Date(`${prevStart}T00:00:00Z`) } },
         select: { day: true, storeViews: true, productViews: true },
       }),
-      this.prisma.catalogOrder.count({
+      this.prisma.catalogOrder.findMany({
         where: {
           commerceId,
-          createdAt: { gte: new Date(`${labels[0]}T00:00:00Z`) },
+          status: { not: 'CANCELLED' },
+          // Un día de margen: se reparte por día de Caracas más abajo.
+          createdAt: {
+            gte: new Date(new Date(`${prevStart}T00:00:00Z`).getTime() - dayMs),
+          },
         },
+        select: { createdAt: true },
+        take: 20000,
+      }),
+      this.prisma.productDailyView.groupBy({
+        by: ['productId'],
+        where: { product: { commerceId }, day: { gte: startDate } },
+        _sum: { views: true },
+        orderBy: { _sum: { views: 'desc' } },
+        take: 5,
+      }),
+      this.prisma.catalogOrderItem.groupBy({
+        by: ['productId'],
+        where: {
+          order: {
+            commerceId,
+            status: { not: 'CANCELLED' },
+            createdAt: { gte: startDate },
+          },
+        },
+        _sum: { quantity: true },
+        orderBy: { _sum: { quantity: 'desc' } },
+        take: 5,
       }),
     ]);
+
     const byDay = new Map(
       rows.map((r) => [r.day.toISOString().slice(0, 10), r] as const)
     );
+    const ordersByDay = new Map<string, number>();
+    for (const o of orderRows) {
+      const d = this.storeDay(o.createdAt);
+      ordersByDay.set(d, (ordersByDay.get(d) ?? 0) + 1);
+    }
     const series = labels.map((day) => ({
       day,
       storeViews: byDay.get(day)?.storeViews ?? 0,
       productViews: byDay.get(day)?.productViews ?? 0,
+      orders: ordersByDay.get(day) ?? 0,
     }));
-    const sum = (k: 'storeViews' | 'productViews') =>
+    const sum = (k: 'storeViews' | 'productViews' | 'orders') =>
       series.reduce((acc, d) => acc + d[k], 0);
+
+    // Periodo anterior: los días entre prevStart y el día antes de `start`.
+    const prev = { storeViews: 0, productViews: 0, orders: 0 };
+    for (const [day, r] of byDay) {
+      if (day >= prevStart && day < start) {
+        prev.storeViews += r.storeViews;
+        prev.productViews += r.productViews;
+      }
+    }
+    for (const [day, n] of ordersByDay) {
+      if (day >= prevStart && day < start) prev.orders += n;
+    }
+
+    const totals = {
+      storeViews: sum('storeViews'),
+      productViews: sum('productViews'),
+      orders: sum('orders'),
+    };
+
+    // Los rankings muestran nombres actuales; un producto borrado no sale.
+    const ids = [
+      ...new Set([
+        ...viewed.map((v) => v.productId),
+        ...sold.map((s) => s.productId),
+      ]),
+    ];
+    const names = new Map(
+      (
+        await this.prisma.product.findMany({
+          where: { id: { in: ids }, commerceId },
+          select: { id: true, name: true },
+        })
+      ).map((p) => [p.id, p.name] as const)
+    );
+    const rank = (
+      list: {
+        productId: string;
+        _sum: { views?: number | null; quantity?: number | null };
+      }[],
+      key: 'views' | 'quantity'
+    ) =>
+      list
+        .filter((r) => names.has(r.productId))
+        .map((r) => ({
+          productId: r.productId,
+          name: names.get(r.productId)!,
+          count: r._sum[key] ?? 0,
+        }));
+
     return {
       data: {
         days: span,
         today,
         series,
-        totals: {
-          storeViews: sum('storeViews'),
-          productViews: sum('productViews'),
-          orders,
-        },
+        totals,
+        previous: prev,
+        // Pedidos por cada 100 visitas a la tienda; sin visitas no hay tasa.
+        conversionPct:
+          totals.storeViews > 0
+            ? Math.round((totals.orders / totals.storeViews) * 1000) / 10
+            : null,
+        topViewed: rank(viewed, 'views'),
+        topSold: rank(sold, 'quantity'),
       },
     };
   }

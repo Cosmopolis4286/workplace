@@ -4,6 +4,11 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Estadísticas de la tienda más útiles (2026-12-14)
+
+- «Mi tienda» muestra el rendimiento por periodo (7, 30 o 90 días) con la comparación frente al periodo anterior (▲/▼), la tasa de pedidos por cada 100 visitas, los días con pedidos en el gráfico y los rankings «Más vistos» y «Más pedidos».
+- Las vistas por producto se guardan como un contador diario anónimo (nunca quién las hizo). Los pedidos cancelados ya no cuentan como pedidos.
+
 ### «Editar este producto» en la página del producto (2026-12-13)
 
 - El dueño ve, arriba de la página de cada producto de su tienda, un botón «Editar este producto» que abre el formulario del producto en Productos. Los visitantes no lo ven.
