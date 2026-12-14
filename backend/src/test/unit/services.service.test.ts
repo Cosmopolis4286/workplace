@@ -99,6 +99,10 @@ describe('ServicesService — service request status transitions', () => {
           .fn()
           .mockImplementation(({ data }) => Promise.resolve({ ...data })),
       },
+      review: {
+        groupBy: jest.fn().mockResolvedValue([]),
+        findMany: jest.fn().mockResolvedValue([]),
+      },
       escrowFundingReport: { findMany: jest.fn().mockResolvedValue([]) },
       serviceRequestStatusHistory: {
         create: jest.fn().mockResolvedValue({}),
@@ -549,44 +553,239 @@ describe('ServicesService — service request status transitions', () => {
       });
 
       it('la parroquia filtra primero y, sin resultados, sube a la ciudad', async () => {
-        mockPrismaService.service.findMany = jest
-          .fn()
-          .mockResolvedValueOnce([]) // parroquia sin servicios
-          .mockResolvedValueOnce([{ id: 's1', user: { reviewsReceived: [] } }]);
         mockPrismaService.service.count = jest
           .fn()
-          .mockResolvedValueOnce(0)
-          .mockResolvedValueOnce(1);
+          .mockResolvedValueOnce(0) // parroquia sin servicios presenciales
+          .mockResolvedValueOnce(1) // ciudad sí
+          .mockResolvedValue(1);
+        mockPrismaService.service.findMany = jest
+          .fn()
+          .mockResolvedValue([{ id: 's1', user: { id: 'u1' } }]);
         const res: any = await service.getCatalogServices({
           parish: 'Sierra Imataca',
           city: 'El Triunfo',
           municipality: 'Casacoima',
           state: 'Delta Amacuro',
+          sort: 'newest',
         } as any);
-        const calls = mockPrismaService.service.findMany.mock.calls;
-        expect(calls[0][0].where.user).toEqual({
+        const counts = mockPrismaService.service.count.mock.calls;
+        expect(counts[0][0].where.user).toMatchObject({
           parish: { equals: 'Sierra Imataca', mode: 'insensitive' },
         });
-        expect(calls[1][0].where.user).toEqual({
+        expect(counts[1][0].where.user).toMatchObject({
           city: { equals: 'El Triunfo', mode: 'insensitive' },
         });
         expect(res.locationTier).toBe('city');
+        // Los remotos se suman al nivel elegido.
+        const finalWhere =
+          mockPrismaService.service.findMany.mock.calls[0][0].where;
+        expect(JSON.stringify(finalWhere.AND)).toContain('"has":"REMOTE"');
       });
 
       it('solo con municipio filtra por municipio', async () => {
         mockPrismaService.service.findMany = jest
           .fn()
-          .mockResolvedValue([{ id: 's1', user: { reviewsReceived: [] } }]);
+          .mockResolvedValue([{ id: 's1', user: { id: 'u1' } }]);
         mockPrismaService.service.count = jest.fn().mockResolvedValue(1);
         const res: any = await service.getCatalogServices({
           municipality: 'Casacoima',
+          sort: 'newest',
         } as any);
         expect(
-          mockPrismaService.service.findMany.mock.calls[0][0].where.user
-        ).toEqual({
+          mockPrismaService.service.count.mock.calls[0][0].where.user
+        ).toMatchObject({
           municipality: { equals: 'Casacoima', mode: 'insensitive' },
         });
         expect(res.locationTier).toBe('municipality');
+      });
+
+      it('sin servicios presenciales en la zona, ofrece solo los remotos', async () => {
+        mockPrismaService.service.count = jest.fn().mockResolvedValue(0);
+        mockPrismaService.service.findMany = jest.fn().mockResolvedValue([]);
+        const res: any = await service.getCatalogServices({
+          city: 'Nowhere',
+          sort: 'newest',
+        } as any);
+        expect(res.locationTier).toBeNull();
+        const where = mockPrismaService.service.findMany.mock.calls[0][0].where;
+        expect(JSON.stringify(where.AND)).toContain('"has":"REMOTE"');
+      });
+    });
+
+    describe('seguimiento de consultas y reseñas', () => {
+      beforeEach(() => {
+        Object.assign(mockNotificationsService, {
+          notifyServiceInquiryUnanswered: jest
+            .fn()
+            .mockResolvedValue(undefined),
+          notifyServiceInquiryExpired: jest.fn().mockResolvedValue(undefined),
+          notifyReviewReminderFollowUp: jest.fn().mockResolvedValue(undefined),
+        });
+        mockPrismaService.serviceInquiry.updateMany.mockResolvedValue({
+          count: 1,
+        });
+      });
+
+      it('recuerda al prestador una sola vez y vence las consultas viejas', async () => {
+        mockPrismaService.serviceInquiry.findMany
+          .mockResolvedValueOnce([
+            { id: 'i1', providerId: 'p1', service: { name: 'Diseño' } },
+          ])
+          .mockResolvedValueOnce([
+            { id: 'i2', requesterId: 'c1', service: { name: 'Plomería' } },
+          ]);
+        const res = await service.handleStaleInquiries(new Date());
+        expect(res).toEqual({ reminded: 1, expired: 1 });
+        expect(
+          mockNotificationsService.notifyServiceInquiryUnanswered
+        ).toHaveBeenCalledWith('p1', 'Diseño', 'i1');
+        expect(
+          mockNotificationsService.notifyServiceInquiryExpired
+        ).toHaveBeenCalledWith('c1', 'Plomería', 'i2');
+        expect(
+          mockPrismaService.serviceInquiry.updateMany.mock.calls[1][0].data
+        ).toMatchObject({ status: 'CLOSED' });
+      });
+
+      it('no notifica si otra instancia ya reclamó la consulta', async () => {
+        mockPrismaService.serviceInquiry.findMany
+          .mockResolvedValueOnce([
+            { id: 'i1', providerId: 'p1', service: { name: 'Diseño' } },
+          ])
+          .mockResolvedValueOnce([]);
+        mockPrismaService.serviceInquiry.updateMany.mockResolvedValue({
+          count: 0,
+        });
+        const res = await service.handleStaleInquiries(new Date());
+        expect(res.reminded).toBe(0);
+        expect(
+          mockNotificationsService.notifyServiceInquiryUnanswered
+        ).not.toHaveBeenCalled();
+      });
+
+      it('el segundo aviso de reseña omite a quien ya calificó', async () => {
+        mockPrismaService.serviceRequest.findMany = jest
+          .fn()
+          .mockResolvedValue([
+            {
+              id: 'r1',
+              requesterId: 'c1',
+              providerId: 'p1',
+              providerName: 'A',
+            },
+            {
+              id: 'r2',
+              requesterId: 'c2',
+              providerId: 'p1',
+              providerName: 'A',
+            },
+          ]);
+        mockPrismaService.review.findMany.mockResolvedValue([
+          { authorId: 'c1', targetId: 'p1' },
+        ]);
+        mockPrismaService.user.findMany = jest
+          .fn()
+          .mockResolvedValue([{ id: 'p1', username: 'ana' }]);
+        mockPrismaService.serviceRequest.updateMany = jest
+          .fn()
+          .mockResolvedValue({ count: 1 });
+        const res = await service.sendReviewFollowUps(new Date());
+        expect(res.sent).toBe(1);
+        expect(
+          mockNotificationsService.notifyReviewReminderFollowUp
+        ).toHaveBeenCalledTimes(1);
+      });
+    });
+
+    describe('catálogo: calificación, filtros y orden', () => {
+      it('la calificación excluye reseñas ocultas y sale de un agregado', async () => {
+        mockPrismaService.service.findMany = jest
+          .fn()
+          .mockResolvedValue([{ id: 's1', user: { id: 'u1' } }]);
+        mockPrismaService.service.count = jest.fn().mockResolvedValue(1);
+        mockPrismaService.review.groupBy.mockResolvedValue([
+          { targetId: 'u1', _avg: { rating: 4.5 }, _count: { _all: 8 } },
+        ]);
+        mockPrismaService.serviceRequest.groupBy.mockResolvedValue([
+          { providerId: 'u1', _count: { _all: 12 } },
+        ]);
+        const res: any = await service.getCatalogServices({
+          sort: 'newest',
+        } as any);
+        expect(mockPrismaService.review.groupBy.mock.calls[0][0].where).toEqual(
+          {
+            targetId: { in: ['u1'] },
+            isHidden: false,
+          }
+        );
+        expect(res.data[0].user).toMatchObject({
+          rating: 4.5,
+          reviewsCount: 8,
+          completedCount: 12,
+        });
+      });
+
+      it('relevancia pone primero al prestador probado, no al más nuevo', async () => {
+        const now = Date.now();
+        mockPrismaService.service.count = jest.fn().mockResolvedValue(2);
+        mockPrismaService.service.findMany = jest
+          .fn()
+          .mockResolvedValueOnce([
+            { id: 'nuevo', userId: 'u-new', createdAt: new Date(now) },
+            {
+              id: 'probado',
+              userId: 'u-pro',
+              createdAt: new Date(now - 200 * 86_400_000),
+            },
+          ])
+          .mockResolvedValueOnce([
+            { id: 'nuevo', user: { id: 'u-new' } },
+            { id: 'probado', user: { id: 'u-pro' } },
+          ]);
+        mockPrismaService.review.groupBy.mockResolvedValue([
+          { targetId: 'u-pro', _avg: { rating: 4.9 }, _count: { _all: 30 } },
+        ]);
+        mockPrismaService.serviceRequest.groupBy.mockResolvedValue([
+          { providerId: 'u-pro', _count: { _all: 25 } },
+        ]);
+        const res: any = await service.getCatalogServices({} as any);
+        expect(res.data.map((d: any) => d.id)).toEqual(['probado', 'nuevo']);
+      });
+
+      it('aplica precio mínimo, modalidad y búsqueda sin acentos', async () => {
+        mockPrismaService.service.findMany = jest.fn().mockResolvedValue([]);
+        mockPrismaService.service.count = jest.fn().mockResolvedValue(0);
+        await service.getCatalogServices({
+          priceMin: '10',
+          priceMax: '50',
+          modality: 'REMOTE',
+          search: 'diseno',
+          sort: 'newest',
+        } as any);
+        const where = mockPrismaService.service.findMany.mock.calls[0][0].where;
+        expect(where.price).toEqual({ gte: 10, lte: 50 });
+        const asText = JSON.stringify(where.AND);
+        expect(asText).toContain('"hasSome":["REMOTE","ANY"]');
+        expect(asText).toContain('diseño');
+      });
+
+      it('calificación mínima filtra por prestadores con ese promedio', async () => {
+        mockPrismaService.service.findMany = jest.fn().mockResolvedValue([]);
+        mockPrismaService.service.count = jest.fn().mockResolvedValue(0);
+        mockPrismaService.review.groupBy.mockResolvedValueOnce([
+          { targetId: 'u-good' },
+        ]);
+        await service.getCatalogServices({
+          minRating: '4',
+          sort: 'newest',
+        } as any);
+        expect(
+          mockPrismaService.review.groupBy.mock.calls[0][0].having
+        ).toEqual({
+          rating: { _avg: { gte: 4 } },
+        });
+        const where = mockPrismaService.service.findMany.mock.calls[0][0].where;
+        expect(JSON.stringify(where.AND)).toContain('u-good');
       });
     });
 
@@ -715,7 +914,8 @@ describe('ServicesService — service request status transitions', () => {
         'provider-1',
         'Servicio real',
         'inquiry-1',
-        'CANCELLED'
+        'CANCELLED',
+        undefined
       );
     });
 
@@ -754,7 +954,8 @@ describe('ServicesService — service request status transitions', () => {
         'client-1',
         'Servicio real',
         'inquiry-1',
-        'CLOSED'
+        'CLOSED',
+        undefined
       );
     });
 
@@ -1114,7 +1315,12 @@ describe('ServicesService — service request status transitions', () => {
       });
       expect(
         mockNotificationsService.notifyServiceRequestRejected
-      ).toHaveBeenCalledWith('client-1', 'Proveedor Uno', 'Servicio Uno');
+      ).toHaveBeenCalledWith(
+        'client-1',
+        'Proveedor Uno',
+        'Servicio Uno',
+        undefined
+      );
     });
 
     it('con créditos de uso, el PATCH no acepta (CONTACTED): hay que aceptar el cargo aparte', async () => {
@@ -1192,7 +1398,8 @@ describe('ServicesService — service request status transitions', () => {
         'client-1',
         'Proveedor Uno',
         'Servicio Uno',
-        'SEEN'
+        'SEEN',
+        undefined
       );
     });
 
@@ -1597,7 +1804,12 @@ describe('ServicesService — service request status transitions', () => {
       await service.cancelServiceRequest('req-1', 'provider-1');
       expect(
         mockNotificationsService.notifyServiceRequestCancelledByProvider
-      ).toHaveBeenCalledWith('client-1', 'Proveedor Uno', 'Servicio Uno');
+      ).toHaveBeenCalledWith(
+        'client-1',
+        'Proveedor Uno',
+        'Servicio Uno',
+        undefined
+      );
       expect(
         mockNotificationsService.notifyServiceRequestCancelled
       ).not.toHaveBeenCalled();

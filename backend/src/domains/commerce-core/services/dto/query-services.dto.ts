@@ -1,4 +1,10 @@
-import { IsOptional, IsString, IsNumberString, IsEnum } from 'class-validator';
+import {
+  IsOptional,
+  IsString,
+  IsNumberString,
+  IsEnum,
+  IsIn,
+} from 'class-validator';
 import { ServiceStatus } from '@prisma/client';
 
 export { ServiceStatus };
@@ -9,6 +15,7 @@ export enum ServiceSortBy {
   PRICE_DESC = 'price_desc',
   NAME = 'name',
   NEWEST = 'newest',
+  RATING = 'rating',
 }
 
 export class QueryServicesDto {
@@ -27,6 +34,20 @@ export class QueryServicesDto {
   @IsOptional()
   @IsNumberString()
   priceMax?: string;
+
+  @IsOptional()
+  @IsNumberString()
+  priceMin?: string;
+
+  // Modalidad que el cliente necesita: los servicios «Cualquiera» siempre aplican.
+  @IsOptional()
+  @IsIn(['IN_PERSON', 'REMOTE'])
+  modality?: 'IN_PERSON' | 'REMOTE';
+
+  // Calificación mínima del prestador (1–5).
+  @IsOptional()
+  @IsIn(['1', '2', '3', '4', '4.5'])
+  minRating?: string;
 
   @IsOptional()
   @IsEnum(ServiceStatus)

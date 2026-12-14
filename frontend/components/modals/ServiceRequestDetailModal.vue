@@ -386,7 +386,7 @@
           <div v-else-if="isProvider && req.status === 'REJECTED'" class="p-4 border-t border-gray-100 bg-red-50">
             <div class="flex items-center gap-2">
               <XCircleIcon class="h-4 w-4 text-red-600 flex-shrink-0" />
-              <p class="text-xs text-red-700 font-medium">Rechazaste esta solicitud.</p>
+              <p class="text-xs text-red-700 font-medium">Rechazaste esta solicitud.<template v-if="endReason"> Motivo: {{ endReason }}</template></p>
             </div>
           </div>
 
@@ -427,16 +427,7 @@
 
           <!-- Footer — cliente (solo lectura / cancelar, PENDING/SEEN/CANCELLED) -->
           <div v-else-if="!isProvider" class="p-4 border-t border-gray-100 bg-blue-50">
-            <div v-if="confirmingCancel" class="space-y-2">
-              <p class="text-xs text-gray-700 font-medium">¿Seguro? Esta acción no se puede deshacer.</p>
-              <div class="flex justify-end gap-2">
-                <button class="btn-secondary text-xs py-1.5 px-3" :disabled="cancelling" @click="confirmingCancel = false">No</button>
-                <button class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-red-600 text-white hover:bg-red-700 disabled:opacity-50" :disabled="cancelling" @click="cancelRequest">
-                  {{ cancelling ? 'Cancelando…' : 'Sí, cancelar' }}
-                </button>
-              </div>
-            </div>
-            <div v-else class="flex items-center justify-between gap-3 flex-wrap">
+            <div class="flex items-center justify-between gap-3 flex-wrap">
               <div class="flex items-start gap-2">
                 <InformationCircleIcon class="h-4 w-4 text-blue-500 flex-shrink-0 mt-0.5" />
                 <p class="text-xs text-blue-700">
@@ -445,12 +436,20 @@
                   <template v-else-if="req.status === 'CANCELLED'">Cancelaste esta solicitud.</template>
                   <template v-else-if="req.status === 'REJECTED'">El proveedor no podrá atender esta solicitud. Puedes buscar otro proveedor.</template>
                   <template v-else>Este servicio fue cerrado/completado. Ya puedes dejar una reseña verificada en el perfil del proveedor.</template>
+                  <template v-if="endReason && ['CANCELLED', 'REJECTED'].includes(req.status)"><br /><strong>Motivo:</strong> {{ endReason }}</template>
                 </p>
               </div>
+              <NuxtLink
+                v-if="req.status === 'CLOSED' && req.providerUsername"
+                :to="`/p/${req.providerUsername}?review=1`"
+                class="flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold bg-amber-500 text-white hover:bg-amber-600 flex-shrink-0"
+              >
+                ★ Calificar al prestador
+              </NuxtLink>
               <button
                 v-if="canCancel"
                 class="text-xs font-semibold text-gray-500 hover:text-red-600 flex-shrink-0"
-                @click="confirmingCancel = true"
+                @click="clientCancel"
               >
                 Cancelar solicitud
               </button>
@@ -567,6 +566,7 @@ interface ServiceRequest {
   id: string
   serviceName: string
   providerName: string
+  providerUsername?: string | null
   modality: string
   preferredDate: string
   address?: string
@@ -891,8 +891,9 @@ function onAction(status: string) {
       message: `¿Rechazar la solicitud de ${props.req.clientName}? No se puede deshacer y el cliente será avisado para que busque otro proveedor.`,
       confirmText: 'Rechazar',
       variant: 'danger',
-      onConfirm: async () => {
-        await doStatusChange('REJECTED')
+      reason: { label: 'Motivo del rechazo', placeholder: 'Ej.: no atiendo esa zona o fecha', maxLength: 300 },
+      onConfirm: async (reason) => {
+        await doStatusChange('REJECTED', reason)
         return actionError.value ?? undefined
       },
     })
@@ -903,19 +904,33 @@ function onAction(status: string) {
     showLeadFee.value = true
     return
   }
+  if (status === 'PAUSED') {
+    confirm({
+      title: 'Pausar el trabajo',
+      message: 'El cliente será avisado de la pausa.',
+      confirmText: 'Pausar',
+      variant: 'warning',
+      reason: { label: 'Motivo de la pausa', placeholder: 'Ej.: espero un material, reprogramamos', maxLength: 300 },
+      onConfirm: async (reason) => {
+        await doStatusChange('PAUSED', reason)
+        return actionError.value ?? undefined
+      },
+    })
+    return
+  }
   doStatusChange(status)
 }
 function onLeadFeeAccepted(updated: Record<string, unknown>) {
   emit('updated', { ...props.req, statusUpdatedAt: new Date().toISOString(), ...updated })
 }
 
-async function doStatusChange(status: string) {
+async function doStatusChange(status: string, reason?: string) {
   if (updating.value) return
   updating.value = true
   clearError()
   try {
     const { patch } = useApi()
-    const updated = await patch<ServiceRequest>(`/services/requests/${props.req.id}`, { status })
+    const updated = await patch<ServiceRequest>(`/services/requests/${props.req.id}`, reason ? { status, statusReason: reason } : { status })
     // La respuesta del backend (updated) ya trae el status y manda sobre el valor local.
     emit('updated', { ...props.req, statusUpdatedAt: new Date().toISOString(), ...updated })
   } catch (e: any) {
@@ -1024,7 +1039,26 @@ async function markDone() {
 
 // Cancelación del cliente: solo disponible en PENDING/SEEN, con confirmación inline
 const canCancel = computed(() => !props.isProvider && ['PENDING', 'SEEN'].includes(props.req.status))
-const confirmingCancel = ref(false)
+// Motivo con el que la otra parte rechazó/canceló (último registro del historial).
+const endReason = computed(() => {
+  const ended = (props.req.statusHistory ?? [])
+    .filter((h) => ['REJECTED', 'CANCELLED'].includes(h.newStatus))
+    .sort((x, y) => new Date(y.createdAt).getTime() - new Date(x.createdAt).getTime())
+  return ended[0]?.reason || null
+})
+function clientCancel() {
+  confirm({
+    title: 'Cancelar solicitud',
+    message: 'El proveedor será avisado y la solicitud se cerrará. No se puede deshacer.',
+    confirmText: 'Sí, cancelar',
+    variant: 'danger',
+    reason: { label: 'Motivo de la cancelación', placeholder: 'Cuéntale al proveedor por qué cancelas', maxLength: 300 },
+    onConfirm: async (reason) => {
+      await cancelRequest(reason)
+      return actionError.value ?? undefined
+    },
+  })
+}
 const cancelling = ref(false)
 
 // Ya aceptada, sin garantía retenida y sin trabajo terminado, cualquiera de las
@@ -1043,24 +1077,23 @@ function mutualCancel() {
       : `¿Cancelar tu solicitud con ${props.req.providerName}? El proveedor será avisado y podrás pedir el servicio de nuevo.`,
     confirmText: 'Sí, cancelar',
     variant: 'danger',
-    onConfirm: async () => {
-      await cancelRequest()
+    reason: { label: 'Motivo de la cancelación', placeholder: 'Cuéntale a la otra parte por qué cancelas', maxLength: 300 },
+    onConfirm: async (reason) => {
+      await cancelRequest(reason)
       return actionError.value ?? undefined
     },
   })
 }
 
-async function cancelRequest() {
+async function cancelRequest(reason?: string) {
   cancelling.value = true
   clearError()
   try {
     const { patch } = useApi()
-    const updated = await patch<ServiceRequest>(`/services/requests/${props.req.id}/cancel`, {})
+    const updated = await patch<ServiceRequest>(`/services/requests/${props.req.id}/cancel`, reason ? { reason } : {})
     emit('updated', { ...props.req, ...updated, status: 'CANCELLED' })
-    confirmingCancel.value = false
   } catch (e: any) {
     actionError.value = getApiErrorMessage(e, 'Error al cancelar la solicitud')
-    confirmingCancel.value = false
   } finally {
     cancelling.value = false
   }

@@ -134,6 +134,12 @@
             <span v-if="srv.user.rating" class="text-[11px] font-semibold text-gray-600">{{ srv.user.rating.toFixed(1) }}</span>
             <span v-else class="text-[11px] text-gray-400">Sin reseñas</span>
             <span v-if="srv.user.reviewsCount > 0" class="text-[10px] text-gray-400">({{ srv.user.reviewsCount }})</span>
+            <span v-if="srv.user.completedCount" class="text-[10px] text-gray-400 ml-1">· {{ srv.user.completedCount }} {{ srv.user.completedCount === 1 ? 'trabajo' : 'trabajos' }}</span>
+          </div>
+
+          <!-- Modalidad -->
+          <div class="flex flex-wrap gap-1 mb-3">
+            <span v-for="m in serviceModalityLabels(srv.modalities)" :key="m" class="text-[10px] px-2 py-0.5 bg-gray-100 text-gray-600 rounded-full font-medium">{{ m }}</span>
           </div>
 
           <!-- Tags -->
@@ -154,7 +160,7 @@
               <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
               </svg>
-              {{ srv.duration }} min
+              {{ formatServiceDuration(srv.duration) }}
             </div>
           </div>
 
@@ -176,6 +182,7 @@
 </template>
 
 <script setup lang="ts">
+import { formatServiceDuration, serviceModalityLabels } from '~/utils/serviceFormat'
 import { useAssetUrl } from '~/composables/core/useAssetUrl'
 import { useDateFormat } from '~/composables/core/useDateFormat'
 import TagChips from '~/components/search/TagChips.vue'

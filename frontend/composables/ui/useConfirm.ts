@@ -4,7 +4,7 @@ import { getApiErrorMessage } from '~/composables/core/useApiErrors'
 export type ConfirmVariant = 'danger' | 'primary' | 'warning'
 
 /** Devuelve un string de error para dejar el modal abierto mostrándolo; cualquier otro valor (o lanzar) cierra el modal en éxito/con excepción. */
-export type ConfirmAction = () => Promise<string | void>
+export type ConfirmAction = (reason?: string) => Promise<string | void>
 
 export interface ConfirmOptions {
   title: string
@@ -13,9 +13,13 @@ export interface ConfirmOptions {
   cancelText?: string
   variant?: ConfirmVariant
   onConfirm?: ConfirmAction
+  /** Si se define, el modal muestra un campo de texto (motivo) y lo pasa a onConfirm. */
+  reason?: { label: string; placeholder?: string; required?: boolean; maxLength?: number }
 }
 
-interface ConfirmState extends Required<Omit<ConfirmOptions, 'message' | 'onConfirm'>> {
+interface ConfirmState extends Required<Omit<ConfirmOptions, 'message' | 'onConfirm' | 'reason'>> {
+  reasonConfig: ConfirmOptions['reason'] | null
+  reasonText: string
   visible: boolean
   message: string
   loading: boolean
@@ -35,6 +39,8 @@ const state = reactive<ConfirmState>({
   error: null,
   onConfirm: null,
   resolve: null,
+  reasonConfig: null,
+  reasonText: '',
 })
 
 function confirm(options: ConfirmOptions): Promise<boolean> {
@@ -46,6 +52,8 @@ function confirm(options: ConfirmOptions): Promise<boolean> {
   state.loading = false
   state.error = null
   state.onConfirm = options.onConfirm ?? null
+  state.reasonConfig = options.reason ?? null
+  state.reasonText = ''
   state.visible = true
 
   return new Promise<boolean>((resolve) => {
@@ -58,6 +66,8 @@ function close(result: boolean) {
   state.loading = false
   state.error = null
   state.onConfirm = null
+  state.reasonConfig = null
+  state.reasonText = ''
   state.resolve?.(result)
   state.resolve = null
 }
@@ -68,10 +78,15 @@ async function settle(result: boolean) {
     return
   }
 
+  const reason = state.reasonText.trim()
+  if (state.reasonConfig?.required && !reason) {
+    state.error = 'Escribe un motivo para continuar.'
+    return
+  }
   state.loading = true
   state.error = null
   try {
-    const errorMessage = await state.onConfirm()
+    const errorMessage = await state.onConfirm(state.reasonConfig ? reason : undefined)
     if (errorMessage) {
       state.error = errorMessage
       state.loading = false

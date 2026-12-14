@@ -257,15 +257,17 @@ export class NotificationsService {
     recipientId: string,
     serviceName: string,
     inquiryId: string,
-    status: 'CLOSED' | 'CANCELLED'
+    status: 'CLOSED' | 'CANCELLED',
+    reason?: string | null
   ) {
     const cancelled = status === 'CANCELLED';
+    const why = reason?.trim() ? ` Motivo: ${reason.trim()}` : '';
     return this.createForUser(recipientId, {
       type: NotificationType.SERVICE_REQUEST,
       title: cancelled ? 'Consulta cancelada' : 'Consulta cerrada',
       message: cancelled
-        ? `La consulta sobre "${serviceName}" fue cancelada.`
-        : `La consulta sobre "${serviceName}" fue cerrada.`,
+        ? `La consulta sobre "${serviceName}" fue cancelada.${why}`
+        : `La consulta sobre "${serviceName}" fue cerrada.${why}`,
       link: '/service-requests?view=inquiries',
       metadata: { inquiryId, status },
     });
@@ -318,7 +320,8 @@ export class NotificationsService {
       | 'IN_PROGRESS'
       | 'PAUSED'
       | 'AWAITING_DELIVERY'
-      | 'COMPLETION_PENDING'
+      | 'COMPLETION_PENDING',
+    reason?: string | null
   ) {
     const STATUS_COPY: Record<
       typeof status,
@@ -381,8 +384,10 @@ export class NotificationsService {
       {
         type: NotificationType.ORDER,
         title: `${copy.icon} ${copy.title}`,
-        message: copy.message,
-        link: '/service-requests',
+        message: reason?.trim()
+          ? `${copy.message} Motivo: ${reason.trim()}`
+          : copy.message,
+        link: '/service-requests?as=client',
         metadata: { providerName, serviceName, status },
       },
       { email: true }
@@ -497,14 +502,15 @@ export class NotificationsService {
   async notifyServiceRequestCancelled(
     providerId: string,
     clientName: string,
-    serviceName: string
+    serviceName: string,
+    reason?: string | null
   ) {
     return this.createForUser(
       providerId,
       {
         type: NotificationType.ORDER,
         title: '🚫 Solicitud cancelada',
-        message: `${clientName} canceló su solicitud de "${serviceName}"`,
+        message: `${clientName} canceló su solicitud de "${serviceName}"${reason?.trim() ? `. Motivo: ${reason.trim()}` : ''}`,
         link: '/service-requests',
         metadata: { clientName, serviceName },
       },
@@ -515,14 +521,15 @@ export class NotificationsService {
   async notifyServiceRequestCancelledByProvider(
     clientId: string,
     providerName: string,
-    serviceName: string
+    serviceName: string,
+    reason?: string | null
   ) {
     return this.createForUser(
       clientId,
       {
         type: NotificationType.ORDER,
         title: '🚫 Solicitud cancelada por el proveedor',
-        message: `${providerName} canceló tu solicitud de "${serviceName}". Puedes buscar otro proveedor.`,
+        message: `${providerName} canceló tu solicitud de "${serviceName}".${reason?.trim() ? ` Motivo: ${reason.trim()}.` : ''} Puedes buscar otro proveedor.`,
         link: '/service-requests?as=client',
         metadata: { providerName, serviceName },
       },
@@ -553,14 +560,15 @@ export class NotificationsService {
   async notifyServiceRequestRejected(
     clientId: string,
     providerName: string,
-    serviceName: string
+    serviceName: string,
+    reason?: string | null
   ) {
     return this.createForUser(
       clientId,
       {
         type: NotificationType.ORDER,
         title: '❌ Solicitud rechazada',
-        message: `${providerName} no podrá atender tu solicitud de "${serviceName}". Puedes buscar otro proveedor.`,
+        message: `${providerName} no podrá atender tu solicitud de "${serviceName}".${reason?.trim() ? ` Motivo: ${reason.trim()}.` : ''} Puedes buscar otro proveedor.`,
         link: '/service-requests',
         metadata: { providerName, serviceName },
       },
@@ -593,6 +601,51 @@ export class NotificationsService {
       message: `${clientName} lleva más de 24h esperando respuesta sobre "${serviceName}". Respóndele antes de que busque otro proveedor.`,
       link: '/service-requests',
       metadata: { clientName, serviceName },
+    });
+  }
+
+  // Consulta que lleva un día sin respuesta: avisa al prestador una sola vez.
+  async notifyServiceInquiryUnanswered(
+    providerId: string,
+    serviceName: string,
+    inquiryId: string
+  ) {
+    return this.createForUser(providerId, {
+      type: NotificationType.SERVICE_REQUEST,
+      title: '⏳ Consulta sin responder',
+      message: `Alguien lleva más de un día esperando tu respuesta sobre "${serviceName}". Responder rápido mejora tus contrataciones.`,
+      link: '/service-requests?view=inquiries&as=provider',
+      metadata: { inquiryId },
+    });
+  }
+
+  // La consulta se cerró sola por falta de respuesta: el cliente puede pedirla a otro.
+  async notifyServiceInquiryExpired(
+    clientId: string,
+    serviceName: string,
+    inquiryId: string
+  ) {
+    return this.createForUser(clientId, {
+      type: NotificationType.SERVICE_REQUEST,
+      title: 'Consulta sin respuesta',
+      message: `El prestador no respondió tu consulta sobre "${serviceName}" y se cerró. Puedes consultar a otro prestador.`,
+      link: '/search?tab=servicios',
+      metadata: { inquiryId },
+    });
+  }
+
+  // Segundo aviso, unos días después del cierre, para quien aún no calificó.
+  async notifyReviewReminderFollowUp(
+    clientId: string,
+    providerName: string,
+    providerUsername?: string | null
+  ) {
+    return this.createForUser(clientId, {
+      type: NotificationType.REVIEW,
+      title: '⭐ Tu opinión ayuda a otros',
+      message: `¿Cómo te fue con ${providerName}? Calificarlo toma un minuto y ayuda a otros clientes a elegir.`,
+      link: providerUsername ? `/p/${providerUsername}?review=1` : undefined,
+      metadata: { providerName, followUp: true },
     });
   }
 
