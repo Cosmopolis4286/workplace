@@ -4,6 +4,13 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Servicios y solicitudes: auditoría completa (2026-12-14)
+
+- **Borrar un servicio ya no borra sus solicitudes.** Antes la eliminación arrastraba en cascada solicitudes, mensajes, reseñas e incluso garantías retenidas. Ahora solo se elimina un servicio que nunca tuvo solicitudes; con historial se **archiva** (Inactivo), y con solicitudes en curso se explica qué hacer. Pausar avisa de las solicitudes abiertas.
+- **Solicitudes de servicio**: la lista ya no se queda en las primeras 20. Filtros por estado en el servidor con conteos reales, «Cargar más», búsqueda, y todos los estados cubiertos (nuevo «En curso» y «Por confirmar»). La barra lateral pasa de un flujo fijo a «Qué sigue» con lo que requiere atención, y cada fila indica el siguiente paso.
+- **Solicitudes atascadas**: cliente o proveedor pueden cancelar de común acuerdo un trato ya aceptado si no hay garantía retenida, y las solicitudes sin avances se vencen solas (14 días sin respuesta, 30 aceptadas sin moverse), con aviso a ambos.
+- Rechazar una solicitud pide confirmación; «Vista» se marca tras unos segundos con el detalle abierto, no al primer clic.
+- **Mis servicios**: cada tarjeta muestra sus solicitudes (con enlace filtrado), «Ver como cliente», copiar enlace, duplicar y archivar; nueva tarjeta de solicitudes en curso, estado vacío con guía y el aviso de cuenta de cobro lleva a la pestaña correcta. Corrige que al editar un servicio no se precargaba su categoría.
 ### Mi tienda al siguiente nivel: QR que sí funciona, menos repetición (2026-12-14)
 
 - El QR ya se genera y comparte: se muestra directo en Mi tienda (Tienda/Perfil), con «Enviar por WhatsApp», «Copiar link», «Descargar QR» y «Imprimir cartel» (hoja lista para pegar en el local, con el color de tu marca). Si falla, avisa y deja «Reintentar» en vez de un spinner infinito; en desarrollo se precarga la librería que causaba el fallo. El modal de compartir de la tienda pública usa el mismo componente y ahora se cierra con Esc.

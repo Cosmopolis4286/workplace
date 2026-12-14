@@ -512,6 +512,41 @@ export class NotificationsService {
     );
   }
 
+  async notifyServiceRequestCancelledByProvider(
+    clientId: string,
+    providerName: string,
+    serviceName: string
+  ) {
+    return this.createForUser(
+      clientId,
+      {
+        type: NotificationType.ORDER,
+        title: '🚫 Solicitud cancelada por el proveedor',
+        message: `${providerName} canceló tu solicitud de "${serviceName}". Puedes buscar otro proveedor.`,
+        link: '/service-requests?as=client',
+        metadata: { providerName, serviceName },
+      },
+      { email: true }
+    );
+  }
+
+  async notifyServiceRequestExpired(
+    providerId: string,
+    clientId: string | null,
+    serviceName: string,
+    days: number
+  ) {
+    const dto = {
+      type: NotificationType.ORDER,
+      title: '⌛ Solicitud vencida',
+      message: `"${serviceName}" se canceló porque llevaba más de ${days} días sin avances.`,
+      link: '/service-requests',
+      metadata: { serviceName, days },
+    };
+    await this.createForUser(providerId, dto);
+    if (clientId) await this.createForUser(clientId, dto);
+  }
+
   // Standalone en vez de una variante más de notifyServiceRequestStatusChanged: a diferencia
   // de SEEN/CONTACTED (que son avances del mismo trato), REJECTED es una salida negativa —
   // el cliente necesita buscar otro proveedor, no solo "enterarse de un avance".

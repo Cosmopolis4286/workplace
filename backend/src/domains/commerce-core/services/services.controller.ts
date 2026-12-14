@@ -532,13 +532,21 @@ export class ServicesController {
     @CurrentUser() user: any,
     @Query('page') page?: string,
     @Query('limit') limit?: string,
-    @Query('as') asRole?: 'provider' | 'client'
+    @Query('as') asRole?: 'provider' | 'client',
+    @Query('status') status?: string,
+    @Query('serviceId') serviceId?: string,
+    @Query('search') search?: string
   ) {
     return this.servicesService.getMyServiceRequests(
       user.id,
       toPositiveInt(page, 1),
       Math.min(toPositiveInt(limit, 20), 100),
-      asRole === 'client' ? 'client' : 'provider'
+      asRole === 'client' ? 'client' : 'provider',
+      {
+        status: status?.slice(0, 200),
+        serviceId: serviceId?.slice(0, 64),
+        search: search?.slice(0, 80),
+      }
     );
   }
 

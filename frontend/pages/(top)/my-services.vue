@@ -20,7 +20,7 @@
         <strong>Agrega una cuenta de cobro para publicar servicios.</strong>
         Es donde tus clientes te pagan (pago móvil, transferencia o Zelle).
       </p>
-      <NuxtLink to="/settings" class="btn-primary text-sm">Agregar cuenta</NuxtLink>
+      <NuxtLink to="/settings?seccion=ventas" class="btn-primary text-sm">Agregar cuenta</NuxtLink>
     </div>
 
     <!-- Error banner -->
@@ -43,10 +43,11 @@
         <p class="text-xs text-gray-500 mb-1">Pausados</p>
         <p class="text-2xl font-bold text-yellow-600">{{ stats.pausados }}</p>
       </div>
-      <div class="card p-4">
-        <p class="text-xs text-gray-500 mb-1">Inactivos</p>
-        <p class="text-2xl font-bold text-gray-400">{{ stats.inactivos }}</p>
-      </div>
+      <NuxtLink to="/service-requests" class="card p-4 hover:shadow-md transition-shadow">
+        <p class="text-xs text-gray-500 mb-1">Solicitudes en curso</p>
+        <p class="text-2xl font-bold text-blue-600">{{ openRequests ?? '—' }}</p>
+        <p class="mt-0.5 text-[11px] text-gray-400">{{ stats.inactivos }} servicio{{ stats.inactivos === 1 ? '' : 's' }} inactivo{{ stats.inactivos === 1 ? '' : 's' }}</p>
+      </NuxtLink>
     </div>
 
     <!-- Filters -->
@@ -97,9 +98,14 @@
             ? `No tienes servicios con estado "${SERVICE_STATUS_LABELS[filterStatus as Service['status']]}".`
             : 'Crea tu primer servicio para comenzar.' }}
       </p>
+      <ul v-if="!search && !filterStatus" class="mx-auto mb-5 max-w-sm space-y-1.5 text-left text-xs text-gray-500">
+        <li>1. Describe qué haces, tu precio y cómo lo ofreces (presencial o remoto).</li>
+        <li>2. Agrega una cuenta de cobro para que tus clientes te paguen.</li>
+        <li>3. Publícalo y comparte el enlace: las solicitudes llegan a «Solicitudes de servicio».</li>
+      </ul>
       <button v-if="!search && !filterStatus" @click="openCreate" class="btn-primary">
         <PlusIcon class="h-4 w-4 mr-2" />
-        Nuevo Servicio
+        Crear mi primer servicio
       </button>
     </div>
 
@@ -113,6 +119,9 @@
         @view-metrics="openMetrics"
         @edit="openEdit"
         @delete="confirmDelete"
+        @archive="confirmArchive"
+        @duplicate="duplicateService"
+        @copy-link="copyServiceLink"
       />
     </div>
 
@@ -162,6 +171,7 @@ import ServiceFormModal from '~/components/services/ServiceFormModal.vue'
 import ServiceMetricsModal, { type ServiceMetricsData } from '~/components/services/ServiceMetricsModal.vue'
 import { useMyServices, SERVICE_STATUS_LABELS, type Service } from '~/composables/services/useMyServices'
 import { useConfirm } from '~/composables/ui/useConfirm'
+import { useToast } from '~/composables/ui/useToast'
 import { useDirectPayments } from '~/composables/payments/useDirectPayments'
 
 definePageMeta({ middleware: 'auth' })
@@ -186,6 +196,7 @@ const {
 } = useMyServices()
 
 const { confirm } = useConfirm()
+const toast = useToast()
 const { listMyAccounts } = useDirectPayments()
 // null = todavía no se sabe (no mostrar el aviso mientras carga).
 const hasCollectionAccount = ref<boolean | null>(null)
@@ -194,6 +205,18 @@ async function checkCollectionAccount() {
     hasCollectionAccount.value = (await listMyAccounts()).some(a => a.isActive)
   } catch {
     hasCollectionAccount.value = null
+  }
+}
+
+// Solicitudes abiertas que le llegaron como proveedor (null = aún no se sabe).
+const openRequests = ref<number | null>(null)
+async function loadOpenRequests() {
+  try {
+    const { get } = useApi()
+    const res = await get<{ active: number }>('/services/requests/stats')
+    openRequests.value = res.active
+  } catch {
+    openRequests.value = null
   }
 }
 
@@ -268,6 +291,12 @@ async function handleSubmit(payload: Record<string, unknown>) {
 }
 
 async function confirmDelete(service: Service) {
+  // Borrar elimina también sus solicitudes, reseñas y mensajes: con historial
+  // solo se archiva (el backend lo exige igual).
+  if (service.requestCount) {
+    await confirmArchive(service, true)
+    return
+  }
   await confirm({
     title: 'Eliminar servicio',
     message: `¿Estás seguro de eliminar ${service.name}? Esta acción no se puede deshacer.`,
@@ -283,13 +312,72 @@ async function confirmDelete(service: Service) {
   })
 }
 
+async function confirmArchive(service: Service, fromDelete = false) {
+  if (service.openRequestCount) {
+    await confirm({
+      title: 'Tiene solicitudes en curso',
+      message: `${service.name} tiene ${service.openRequestCount} solicitud${service.openRequestCount === 1 ? '' : 'es'} en curso. Termínalas o cancélalas antes de archivarlo; mientras tanto puedes pausarlo para no recibir más.`,
+      confirmText: 'Entendido',
+      cancelText: 'Cerrar',
+    })
+    return
+  }
+  await confirm({
+    title: 'Archivar servicio',
+    message: `${service.name} tiene ${service.requestCount} solicitud${service.requestCount === 1 ? '' : 'es'} en su historial${fromDelete ? ', así que no se puede eliminar' : ''}. Se archivará (Inactivo): dejará de verse en el catálogo pero conservas el historial y las reseñas. Puedes reactivarlo cuando quieras.`,
+    confirmText: 'Archivar',
+    onConfirm: async () => {
+      try {
+        await updateService(service.id, { status: 'INACTIVE' })
+        fetchStats()
+      } catch (e: any) {
+        return e?.message ?? 'Error al archivar'
+      }
+    },
+  })
+}
+
+async function duplicateService(service: Service) {
+  // La copia queda pausada: no gasta cupo del plan hasta que la actives (sin imágenes).
+  try {
+    const copy = await createService({
+      name: `${service.name} (copia)`.slice(0, 120),
+      description: service.description,
+      price: Number(service.price),
+      priceUnit: service.priceUnit,
+      duration: service.duration,
+      tags: service.tags,
+      modalities: service.modalities,
+      itemFields: service.itemFields,
+      categoryId: service.categoryId ?? service.category?.id,
+      status: 'PAUSED',
+    } as Partial<Service>)
+    toast.success('Servicio duplicado', 'Está pausado: ajústalo y actívalo cuando esté listo.')
+    openEdit(copy)
+  } catch (e: any) {
+    toast.error('No se pudo duplicar', e?.message)
+  }
+}
+
+async function copyServiceLink(service: Service) {
+  try {
+    await navigator.clipboard.writeText(`${window.location.origin}/servicio/${service.id}`)
+    toast.success('Enlace copiado')
+  } catch {
+    toast.error('No se pudo copiar el enlace')
+  }
+}
+
 async function confirmToggleStatus(service: Service) {
   const willPause = service.status === 'ACTIVE'
+  const openNote = willPause && service.openRequestCount
+    ? ` Las ${service.openRequestCount} solicitud${service.openRequestCount === 1 ? '' : 'es'} en curso no se cancelan.`
+    : ''
   await confirm({
     title: willPause ? 'Pausar servicio' : 'Activar servicio',
     message: `¿Estás seguro de que deseas ${willPause ? 'pausar' : 'activar'} el servicio ${service.name}? ${
       willPause ? 'El servicio dejará de ser visible para los clientes.' : 'El servicio volverá a ser visible para los clientes.'
-    }`,
+    }${openNote}`,
     confirmText: willPause ? 'Pausar' : 'Activar',
     onConfirm: async () => {
       try {
@@ -340,7 +428,7 @@ const route = useRoute()
 const router = useRouter()
 
 onMounted(async () => {
-  await Promise.all([fetchServices(), fetchCatalogCategories(true), fetchStats(), fetchModalities(), checkCollectionAccount()])
+  await Promise.all([fetchServices(), fetchCatalogCategories(true), fetchStats(), fetchModalities(), checkCollectionAccount(), loadOpenRequests()])
 
   const editId = typeof route.query.edit === 'string' ? route.query.edit : null
   const metricsId = typeof route.query.metrics === 'string' ? route.query.metrics : null

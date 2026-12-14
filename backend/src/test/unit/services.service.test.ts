@@ -93,6 +93,7 @@ describe('ServicesService — service request status transitions', () => {
           .fn()
           .mockImplementation(({ data }) => Promise.resolve(data)),
         findMany: jest.fn().mockResolvedValue([]),
+        groupBy: jest.fn().mockResolvedValue([]),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
         update: jest
           .fn()
@@ -148,6 +149,10 @@ describe('ServicesService — service request status transitions', () => {
       notifyServiceInquiryResponded: jest.fn().mockResolvedValue(undefined),
       notifyServiceInquiryClosed: jest.fn().mockResolvedValue(undefined),
       notifyServiceRequestStatusChanged: jest.fn().mockResolvedValue(undefined),
+      notifyServiceRequestCancelledByProvider: jest
+        .fn()
+        .mockResolvedValue(undefined),
+      notifyServiceRequestExpired: jest.fn().mockResolvedValue(undefined),
       notifyServiceRequestEtaChanged: jest.fn().mockResolvedValue(undefined),
       notifyServiceRequestRejected: jest.fn().mockResolvedValue(undefined),
       notifyServiceRequestCancelled: jest.fn().mockResolvedValue(undefined),
@@ -1584,6 +1589,137 @@ describe('ServicesService — service request status transitions', () => {
     });
   });
 
+  describe('cancelación de común acuerdo y vencimiento', () => {
+    it('el proveedor cancela una solicitud aceptada sin garantía y avisa al cliente', async () => {
+      mockPrismaService.serviceRequest.findUnique.mockResolvedValue(
+        baseRequest({ status: 'CONTACTED', escrowStatus: 'NONE' })
+      );
+      await service.cancelServiceRequest('req-1', 'provider-1');
+      expect(
+        mockNotificationsService.notifyServiceRequestCancelledByProvider
+      ).toHaveBeenCalledWith('client-1', 'Proveedor Uno', 'Servicio Uno');
+      expect(
+        mockNotificationsService.notifyServiceRequestCancelled
+      ).not.toHaveBeenCalled();
+    });
+
+    it('el cliente también puede salirse de una solicitud aceptada sin garantía', async () => {
+      mockPrismaService.serviceRequest.findUnique.mockResolvedValue(
+        baseRequest({ status: 'PAUSED', escrowStatus: 'NONE' })
+      );
+      await expect(
+        service.cancelServiceRequest('req-1', 'client-1')
+      ).resolves.toBeDefined();
+    });
+
+    it('con garantía retenida no se cancela por esta vía (va por disputa)', async () => {
+      mockPrismaService.serviceRequest.findUnique.mockResolvedValue(
+        baseRequest({ status: 'CONTACTED', escrowStatus: 'HELD' })
+      );
+      await expect(
+        service.cancelServiceRequest('req-1', 'client-1')
+      ).rejects.toThrow(ForbiddenException);
+      expect(mockEscrowService.refund).not.toHaveBeenCalled();
+    });
+
+    it('el proveedor no puede cancelar mientras la solicitud está pendiente (rechaza)', async () => {
+      mockPrismaService.serviceRequest.findUnique.mockResolvedValue(
+        baseRequest({ status: 'PENDING', escrowStatus: 'NONE' })
+      );
+      await expect(
+        service.cancelServiceRequest('req-1', 'provider-1')
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('un tercero no cancela', async () => {
+      mockPrismaService.serviceRequest.findUnique.mockResolvedValue(
+        baseRequest({ status: 'CONTACTED', escrowStatus: 'NONE' })
+      );
+      await expect(
+        service.cancelServiceRequest('req-1', 'otro')
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('vence las solicitudes sin avances, solo sin garantía, y avisa a ambos', async () => {
+      mockPrismaService.serviceRequest.findMany
+        .mockResolvedValueOnce([
+          {
+            id: 'a',
+            status: 'PENDING',
+            providerId: 'p',
+            requesterId: 'c',
+            serviceName: 'S',
+          },
+        ])
+        .mockResolvedValueOnce([]);
+      const res = await service.expireInactiveRequests();
+      expect(res).toEqual({ expired: 1 });
+      const where =
+        mockPrismaService.serviceRequest.findMany.mock.calls[0][0].where;
+      expect(where.escrowStatus).toBe('NONE');
+      expect(where.providerCompletedAt).toBeNull();
+      expect(mockPrismaService.serviceRequest.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'a', status: 'PENDING', escrowStatus: 'NONE' },
+          data: expect.objectContaining({ status: 'CANCELLED' }),
+        })
+      );
+      expect(
+        mockNotificationsService.notifyServiceRequestExpired
+      ).toHaveBeenCalledWith('p', 'c', 'S', 14);
+    });
+
+    it('no vence nada si otro proceso ya movió la solicitud', async () => {
+      mockPrismaService.serviceRequest.findMany
+        .mockResolvedValueOnce([
+          {
+            id: 'a',
+            status: 'PENDING',
+            providerId: 'p',
+            requesterId: 'c',
+            serviceName: 'S',
+          },
+        ])
+        .mockResolvedValueOnce([]);
+      mockPrismaService.serviceRequest.updateMany.mockResolvedValueOnce({
+        count: 0,
+      });
+      expect(await service.expireInactiveRequests()).toEqual({ expired: 0 });
+      expect(
+        mockNotificationsService.notifyServiceRequestExpired
+      ).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('getMyServiceRequests: filtros y conteos', () => {
+    it('filtra por grupo de estados y devuelve conteos de toda la vista', async () => {
+      mockPrismaService.serviceRequest.groupBy.mockResolvedValue([
+        { status: 'PENDING', _count: { _all: 3 } },
+        { status: 'CLOSED', _count: { _all: 40 } },
+      ]);
+      const res = await service.getMyServiceRequests(
+        'provider-1',
+        1,
+        20,
+        'provider',
+        {
+          status: 'IN_PROGRESS,PAUSED,HACKED',
+          search: ' ana ',
+        }
+      );
+      expect(res.counts).toEqual({ PENDING: 3, CLOSED: 40 });
+      const where =
+        mockPrismaService.serviceRequest.findMany.mock.calls[0][0].where;
+      expect(where.status).toEqual({ in: ['IN_PROGRESS', 'PAUSED'] });
+      expect(where.providerId).toBe('provider-1');
+      expect(where.OR).toHaveLength(3);
+      // los conteos ignoran el filtro de estado
+      expect(
+        mockPrismaService.serviceRequest.groupBy.mock.calls[0][0].where.status
+      ).toBeUndefined();
+    });
+  });
+
   describe('disputeServiceRequest', () => {
     it('rejects if the caller is neither the provider nor the requester', async () => {
       mockPrismaService.serviceRequest.findUnique.mockResolvedValue(
@@ -2321,6 +2457,13 @@ describe('ServicesService — alta y edición de servicios', () => {
         findUnique: jest
           .fn()
           .mockResolvedValue({ userId: 'u1', status: 'PAUSED' }),
+        delete: jest.fn().mockResolvedValue({}),
+        findMany: jest.fn().mockResolvedValue([]),
+        count: jest.fn().mockResolvedValue(0),
+      },
+      serviceRequest: {
+        count: jest.fn().mockResolvedValue(0),
+        groupBy: jest.fn().mockResolvedValue([]),
       },
       serviceModality: {
         findMany: jest
@@ -2356,6 +2499,55 @@ describe('ServicesService — alta y edición de servicios', () => {
       ],
     }).compile();
     service = module.get(ServicesService);
+  });
+
+  describe('getMyServices: solicitudes por servicio', () => {
+    it('agrega el total y las solicitudes en curso a cada servicio', async () => {
+      prisma.service.findMany.mockResolvedValue([{ id: 's1' }, { id: 's2' }]);
+      prisma.service.count.mockResolvedValue(2);
+      prisma.serviceRequest.groupBy.mockResolvedValue([
+        { serviceId: 's1', status: 'CLOSED', _count: { _all: 4 } },
+        { serviceId: 's1', status: 'IN_PROGRESS', _count: { _all: 1 } },
+      ]);
+      const res = await service.getMyServices('u1', {} as any);
+      expect(res.data[0]).toMatchObject({
+        id: 's1',
+        requestCount: 5,
+        openRequestCount: 1,
+      });
+      expect(res.data[1]).toMatchObject({
+        id: 's2',
+        requestCount: 0,
+        openRequestCount: 0,
+      });
+    });
+  });
+
+  describe('deleteService', () => {
+    it('borra un servicio que nunca tuvo solicitudes', async () => {
+      await service.deleteService('s1', 'u1');
+      expect(prisma.service.delete).toHaveBeenCalledWith({
+        where: { id: 's1' },
+      });
+    });
+
+    it('no borra si tiene solicitudes en curso', async () => {
+      prisma.serviceRequest.count.mockResolvedValueOnce(2);
+      await expect(service.deleteService('s1', 'u1')).rejects.toThrow(
+        'en curso'
+      );
+      expect(prisma.service.delete).not.toHaveBeenCalled();
+    });
+
+    it('no borra si tiene historial: pide archivarlo', async () => {
+      prisma.serviceRequest.count
+        .mockResolvedValueOnce(0)
+        .mockResolvedValueOnce(5);
+      await expect(service.deleteService('s1', 'u1')).rejects.toThrow(
+        'Archívalo'
+      );
+      expect(prisma.service.delete).not.toHaveBeenCalled();
+    });
   });
 
   it('exige categoría si el rubro del usuario tiene categorías disponibles', async () => {

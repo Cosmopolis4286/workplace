@@ -68,11 +68,15 @@
 
     <div v-else class="grid grid-cols-1 lg:grid-cols-3 gap-6">
       <ServiceRequestsList
-        :filtered="filtered"
+        :filtered="requests"
         :filters="filters"
         :active-filter="activeFilter"
-        :count-by-status="countByStatus"
+        :count-by-status="countForFilter"
         :loading="loading"
+        :loading-more="loadingMore"
+        :has-more="hasMore"
+        :search="search"
+        :service-filter-name="serviceFilterName"
         :total="total"
         :view-as="viewAs"
         :is-normal="isNormal"
@@ -83,16 +87,19 @@
         :format-date-time="formatDateTime"
         :format-price="formatPrice"
         :time-ago="timeAgo"
-        @update:active-filter="activeFilter = $event"
+        @update:active-filter="setFilter"
+        @update:search="onSearchInput"
+        @clear-service="clearServiceFilter"
+        @load-more="loadMore"
         @open-detail="openDetail"
         @switch-view="switchView"
       />
 
       <ServiceRequestsSidebar
-        :status-summary="statusSummary"
+        :tasks="tasks"
         :is-normal="isNormal"
         :view-as="viewAs"
-        :pending-count="countByStatus('PENDING')"
+        @pick="setFilter"
       />
     </div>
 
@@ -109,7 +116,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, watch } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ClipboardDocumentListIcon, XMarkIcon } from '@heroicons/vue/24/outline'
 import PageHeader from '~/components/ui/PageHeader.vue'
@@ -124,6 +131,7 @@ import { useAssetUrl } from '~/composables/core/useAssetUrl'
 import { useDateFormat } from '~/composables/core/useDateFormat'
 import { useServiceRequestMessages } from '~/composables/services/useServiceRequestMessages'
 import { useServiceRequestsUnreadBadge } from '~/composables/services/useServiceRequestsUnreadBadge'
+import { REQUEST_FILTERS, filterCount, statusParam } from '~/utils/serviceRequestFilters'
 
 definePageMeta({ middleware: 'auth' })
 
@@ -142,18 +150,17 @@ function contactAvatarUrl(req: ServiceRequest): string | null {
   return getAssetUrl(viewAs.value === 'provider' ? req.clientAvatar : req.providerAvatar)
 }
 
-const filters = [
-  { value: 'ALL',        label: 'Todas' },
-  { value: 'PENDING',  label: 'Pendientes' },
-  { value: 'SEEN',      label: 'Vistas' },
-  { value: 'CONTACTED', label: 'Contactados' },
-  { value: 'CLOSED',    label: 'Cerrados' },
-  { value: 'CANCELLED',  label: 'Cancelados' },
-  { value: 'REJECTED',  label: 'Rechazadas' },
-]
+const filters = REQUEST_FILTERS
 
 const requests     = ref<ServiceRequest[]>([])
 const total        = ref(0)
+// Conteos por estado de TODA la vista (vienen del backend, no de la página cargada).
+const counts       = ref<Record<string, number>>({})
+const page         = ref(1)
+const hasMore      = ref(false)
+const loadingMore  = ref(false)
+const search       = ref('')
+const serviceFilter = ref<string | null>(typeof route.query.service === 'string' ? route.query.service : null)
 const loading      = ref(false)
 const error        = ref<string | null>(null)
 const activeFilter = ref('ALL')
@@ -163,52 +170,83 @@ const initialViewAs = route.query.as === 'client' || route.query.as === 'provide
 const viewAs       = ref<'provider' | 'client'>(initialViewAs)
 const selectedReq  = ref<ServiceRequest | null>(null)
 
-const filtered = computed(() =>
-  activeFilter.value === 'ALL'
-    ? requests.value
-    : requests.value.filter(r => r.status === activeFilter.value)
-)
-
 function countByStatus(status: string) {
-  return requests.value.filter(r => r.status === status).length
+  return counts.value[status] ?? 0
 }
+const countForFilter = (value: string) => filterCount(counts.value, value)
+const serviceFilterName = computed(() => {
+  if (!serviceFilter.value) return ''
+  return requests.value.find((r) => r.serviceId === serviceFilter.value)?.serviceName ?? 'este servicio'
+})
 
 const headerStats = computed(() => [
-  { label: 'Total', value: String(total.value) },
+  { label: 'Total', value: String(filterCount(counts.value, 'ALL')) },
   { label: 'Pendientes', value: String(countByStatus('PENDING')) },
-  { label: 'Contactados', value: String(countByStatus('CONTACTED')) },
-  { label: 'Cerrados', value: String(countByStatus('CLOSED')) },
+  { label: 'En curso', value: String(countForFilter('ACTIVE') + countByStatus('CONTACTED')) },
+  { label: 'Cerradas', value: String(countByStatus('CLOSED')) },
 ])
 
-const statusSummary = computed(() => [
-  { status: 'PENDING',  label: 'Pendientes',  count: countByStatus('PENDING'),  dot: 'bg-yellow-400' },
-  { status: 'SEEN',      label: 'Vistos',       count: countByStatus('SEEN'),      dot: 'bg-gray-400'   },
-  { status: 'CONTACTED', label: 'Contactados',  count: countByStatus('CONTACTED'), dot: 'bg-blue-400'   },
-  { status: 'CLOSED',    label: 'Cerrados',     count: countByStatus('CLOSED'),    dot: 'bg-green-400'  },
-  { status: 'CANCELLED',  label: 'Cancelados',   count: countByStatus('CANCELLED'),  dot: 'bg-gray-300'   },
-  { status: 'REJECTED',  label: 'Rechazados',   count: countByStatus('REJECTED'),  dot: 'bg-red-400'    },
-])
+// Qué requiere atención ahora, según el rol; cada línea filtra la lista.
+const tasks = computed(() => {
+  const n = (v: string) => countForFilter(v)
+  const list: { filter: string; label: string; count: number; tone: 'warn' | 'info' }[] =
+    viewAs.value === 'provider'
+      ? [
+          { filter: 'PENDING', label: 'por responder', count: n('PENDING') + n('SEEN'), tone: 'warn' },
+          { filter: 'CONTACTED', label: 'aceptadas sin iniciar', count: n('CONTACTED'), tone: 'info' },
+          { filter: 'ACTIVE', label: 'en curso', count: n('ACTIVE'), tone: 'info' },
+          { filter: 'REVIEW', label: 'esperando confirmación del cliente', count: n('REVIEW'), tone: 'info' },
+        ]
+      : [
+          { filter: 'REVIEW', label: 'por confirmar que las recibiste', count: n('REVIEW'), tone: 'warn' },
+          { filter: 'ACTIVE', label: 'en curso', count: n('ACTIVE'), tone: 'info' },
+          { filter: 'CONTACTED', label: 'aceptadas, acuerda los detalles', count: n('CONTACTED'), tone: 'info' },
+          { filter: 'PENDING', label: 'esperando respuesta', count: n('PENDING') + n('SEEN'), tone: 'info' },
+        ]
+  return list.filter((t) => t.count > 0)
+})
 
-async function openDetail(req: ServiceRequest) {
+// Abrir la solicitud no basta para "verla": el cliente recibe un aviso de que
+// ya la viste, así que se marca solo si el detalle sigue abierto unos segundos.
+let seenTimer: ReturnType<typeof setTimeout> | undefined
+function openDetail(req: ServiceRequest) {
   selectedReq.value = req
-  // Auto-marcar SEEN cuando el proveedor abre una solicitud PENDING
+  clearTimeout(seenTimer)
   if (viewAs.value === 'provider' && req.status === 'PENDING') {
-    try {
-      await patch(`/services/requests/${req.id}/status`, { status: 'SEEN' })
-      const idx = requests.value.findIndex(r => r.id === req.id)
-      if (idx !== -1) {
-        requests.value[idx].status = 'SEEN'
-        selectedReq.value = { ...requests.value[idx] }
-      }
-    } catch (e) {
-      console.warn('[solicitudes] auto-mark SEEN failed:', e)
+    seenTimer = setTimeout(() => markSeen(req.id), 3000)
+  }
+}
+
+async function markSeen(id: string) {
+  if (selectedReq.value?.id !== id) return
+  try {
+    await patch(`/services/requests/${id}/status`, { status: 'SEEN' })
+    const idx = requests.value.findIndex(r => r.id === id)
+    if (idx !== -1 && requests.value[idx].status === 'PENDING') {
+      bumpCounts('PENDING', 'SEEN')
+      requests.value[idx].status = 'SEEN'
+      selectedReq.value = { ...requests.value[idx] }
     }
+  } catch (e) {
+    console.warn('[solicitudes] auto-mark SEEN failed:', e)
+  }
+}
+
+function bumpCounts(from: string, to: string) {
+  if (from === to) return
+  counts.value = {
+    ...counts.value,
+    [from]: Math.max(0, (counts.value[from] ?? 0) - 1),
+    [to]: (counts.value[to] ?? 0) + 1,
   }
 }
 
 function onRequestUpdated(updated: ServiceRequest) {
   const idx = requests.value.findIndex(r => r.id === updated.id)
-  if (idx !== -1) requests.value[idx] = updated
+  if (idx !== -1) {
+    bumpCounts(requests.value[idx].status, updated.status)
+    requests.value[idx] = updated
+  }
   selectedReq.value = updated
 }
 
@@ -232,18 +270,32 @@ async function refreshUnreadByRequest() {
 // Descarta respuestas viejas al cambiar rápido entre Recibidas/Enviadas.
 let fetchRequestId = 0
 
+const PAGE_SIZE = 20
+
+function buildQuery(pageNumber: number) {
+  const q = new URLSearchParams({ as: viewAs.value, page: String(pageNumber), limit: String(PAGE_SIZE) })
+  const st = statusParam(activeFilter.value)
+  if (st) q.set('status', st)
+  if (search.value.trim()) q.set('search', search.value.trim())
+  if (serviceFilter.value) q.set('serviceId', serviceFilter.value)
+  return q.toString()
+}
+
 async function fetchRequests() {
   const requestId = ++fetchRequestId
   loading.value = true
   error.value = null
   requests.value = []
+  page.value = 1
   try {
-    const res = await get<{ data: ServiceRequest[]; total: number }>(
-      `/services/requests/mine?as=${viewAs.value}`,
+    const res = await get<{ data: ServiceRequest[]; total: number; counts: Record<string, number> }>(
+      `/services/requests/mine?${buildQuery(1)}`,
     )
     if (requestId !== fetchRequestId) return
     requests.value = res.data
     total.value = res.total
+    counts.value = res.counts ?? {}
+    hasMore.value = res.data.length < res.total
   } catch (e: any) {
     if (requestId !== fetchRequestId) return
     error.value = e?.message ?? 'Error al cargar solicitudes'
@@ -251,6 +303,45 @@ async function fetchRequests() {
     if (requestId === fetchRequestId) loading.value = false
   }
   if (requestId === fetchRequestId) refreshUnreadByRequest()
+}
+
+async function loadMore() {
+  if (loadingMore.value || !hasMore.value) return
+  const requestId = fetchRequestId
+  loadingMore.value = true
+  try {
+    const res = await get<{ data: ServiceRequest[]; total: number }>(`/services/requests/mine?${buildQuery(page.value + 1)}`)
+    if (requestId !== fetchRequestId) return
+    page.value += 1
+    const known = new Set(requests.value.map(r => r.id))
+    requests.value = [...requests.value, ...res.data.filter(r => !known.has(r.id))]
+    total.value = res.total
+    hasMore.value = requests.value.length < res.total
+  } catch (e: any) {
+    error.value = e?.message ?? 'No se pudieron cargar más solicitudes'
+  } finally {
+    loadingMore.value = false
+  }
+  refreshUnreadByRequest()
+}
+
+function setFilter(value: string) {
+  if (activeFilter.value === value) return
+  activeFilter.value = value
+  fetchRequests()
+}
+
+let searchTimer: ReturnType<typeof setTimeout> | undefined
+function onSearchInput(value: string) {
+  search.value = value
+  clearTimeout(searchTimer)
+  searchTimer = setTimeout(fetchRequests, 350)
+}
+
+function clearServiceFilter() {
+  serviceFilter.value = null
+  router.replace({ query: { ...route.query, service: undefined } })
+  fetchRequests()
 }
 
 // El modal ya llama markRead() internamente al abrir el chat — reflejamos eso
@@ -261,6 +352,7 @@ function onModalClose() {
     const idx = requests.value.findIndex(r => r.id === selectedReq.value!.id)
     if (idx !== -1) requests.value[idx].unreadCount = 0
   }
+  clearTimeout(seenTimer)
   selectedReq.value = null
   refreshUnreadBadge()
 }
@@ -274,7 +366,6 @@ async function openFromQuery() {
   if (typeof id !== 'string') return
 
   router.replace({ query: { ...route.query, open: undefined } })
-  activeFilter.value = 'ALL'
 
   const existing = requests.value.find(r => r.id === id)
   if (existing && matchesCurrentView(existing)) {
@@ -309,7 +400,10 @@ function switchView(v: 'provider' | 'client') {
   if (viewAs.value === v) return
   viewAs.value = v
   activeFilter.value = 'ALL'
+  search.value = ''
+  serviceFilter.value = null
   selectedReq.value = null
+  clearTimeout(seenTimer)
   fetchRequests()
 }
 
@@ -354,6 +448,11 @@ async function applyLiveUpdate() {
   hasLiveUpdate.value = false
   await fetchRequests()
 }
+
+onBeforeUnmount(() => {
+  clearTimeout(seenTimer)
+  clearTimeout(searchTimer)
+})
 
 onMounted(async () => {
   await fetchRequests()
