@@ -25,11 +25,14 @@
     </div>
 
     <!-- Filtros de estado -->
-    <div class="card p-1 flex gap-1 overflow-x-auto scrollbar-none">
+    <div class="relative">
+    <div class="card p-1 flex gap-1 overflow-x-auto scrollbar-none" role="tablist" aria-label="Filtrar por estado">
       <button
-        v-for="f in filters"
+        v-for="f in visibleFilters"
+        role="tab"
+        :aria-selected="activeFilter === f.value"
         :key="f.value"
-        class="flex-shrink-0 flex-1 text-sm py-2 px-3 rounded-lg font-medium transition-colors whitespace-nowrap"
+        class="flex-shrink-0 text-sm py-2 px-3 rounded-lg font-medium transition-colors whitespace-nowrap"
         :class="activeFilter === f.value
           ? 'bg-red-600 text-white shadow-sm'
           : 'text-gray-500 hover:text-gray-700 hover:bg-gray-50'"
@@ -38,12 +41,14 @@
         {{ f.label }}
         <span
           v-if="f.value !== 'ALL' && countByStatus(f.value) > 0"
-          class="ml-1.5 text-xs px-1.5 py-0.5 rounded-full"
+          class="ml-1.5 text-xs px-1.5 py-0.5 rounded-full font-semibold"
           :class="activeFilter === f.value ? 'bg-red-500/30 text-red-100' : 'bg-gray-100 text-gray-500'"
         >
           {{ countByStatus(f.value) }}
         </span>
       </button>
+    </div>
+    <div class="pointer-events-none absolute inset-y-0 right-0 w-8 rounded-r-xl bg-gradient-to-l from-white to-transparent" aria-hidden="true" />
     </div>
 
     <!-- Card con la lista — swipe horizontal cambia entre Recibidas/Enviadas en mobile -->
@@ -136,6 +141,10 @@
             <p class="text-[11px] text-gray-300 mt-1.5 flex items-center gap-1" :title="formatDateTime(req.createdAt)">
               <ClockIcon class="h-3 w-3" />
               {{ timeAgo(req.createdAt) }}
+              <span
+                v-if="viewAs === 'provider' && isStale(req)"
+                class="ml-1 rounded-full bg-red-50 px-1.5 py-0.5 text-[10px] font-bold text-red-600"
+              >Sin responder: responde pronto</span>
             </p>
           </div>
 
@@ -181,7 +190,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 import {
   ClipboardDocumentListIcon, ClockIcon, ChevronRightIcon,
   DocumentTextIcon, CalendarIcon, MapPinIcon, PhoneIcon, MagnifyingGlassIcon,
@@ -252,6 +261,21 @@ const props = defineProps<{
   formatPrice: (price: number) => string
   timeAgo: (date: string) => string
 }>()
+
+// Solo se muestran los estados que tienen solicitudes (más «Todas» y el activo):
+// así las pestañas caben sin cortarse. Sin datos aún, se muestran todas.
+const visibleFilters = computed(() => {
+  const any = props.filters.some((f) => f.value !== 'ALL' && props.countByStatus(f.value) > 0)
+  if (!any) return props.filters
+  return props.filters.filter(
+    (f) => f.value === 'ALL' || f.value === props.activeFilter || props.countByStatus(f.value) > 0,
+  )
+})
+
+// Una solicitud sin respuesta por más de 24 h se marca para que no se enfríe.
+function isStale(req: ServiceRequest) {
+  return ['PENDING', 'SEEN'].includes(req.status) && Date.now() - new Date(req.createdAt).getTime() > 24 * 3600 * 1000
+}
 
 const emit = defineEmits<{
   'update:activeFilter': [value: string]

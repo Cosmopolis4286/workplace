@@ -32,6 +32,13 @@
       Coordina todo por este chat. Por seguridad no se permiten teléfonos, correos, enlaces ni usuarios de redes.
     </p>
     <p v-if="sendError" class="px-3 pt-1 text-xs text-red-600">{{ sendError }}</p>
+    <div v-if="!messageInput && quickReplies.length" class="flex flex-wrap gap-1.5 px-3 pt-2" aria-label="Respuestas rápidas">
+      <button
+        v-for="q in quickReplies" :key="q" type="button"
+        class="text-[11px] font-medium text-gray-600 bg-gray-50 ring-1 ring-gray-200 hover:bg-gray-100 rounded-full px-2.5 py-1"
+        @click="messageInput = q"
+      >{{ q }}</button>
+    </div>
     <form class="flex items-center gap-2 border-t border-gray-100 p-3" @submit.prevent="handleSendMessage">
       <input
         v-model="messageInput"
@@ -52,7 +59,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch, nextTick, onBeforeUnmount } from 'vue'
+import { ref, computed, watch, nextTick, onBeforeUnmount } from 'vue'
 import { ChatBubbleLeftRightIcon, PaperAirplaneIcon } from '@heroicons/vue/24/outline'
 import { useServiceRequestMessages, type ServiceRequestMessage } from '~/composables/services/useServiceRequestMessages'
 import { getApiErrorMessage } from '~/composables/core/useApiErrors'
@@ -62,8 +69,16 @@ const props = defineProps<{
   active: boolean
   currentUserId: string
   contactName: string
+  isProvider?: boolean
   timeAgo: (d: string) => string
 }>()
+
+// Atajos para escribir más rápido: rellenan el campo, no envían solos.
+const quickReplies = computed(() =>
+  props.isProvider
+    ? ['Hola, ¿qué día y hora te queda bien?', '¿Me das más detalles del trabajo?', 'Listo, puedo empezar cuando quieras.']
+    : ['Hola, ¿cuál sería el precio final?', '¿Qué día puedes atenderme?', 'Gracias, quedo atento.'],
+)
 
 const { fetchMessages, sendMessage, markRead } = useServiceRequestMessages()
 const messages = ref<ServiceRequestMessage[]>([])

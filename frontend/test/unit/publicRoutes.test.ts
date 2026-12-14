@@ -8,6 +8,10 @@ describe('isPublicRoute', () => {
     expect(isPublicRoute('/pricing')).toBe(true)
   })
 
+  it('allows the search page for guests (read-only)', () => {
+    expect(isPublicRoute('/search')).toBe(true)
+  })
+
   it('allows public profile pages by prefix', () => {
     expect(isPublicRoute('/p/juanperez')).toBe(true)
   })

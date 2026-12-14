@@ -20,6 +20,7 @@ import { CreateCatalogOrderDto } from './dto/create-catalog-order.dto';
 import { RecordStoreViewDto } from './dto/record-store-view.dto';
 import { QueryDirectoryDto } from './dto/query-directory.dto';
 import { OptionalJwtAuthGuard } from '../../../common/guards/optional-jwt-auth.guard';
+import { assertGuestPage } from '../../../common/utils/guest-limits.util';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
 import { KycApprovedGuard } from '../../../common/guards/kyc-approved.guard';
 import { CapabilityGuard } from '../../../common/guards/capability.guard';
@@ -151,9 +152,12 @@ export class CatalogController {
     return this.catalogService.getPopularTags(q);
   }
 
+  // Público: sin sesión se limita la profundidad de páginas y el ritmo (por IP).
   @Get('products')
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
   @UseGuards(OptionalJwtAuthGuard)
   getProducts(@Query() dto: QueryCatalogDto, @CurrentUser() user: any) {
+    assertGuestPage(user, dto.page);
     return this.catalogService.getProducts(dto, user?.id);
   }
 

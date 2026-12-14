@@ -1047,13 +1047,26 @@ onMounted(async () => {
     onSearchInputChange(qFromQuery)
   }
 
+  // Enlace directo a un servicio (ej. «Volver a contratar»): abre su detalle.
+  const serviceFromQuery = typeof route.query.service === 'string' ? route.query.service : null
+  if (serviceFromQuery) {
+    try {
+      const { get } = useApi()
+      const res = await get<{ data?: CatalogService } & Partial<CatalogService>>(`/services/catalog/${serviceFromQuery}`)
+      const srv = (res.data ?? res) as CatalogService
+      if (srv?.id) openService(srv)
+    } catch {
+      // servicio ya no disponible: se queda en el listado
+    }
+  }
+
   initialized.value = true
 })
 
 // Sincroniza tab + término de búsqueda en la URL para permitir compartir/refrescar
 watch([activeTab, searchInput], ([tab, q]) => {
   if (!initialized.value) return
-  router.replace({ query: { ...route.query, tab, q: q || undefined } })
+  router.replace({ query: { ...route.query, tab, q: q || undefined, service: undefined } })
 })
 
 onUnmounted(() => {

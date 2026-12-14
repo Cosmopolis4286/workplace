@@ -56,6 +56,8 @@ import { ModuleAccessGuard } from '../../../common/guards/module-access.guard';
 import { RequireModule } from '../../../common/decorators/require-module.decorator';
 import { RequirePermission } from '../../../common/decorators/require-permission.decorator';
 import { RequireProfileContext } from '../../../common/decorators/require-profile-context.decorator';
+import { Throttle } from '@nestjs/throttler';
+import { assertGuestPage } from '../../../common/utils/guest-limits.util';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { OptionalJwtAuthGuard } from '../../../common/guards/optional-jwt-auth.guard';
 import { CategoryScopeGuard } from '../../../common/guards/category-scope.guard';
@@ -112,9 +114,15 @@ export class ServicesController {
     return this.servicesService.getCatalogProviders();
   }
 
+  // Público: sin sesión se limita la profundidad de páginas y el ritmo (por IP).
   @Get('catalog')
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
   @UseGuards(OptionalJwtAuthGuard)
-  getCatalog(@Query() dto: QueryServicesDto) {
+  getCatalog(
+    @Query() dto: QueryServicesDto,
+    @CurrentUser() user?: { id: string }
+  ) {
+    assertGuestPage(user, dto.page);
     return this.servicesService.getCatalogServices(dto);
   }
 

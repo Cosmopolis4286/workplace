@@ -4,6 +4,7 @@ import {
   IsNumberString,
   IsEnum,
   IsIn,
+  MaxLength,
 } from 'class-validator';
 import { ServiceStatus } from '@prisma/client';
 
@@ -21,6 +22,7 @@ export enum ServiceSortBy {
 export class QueryServicesDto {
   @IsOptional()
   @IsString()
+  @MaxLength(100)
   search?: string;
 
   @IsOptional()

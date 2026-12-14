@@ -333,7 +333,7 @@ export class JobsService {
 
     // Cada palabra debe aparecer en algún campo, en cualquier orden:
     // "cajero caracas" encuentra "Cajero" ubicado en "Caracas".
-    const tokens = search ? searchTokens(search) : [];
+    const tokens = search ? searchTokens(search.slice(0, 100)) : [];
     if (tokens.length) {
       where.AND = tokens.map((token) => ({
         OR: [
