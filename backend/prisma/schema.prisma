@@ -2521,10 +2521,15 @@ model CatalogOrder {
   // la comisión). Mismo criterio que ServiceRequest.providerCompletedAt.
   commerceCompletedAt DateTime?
 
+  // Cuándo se le pidió al comprador que reseñe la tienda (una sola vez por
+  // pedido; ver ReviewReminderScheduler).
+  reviewReminderSentAt DateTime?
+
   createdAt DateTime @default(now())
 
   @@index([commerceId])
   @@index([status])
+  @@index([status, reviewReminderSentAt])
   @@index([createdAt(sort: Desc)])
   @@index([requesterId])
   @@index([escrowStatus, status])

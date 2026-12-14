@@ -8,6 +8,9 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 - «Mi tienda» muestra el rendimiento por periodo (7, 30 o 90 días) con la comparación frente al periodo anterior (▲/▼), la tasa de pedidos por cada 100 visitas, los días con pedidos en el gráfico y los rankings «Más vistos» y «Más pedidos».
 - Las vistas por producto se guardan como un contador diario anónimo (nunca quién las hizo). Los pedidos cancelados ya no cuentan como pedidos.
+### Recordatorio para reseñar tras un pedido (2026-12-14)
+
+- Un día después de cerrar un pedido de catálogo, el comprador recibe un aviso («¿Qué tal tu pedido?») con enlace para reseñar la tienda. Se envía una sola vez, no se insiste pasadas dos semanas, y no se avisa si ya reseñó la tienda o ya se le avisó por otro pedido de ella. Respeta sus preferencias de notificación.
 ### Duplicar productos y orden de la tienda (2026-12-14)
 
 - En Productos, cada tarjeta tiene un botón «Duplicar»: crea una copia («… (copia)») al final de su categoría, sin destacar, sin oferta y sin código de barras. No aplica a packs y respeta el límite del plan.
