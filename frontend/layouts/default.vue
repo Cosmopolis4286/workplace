@@ -33,6 +33,9 @@
       </main>
       <AppFooter />
     </div>
+
+    <!-- Carrito: el icono de la cabecera lo abre desde cualquier página -->
+    <CartDrawer />
   </div>
 </template>
 
