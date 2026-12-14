@@ -241,6 +241,8 @@
                 :status="req.status"
                 :created-at="req.createdAt"
                 :status-updated-at="req.statusUpdatedAt"
+                :is-provider="isProvider"
+                :escrow-status="req.escrowStatus"
                 :format-date-time="formatDateTime"
                 :time-ago="timeAgo"
               />
@@ -318,33 +320,49 @@
             <button class="ml-1 text-red-400 hover:text-red-600" @click="clearError"><XMarkIcon class="h-3.5 w-3.5" /></button>
           </div>
 
-          <!-- Footer acciones — proveedor -->
-          <div v-if="isProvider && nextActions.length > 0" class="p-4 border-t border-gray-100 bg-gray-50">
-            <div class="flex items-center justify-between gap-3 flex-wrap">
-              <p class="text-xs text-gray-500">Cambiar estado:</p>
-              <div class="flex gap-2 flex-wrap">
-                <button
-                  v-for="action in nextActions"
-                  :key="action.status"
-                  :disabled="updating"
-                  class="flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold transition-colors disabled:opacity-50"
-                  :class="action.class"
-                  @click="onAction(action.status)"
-                >
-                  <component :is="action.icon" class="h-4 w-4" />
-                  {{ action.label }}
-                </button>
-              </div>
+          <!-- Footer acciones — proveedor: una acción principal, el resto secundarias -->
+          <div v-if="isProvider && nextActions.length > 0" class="p-4 border-t border-gray-100 bg-gray-50 space-y-3">
+            <div class="flex flex-wrap items-center gap-2">
               <button
-                v-if="!req.providerCompletedAt && !['PENDING_FUNDS', 'DISPUTED'].includes(req.escrowStatus ?? 'NONE') && !['CLOSED', 'CANCELLED', 'REJECTED'].includes(req.status)"
+                v-if="primaryAction"
+                :disabled="updating"
+                class="flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-xl text-sm font-bold text-white shadow-sm disabled:opacity-50 flex-1 sm:flex-none"
+                :class="primaryAction.class"
+                @click="onAction(primaryAction.status)"
+              >
+                <component :is="primaryAction.icon" class="h-4 w-4" />
+                {{ primaryAction.label }}
+              </button>
+              <button
+                v-else-if="canMarkDone"
                 :disabled="markingDone"
-                class="flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                class="flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-50 flex-1 sm:flex-none"
                 @click="markDone"
               >
                 <CheckCircleIcon class="h-4 w-4" />
                 {{ markingDone ? 'Guardando…' : 'Declarar trabajo terminado' }}
               </button>
+              <button
+                v-for="action in secondaryActions"
+                :key="action.status"
+                :disabled="updating"
+                class="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-sm font-semibold bg-white ring-1 ring-gray-200 hover:bg-gray-100 disabled:opacity-50"
+                :class="action.status === 'REJECTED' ? 'text-red-600 ring-red-200 hover:bg-red-50' : 'text-gray-700'"
+                @click="onAction(action.status)"
+              >
+                <component :is="action.icon" class="h-4 w-4 text-gray-400" :class="action.status === 'REJECTED' && 'text-red-400'" />
+                {{ action.label }}
+              </button>
             </div>
+            <button
+              v-if="primaryAction && canMarkDone"
+              :disabled="markingDone"
+              class="flex items-center gap-1.5 text-xs font-semibold text-emerald-700 hover:text-emerald-800 disabled:opacity-50"
+              @click="markDone"
+            >
+              <CheckCircleIcon class="h-4 w-4" />
+              {{ markingDone ? 'Guardando…' : 'Ya terminé: declarar trabajo terminado' }}
+            </button>
           </div>
 
           <!-- Footer estado completado — proveedor -->
@@ -525,6 +543,12 @@ import {
   ExclamationTriangleIcon,
   ArrowUturnLeftIcon,
   BanknotesIcon,
+  CalendarIcon,
+  WrenchScrewdriverIcon,
+  TruckIcon,
+  PauseIcon,
+  PlayIcon,
+  CubeIcon,
 } from '@heroicons/vue/24/outline'
 import { useApi } from '~/composables/core/useApi'
 import { useConfirm } from '~/composables/ui/useConfirm'
@@ -831,38 +855,55 @@ const nextActions = computed(() => {
   ]
   const actions: Record<string, { status: string; label: string; icon: any; class: string }[]> = {
     CONTACTED: [
-      { status: 'SCHEDULED', label: 'Programar', icon: InformationCircleIcon, class: 'bg-indigo-600 text-white hover:bg-indigo-700' },
-      { status: 'PREPARING', label: 'Preparar', icon: InformationCircleIcon, class: 'bg-violet-600 text-white hover:bg-violet-700' },
-      { status: 'IN_PROGRESS', label: 'Iniciar trabajo', icon: CheckCircleIcon, class: 'bg-blue-600 text-white hover:bg-blue-700' },
+      { status: 'SCHEDULED', label: 'Programar', icon: CalendarIcon, class: 'bg-indigo-600 text-white hover:bg-indigo-700' },
+      { status: 'PREPARING', label: 'Preparar', icon: WrenchScrewdriverIcon, class: 'bg-violet-600 text-white hover:bg-violet-700' },
+      { status: 'IN_PROGRESS', label: 'Iniciar trabajo', icon: PlayIcon, class: 'bg-blue-600 text-white hover:bg-blue-700' },
     ],
     SCHEDULED: [
-      { status: 'PREPARING', label: 'Preparar', icon: InformationCircleIcon, class: 'bg-violet-600 text-white hover:bg-violet-700' },
-      { status: 'ON_THE_WAY', label: 'En camino', icon: InformationCircleIcon, class: 'bg-cyan-600 text-white hover:bg-cyan-700' },
-      { status: 'IN_PROGRESS', label: 'Iniciar trabajo', icon: CheckCircleIcon, class: 'bg-blue-600 text-white hover:bg-blue-700' },
+      { status: 'PREPARING', label: 'Preparar', icon: WrenchScrewdriverIcon, class: 'bg-violet-600 text-white hover:bg-violet-700' },
+      { status: 'ON_THE_WAY', label: 'En camino', icon: TruckIcon, class: 'bg-cyan-600 text-white hover:bg-cyan-700' },
+      { status: 'IN_PROGRESS', label: 'Iniciar trabajo', icon: PlayIcon, class: 'bg-blue-600 text-white hover:bg-blue-700' },
     ],
     PREPARING: [
-      { status: 'SCHEDULED', label: 'Programar', icon: InformationCircleIcon, class: 'bg-indigo-600 text-white hover:bg-indigo-700' },
-      { status: 'IN_PROGRESS', label: 'Iniciar trabajo', icon: CheckCircleIcon, class: 'bg-blue-600 text-white hover:bg-blue-700' },
-      { status: 'PAUSED', label: 'Pausar', icon: InformationCircleIcon, class: 'bg-amber-600 text-white hover:bg-amber-700' },
+      { status: 'SCHEDULED', label: 'Programar', icon: CalendarIcon, class: 'bg-indigo-600 text-white hover:bg-indigo-700' },
+      { status: 'IN_PROGRESS', label: 'Iniciar trabajo', icon: PlayIcon, class: 'bg-blue-600 text-white hover:bg-blue-700' },
+      { status: 'PAUSED', label: 'Pausar', icon: PauseIcon, class: 'bg-amber-600 text-white hover:bg-amber-700' },
     ],
     ON_THE_WAY: [
-      { status: 'IN_PROGRESS', label: 'Iniciar trabajo', icon: CheckCircleIcon, class: 'bg-blue-600 text-white hover:bg-blue-700' },
-      { status: 'PAUSED', label: 'Pausar', icon: InformationCircleIcon, class: 'bg-amber-600 text-white hover:bg-amber-700' },
+      { status: 'IN_PROGRESS', label: 'Iniciar trabajo', icon: PlayIcon, class: 'bg-blue-600 text-white hover:bg-blue-700' },
+      { status: 'PAUSED', label: 'Pausar', icon: PauseIcon, class: 'bg-amber-600 text-white hover:bg-amber-700' },
     ],
     IN_PROGRESS: [
-      { status: 'PAUSED', label: 'Pausar', icon: InformationCircleIcon, class: 'bg-amber-600 text-white hover:bg-amber-700' },
+      { status: 'PAUSED', label: 'Pausar', icon: PauseIcon, class: 'bg-amber-600 text-white hover:bg-amber-700' },
       { status: 'AWAITING_DELIVERY', label: 'Pendiente de entrega', icon: CheckCircleIcon, class: 'bg-orange-600 text-white hover:bg-orange-700' },
     ],
     PAUSED: [
-      { status: 'PREPARING', label: 'Reanudar preparación', icon: InformationCircleIcon, class: 'bg-violet-600 text-white hover:bg-violet-700' },
-      { status: 'IN_PROGRESS', label: 'Reanudar trabajo', icon: CheckCircleIcon, class: 'bg-blue-600 text-white hover:bg-blue-700' },
+      { status: 'PREPARING', label: 'Reanudar preparación', icon: WrenchScrewdriverIcon, class: 'bg-violet-600 text-white hover:bg-violet-700' },
+      { status: 'IN_PROGRESS', label: 'Reanudar trabajo', icon: PlayIcon, class: 'bg-blue-600 text-white hover:bg-blue-700' },
     ],
     AWAITING_DELIVERY: [
-      { status: 'IN_PROGRESS', label: 'Continuar trabajo', icon: CheckCircleIcon, class: 'bg-blue-600 text-white hover:bg-blue-700' },
+      { status: 'IN_PROGRESS', label: 'Continuar trabajo', icon: PlayIcon, class: 'bg-blue-600 text-white hover:bg-blue-700' },
     ],
   }
   return actions[props.req.status] ?? []
 })
+
+// Una sola acción destacada por estado; "Declarar terminado" manda cuando el trabajo ya corre.
+const PRIMARY_BY_STATUS: Record<string, string> = {
+  PENDING: 'CONTACTED', SEEN: 'CONTACTED', CONTACTED: 'IN_PROGRESS', SCHEDULED: 'IN_PROGRESS',
+  PREPARING: 'IN_PROGRESS', ON_THE_WAY: 'IN_PROGRESS', PAUSED: 'IN_PROGRESS',
+}
+const canMarkDone = computed(
+  () =>
+    !props.req.providerCompletedAt &&
+    !['PENDING_FUNDS', 'DISPUTED'].includes(props.req.escrowStatus ?? 'NONE') &&
+    !['PENDING', 'SEEN', 'CLOSED', 'CANCELLED', 'REJECTED', 'COMPLETION_PENDING'].includes(props.req.status),
+)
+const primaryAction = computed(() => {
+  const want = PRIMARY_BY_STATUS[props.req.status]
+  return nextActions.value.find((a) => a.status === want) ?? null
+})
+const secondaryActions = computed(() => nextActions.value.filter((a) => a !== primaryAction.value))
 
 function onNotesUpdated(providerNotes: string, backendResponse: Record<string, unknown>) {
   emit('updated', { ...props.req, providerNotes, ...backendResponse })

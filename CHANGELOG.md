@@ -4,6 +4,12 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Solicitudes de servicio: lectura más clara (2026-12-14)
+
+- **Estado del proceso en 5 etapas** (Recibida → Aceptada → En curso → Confirmación → Cerrada) que caben sin scroll horizontal, con el paso exacto actual («Ahora: Programada · hace 1 semana»), su tiempo y qué sigue. La pausa se marca en ámbar.
+- **Acciones del proveedor con jerarquía**: una acción principal por estado («Iniciar trabajo», «Aceptar solicitud»), las demás como secundarias con iconos propios y «Declarar trabajo terminado» como atajo aparte. Rechazar se distingue en rojo.
+- **Pestañas de estado sin cortes**: solo aparecen los estados con solicitudes (más «Todas» y la activa). «Qué sigue» marca con color lo que requiere tu respuesta.
+
 ### Búsqueda de servicios y feedback prestador–cliente (2026-12-14)
 
 - **Consulta vs. contratación, sin ambigüedad.** El botón pasa a «Consultar al prestador», con la aclaración de que primero se envía una consulta sin costo; el aviso de éxito dice «Consulta enviada» y lleva a «Mis consultas».

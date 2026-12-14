@@ -193,7 +193,7 @@ const tasks = computed(() => {
     viewAs.value === 'provider'
       ? [
           { filter: 'PENDING', label: 'por responder', count: n('PENDING') + n('SEEN'), tone: 'warn' },
-          { filter: 'CONTACTED', label: 'aceptadas sin iniciar', count: n('CONTACTED'), tone: 'info' },
+          { filter: 'CONTACTED', label: 'aceptadas: acuerda y empieza', count: n('CONTACTED'), tone: 'info' },
           { filter: 'ACTIVE', label: 'en curso', count: n('ACTIVE'), tone: 'info' },
           { filter: 'REVIEW', label: 'esperando confirmación del cliente', count: n('REVIEW'), tone: 'info' },
         ]
