@@ -325,7 +325,13 @@ export class ServicesService {
     else if (dto.sort === ServiceSortBy.PRICE_DESC) orderBy = { price: 'desc' };
     else if (dto.sort === ServiceSortBy.NAME) orderBy = { name: 'asc' };
 
-    if (dto.city || dto.state || dto.country) {
+    if (
+      dto.parish ||
+      dto.city ||
+      dto.municipality ||
+      dto.state ||
+      dto.country
+    ) {
       return this.getCatalogServicesNearMe(where, dto, page, limit, orderBy);
     }
 
@@ -351,7 +357,7 @@ export class ServicesService {
 
   /**
    * Filtra servicios por ubicación del proveedor con fallback en cascada:
-   * ciudad exacta → estado → país.
+   * parroquia → ciudad → municipio → estado → país (solo los niveles pedidos).
    */
   private async getCatalogServicesNearMe(
     baseWhere: Prisma.ServiceWhereInput,
@@ -362,13 +368,25 @@ export class ServicesService {
   ) {
     const skip = (page - 1) * limit;
     const tiers: {
-      tier: 'city' | 'state' | 'country';
+      tier: 'parish' | 'city' | 'municipality' | 'state' | 'country';
       user: Prisma.UserWhereInput;
     }[] = [];
+    if (dto.parish)
+      tiers.push({
+        tier: 'parish',
+        user: { parish: { equals: dto.parish, mode: 'insensitive' } },
+      });
     if (dto.city)
       tiers.push({
         tier: 'city',
         user: { city: { equals: dto.city, mode: 'insensitive' } },
+      });
+    if (dto.municipality)
+      tiers.push({
+        tier: 'municipality',
+        user: {
+          municipality: { equals: dto.municipality, mode: 'insensitive' },
+        },
       });
     if (dto.state)
       tiers.push({

@@ -542,6 +542,47 @@ describe('ServicesService — service request status transitions', () => {
         });
         expect(where.OR).toBeUndefined();
       });
+
+      it('la parroquia filtra primero y, sin resultados, sube a la ciudad', async () => {
+        mockPrismaService.service.findMany = jest
+          .fn()
+          .mockResolvedValueOnce([]) // parroquia sin servicios
+          .mockResolvedValueOnce([{ id: 's1', user: { reviewsReceived: [] } }]);
+        mockPrismaService.service.count = jest
+          .fn()
+          .mockResolvedValueOnce(0)
+          .mockResolvedValueOnce(1);
+        const res: any = await service.getCatalogServices({
+          parish: 'Sierra Imataca',
+          city: 'El Triunfo',
+          municipality: 'Casacoima',
+          state: 'Delta Amacuro',
+        } as any);
+        const calls = mockPrismaService.service.findMany.mock.calls;
+        expect(calls[0][0].where.user).toEqual({
+          parish: { equals: 'Sierra Imataca', mode: 'insensitive' },
+        });
+        expect(calls[1][0].where.user).toEqual({
+          city: { equals: 'El Triunfo', mode: 'insensitive' },
+        });
+        expect(res.locationTier).toBe('city');
+      });
+
+      it('solo con municipio filtra por municipio', async () => {
+        mockPrismaService.service.findMany = jest
+          .fn()
+          .mockResolvedValue([{ id: 's1', user: { reviewsReceived: [] } }]);
+        mockPrismaService.service.count = jest.fn().mockResolvedValue(1);
+        const res: any = await service.getCatalogServices({
+          municipality: 'Casacoima',
+        } as any);
+        expect(
+          mockPrismaService.service.findMany.mock.calls[0][0].where.user
+        ).toEqual({
+          municipality: { equals: 'Casacoima', mode: 'insensitive' },
+        });
+        expect(res.locationTier).toBe('municipality');
+      });
     });
 
     it('crea consulta y oculta el teléfono al prestador', async () => {

@@ -1,5 +1,10 @@
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import type { CatalogProduct } from '~/composables/catalog/useCatalog'
+import {
+  SEARCH_CART_KEY,
+  parseSearchCart,
+  serializeSearchCart,
+} from '../../utils/searchCart'
 
 export interface CartItem {
   product: CatalogProduct
@@ -16,6 +21,29 @@ export interface CartGroup {
 // ─── Singleton state ─────────────────────────────────────────────────────────
 const items = ref<CartItem[]>([])
 const isOpen = ref(false)
+
+// ─── Persistencia ────────────────────────────────────────────────────────────
+// El carrito sobrevive a recargas y a cambiar de página. localStorage puede no
+// existir o lanzar (modo privado, datos bloqueados): entonces sigue en memoria.
+let persistenceReady = false
+
+function initPersistence() {
+  if (persistenceReady || typeof window === 'undefined') return
+  persistenceReady = true
+  try {
+    items.value = parseSearchCart(localStorage.getItem(SEARCH_CART_KEY)) as CartItem[]
+  } catch {
+    // sin almacenamiento: carrito en memoria
+  }
+  watch(items, (list) => {
+    try {
+      if (list.length === 0) localStorage.removeItem(SEARCH_CART_KEY)
+      else localStorage.setItem(SEARCH_CART_KEY, serializeSearchCart(list))
+    } catch {
+      // sin almacenamiento: no persiste
+    }
+  }, { deep: true })
+}
 
 // ─── Computed ────────────────────────────────────────────────────────────────
 const totalItems = computed(() => items.value.reduce((sum, i) => sum + i.quantity, 0))
@@ -97,6 +125,7 @@ function closeCart() { isOpen.value = false }
 function toggleCart() { isOpen.value = !isOpen.value }
 
 export function useCart() {
+  initPersistence()
   return {
     items,
     isOpen,
