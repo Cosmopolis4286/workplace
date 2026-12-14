@@ -982,8 +982,21 @@ export class CatalogService {
       return this.getProductsSortedByBestSeller(where, page, limit);
     }
 
-    let orderBy: Record<string, unknown> = { name: 'asc' };
-    if (sort === CatalogSortBy.PRICE_ASC) orderBy = { price: 'asc' };
+    let orderBy: Record<string, unknown> | Record<string, unknown>[] = {
+      name: 'asc',
+    };
+    // En la vitrina de una tienda sin búsqueda ni orden explícito se respeta el
+    // orden que el dueño armó en su menú; en la búsqueda general sigue siendo
+    // "novedades".
+    const storeDefault =
+      !!commerceId && !tokens.length && sort === CatalogSortBy.RELEVANCE;
+    if (sort === CatalogSortBy.MANUAL || storeDefault)
+      orderBy = [
+        { category: { sortOrder: 'asc' } },
+        { sortOrder: 'asc' },
+        { name: 'asc' },
+      ];
+    else if (sort === CatalogSortBy.PRICE_ASC) orderBy = { price: 'asc' };
     else if (sort === CatalogSortBy.PRICE_DESC) orderBy = { price: 'desc' };
     else if (sort === CatalogSortBy.NAME) orderBy = { name: 'asc' };
     else orderBy = { createdAt: 'desc' }; // newest (y relevance sin texto)

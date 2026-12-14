@@ -184,6 +184,7 @@
                 :selectable="selectMode"
                 :selected="selectedIds.has(product.id)"
                 @edit="openEditProduct"
+                @duplicate="handleDuplicate"
                 @promote="promoteProduct = $event"
                 @delete="confirmDeleteProduct"
                 @toggle-status="handleToggleStatus"
@@ -332,6 +333,7 @@ const {
   bulkMoveCategory,
   reorderCategories,
   reorderProducts,
+  duplicateProduct,
 } = useMenu()
 
 const { commerce: settingsCommerce, loadSettings } = useSettings()
@@ -615,6 +617,15 @@ const confirmDeleteProduct = async (productId: string) => {
   const ok = await confirm({ title: 'Eliminar producto', message: '¿Estás seguro de que quieres eliminar este producto?', confirmText: 'Eliminar', variant: 'danger' })
   if (ok) {
     await deleteProduct(productId)
+  }
+}
+
+const handleDuplicate = async (productId: string) => {
+  const copy = await duplicateProduct(productId)
+  if (copy) {
+    toast.success('Producto duplicado', 'Está al final de su categoría: edítalo para cambiar el nombre o el precio.')
+  } else {
+    toast.error('No pudimos duplicar el producto', error.value ?? 'Inténtalo de nuevo')
   }
 }
 
