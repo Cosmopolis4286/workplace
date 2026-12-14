@@ -4,6 +4,10 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### El dueño responde a las reseñas desde su tienda (2026-12-14)
+
+- En la tienda pública, el dueño ve «Responder» / «Editar» / «Eliminar respuesta» en cada reseña y un aviso con las reseñas sin responder. Eliminar pide confirmación con el modal de la app. Los visitantes solo ven las respuestas publicadas.
+
 ### «Editar este producto» en la página del producto (2026-12-13)
 
 - El dueño ve, arriba de la página de cada producto de su tienda, un botón «Editar este producto» que abre el formulario del producto en Productos. Los visitantes no lo ven.
