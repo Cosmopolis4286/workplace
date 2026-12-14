@@ -4,6 +4,11 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Duplicar productos y orden de la tienda (2026-12-14)
+
+- En Productos, cada tarjeta tiene un botón «Duplicar»: crea una copia («… (copia)») al final de su categoría, sin destacar, sin oferta y sin código de barras. No aplica a packs y respeta el límite del plan.
+- La tienda pública ahora respeta el orden que el dueño arma arrastrando productos en su menú (categoría y luego posición). «Novedades» queda como opción del selector de orden.
+
 ### «Editar este producto» en la página del producto (2026-12-13)
 
 - El dueño ve, arriba de la página de cada producto de su tienda, un botón «Editar este producto» que abre el formulario del producto en Productos. Los visitantes no lo ven.

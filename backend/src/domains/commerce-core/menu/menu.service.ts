@@ -426,6 +426,62 @@ export class MenuService {
     return created;
   }
 
+  /**
+   * Copia un producto del propio comercio para editarlo como uno nuevo
+   * (variantes de sabor, tamaño, etc.). La copia queda al final de su categoría,
+   * sin destacar, sin oferta, sin código de barras y con ventas en cero. No copia
+   * packs ni recetas: dependen de otros productos y se arman aparte.
+   */
+  async duplicateProduct(userId: string, productId: string) {
+    const commerceId = await this.getCommerceId(userId);
+    const source = await this.prisma.product.findFirst({
+      where: { id: productId, commerceId },
+    });
+    if (!source) {
+      throw new NotFoundException('Producto no encontrado');
+    }
+    if (source.isBundle) {
+      throw new ConflictException(
+        'Los packs no se pueden duplicar: crea uno nuevo con sus componentes'
+      );
+    }
+    await this.planLimits.assertProductLimit(userId, commerceId);
+
+    const sortOrder = await this.prisma.product.count({
+      where: { categoryId: source.categoryId },
+    });
+    const suffix = ' (copia)';
+    const name = `${source.name.slice(0, 120 - suffix.length)}${suffix}`;
+    return this.prisma.product.create({
+      data: {
+        name,
+        description: source.description,
+        price: source.price,
+        cost: source.cost,
+        stock: source.stock,
+        minStock: source.minStock,
+        maxStock: source.maxStock,
+        unit: source.unit,
+        status: source.status,
+        image: source.image,
+        preparationTime: source.preparationTime,
+        calories: source.calories,
+        ingredients: source.ingredients,
+        allergens: source.allergens,
+        tags: source.tags,
+        brand: source.brand,
+        forSale: source.forSale,
+        bnplEligible: source.bnplEligible,
+        minMarginPct: source.minMarginPct,
+        categoryId: source.categoryId,
+        subcategoryId: source.subcategoryId,
+        commerceId,
+        sortOrder,
+      },
+      include: { category: { select: { id: true, name: true, color: true } } },
+    });
+  }
+
   // Drag-and-drop dentro de una categoría en /menu: el índice de cada id en
   // el array recibido se convierte en su sortOrder. A diferencia de
   // reorderCategories, no recibe categoryId explícito — se infiere y valida
