@@ -634,6 +634,22 @@ export class NotificationsService {
     });
   }
 
+  // El catálogo lleva días sin tocarse: la disponibilidad que ven los clientes puede ser vieja.
+  static readonly CATALOG_STALE_TITLE = '🕒 Actualiza tu disponibilidad';
+  async notifyCatalogStale(ownerId: string, storeName: string, days: number) {
+    return this.createForUser(
+      ownerId,
+      {
+        type: NotificationType.INVENTORY,
+        title: NotificationsService.CATALOG_STALE_TITLE,
+        message: `Hace ${days} días que no actualizas el catálogo de ${storeName}. Confirma qué tienes hoy para que tus clientes no pidan lo que no hay.`,
+        link: '/inventory',
+        metadata: { storeName, days },
+      },
+      { push: false }
+    );
+  }
+
   // Segundo aviso, unos días después del cierre, para quien aún no calificó.
   async notifyReviewReminderFollowUp(
     clientId: string,

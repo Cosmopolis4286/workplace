@@ -82,8 +82,11 @@ describe('CatalogService', () => {
         updateMany: jest.fn(),
         findUnique: jest.fn().mockResolvedValue({ stock: 98 }),
         update: jest.fn(),
+        groupBy: jest.fn().mockResolvedValue([]),
       },
+      serviceRequest: { groupBy: jest.fn().mockResolvedValue([]) },
       catalogOrder: {
+        groupBy: jest.fn().mockResolvedValue([]),
         create: jest.fn(),
         // Pedidos sin atender del comprador (límite antiabuso).
         count: jest.fn().mockResolvedValue(0),
@@ -902,6 +905,8 @@ describe('CatalogService', () => {
         socialLinks: null,
         user: {
           isActive: true,
+          phoneVerifiedAt: new Date('2026-01-01'),
+          kycStatus: 'NONE',
           username: 'ana',
           avatar: null,
           coverImage: null,
@@ -1985,6 +1990,23 @@ describe('CatalogService.getDirectory', () => {
           { city: null, _count: { _all: 1 } },
         ]),
       },
+      catalogOrder: {
+        groupBy: jest
+          .fn()
+          .mockResolvedValue([{ commerceId: 'c1', _count: { _all: 2 } }]),
+      },
+      serviceRequest: {
+        groupBy: jest
+          .fn()
+          .mockResolvedValue([{ providerId: 'u1', _count: { _all: 1 } }]),
+      },
+      product: {
+        groupBy: jest
+          .fn()
+          .mockResolvedValue([
+            { commerceId: 'c1', _max: { updatedAt: new Date('2020-01-01') } },
+          ]),
+      },
     };
     return {
       prisma,
@@ -2008,6 +2030,11 @@ describe('CatalogService.getDirectory', () => {
         reviewsCount: 2,
         storeLogo: null,
         updatedAt: new Date(),
+        userId: 'u1',
+        user: {
+          phoneVerifiedAt: new Date('2026-01-01'),
+          kycStatus: 'APPROVED',
+        },
         _count: { products: 7 },
       },
     ]);
@@ -2020,6 +2047,15 @@ describe('CatalogService.getDirectory', () => {
     expect(res.data[0]).toMatchObject({ slug: 'luz', productCount: 7 });
     expect(res.data[0].description).toHaveLength(160);
     expect(res.localities).toEqual([{ name: 'El Triunfo', count: 3 }]);
+    // Confianza: señales separadas y operaciones = pedidos + servicios cerrados.
+    expect(res.data[0].trust).toEqual({
+      phoneVerified: true,
+      identityVerified: true,
+      completedOperations: 3,
+      hasHistory: true,
+    });
+    // Catálogo sin tocar desde 2020: se avisa que puede estar desactualizado.
+    expect(res.data[0].catalogStale).toBe(true);
   });
 
   it('filtra por localidad (ciudad, municipio o parroquia) y busca sin acentos', async () => {

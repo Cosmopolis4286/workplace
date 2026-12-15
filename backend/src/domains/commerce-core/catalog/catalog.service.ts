@@ -21,6 +21,7 @@ import {
 import { CreateCatalogOrderDto } from './dto/create-catalog-order.dto';
 import { QueryDirectoryDto } from './dto/query-directory.dto';
 import { accentVariants } from '../../../common/utils/search-tokens.util';
+import { buildTrust, catalogFreshness } from '../../../common/utils/trust.util';
 import { NotificationsService } from '../../engagement/notifications/notifications.service';
 import { tagSearchCondition } from '../../../common/utils/tags.util';
 import {
@@ -172,7 +173,7 @@ function attachProductRating<
 // búsqueda y el catálogo: antes una tienda oculta seguía vendiendo por
 // /catalog/products y desde la pestaña Catálogo del perfil.
 // El dueño (viewerId) sí ve su propia tienda oculta, para previsualizarla.
-function publicProductWhere(viewerId?: string) {
+export function publicProductWhere(viewerId?: string) {
   return {
     status: ProductStatus.AVAILABLE,
     forSale: true,
@@ -357,6 +358,57 @@ export class CatalogService {
     };
   }
 
+  // Señales de confianza y frescura del catálogo de varias tiendas a la vez
+  // (4 consultas agrupadas, sin importar cuántas tiendas sean).
+  private async trustAndFreshness(
+    commerces: {
+      id: string;
+      userId: string;
+      user: { phoneVerifiedAt: Date | null; kycStatus: string };
+    }[]
+  ) {
+    const commerceIds = commerces.map((c) => c.id);
+    const ownerIds = commerces.map((c) => c.userId);
+    const [orders, services, freshness] = await Promise.all([
+      this.prisma.catalogOrder.groupBy({
+        by: ['commerceId'],
+        where: { commerceId: { in: commerceIds }, status: 'CLOSED' },
+        _count: { _all: true },
+      }),
+      this.prisma.serviceRequest.groupBy({
+        by: ['providerId'],
+        where: { providerId: { in: ownerIds }, status: 'CLOSED' },
+        _count: { _all: true },
+      }),
+      this.prisma.product.groupBy({
+        by: ['commerceId'],
+        where: { ...PUBLIC_PRODUCT_FILTER, commerceId: { in: commerceIds } },
+        _max: { updatedAt: true },
+      }),
+    ]);
+    const ordersBy = new Map(orders.map((o) => [o.commerceId, o._count._all]));
+    const servicesBy = new Map(
+      services.map((r) => [r.providerId, r._count._all])
+    );
+    const updatedBy = new Map(
+      freshness.map((f) => [f.commerceId, f._max.updatedAt])
+    );
+    return new Map(
+      commerces.map((c) => [
+        c.id,
+        {
+          trust: buildTrust({
+            phoneVerifiedAt: c.user.phoneVerifiedAt,
+            kycStatus: c.user.kycStatus,
+            completedOperations:
+              (ordersBy.get(c.id) ?? 0) + (servicesBy.get(c.userId) ?? 0),
+          }),
+          catalog: catalogFreshness(updatedBy.get(c.id)),
+        },
+      ])
+    );
+  }
+
   // Directorio público de negocios: solo tiendas publicadas (slug, visibles y
   // de una cuenta activa). Devuelve además las localidades con negocios para
   // los filtros. Nada que no se vea ya en /loja/:slug.
@@ -409,6 +461,8 @@ export class CatalogService {
           reviewsCount: true,
           storeLogo: true,
           updatedAt: true,
+          userId: true,
+          user: { select: { phoneVerifiedAt: true, kycStatus: true } },
           _count: { select: { products: { where: PUBLIC_PRODUCT_FILTER } } },
         },
         orderBy: [{ reviewsCount: 'desc' }, { updatedAt: 'desc' }],
@@ -425,8 +479,12 @@ export class CatalogService {
       }),
     ]);
 
+    const signals = await this.trustAndFreshness(rows);
     return {
       data: rows.map((c) => ({
+        trust: signals.get(c.id)?.trust,
+        catalogUpdatedAt: signals.get(c.id)?.catalog.updatedAt ?? null,
+        catalogStale: signals.get(c.id)?.catalog.stale ?? false,
         id: c.id,
         name: c.name,
         slug: c.slug as string,
@@ -763,6 +821,8 @@ export class CatalogService {
         user: {
           select: {
             isActive: true,
+            phoneVerifiedAt: true,
+            kycStatus: true,
             avatar: true,
             coverImage: true,
             username: true,
@@ -826,9 +886,15 @@ export class CatalogService {
             email: null,
             socialLinks: withoutWhatsapp(store.socialLinks),
           };
+    const signals = (
+      await this.trustAndFreshness([{ id: commerce.id, userId, user }])
+    ).get(commerce.id);
     return {
       data: {
         ...rest,
+        trust: signals?.trust,
+        catalogUpdatedAt: signals?.catalog.updatedAt ?? null,
+        catalogStale: signals?.catalog.stale ?? false,
         // El aviso solo sale mientras no haya vencido.
         announcement: activeAnnouncement(announcement, announcementEndsAt),
         user: {
