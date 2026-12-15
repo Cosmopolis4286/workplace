@@ -4,6 +4,11 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Confianza y frescura del catálogo (2026-12-15)
+- Señales de confianza separadas y honestas en la ficha pública y en `/explorar`: "Teléfono confirmado", "Identidad verificada" y "N operaciones completadas" (cada una aclara qué no garantiza).
+- "Catálogo actualizado hace…" con aviso ámbar si pasaron más de 14 días.
+- Recordatorio diario (in-app) a comercios con productos sin actualizar hace más de 7 días, máx. uno cada 14 días. Sin migración.
+
 ### Descubrir sin cuenta: directorio público y fichas compartibles (2026-12-14)
 
 - **Nuevo `/explorar`** (sin registro): negocios y servicios con búsqueda sin acentos y filtro por localidad (El Triunfo, Sierra Imataca…), pensado para el piloto de Casacoima. Actuar (consultar, pedir) sigue pidiendo cuenta. Nuevo endpoint público `GET /catalog/directory` con límite de uso.

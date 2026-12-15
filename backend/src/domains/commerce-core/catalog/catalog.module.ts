@@ -9,6 +9,7 @@ import { PlatformFeesModule } from '../../money/platform-fees/platform-fees.modu
 import { UsageCreditsModule } from '../../money/usage-credits/usage-credits.module';
 import { FeatureGrantsModule } from '../../money/feature-grants/feature-grants.module';
 import { ReviewReminderScheduler } from './review-reminder.scheduler';
+import { CatalogFreshnessScheduler } from './catalog-freshness.scheduler';
 import { SponsoredPlacementsService } from './sponsored-placements.service';
 
 @Module({
@@ -25,6 +26,7 @@ import { SponsoredPlacementsService } from './sponsored-placements.service';
     CatalogService,
     CatalogEscrowDeadlinesScheduler,
     ReviewReminderScheduler,
+    CatalogFreshnessScheduler,
     SponsoredPlacementsService,
   ],
   exports: [CatalogService],

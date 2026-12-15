@@ -71,6 +71,10 @@
               <p class="mt-1.5 text-[11px] text-gray-400">
                 <span v-if="b.avgRating">★ {{ b.avgRating.toFixed(1) }} ({{ b.reviewsCount }}) · </span>{{ b.productCount }} {{ b.productCount === 1 ? 'producto' : 'productos' }}
               </p>
+              <TrustBadges :trust="b.trust" class="mt-1.5" />
+              <p v-if="freshnessOf(b)" class="mt-1 text-[11px]" :class="b.catalogStale ? 'text-amber-700' : 'text-gray-400'">
+                🕒 {{ freshnessOf(b)!.text }}
+              </p>
             </div>
           </NuxtLink>
         </li>
@@ -120,6 +124,8 @@ import { useApi } from '~/composables/core/useApi'
 import { useAuth } from '~/composables/auth/useAuth'
 import { useAssetUrl } from '~/composables/core/useAssetUrl'
 import { serviceModalityLabels } from '~/utils/serviceFormat'
+import { catalogFreshnessLabel, type TrustSignals } from '~/utils/trust'
+import TrustBadges from '~/components/common/TrustBadges.vue'
 import type { CatalogService } from '~/composables/services/useServices'
 
 // Directorio público: se puede buscar sin sesión; actuar (consultar, pedir)
@@ -134,6 +140,7 @@ interface Business {
   id: string; name: string; slug: string; type: string | null; description: string | null
   city: string | null; municipality: string | null; parish: string | null
   avgRating: number | null; reviewsCount: number; storeLogo: string | null; productCount: number
+  trust?: TrustSignals; catalogUpdatedAt?: string | null; catalogStale?: boolean
 }
 type ServiceItem = CatalogService
 
@@ -159,6 +166,10 @@ const page = ref(1)
 const totalPages = ref(1)
 const loading = ref(false)
 const error = ref(false)
+
+function freshnessOf(b: Business) {
+  return catalogFreshnessLabel(b.catalogUpdatedAt, !!b.catalogStale)
+}
 
 function placeLabel(b: Business) {
   return b.parish || b.city || b.municipality || ''
