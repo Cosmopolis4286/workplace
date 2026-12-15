@@ -10,6 +10,7 @@ import { createHmac, randomInt, randomUUID, timingSafeEqual } from 'crypto';
 import { MessangiSmsProvider } from './messangi-sms.provider';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { RedisService } from '../../../redis/redis.service';
+import { normalizeVenezuelanPhone } from '../../../common/utils/phone.util';
 import { userFindByIdCacheKey } from '../../../common/utils/cache-keys.util';
 
 const OTP_TTL_SECONDS = 5 * 60;
@@ -192,24 +193,7 @@ export class PhoneVerificationService {
   }
 
   private normalizeVenezuelanPhone(value: string): string {
-    const digits = String(value ?? '').replace(/[\s()-]/g, '');
-    const normalized = digits.startsWith('00')
-      ? `+${digits.slice(2)}`
-      : digits.startsWith('+')
-        ? digits
-        : digits.startsWith('58')
-          ? `+${digits}`
-          : digits.startsWith('0')
-            ? `+58${digits.slice(1)}`
-            : `+58${digits}`;
-
-    // Numero movil venezolano E.164: +58 y diez digitos nacionales.
-    if (!/^\+584\d{9}$/.test(normalized)) {
-      throw new BadRequestException(
-        'Introduce un número móvil venezolano válido, por ejemplo +584121234567'
-      );
-    }
-    return normalized;
+    return normalizeVenezuelanPhone(value);
   }
 
   private digest(

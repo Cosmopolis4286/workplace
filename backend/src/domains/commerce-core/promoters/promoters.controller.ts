@@ -1,0 +1,141 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
+import { Role } from '@prisma/client';
+import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
+import { RolesGuard } from '../../../common/guards/roles.guard';
+import {
+  RateLimit,
+  RateLimitGuard,
+} from '../../../common/guards/rate-limit.guard';
+import { Roles } from '../../../common/decorators/roles.decorator';
+import { CurrentUser } from '../../../common/decorators/current-user.decorator';
+import { PromotersService } from './promoters.service';
+import {
+  AppointPromoterDto,
+  ConfirmPromoterLinkDto,
+  CreatePromoterCommerceDto,
+  RequestPromoterLinkDto,
+  RevokePromoterLinkDto,
+  SetPromoterStatusDto,
+} from './dto/promoter.dto';
+
+const byUser = (prefix: string) => (req: unknown) =>
+  `${prefix}:${(req as any).user?.id}`;
+
+@UseGuards(JwtAuthGuard, RolesGuard, RateLimitGuard)
+@Controller('promoters')
+export class PromotersController {
+  constructor(private readonly promoters: PromotersService) {}
+
+  // ── Admin ────────────────────────────────────────────────────────────────
+
+  @Get('admin')
+  @Roles(Role.SUPERADMIN, Role.ADMIN)
+  listForAdmin() {
+    return this.promoters.listForAdmin();
+  }
+
+  @Post('admin')
+  @Roles(Role.SUPERADMIN, Role.ADMIN)
+  appoint(@CurrentUser() user: any, @Body() dto: AppointPromoterDto) {
+    return this.promoters.appoint(user.id, dto);
+  }
+
+  @Patch('admin/:id/status')
+  @Roles(Role.SUPERADMIN, Role.ADMIN)
+  setStatus(
+    @CurrentUser() user: any,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: SetPromoterStatusDto
+  ) {
+    return this.promoters.setStatus(user.id, id, dto.status);
+  }
+
+  // ── Dueño del comercio ───────────────────────────────────────────────────
+
+  @Get('mine')
+  listForOwner(@CurrentUser() user: any) {
+    return this.promoters.listForOwner(user.id);
+  }
+
+  @Post('mine/:id/accept')
+  acceptInApp(
+    @CurrentUser() user: any,
+    @Param('id', ParseUUIDPipe) id: string
+  ) {
+    return this.promoters.acceptInApp(user.id, id);
+  }
+
+  // ── Promotor ─────────────────────────────────────────────────────────────
+
+  @Get('me')
+  me(@CurrentUser() user: any) {
+    return this.promoters.me(user.id);
+  }
+
+  @Get('links')
+  listLinks(@CurrentUser() user: any) {
+    return this.promoters.listLinks(user.id);
+  }
+
+  @Post('commerces')
+  @RateLimit({
+    windowMs: 60_000 * 60,
+    maxRequests: 15,
+    keyGenerator: byUser('promoter:create'),
+  })
+  createCommerce(
+    @CurrentUser() user: any,
+    @Body() dto: CreatePromoterCommerceDto
+  ) {
+    return this.promoters.createCommerce(user.id, dto);
+  }
+
+  @Post('links')
+  @RateLimit({
+    windowMs: 60_000 * 60,
+    maxRequests: 30,
+    keyGenerator: byUser('promoter:link'),
+  })
+  requestLink(@CurrentUser() user: any, @Body() dto: RequestPromoterLinkDto) {
+    return this.promoters.requestLink(user.id, dto);
+  }
+
+  @Post('links/:id/resend')
+  resendCode(@CurrentUser() user: any, @Param('id', ParseUUIDPipe) id: string) {
+    return this.promoters.resendCode(user.id, id);
+  }
+
+  @Post('links/:id/confirm')
+  @RateLimit({
+    windowMs: 60_000 * 15,
+    maxRequests: 20,
+    keyGenerator: byUser('promoter:confirm'),
+  })
+  confirm(
+    @CurrentUser() user: any,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ConfirmPromoterLinkDto
+  ) {
+    return this.promoters.confirmWithCode(user.id, id, dto.code);
+  }
+
+  /** Revocar: lo puede hacer el dueño, el propio promotor o un admin. */
+  @Delete('links/:id')
+  revoke(
+    @CurrentUser() user: any,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: RevokePromoterLinkDto
+  ) {
+    return this.promoters.revoke(user, id, dto?.reason);
+  }
+}
