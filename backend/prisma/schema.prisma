@@ -99,6 +99,12 @@ model User {
   trialUsedAt DateTime?
 
   commerce                Commerce?
+  // Modo promotor: perfil de promotor (si un admin lo designó), vínculos donde
+  // es el dueño que autoriza, y marca de cuenta creada por un promotor que el
+  // dueño aún no reclamó (no tiene credenciales utilizables hasta reclamarla).
+  promoterProfile         PromoterProfile?
+  promoterLinksAsOwner    PromoterLink[]           @relation("PromoterLinkOwner")
+  pendingClaim            Boolean                  @default(false)
   businessMemberships     BusinessMembership[]
   profileSettings         ProfileSettings?
   freelancerSettings      FreelancerSettings?
@@ -294,6 +300,12 @@ model Commerce {
 
   groupBuyingAccess GroupBuyingAccess?
 
+  // Atribución del modo promotor: quién dio de alta este comercio. Inmutable
+  // una vez fijada; es la base de cualquier reconocimiento futuro al promotor.
+  createdByPromoterId String?
+  createdByPromoter   PromoterProfile? @relation("CommerceCreatedByPromoter", fields: [createdByPromoterId], references: [id], onDelete: SetNull)
+  promoterLinks       PromoterLink[]
+
   userId             String                 @unique
   user               User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
   // Vínculo al perfil BUSINESS del dueño (ver UserProfile). Nullable y
@@ -341,6 +353,7 @@ model Commerce {
 
   @@index([avgRating])
   @@index([slug])
+  @@index([createdByPromoterId])
   @@map("commerces")
   sponsoredPlacements SponsoredPlacement[]
 }
@@ -2468,6 +2481,75 @@ model AuditLog {
   @@index([module])
   @@index([createdAt(sort: Desc)])
   @@map("audit_logs")
+}
+
+// ─── Modo promotor (red económica local) ─────────────────────────────────────
+
+enum PromoterStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum PromoterLinkStatus {
+  PENDING
+  ACTIVE
+  REVOKED
+}
+
+enum PromoterConsentMethod {
+  PHONE_CODE
+  IN_APP
+}
+
+// Persona de confianza designada por un admin en una localidad. No es un rol:
+// no abre ningún módulo, solo permite actuar sobre comercios con vínculo activo.
+model PromoterProfile {
+  id            String         @id @default(uuid())
+  userId        String         @unique
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  locality      String
+  status        PromoterStatus @default(ACTIVE)
+  appointedById String?
+  notes         String?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  links     PromoterLink[]
+  commerces Commerce[]     @relation("CommerceCreatedByPromoter")
+
+  @@index([status])
+  @@map("promoter_profiles")
+}
+
+// Autorización del dueño para que un promotor opere su comercio. Nace PENDING y
+// pasa a ACTIVE solo con el consentimiento del dueño (código al teléfono del
+// dueño o aceptación dentro de su cuenta). Vence a los 90 días y es revocable.
+model PromoterLink {
+  id            String                 @id @default(uuid())
+  promoterId    String
+  promoter      PromoterProfile        @relation(fields: [promoterId], references: [id], onDelete: Cascade)
+  commerceId    String
+  commerce      Commerce               @relation(fields: [commerceId], references: [id], onDelete: Cascade)
+  ownerId       String
+  owner         User                   @relation("PromoterLinkOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  status        PromoterLinkStatus     @default(PENDING)
+  consentMethod PromoterConsentMethod?
+  // HMAC del código de un solo uso (nunca el código en claro).
+  codeHash      String?
+  codeExpiresAt DateTime?
+  codeAttempts  Int                    @default(0)
+  consentedAt   DateTime?
+  expiresAt     DateTime?
+  revokedAt     DateTime?
+  revokedById   String?
+  revokeReason  String?
+  createdAt     DateTime               @default(now())
+  updatedAt     DateTime               @updatedAt
+
+  @@index([promoterId, status])
+  @@index([commerceId, status])
+  @@index([ownerId, status])
+  @@map("promoter_links")
 }
 
 enum LogLevel {

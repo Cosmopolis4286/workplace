@@ -4,6 +4,11 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Modo promotor: base (2026-12-15)
+- Un admin puede designar promotores por localidad. Un promotor puede dar de alta comercios cuyo dueño aún no tiene cuenta, o pedir autorización sobre uno existente.
+- Nada se opera sin el consentimiento del dueño: código por SMS a su teléfono o aceptación en su cuenta. Vence a los 90 días y el dueño, el promotor o un admin pueden revocarlo.
+- Cada comercio queda atribuido al promotor que lo dio de alta, base para un reconocimiento futuro. Migración `20261215120000_promoter_mode`.
+
 ### Descubrir sin cuenta: directorio público y fichas compartibles (2026-12-14)
 
 - **Nuevo `/explorar`** (sin registro): negocios y servicios con búsqueda sin acentos y filtro por localidad (El Triunfo, Sierra Imataca…), pensado para el piloto de Casacoima. Actuar (consultar, pedir) sigue pidiendo cuenta. Nuevo endpoint público `GET /catalog/directory` con límite de uso.
