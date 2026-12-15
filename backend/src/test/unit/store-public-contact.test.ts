@@ -36,7 +36,10 @@ describe('Contacto público de la tienda', () => {
     prisma = {
       commerce: { findUnique: jest.fn().mockResolvedValue(store()) },
       platformSetting: { findUnique: jest.fn().mockResolvedValue(null) },
+      serviceRequest: { groupBy: jest.fn().mockResolvedValue([]) },
+      product: { groupBy: jest.fn().mockResolvedValue([]) },
       catalogOrder: {
+        groupBy: jest.fn().mockResolvedValue([]),
         findMany: jest.fn().mockResolvedValue([
           {
             id: 'o1',

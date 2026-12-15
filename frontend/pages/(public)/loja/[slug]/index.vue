@@ -150,6 +150,12 @@
                 >
                   {{ profileLink.label }}
                 </NuxtLink>
+                <TrustBadges :trust="store.trust" class="mt-2" />
+                <p
+                  v-if="freshness"
+                  class="mt-2 text-xs"
+                  :class="freshness.stale ? 'text-amber-700 bg-amber-50 rounded-lg px-2 py-1 inline-block' : 'text-gray-400'"
+                >🕒 {{ freshness.text }}</p>
                 <div class="flex flex-wrap items-center gap-x-4 gap-y-1 mt-2 text-sm text-gray-500">
                   <span v-if="store.avgRating" class="flex items-center gap-1 font-semibold text-gray-700">
                     <StarIcon class="h-4 w-4 text-amber-400" />
@@ -286,8 +292,13 @@ import { buildDeliveryChips } from '~/utils/storeDelivery'
 import { followersLabel, nextFollowState } from '~/utils/storeFollow'
 import { safeSessionStorage, trackStoreView } from '~/utils/storeViewTracking'
 import { getOpenStatus, parseBusinessHours, weeklySummary } from '~/utils/businessHours'
+import { catalogFreshnessLabel, type TrustSignals } from '~/utils/trust'
+import TrustBadges from '~/components/common/TrustBadges.vue'
 
 interface PublicStore {
+  trust?: TrustSignals
+  catalogUpdatedAt?: string | null
+  catalogStale?: boolean
   id: string
   name: string
   type: string | null
@@ -327,6 +338,7 @@ const layout = computed(() => isAuthenticated.value ? 'default' : 'public')
 const slug = computed(() => String(route.params.slug ?? ''))
 
 const store = ref<PublicStore | null>(null)
+const freshness = computed(() => catalogFreshnessLabel(store.value?.catalogUpdatedAt, !!store.value?.catalogStale))
 // Precio en la moneda del comercio y su equivalente ($ ↔ Bs) a la tasa vigente.
 const { loadRate, primary: primaryPrice, secondary: secondaryPrice } = useDualPrice()
 const storeCurrency = computed(() => store.value?.settings?.currency ?? 'USD')

@@ -8,6 +8,10 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 - Un admin puede designar promotores por localidad. Un promotor puede dar de alta comercios cuyo dueño aún no tiene cuenta, o pedir autorización sobre uno existente.
 - Nada se opera sin el consentimiento del dueño: código por SMS a su teléfono o aceptación en su cuenta. Vence a los 90 días y el dueño, el promotor o un admin pueden revocarlo.
 - Cada comercio queda atribuido al promotor que lo dio de alta, base para un reconocimiento futuro. Migración `20261215120000_promoter_mode`.
+### Confianza y frescura del catálogo (2026-12-15)
+- Señales de confianza separadas y honestas en la ficha pública y en `/explorar`: "Teléfono confirmado", "Identidad verificada" y "N operaciones completadas" (cada una aclara qué no garantiza).
+- "Catálogo actualizado hace…" con aviso ámbar si pasaron más de 14 días.
+- Recordatorio diario (in-app) a comercios con productos sin actualizar hace más de 7 días, máx. uno cada 14 días. Sin migración.
 
 ### Descubrir sin cuenta: directorio público y fichas compartibles (2026-12-14)
 
