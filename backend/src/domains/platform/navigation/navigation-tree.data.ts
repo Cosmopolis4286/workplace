@@ -96,6 +96,16 @@ export const NAVIGATION_TREE: NavSectionDef[] = [
     order: 2,
     flat: false,
     items: [
+      // Solo para quien un admin designó promotor (capacidad IS_PROMOTER). No
+      // exige módulo: su autorización real es el vínculo con cada comercio.
+      {
+        id: 'promoter',
+        to: '/promotor',
+        label: 'Promotor',
+        icon: 'customers',
+        order: 3,
+        condition: { permission: null, requiresCapability: 'IS_PROMOTER' },
+      },
       {
         id: 'service-requests',
         to: '/service-requests',

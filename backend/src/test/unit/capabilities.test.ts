@@ -20,6 +20,7 @@ describe('CapabilitiesService', () => {
       HAS_COMMERCE: true,
       HAS_PROFESSIONAL_PROFILE: true,
       HAS_BUSINESS_PROFILE: true,
+      IS_PROMOTER: false,
     });
   });
 
@@ -41,6 +42,7 @@ describe('CapabilitiesService', () => {
       HAS_COMMERCE: false,
       HAS_PROFESSIONAL_PROFILE: false,
       HAS_BUSINESS_PROFILE: false,
+      IS_PROMOTER: false,
     });
   });
 });
@@ -73,6 +75,7 @@ describe('CapabilityGuard', () => {
       HAS_COMMERCE: false,
       HAS_PROFESSIONAL_PROFILE: true,
       HAS_BUSINESS_PROFILE: false,
+      IS_PROMOTER: false,
     });
 
     await expect(
@@ -88,6 +91,7 @@ describe('CapabilityGuard', () => {
       HAS_COMMERCE: false,
       HAS_PROFESSIONAL_PROFILE: false,
       HAS_BUSINESS_PROFILE: false,
+      IS_PROMOTER: false,
     });
 
     await expect(
@@ -103,10 +107,33 @@ describe('CapabilityGuard', () => {
       HAS_COMMERCE: true,
       HAS_PROFESSIONAL_PROFILE: true,
       HAS_BUSINESS_PROFILE: false,
+      IS_PROMOTER: false,
     });
 
     await expect(
       guard.canActivate(ctx({ id: 'u1', role: 'PROFESIONAL' }))
     ).resolves.toBe(true);
+  });
+});
+
+describe('IS_PROMOTER', () => {
+  const prismaWith = (promoterProfile: { status: string } | null) =>
+    ({
+      user: {
+        findUnique: jest
+          .fn()
+          .mockResolvedValue({ commerce: null, profiles: [], promoterProfile }),
+      },
+    }) as any;
+
+  it('es true solo con perfil de promotor ACTIVO', async () => {
+    const active = new CapabilitiesService(prismaWith({ status: 'ACTIVE' }));
+    expect((await active.resolve('u1')).IS_PROMOTER).toBe(true);
+    const suspended = new CapabilitiesService(
+      prismaWith({ status: 'SUSPENDED' })
+    );
+    expect((await suspended.resolve('u1')).IS_PROMOTER).toBe(false);
+    const none = new CapabilitiesService(prismaWith(null));
+    expect((await none.resolve('u1')).IS_PROMOTER).toBe(false);
   });
 });

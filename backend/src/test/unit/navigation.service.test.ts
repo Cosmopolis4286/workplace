@@ -23,21 +23,25 @@ describe('NavigationService', () => {
     HAS_COMMERCE: false,
     HAS_PROFESSIONAL_PROFILE: false,
     HAS_BUSINESS_PROFILE: false,
+    IS_PROMOTER: false,
   };
   const BUSINESS_WITH_COMMERCE: CapabilityMap = {
     HAS_COMMERCE: true,
     HAS_PROFESSIONAL_PROFILE: false,
     HAS_BUSINESS_PROFILE: true,
+    IS_PROMOTER: false,
   };
   const PROFESSIONAL_WITHOUT_COMMERCE: CapabilityMap = {
     HAS_COMMERCE: false,
     HAS_PROFESSIONAL_PROFILE: true,
     HAS_BUSINESS_PROFILE: false,
+    IS_PROMOTER: false,
   };
   const PROFESSIONAL_WITH_COMMERCE: CapabilityMap = {
     HAS_COMMERCE: true,
     HAS_PROFESSIONAL_PROFILE: true,
     HAS_BUSINESS_PROFILE: false,
+    IS_PROMOTER: false,
   };
   let currentCapabilities: CapabilityMap;
 

@@ -17,7 +17,7 @@ interface Commerce {
 // (CapabilitiesService / capabilitiesFrom). Usar esto, no accountType, para
 // "¿muestro algo que opera sobre un Commerce?": con la "opción 2" un
 // profesional que vende producto tiene Commerce sin ser BUSINESS.
-export type Capability = 'HAS_COMMERCE' | 'HAS_PROFESSIONAL_PROFILE' | 'HAS_BUSINESS_PROFILE'
+export type Capability = 'HAS_COMMERCE' | 'HAS_PROFESSIONAL_PROFILE' | 'HAS_BUSINESS_PROFILE' | 'IS_PROMOTER'
 export type CapabilityMap = Record<Capability, boolean>
 
 export interface User {

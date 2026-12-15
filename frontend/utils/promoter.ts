@@ -1,0 +1,49 @@
+export type LinkStatus = 'PENDING' | 'ACTIVE' | 'REVOKED' | 'EXPIRED'
+
+export interface StatusInfo {
+  label: string
+  /** Clases de color del distintivo. */
+  tone: string
+  hint: string
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000
+
+export function linkStatusInfo(status: LinkStatus): StatusInfo {
+  switch (status) {
+    case 'ACTIVE':
+      return { label: 'Autorizado', tone: 'bg-green-100 text-green-800', hint: 'El dueño te autorizó a administrar su catálogo.' }
+    case 'PENDING':
+      return { label: 'Falta el consentimiento', tone: 'bg-amber-100 text-amber-800', hint: 'Hasta que el dueño confirme, no puedes cambiar nada.' }
+    case 'EXPIRED':
+      return { label: 'Autorización vencida', tone: 'bg-gray-100 text-gray-700', hint: 'Pide al dueño que te autorice de nuevo.' }
+    default:
+      return { label: 'Sin acceso', tone: 'bg-gray-100 text-gray-700', hint: 'El acceso fue retirado.' }
+  }
+}
+
+/** Días completos que le quedan a una autorización; null si no tiene fecha. */
+export function daysLeft(expiresAt: string | null | undefined, now: number = Date.now()): number | null {
+  if (!expiresAt) return null
+  return Math.max(0, Math.ceil((new Date(expiresAt).getTime() - now) / DAY_MS))
+}
+
+export function expiryLabel(expiresAt: string | null | undefined, now: number = Date.now()): string {
+  const days = daysLeft(expiresAt, now)
+  if (days === null) return ''
+  if (days === 0) return 'vence hoy'
+  if (days === 1) return 'vence mañana'
+  return `vence en ${days} días`
+}
+
+/** El código de confirmación son exactamente 6 dígitos. */
+export function isValidConsentCode(code: string): boolean {
+  return /^\d{6}$/.test(code.trim())
+}
+
+/** Precio válido para el catálogo: número finito y no negativo. */
+export function parsePrice(value: string | number): number | null {
+  if (typeof value === 'string' && value.trim() === '') return null
+  const n = typeof value === 'number' ? value : Number(value.replace(',', '.'))
+  return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : null
+}
