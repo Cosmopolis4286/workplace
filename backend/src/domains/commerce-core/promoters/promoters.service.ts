@@ -43,6 +43,15 @@ import {
 } from './dto/promoter.dto';
 
 export const PROMOTER_AUDIT_MODULE = 'promoter';
+export const PROMOTER_ACTION_PREFIX = '[PROMOTER_ACTION]';
+export const PROMOTER_REVERTED_PREFIX = '[PROMOTER_REVERTED]';
+
+export type PromoterActionKind =
+  | 'category_created'
+  | 'product_created'
+  | 'product_updated'
+  | 'stock_updated'
+  | 'status_toggled';
 export const LINK_TTL_DAYS = 90;
 export const CODE_TTL_MINUTES = 10;
 export const MAX_CODE_ATTEMPTS = 5;
@@ -397,7 +406,7 @@ export class PromotersService {
           type: NotificationType.SYSTEM,
           title: '🤝 Un promotor pide ayudarte con tu negocio',
           message: `Un promotor de WorkPlace quiere administrar "${commerce.name}" contigo. Acepta solo si lo conoces; puedes quitarle el acceso cuando quieras.`,
-          link: '/my-store',
+          link: '/promotores',
           metadata: { promoterLinkId: link.id },
         })
         .catch(() => {});
@@ -613,6 +622,8 @@ export class PromotersService {
     commerceId: string;
     ownerId: string;
     action: AuditAction;
+    /** Tipo de acción: lo usa la línea de tiempo del dueño para saber si se puede revertir. */
+    kind: PromoterActionKind;
     summary: string;
     before?: unknown;
     after?: unknown;
@@ -624,12 +635,13 @@ export class PromotersService {
       action: params.action,
       module: PROMOTER_AUDIT_MODULE,
       entityId: params.commerceId,
-      summary: `[PROMOTER_ACTION] ${params.summary}`,
+      summary: `${PROMOTER_ACTION_PREFIX} ${params.summary}`,
       details: {
         promoterId: params.promoterId,
         linkId: params.linkId,
         commerceId: params.commerceId,
         ownerId: params.ownerId,
+        kind: params.kind,
         before: params.before,
         after: params.after,
       },
@@ -730,7 +742,7 @@ export class PromotersService {
           type: NotificationType.SYSTEM,
           title: '🤝 Un promotor administra tu negocio',
           message: `Autorizaste a un promotor hasta el ${updated.expiresAt?.toLocaleDateString('es-VE')}. Puedes ver lo que hace y quitarle el acceso cuando quieras.`,
-          link: '/my-store',
+          link: '/promotores',
         })
         .catch(() => {});
     }

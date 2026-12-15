@@ -19,6 +19,7 @@ import {
 import { Roles } from '../../../common/decorators/roles.decorator';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { PromotersService } from './promoters.service';
+import { PromoterActivityService } from './promoter-activity.service';
 import {
   AppointPromoterDto,
   ConfirmPromoterLinkDto,
@@ -34,7 +35,10 @@ const byUser = (prefix: string) => (req: unknown) =>
 @UseGuards(JwtAuthGuard, RolesGuard, RateLimitGuard)
 @Controller('promoters')
 export class PromotersController {
-  constructor(private readonly promoters: PromotersService) {}
+  constructor(
+    private readonly promoters: PromotersService,
+    private readonly activity: PromoterActivityService
+  ) {}
 
   // ── Admin ────────────────────────────────────────────────────────────────
 
@@ -65,6 +69,25 @@ export class PromotersController {
   @Get('mine')
   listForOwner(@CurrentUser() user: any) {
     return this.promoters.listForOwner(user.id);
+  }
+
+  /** Lo que los promotores hicieron en el negocio del dueño. */
+  @Get('mine/activity')
+  listActivity(@CurrentUser() user: any) {
+    return this.activity.list(user.id);
+  }
+
+  @Post('mine/activity/:auditId/revert')
+  @RateLimit({
+    windowMs: 60_000 * 10,
+    maxRequests: 30,
+    keyGenerator: byUser('promoter:revert'),
+  })
+  revertActivity(
+    @CurrentUser() user: any,
+    @Param('auditId', ParseUUIDPipe) auditId: string
+  ) {
+    return this.activity.revert(user.id, auditId);
   }
 
   @Post('mine/:id/accept')

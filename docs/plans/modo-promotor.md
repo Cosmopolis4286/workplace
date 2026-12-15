@@ -16,5 +16,6 @@ Decisiones aprobadas: consentimiento por código al teléfono del dueño o acept
 
 ## Entrega
 1. (hecho) Migración, designación, vínculos con consentimiento, `assertActiveLink` y `recordAction`.
-2. Panel del promotor y edición de catálogo atribuida; reclamo de la cuenta por el dueño.
-3. Línea de tiempo y reversión para el dueño; vista de administrador.
+2. (hecho) Panel del promotor y edición de catálogo atribuida.
+3. (hecho) Reclamo de la cuenta por el dueño; línea de tiempo y reversión para el dueño.
+4. Pendiente: vista de administrador (designar desde la UI, filtros por promotor y localidad, alertas de abuso).

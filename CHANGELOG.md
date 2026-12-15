@@ -4,6 +4,11 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Reclamo de cuenta y control del dueño sobre los promotores (2026-12-15)
+- Nueva página pública `/reclamar`: el dueño de un negocio que registró un promotor confirma su teléfono con un código por SMS y elige su correo y contraseña. Nunca revela si un teléfono tiene una cuenta por reclamar.
+- Nueva página `/promotores` ("Ayuda de promotores", en el menú de Negocio): el dueño acepta o rechaza solicitudes, quita el acceso y ve la línea de tiempo de lo que hicieron los promotores.
+- El dueño puede **deshacer** un cambio de un promotor (producto creado, precio, existencias, pausa). Si el producto ya cambió después, no se toca y se avisa.
+
 ### Panel del promotor (2026-12-15)
 - Nueva página `/promotor` (solo para promotores activos, con entrada en el menú): registrar un negocio sin cuenta, pedir autorización sobre uno existente, confirmar el código del dueño y ver el estado de cada autorización.
 - Con autorización vigente, el promotor administra el catálogo del negocio: categorías, productos, precio, existencias y pausar/reactivar. Aplican los mismos límites de plan que al dueño.

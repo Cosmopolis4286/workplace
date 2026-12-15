@@ -83,6 +83,7 @@ describe('PromoterCatalogService', () => {
         commerceId: 'c1',
         ownerId: 'owner1',
         action: 'CREATE',
+        kind: 'product_created',
         ip: '1.2.3.4',
         after: {
           id: 'pr1',

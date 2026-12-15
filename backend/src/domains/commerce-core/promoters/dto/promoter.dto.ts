@@ -1,4 +1,6 @@
 import {
+  Equals,
+  IsEmail,
   IsEnum,
   IsOptional,
   IsString,
@@ -6,6 +8,7 @@ import {
   Length,
   Matches,
   MaxLength,
+  MinLength,
 } from 'class-validator';
 import { PromoterStatus } from '@prisma/client';
 
@@ -75,4 +78,34 @@ export class RevokePromoterLinkDto {
   @IsString()
   @MaxLength(200)
   reason?: string;
+}
+
+export class ClaimRequestDto {
+  @IsString()
+  @Length(7, 20)
+  phone!: string;
+}
+
+export class ClaimCompleteDto {
+  @IsString()
+  @Length(7, 20)
+  phone!: string;
+
+  @Matches(/^\d{6}$/, { message: 'El código debe tener 6 dígitos' })
+  code!: string;
+
+  @IsEmail({}, { message: 'Correo electrónico inválido' })
+  email!: string;
+
+  @MinLength(8, { message: 'La contraseña debe tener al menos 8 caracteres' })
+  @Matches(/(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/, {
+    message: 'La contraseña debe incluir mayúsculas, minúsculas y números',
+  })
+  password!: string;
+
+  @Equals(true, {
+    message:
+      'Debes aceptar los Términos y Condiciones y la Política de Privacidad',
+  })
+  acceptTerms!: boolean;
 }

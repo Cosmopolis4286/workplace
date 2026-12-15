@@ -724,6 +724,19 @@ export const NAVIGATION_TREE: NavSectionDef[] = [
           requiresAnyCapability: ['HAS_COMMERCE', 'HAS_PROFESSIONAL_PROFILE'],
         },
       },
+      // Para el dueño: quién le ayuda (promotores) y qué cambiaron. Sin permiso
+      // propio: es información de su propia cuenta.
+      {
+        id: 'promoters-help',
+        to: '/promotores',
+        label: 'Ayuda de promotores',
+        icon: 'customers',
+        order: 0,
+        condition: {
+          permission: null,
+          requiresAnyCapability: ['HAS_COMMERCE'],
+        },
+      },
       {
         id: 'modules',
         to: '/modules',

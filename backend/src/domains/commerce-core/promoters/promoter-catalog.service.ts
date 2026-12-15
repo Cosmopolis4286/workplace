@@ -7,7 +7,7 @@ import { CreateProductDto } from '../menu/dto/create-product.dto';
 import { UpdateProductDto } from '../menu/dto/update-product.dto';
 import { UpdateStockDto } from '../menu/dto/update-stock.dto';
 import { QueryProductsDto } from '../menu/dto/query-products.dto';
-import { PromotersService } from './promoters.service';
+import { PromotersService, type PromoterActionKind } from './promoters.service';
 
 export interface RequestMeta {
   ip?: string;
@@ -72,6 +72,7 @@ export class PromoterCatalogService {
       ctx,
       commerceId,
       AuditAction.CREATE,
+      'category_created',
       `Categoría "${dto.name}" creada`,
       meta,
       {
@@ -97,6 +98,7 @@ export class PromoterCatalogService {
       ctx,
       commerceId,
       AuditAction.CREATE,
+      'product_created',
       `Producto "${created.name}" creado`,
       meta,
       {
@@ -124,6 +126,7 @@ export class PromoterCatalogService {
       ctx,
       commerceId,
       AuditAction.UPDATE,
+      'product_updated',
       `Producto "${updated.name}" editado`,
       meta,
       {
@@ -152,6 +155,7 @@ export class PromoterCatalogService {
       ctx,
       commerceId,
       AuditAction.UPDATE,
+      'stock_updated',
       `Stock de "${updated.name}" ajustado`,
       meta,
       {
@@ -179,6 +183,7 @@ export class PromoterCatalogService {
       ctx,
       commerceId,
       AuditAction.UPDATE,
+      'status_toggled',
       `Disponibilidad de "${updated.name}" cambiada`,
       meta,
       {
@@ -212,6 +217,7 @@ export class PromoterCatalogService {
     ctx: { promoterId: string; linkId: string; ownerId: string },
     commerceId: string,
     action: AuditAction,
+    kind: PromoterActionKind,
     summary: string,
     meta: RequestMeta,
     change: { before?: unknown; after?: unknown }
@@ -223,6 +229,7 @@ export class PromoterCatalogService {
       commerceId,
       ownerId: ctx.ownerId,
       action,
+      kind,
       summary,
       ...change,
       ...meta,

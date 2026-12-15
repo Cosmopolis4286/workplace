@@ -47,3 +47,19 @@ export function parsePrice(value: string | number): number | null {
   const n = typeof value === 'number' ? value : Number(value.replace(',', '.'))
   return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : null
 }
+
+/** Misma regla que el registro: 8+ caracteres con mayúsculas, minúsculas y números. */
+export function isStrongPassword(value: string): boolean {
+  return value.length >= 8 && /[a-z]/.test(value) && /[A-Z]/.test(value) && /\d/.test(value)
+}
+
+export interface ActivityRow {
+  reverted: boolean
+  revertible: boolean
+}
+
+/** Texto del estado de un cambio en la línea de tiempo del dueño. */
+export function activityState(row: ActivityRow): 'reverted' | 'revertible' | 'fixed' {
+  if (row.reverted) return 'reverted'
+  return row.revertible ? 'revertible' : 'fixed'
+}
