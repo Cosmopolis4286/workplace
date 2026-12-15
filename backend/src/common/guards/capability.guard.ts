@@ -16,6 +16,7 @@ const MESSAGE_BY_CAPABILITY: Record<Capability, string> = {
   HAS_PROFESSIONAL_PROFILE:
     'Esta función requiere un perfil profesional activo',
   HAS_BUSINESS_PROFILE: 'Esta función requiere un perfil de negocio activo',
+  IS_PROMOTER: 'Esta función es solo para promotores activos',
 };
 
 /**

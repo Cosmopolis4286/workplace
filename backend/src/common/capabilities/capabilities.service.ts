@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { ProfileStatus, ProfileType } from '@prisma/client';
+import { ProfileStatus, ProfileType, PromoterStatus } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 
 /**
@@ -18,6 +18,9 @@ import { PrismaService } from '../../prisma/prisma.service';
  *   ganar a BUSINESS), acá cada perfil se evalúa por separado — un usuario
  *   con BUSINESS + PROFESSIONAL tiene ambas capacidades.
  *
+ * - IS_PROMOTER: un admin lo designó promotor y sigue activo (no abre módulos:
+ *   solo muestra su panel; la autorización real es el vínculo con cada comercio).
+ *
  * Derivado en caliente, sin tabla propia (ver IDENTITY_ARCHITECTURE_PLAN.md
  * §3): solo se promueve a persistencia si una capacidad necesita estado
  * propio (ej. suspensión temporal).
@@ -26,6 +29,7 @@ export const CAPABILITIES = [
   'HAS_COMMERCE',
   'HAS_PROFESSIONAL_PROFILE',
   'HAS_BUSINESS_PROFILE',
+  'IS_PROMOTER',
 ] as const;
 export type Capability = (typeof CAPABILITIES)[number];
 export type CapabilityMap = Record<Capability, boolean>;
@@ -38,12 +42,14 @@ export type CapabilityMap = Record<Capability, boolean>;
 export function capabilitiesFrom(data: {
   hasCommerce: boolean;
   activeProfileTypes: Iterable<ProfileType>;
+  isPromoter?: boolean;
 }): CapabilityMap {
   const types = new Set(data.activeProfileTypes);
   return {
     HAS_COMMERCE: data.hasCommerce,
     HAS_PROFESSIONAL_PROFILE: types.has(ProfileType.PROFESSIONAL),
     HAS_BUSINESS_PROFILE: types.has(ProfileType.BUSINESS),
+    IS_PROMOTER: data.isPromoter ?? false,
   };
 }
 
@@ -56,6 +62,7 @@ export class CapabilitiesService {
       where: { id: userId },
       select: {
         commerce: { select: { id: true } },
+        promoterProfile: { select: { status: true } },
         profiles: {
           where: { status: ProfileStatus.ACTIVE },
           select: { type: true },
@@ -65,6 +72,7 @@ export class CapabilitiesService {
     return capabilitiesFrom({
       hasCommerce: !!user?.commerce,
       activeProfileTypes: user?.profiles.map((p) => p.type) ?? [],
+      isPromoter: user?.promoterProfile?.status === PromoterStatus.ACTIVE,
     });
   }
 

@@ -11,6 +11,6 @@ import { PlansModule } from '../../money/plans/plans.module';
   imports: [PrismaModule, NotificationsModule, PlansModule],
   controllers: [MenuController],
   providers: [MenuService, StockSnapshotScheduler, OfferExpiryScheduler],
-  exports: [StockSnapshotScheduler],
+  exports: [StockSnapshotScheduler, MenuService],
 })
 export class MenuModule {}

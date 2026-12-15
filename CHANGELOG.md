@@ -4,6 +4,12 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Panel del promotor (2026-12-15)
+- Nueva página `/promotor` (solo para promotores activos, con entrada en el menú): registrar un negocio sin cuenta, pedir autorización sobre uno existente, confirmar el código del dueño y ver el estado de cada autorización.
+- Con autorización vigente, el promotor administra el catálogo del negocio: categorías, productos, precio, existencias y pausar/reactivar. Aplican los mismos límites de plan que al dueño.
+- Cada cambio queda auditado a nombre del promotor, con el antes y el después. No puede tocar dinero, pedidos ni la cuenta del dueño.
+- Nueva capacidad `IS_PROMOTER` en `/auth/me`.
+
 ### Modo promotor: base (2026-12-15)
 - Un admin puede designar promotores por localidad. Un promotor puede dar de alta comercios cuyo dueño aún no tiene cuenta, o pedir autorización sobre uno existente.
 - Nada se opera sin el consentimiento del dueño: código por SMS a su teléfono o aceptación en su cuenta. Vence a los 90 días y el dueño, el promotor o un admin pueden revocarlo.

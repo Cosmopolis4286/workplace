@@ -59,6 +59,8 @@ export const useProfileContext = () => {
     if (caps) return caps[capability]
     if (capability === 'HAS_COMMERCE') return !!user.value?.commerce
     if (capability === 'HAS_PROFESSIONAL_PROFILE') return hasProfile('PROFESSIONAL')
+    // Ser promotor no se deduce de los perfiles: solo lo sabe /auth/me.
+    if (capability === 'IS_PROMOTER') return false
     return hasProfile('BUSINESS')
   }
 

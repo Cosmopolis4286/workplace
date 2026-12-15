@@ -828,9 +828,14 @@ export class AuthService {
     // (misma función, capabilitiesFrom) — el frontend decide "¿muestro la
     // sección de comercio?" con HAS_COMMERCE en vez de inferirlo de
     // accountType, que colapsa perfiles y no sabe si existe el Commerce.
+    const promoter = await this.prisma.promoterProfile.findUnique({
+      where: { userId },
+      select: { status: true },
+    });
     const capabilities = capabilitiesFrom({
       hasCommerce: !!user.commerce,
       activeProfileTypes: activeProfiles.map((p) => p.type),
+      isPromoter: promoter?.status === 'ACTIVE',
     });
     return { ...user, accountType, profiles: activeProfiles, capabilities };
   }
