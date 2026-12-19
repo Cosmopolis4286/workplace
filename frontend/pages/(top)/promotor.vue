@@ -43,16 +43,18 @@
         <h3 class="text-lg font-bold text-gray-900 mb-1">Mis negocios</h3>
         <p class="text-sm text-gray-500 mb-4">{{ activeCount }} de {{ me.maxActiveLinks }} cupos en uso.</p>
 
+        <p v-if="summaryText" class="mb-4 rounded-xl bg-amber-50 text-amber-800 text-sm font-semibold px-4 py-2">{{ summaryText }}</p>
+
         <p v-if="!links.length" class="text-center text-gray-400 py-8">Todavía no tienes negocios. Registra uno o pide autorización arriba.</p>
 
         <ul class="divide-y divide-gray-100">
-          <li v-for="l in links" :key="l.id" class="py-4 space-y-3">
+          <li v-for="l in orderedLinks" :key="l.id" class="py-4 space-y-3">
             <div class="flex flex-col sm:flex-row sm:items-center gap-2">
               <div class="min-w-0 flex-1">
                 <p class="font-semibold text-gray-900 truncate">{{ l.commerce.name }}</p>
                 <p class="text-xs text-gray-500">
                   Dueño: {{ l.owner.name }}{{ l.owner.hasAccount ? '' : ' (aún sin cuenta)' }}
-                  <template v-if="l.status === 'ACTIVE'"> · {{ expiryLabel(l.expiresAt) }}</template>
+                  <template v-if="l.status === 'ACTIVE'"> · <span :class="isExpiringSoon(l) ? 'font-bold text-amber-700' : ''">{{ expiryLabel(l.expiresAt) }}</span></template>
                 </p>
               </div>
               <span class="self-start sm:self-auto px-3 py-1 rounded-full text-xs font-bold" :class="linkStatusInfo(l.status).tone">
@@ -125,7 +127,7 @@ import { useApi } from '~/composables/core/useApi'
 import { useToast } from '~/composables/ui/useToast'
 import { useConfirm } from '~/composables/ui/useConfirm'
 import { getApiErrorMessage } from '~/composables/core/useApiErrors'
-import { expiryLabel, isValidConsentCode, linkStatusInfo, type LinkStatus } from '~/utils/promoter'
+import { EXPIRING_SOON_DAYS, daysLeft, expiryLabel, isValidConsentCode, linkStatusInfo, linkSummary, linkSummaryText, sortLinksByAttention, type LinkStatus } from '~/utils/promoter'
 
 interface Me { id: string; locality: string; maxActiveLinks: number }
 interface PromoterLinkRow {
@@ -149,6 +151,10 @@ const selected = ref<{ id: string; name: string } | null>(null)
 const codes = reactive<Record<string, string>>({})
 const reg = reactive({ businessName: '', ownerFirstName: '', ownerLastName: '', ownerPhone: '' })
 const link = reactive({ slug: '', ownerPhone: '' })
+
+const orderedLinks = computed(() => sortLinksByAttention(links.value))
+const summaryText = computed(() => linkSummaryText(linkSummary(links.value)))
+const isExpiringSoon = (l: PromoterLinkRow) => l.status === 'ACTIVE' && (daysLeft(l.expiresAt) ?? Infinity) <= EXPIRING_SOON_DAYS
 
 const activeCount = computed(() => links.value.filter((l) => l.status === 'ACTIVE' || l.status === 'PENDING').length)
 

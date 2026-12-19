@@ -4,6 +4,9 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Promotor: «Mis negocios» ordenado por urgencia (2026-12-19)
+- Arriba quedan los negocios que piden atención: autorización vencida, consentimiento pendiente del dueño y los que vencen en 14 días o menos (el vencimiento se resalta). Un resumen sobre la lista dice cuántos hay de cada tipo.
+
 ### Panel del piloto por localidad (2026-12-19)
 
 - Nuevo `/pilot-admin` (solo ADMIN/SUPERADMIN, `GET /admin/pilot`): solicitudes de servicio por semana, % respondido en menos de 24 h, negocios publicados y cuántos actualizaron su catálogo en la semana, filtrable por localidad y período (4/8/12 semanas).
