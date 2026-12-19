@@ -39,6 +39,13 @@
       </button>
       <button
         class="px-4 py-2 text-sm font-medium border-b-2 transition-colors"
+        :class="activeTab === 'restock' ? 'border-workplace-red text-workplace-red' : 'border-transparent text-gray-500 hover:text-gray-700'"
+        @click="activeTab = 'restock'"
+      >
+        Por reponer<span v-if="restock.length" class="ml-1.5 inline-flex items-center rounded-full bg-amber-100 px-1.5 py-0.5 text-[11px] font-semibold text-amber-800">{{ restock.length }}</span>
+      </button>
+      <button
+        class="px-4 py-2 text-sm font-medium border-b-2 transition-colors"
         :class="activeTab === 'margins' ? 'border-workplace-red text-workplace-red' : 'border-transparent text-gray-500 hover:text-gray-700'"
         @click="onOpenMarginsTab"
       >
@@ -101,8 +108,43 @@
       </div>
     </div>
 
+    <!-- ─── Por reponer ───────────────────────────────────────────────────── -->
+    <div v-if="activeTab === 'restock'" class="card divide-y divide-gray-100">
+      <div v-if="restockLoading" class="p-4 space-y-3">
+        <div v-for="i in 3" :key="i" class="skeleton h-10 rounded" />
+      </div>
+
+      <div v-else-if="restock.length === 0" class="p-12 text-center">
+        <ShoppingCartIcon class="h-12 w-12 text-gray-300 mx-auto mb-3" />
+        <p class="text-gray-500">Nada por reponer por ahora</p>
+        <p class="text-xs text-gray-400 mt-1">Aquí aparecen los productos cuyo inventario llegó a su mínimo.</p>
+      </div>
+
+      <div v-else v-for="row in restock" :key="row.productId" class="p-4 flex flex-wrap items-center gap-3">
+        <div class="flex-1 min-w-[10rem]">
+          <p class="font-medium text-gray-900 truncate">{{ row.name }}</p>
+          <p class="text-sm text-gray-500">
+            Quedan <span :class="row.stock === 0 ? 'font-semibold text-red-600' : 'font-semibold text-amber-700'">{{ row.stock }}</span> (mínimo {{ row.minStock }})
+            · sugerido comprar {{ row.suggestedQty }}
+          </p>
+          <p v-if="row.lastPurchase" class="text-xs text-gray-400">
+            Última compra: {{ row.lastPurchase.supplierName ?? 'sin proveedor' }} · {{ row.lastPurchase.unitCost }} {{ row.lastPurchase.currencyCode }} c/u · {{ formatDate(row.lastPurchase.purchasedAt) }}
+          </p>
+        </div>
+        <a
+          v-if="row.lastPurchase?.supplierName"
+          :href="restockUrl(row)"
+          target="_blank"
+          rel="noopener"
+          class="inline-flex items-center rounded-lg border border-green-200 bg-green-50 px-3 py-1.5 text-xs font-medium text-green-700 hover:bg-green-100"
+          :title="row.lastPurchase.supplierPhone ? 'Abre tu WhatsApp con el pedido listo' : 'Sin teléfono: elige el contacto en WhatsApp'"
+        >Pedir por WhatsApp</a>
+        <button class="btn-primary text-xs px-3 py-1.5" @click="startRestock(row)">Registrar compra</button>
+      </div>
+    </div>
+
     <!-- ─── Reporte de Márgenes ───────────────────────────────────────────── -->
-    <div v-else class="card">
+    <div v-if="activeTab === 'margins'" class="card">
       <div v-if="marginReportLoading" class="p-4 space-y-3">
         <div v-for="i in 3" :key="i" class="skeleton h-10 rounded" />
       </div>
@@ -197,6 +239,10 @@
       :is-open="showPurchaseModal"
       :product-id="pickedProductId"
       :product-name="pickedProductName"
+      :initial-quantity="restockPrefill?.suggestedQty"
+      :initial-supplier-id="restockPrefill?.lastPurchase?.supplierId ?? undefined"
+      :initial-unit-cost="restockPrefill?.lastPurchase?.unitCost"
+      :initial-currency="restockPrefill?.lastPurchase?.currencyCode"
       @close="showPurchaseModal = false"
       @saved="onPurchaseSaved"
     />
@@ -212,7 +258,9 @@ import { ShoppingCartIcon, PlusIcon, XMarkIcon, TrashIcon, ArrowDownTrayIcon, Ex
 import PageHeader from '~/components/ui/PageHeader.vue'
 import HeaderActionButton from '~/components/ui/HeaderActionButton.vue'
 import PurchaseModal from '~/components/modals/PurchaseModal.vue'
-import { usePurchases, type Purchase } from '~/composables/commerce/usePurchases'
+import { usePurchases, type Purchase, type RestockRow } from '~/composables/commerce/usePurchases'
+import { useAuth } from '~/composables/auth/useAuth'
+import { restockMessage, restockWhatsappUrl } from '~/utils/restock'
 import { useMenu, type ProductSelectorItem } from '~/composables/catalog/useMenu'
 import { useDateFormat } from '~/composables/core/useDateFormat'
 import { useDataExport } from '~/composables/core/useDataExport'
@@ -221,6 +269,7 @@ import { useSuppliers } from '~/composables/commerce/useSuppliers'
 
 const {
   purchases, loading, error, loadPurchases, deletePurchase, totalCount, currentPage,
+  restock, restockLoading, loadRestock,
   marginReport, marginReportLoading, marginReportTotal, marginReportPage, marginReportTotalPages, loadMarginReport,
 } = usePurchases()
 // Selector "¿qué producto compraste?" necesita TODO el catálogo, no una
@@ -229,6 +278,7 @@ const { fetchProductsForSelector } = useMenu()
 const products = ref<ProductSelectorItem[]>([])
 const { formatDate } = useDateFormat()
 const { confirm } = useConfirm()
+const { commerce } = useAuth()
 const { suppliers, loadSuppliers } = useSuppliers()
 const route = useRoute()
 
@@ -246,7 +296,7 @@ const breadcrumbItems = [
   { label: 'Compras' },
 ]
 
-type Tab = 'history' | 'margins'
+type Tab = 'history' | 'restock' | 'margins'
 const activeTab = ref<Tab>('history')
 let marginReportLoaded = false
 
@@ -261,12 +311,31 @@ function onOpenMarginsTab() {
 const showProductPicker = ref(false)
 const showPurchaseModal = ref(false)
 const pickedProductId = ref('')
+// Pre-llenado de «Por reponer»; null cuando se registra una compra normal.
+const restockPrefill = ref<RestockRow | null>(null)
 
 const pickedProductName = computed(
   () => products.value.find(p => p.id === pickedProductId.value)?.name ?? '',
 )
 
+function startRestock(row: RestockRow) {
+  restockPrefill.value = row
+  pickedProductId.value = row.productId
+  showPurchaseModal.value = true
+}
+
+function restockUrl(row: RestockRow) {
+  const text = restockMessage({
+    supplierName: row.lastPurchase?.supplierName,
+    productName: row.name,
+    quantity: row.suggestedQty,
+    commerceName: commerce.value?.name,
+  })
+  return restockWhatsappUrl(row.lastPurchase?.supplierPhone, text)
+}
+
 function openPurchaseModal() {
+  restockPrefill.value = null
   showProductPicker.value = false
   showPurchaseModal.value = true
 }
@@ -288,6 +357,7 @@ async function confirmDelete(purchase: Purchase) {
 // el usuario ya vio el reporte, refrescarlo para no dejarlo desactualizado.
 function onPurchaseSaved() {
   loadHistory(currentPage.value)
+  loadRestock() // la compra sube el stock: puede salir de la lista
   if (marginReportLoaded) loadMarginReport(marginReportPage.value)
 }
 
@@ -315,7 +385,7 @@ function exportMarginReport() {
 }
 
 onMounted(async () => {
-  await Promise.all([loadHistory(1), loadSuppliers(), fetchProductsForSelector().then(p => { products.value = p })])
+  await Promise.all([loadHistory(1), loadRestock(), loadSuppliers(), fetchProductsForSelector().then(p => { products.value = p })])
 })
 </script>
 
