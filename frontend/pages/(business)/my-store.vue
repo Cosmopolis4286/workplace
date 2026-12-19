@@ -118,6 +118,7 @@
     </div>
 
     <template v-if="tab === 'resumen' || !(hasCommerce && commerce?.slug)">
+      <PhoneVerificationNudge />
       <div class="grid grid-cols-1 gap-5 lg:grid-cols-5">
         <!-- Compartir: QR, cartel, WhatsApp -->
         <section v-if="hasCommerce && storeUrl" id="compartir" class="card-premium p-6 lg:col-span-3">
@@ -289,6 +290,7 @@ import PageHeader from '~/components/ui/PageHeader.vue'
 import StoreShareKit from '~/components/store/StoreShareKit.vue'
 import StockNoticeCard from '~/components/store/StockNoticeCard.vue'
 import WantedFeedCard from '~/components/store/WantedFeedCard.vue'
+import PhoneVerificationNudge from '~/components/profile/PhoneVerificationNudge.vue'
 import StoreAppearance from '~/components/store/StoreAppearance.vue'
 import { useSettings } from '~/composables/commerce/useSettings'
 import { useModules } from '~/composables/commerce/useModules'

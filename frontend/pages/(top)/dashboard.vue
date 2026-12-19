@@ -61,6 +61,8 @@
     <!-- Purchasing Power: poder adquisitivo operativo (Business Shield) — no aplica a SUPERADMIN/ADMIN, que no tienen Commerce propio -->
     <PurchasingPowerWidget v-if="!isPlatformAdmin && (canViewWidget('salesToday') || canViewWidget('activeOrders'))" />
 
+    <PhoneVerificationNudge />
+
     <!-- Alertas dinámicas (bajo stock, gastos vencidos, etc.) -->
     <DashboardAlerts v-if="canViewWidget('salesToday') || canViewWidget('activeOrders')" />
 
@@ -266,6 +268,7 @@ import { useDashboardLayout } from '~/composables/dashboard/useDashboardLayout'
 import { type Order, type OrderStatus } from '~/composables/catalog/useMerchantOrders'
 import DashboardHero from '~/components/dashboard/DashboardHero.vue'
 import DashboardAlerts from '~/components/dashboard/DashboardAlerts.vue'
+import PhoneVerificationNudge from '~/components/profile/PhoneVerificationNudge.vue'
 import WorkQueueWidget from '~/components/dashboard/WorkQueueWidget.vue'
 import BusinessHealthWidget from '~/components/dashboard/BusinessHealthWidget.vue'
 import PurchasingPowerWidget from '~/components/dashboard/PurchasingPowerWidget.vue'

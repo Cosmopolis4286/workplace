@@ -4,6 +4,9 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Aviso para verificar el teléfono (2026-12-19)
+- La verificación del teléfono por SMS ya existía, pero solo se encontraba en Perfil → Seguridad. Ahora un aviso en el panel y en «Mi tienda» invita a verificarlo («Teléfono verificado» aumenta la confianza del comprador). Solo aparece si el servidor tiene el SMS habilitado y el teléfono no está verificado; «Ahora no» lo oculta 7 días.
+
 ### «Se busca»: compradores piden, comercios responden (2026-12-19)
 - Nueva página `/se-busca`: el comprador escribe qué necesita (hasta 200 caracteres, máximo 3 búsquedas abiertas, dura 7 días), ve qué comercios respondieron y la cierra con «Ya lo conseguí». Desde una búsqueda sin resultados hay un enlace para publicarla.
 - Se avisa (hasta 30 comercios) a los del mismo municipio que tienen un producto con palabras parecidas. En «Mi tienda», la tarjeta «Lo que buscan en tu zona» muestra primero lo de su parroquia, y «Lo tengo» le avisa al comprador con el enlace de la tienda (una respuesta por comercio).
