@@ -4,6 +4,11 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Plan fundador (2026-12-19)
+- Un superadmin puede otorgar el plan fundador a un negocio: 0 % de comisión en todos los tipos durante 90 días, máximo 50 negocios y una sola vez por usuario (`POST /platform-fees/founders`; lista en `GET /platform-fees/founders`).
+- El dueño consulta su estado en `GET /platform-fees/founders/me` (vigente, vence el, tasa).
+- Los overrides de comisión ahora pueden vencer (`expiresAt`): pasada la fecha vuelve la tasa normal sin intervención.
+
 ### Promotor: «Mis negocios» ordenado por urgencia (2026-12-19)
 - Arriba quedan los negocios que piden atención: autorización vencida, consentimiento pendiente del dueño y los que vencen en 14 días o menos (el vencimiento se resalta). Un resumen sobre la lista dice cuántos hay de cada tipo.
 
