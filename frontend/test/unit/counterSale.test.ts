@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatMoney, newClientId, parseDecimal, paymentLabel, pendingSales, saleTotal } from '../../utils/counterSale'
+import { formatMoney, newClientId, parseDecimal, paymentLabel, pendingSales, rejectedSales, saleTotal } from '../../utils/counterSale'
 
 describe('counterSale utils', () => {
   it('saleTotal no arrastra errores de punto flotante', () => {
@@ -47,5 +47,18 @@ describe('counterSale utils', () => {
       { clientId: 'c1', soldAt: '2026-12-19T10:00:00Z', total: 3, currency: 'VES', paymentMethod: 'ZELLE', lines: 1 },
     ])
     expect(pendingSales(outbox, undefined)).toEqual([])
+  })
+
+  it('rejectedSales conserva el motivo y filtra por usuario y ruta', () => {
+    const base = { createdAt: '2026-12-19T10:00:00Z', label: 'Venta', rejectedAt: '2026-12-19T11:00:00Z' }
+    const items = [
+      { ...base, id: 'r1', userId: 'u1', method: 'POST' as const, url: '/counter-sales', reason: 'Más de 30 días', body: { clientId: 'c1', items: [{ name: 'x', quantity: 1, unitPrice: 2 }] } },
+      { ...base, id: 'r2', userId: 'u2', method: 'POST' as const, url: '/counter-sales', reason: 'x', body: {} },
+      { ...base, id: 'r3', userId: 'u1', method: 'PATCH' as const, url: '/otra', reason: 'x', body: {} },
+    ]
+    const out = rejectedSales(items, 'u1')
+    expect(out).toHaveLength(1)
+    expect(out[0]).toMatchObject({ id: 'r1', reason: 'Más de 30 días', total: 2, clientId: 'c1' })
+    expect(rejectedSales(items, undefined)).toEqual([])
   })
 })

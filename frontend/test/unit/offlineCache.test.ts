@@ -1,6 +1,9 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import {
+  addRejected,
   clearOfflineData,
+  loadRejected,
+  removeRejected,
   enqueue,
   isNetworkError,
   isOfflineReadable,
@@ -59,5 +62,17 @@ describe('offlineCache (modo sin conexión)', () => {
   it('distingue un corte de red de un error HTTP', () => {
     expect(isNetworkError(new TypeError('Failed to fetch'))).toBe(true)
     expect(isNetworkError(Object.assign(new Error('x'), { status: 500 }))).toBe(false)
+  })
+
+  it('las acciones rechazadas se conservan con su motivo y se borran al cerrar sesión', () => {
+    const item = enqueue({ userId: 'u1', method: 'POST', url: '/counter-sales', body: { clientId: 'c' }, label: 'Venta' }, { keepAll: true })
+    addRejected(item, 'Venta muy antigua')
+    expect(loadRejected()).toHaveLength(1)
+    expect(loadRejected()[0]).toMatchObject({ id: item.id, reason: 'Venta muy antigua' })
+    removeRejected(item.id)
+    expect(loadRejected()).toEqual([])
+    addRejected(item, 'otra')
+    clearOfflineData()
+    expect(loadRejected()).toEqual([])
   })
 })

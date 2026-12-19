@@ -22,7 +22,12 @@ import {
 import { CreateCatalogOrderDto } from './dto/create-catalog-order.dto';
 import { QueryDirectoryDto } from './dto/query-directory.dto';
 import { accentVariants } from '../../../common/utils/search-tokens.util';
-import { buildTrust, catalogFreshness } from '../../../common/utils/trust.util';
+import {
+  buildTrust,
+  catalogFreshness,
+  COUNTER_SALE_TRUST_DAYS,
+  countSaleDays,
+} from '../../../common/utils/trust.util';
 import { NotificationsService } from '../../engagement/notifications/notifications.service';
 import { tagSearchCondition } from '../../../common/utils/tags.util';
 import {
@@ -360,7 +365,7 @@ export class CatalogService {
   }
 
   // Señales de confianza y frescura del catálogo de varias tiendas a la vez
-  // (4 consultas agrupadas, sin importar cuántas tiendas sean).
+  // (5 consultas agrupadas, sin importar cuántas tiendas sean).
   private async trustAndFreshness(
     commerces: {
       id: string;
@@ -370,7 +375,10 @@ export class CatalogService {
   ) {
     const commerceIds = commerces.map((c) => c.id);
     const ownerIds = commerces.map((c) => c.userId);
-    const [orders, services, freshness] = await Promise.all([
+    const salesSince = new Date(
+      Date.now() - COUNTER_SALE_TRUST_DAYS * 86_400_000
+    );
+    const [orders, services, freshness, counterSales] = await Promise.all([
       this.prisma.catalogOrder.groupBy({
         by: ['commerceId'],
         where: { commerceId: { in: commerceIds }, status: 'CLOSED' },
@@ -386,7 +394,18 @@ export class CatalogService {
         where: { ...PUBLIC_PRODUCT_FILTER, commerceId: { in: commerceIds } },
         _max: { updatedAt: true },
       }),
+      this.prisma.counterSale.findMany({
+        where: { commerceId: { in: commerceIds }, soldAt: { gte: salesSince } },
+        select: { commerceId: true, soldAt: true },
+        take: 20_000,
+      }),
     ]);
+    const saleDatesBy = new Map<string, Date[]>();
+    for (const sale of counterSales) {
+      const list = saleDatesBy.get(sale.commerceId) ?? [];
+      list.push(sale.soldAt);
+      saleDatesBy.set(sale.commerceId, list);
+    }
     const ordersBy = new Map(orders.map((o) => [o.commerceId, o._count._all]));
     const servicesBy = new Map(
       services.map((r) => [r.providerId, r._count._all])
@@ -402,7 +421,9 @@ export class CatalogService {
             phoneVerifiedAt: c.user.phoneVerifiedAt,
             kycStatus: c.user.kycStatus,
             completedOperations:
-              (ordersBy.get(c.id) ?? 0) + (servicesBy.get(c.userId) ?? 0),
+              (ordersBy.get(c.id) ?? 0) +
+              (servicesBy.get(c.userId) ?? 0) +
+              countSaleDays(saleDatesBy.get(c.id) ?? []),
           }),
           catalog: catalogFreshness(updatedBy.get(c.id)),
         },
