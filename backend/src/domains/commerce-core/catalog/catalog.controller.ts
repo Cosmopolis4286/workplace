@@ -105,6 +105,19 @@ export class CatalogController {
     await this.catalogService.recordStoreView(slug, dto.productId, user?.id);
   }
 
+  // Cuenta un contacto (toque en WhatsApp, redes o teléfono). Igual que la
+  // visita: contador diario, pública y con límite por IP.
+  @Post('store/:slug/contact')
+  @HttpCode(204)
+  @Throttle({ default: { limit: 20, ttl: 60000 } })
+  @UseGuards(OptionalJwtAuthGuard)
+  async recordStoreContact(
+    @Param('slug') slug: string,
+    @CurrentUser() user: any
+  ) {
+    await this.catalogService.recordStoreContact(slug, user?.id);
+  }
+
   // Visitas y pedidos del comercio del usuario (panel "Mi tienda").
   @Get('my-store/stats')
   @UseGuards(JwtAuthGuard, PermissionsGuard, CapabilityGuard)

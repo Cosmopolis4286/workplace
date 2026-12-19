@@ -6,7 +6,13 @@ import {
   Logger,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { AuditAction } from '@prisma/client';
+import {
+  AuditAction,
+  Prisma,
+  ProfileStatus,
+  ProfileType,
+  Role,
+} from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { createHmac, randomInt, randomUUID, timingSafeEqual } from 'crypto';
 import { PrismaService } from '../../../prisma/prisma.service';
@@ -126,18 +132,27 @@ export class PromoterClaimService {
     const password = await bcrypt.hash(dto.password, 12);
     const now = new Date();
     // updateMany con pendingClaim: si dos reclamos corren a la vez, solo uno gana.
-    const done = await this.prisma.user.updateMany({
-      where: { id: user.id, pendingClaim: true },
-      data: {
-        email,
-        password,
-        pendingClaim: false,
-        emailVerified: false,
-        phoneVerifiedAt: now,
-        termsAcceptedAt: now,
-        termsVersion: CURRENT_TERMS_VERSION,
-        authVersion: { increment: 1 },
-      },
+    // Al ganar, la cuenta recibe lo mismo que un negocio que se registra solo
+    // (rol, billetera y perfiles); sin eso el dueño reclamaba una cuenta sin
+    // permisos de negocio.
+    const done = await this.prisma.$transaction(async (tx) => {
+      const result = await tx.user.updateMany({
+        where: { id: user.id, pendingClaim: true },
+        data: {
+          email,
+          password,
+          pendingClaim: false,
+          emailVerified: false,
+          phoneVerifiedAt: now,
+          termsAcceptedAt: now,
+          termsVersion: CURRENT_TERMS_VERSION,
+          authVersion: { increment: 1 },
+          role: Role.PROFESIONAL,
+          country: 'Venezuela',
+        },
+      });
+      if (result.count > 0) await this.provisionBusinessAccount(tx, user.id);
+      return result;
     });
     if (done.count === 0) throw new BadRequestException(GENERIC_CODE_ERROR);
 
@@ -152,6 +167,29 @@ export class PromoterClaimService {
       summary: '[PROMOTER_ACCOUNT_CLAIMED] El dueño reclamó su cuenta',
     });
     return { claimed: true };
+  }
+
+  /** Billetera y perfiles Cliente + Negocio, sin duplicar si ya existen. */
+  private async provisionBusinessAccount(
+    tx: Prisma.TransactionClient,
+    userId: string
+  ) {
+    await tx.wallet.upsert({
+      where: { userId },
+      update: {},
+      create: { userId, currency: 'USD' },
+    });
+    for (const type of [ProfileType.CUSTOMER, ProfileType.BUSINESS]) {
+      const existing = await tx.userProfile.findFirst({
+        where: { userId, type, status: ProfileStatus.ACTIVE },
+        select: { id: true },
+      });
+      if (!existing) {
+        await tx.userProfile.create({
+          data: { userId, type, status: ProfileStatus.ACTIVE },
+        });
+      }
+    }
   }
 
   private challengeKey(userId: string) {
