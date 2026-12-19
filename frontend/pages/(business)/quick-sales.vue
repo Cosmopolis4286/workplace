@@ -78,6 +78,29 @@
       </ul>
     </section>
 
+    <!-- Rechazadas por el servidor -->
+    <section v-if="rejected.length" class="rounded-2xl border border-red-200 bg-red-50 p-4 space-y-2">
+      <h3 class="text-sm font-bold text-red-900">
+        {{ rejected.length }} {{ rejected.length === 1 ? 'venta no se pudo registrar' : 'ventas no se pudieron registrar' }}
+      </h3>
+      <p class="text-xs text-red-800">El servidor las rechazó al enviarlas. No se perdieron: reintenta o descártalas.</p>
+      <ul class="divide-y divide-red-100">
+        <li v-for="r in rejected" :key="r.id" class="py-2 space-y-1">
+          <div class="flex items-center justify-between text-sm">
+            <span class="text-red-900">{{ dateTimeOf(r.soldAt) }} · {{ paymentLabel(r.paymentMethod) }}</span>
+            <span class="font-bold text-red-900">{{ formatMoney(r.total, r.currency) }}</span>
+          </div>
+          <p class="text-xs text-red-700">{{ r.reason }}</p>
+          <div class="flex gap-4 text-xs font-semibold">
+            <button type="button" class="text-primary-700 hover:underline disabled:opacity-50" :disabled="retrying === r.id" @click="retryRejected(r.id)">
+              {{ retrying === r.id ? 'Enviando…' : 'Reintentar' }}
+            </button>
+            <button type="button" class="text-red-700 hover:underline" @click="discardRejected(r)">Descartar</button>
+          </div>
+        </li>
+      </ul>
+    </section>
+
     <!-- Día -->
     <section class="bg-white rounded-2xl border border-gray-200 p-5 space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-3">
@@ -123,7 +146,8 @@ import { getApiErrorMessage } from '~/composables/core/useApiErrors'
 import { useAuth } from '~/composables/auth/useAuth'
 import { useOfflineStatus } from '~/composables/core/useOfflineStatus'
 import { useToast } from '~/composables/ui/useToast'
-import { loadOutbox } from '~/utils/offlineCache'
+import { useConfirm } from '~/composables/ui/useConfirm'
+import { loadOutbox, loadRejected, removeRejected } from '~/utils/offlineCache'
 import {
   PAYMENT_OPTIONS,
   formatMoney,
@@ -131,6 +155,8 @@ import {
   parseDecimal,
   paymentLabel,
   pendingSales,
+  rejectedSales,
+  type RejectedSale,
   saleTotal,
   type SaleCurrency,
   type SaleLine,
@@ -156,6 +182,7 @@ const api = useApi()
 const toast = useToast()
 const { user } = useAuth()
 const { pendingCount } = useOfflineStatus()
+const { confirm } = useConfirm()
 
 const newLine = () => reactive({ name: '', quantity: '1', unitPrice: '' })
 const lines = ref([newLine()])
@@ -170,6 +197,8 @@ const loading = ref(false)
 const error = ref('')
 const day = ref('')
 const pending = ref(pendingSales(loadOutbox(), user.value?.id))
+const rejected = ref<RejectedSale[]>(rejectedSales(loadRejected(), user.value?.id))
+const retrying = ref('')
 
 const todayLocal = new Date().toLocaleDateString('en-CA')
 
@@ -239,6 +268,40 @@ async function submit() {
 
 function refreshPending() {
   pending.value = pendingSales(loadOutbox(), user.value?.id)
+  rejected.value = rejectedSales(loadRejected(), user.value?.id)
+}
+
+const dateTimeOf = (iso: string) =>
+  new Date(iso).toLocaleString('es-VE', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
+
+async function retryRejected(id: string) {
+  const item = loadRejected().find(i => i.id === id)
+  if (!item) return
+  retrying.value = id
+  try {
+    await api.post(item.url, item.body)
+    removeRejected(id)
+    toast.success('Venta registrada')
+    await load()
+  } catch (err) {
+    if (err instanceof OfflineQueuedError) toast.warning('Sin señal', 'Reintenta cuando vuelva la conexión.')
+    else toast.error('Sigue sin poder registrarse', getApiErrorMessage(err, 'El servidor la rechazó'))
+  } finally {
+    retrying.value = ''
+    refreshPending()
+  }
+}
+
+async function discardRejected(sale: RejectedSale) {
+  const ok = await confirm({
+    title: 'Descartar venta',
+    message: `Se borrará del teléfono la venta de ${formatMoney(sale.total, sale.currency)}. No se registrará.`,
+    confirmText: 'Descartar',
+    variant: 'danger',
+  })
+  if (!ok) return
+  removeRejected(sale.id)
+  refreshPending()
 }
 
 async function load() {

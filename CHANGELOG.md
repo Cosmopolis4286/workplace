@@ -8,6 +8,20 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 - En Comisiones, nueva tarjeta «Plan fundador» para el superadmin: busca al dueño, le otorga el plan (0 % por 90 días) y muestra los cupos libres y la lista de fundadores con su vencimiento. Sus excepciones ya no llenan la lista de «Excepciones».
 - En «Estado de cuenta» del negocio aparece un aviso verde mientras el plan fundador esté vigente, con los días que quedan.
 
+### Ventas sin señal: rechazadas visibles y confianza (2026-12-19)
+- Si el servidor **rechaza** una venta anotada sin conexión (p. ej. tiene más de 30 días), ya no se pierde en silencio: queda en una lista roja en «Ventas del día» con el motivo, con **Reintentar** y **Descartar** (con confirmación).
+- Las ventas de mostrador suman a las **operaciones de la insignia de confianza** del negocio, como máximo **una por día con ventas** (últimos 90 días), porque las anota el propio dueño y así no se infla la insignia. Sin migración.
+
+### Piloto: contactos medidos, historial de catálogos y metas (2026-12-19)
+- El panel `/pilot-admin` mide ahora **«visitas que terminan en contacto»**: se suma un contador diario anónimo cuando alguien toca el teléfono, WhatsApp o una red social en la tienda pública (una vez por visita y tienda; no se guarda quién es). Se ve en la tarjeta nueva y por semana.
+- Cada domingo se guarda una **foto de los catálogos al día** por localidad, y el panel muestra el historial semana a semana (antes solo veía «hoy»).
+- Las **metas de éxito** (solicitudes por semana, % respondido, % catálogos al día, % contacto) se definen en el panel y cada tarjeta indica si se logró. Migración: columna `contactClicks` y tabla `pilot_weekly_snapshots`.
+
+### Promotores: SMS verificable y reclamo con permisos de negocio (2026-12-19)
+
+- El administrador ve en Promotores si el SMS de consentimiento está activo (`GET /promoters/admin/sms-status`) y puede enviarse una prueba a su propio teléfono (`POST /promoters/admin/sms-test`, 3 por hora). Guía de prueba de campo en `docs/plans/modo-promotor.md`.
+- Corrección: al reclamar su cuenta, el dueño recibe rol de negocio, billetera y perfiles Cliente y Negocio. Antes quedaba con rol de cliente y sin perfil de negocio, así que no tenía los permisos de Caja, Ventas del día, etc.
+
 ### Plan fundador (2026-12-19)
 - Un superadmin puede otorgar el plan fundador a un negocio: 0 % de comisión en todos los tipos durante 90 días, máximo 50 negocios y una sola vez por usuario (`POST /platform-fees/founders`; lista en `GET /platform-fees/founders`).
 - El dueño consulta su estado en `GET /platform-fees/founders/me` (vigente, vence el, tasa).

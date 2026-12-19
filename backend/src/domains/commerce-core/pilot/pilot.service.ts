@@ -3,12 +3,21 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { publicProductWhere } from '../catalog/catalog.service';
 import {
+  bucketVisits,
   buildWeeklyBuckets,
+  localityKey,
+  sanitizeTargets,
   totalsOf,
+  visitTotals,
   weekStart,
   PilotRequestInput,
+  PilotTargets,
+  TARGET_KEYS,
 } from './pilot-metrics.util';
-import { PilotQueryDto } from './dto/pilot.dto';
+import { PilotQueryDto, UpdatePilotTargetsDto } from './dto/pilot.dto';
+
+export const PILOT_TARGETS_KEY = 'pilot.targets';
+const MAX_VISIT_ROWS = 50_000;
 
 const MAX_REQUESTS = 20_000;
 const DAY_MS = 86_400_000;
@@ -25,21 +34,139 @@ export class PilotService {
     const now = new Date();
     const since = new Date(weekStart(now).getTime() - (weeks - 1) * 7 * DAY_MS);
 
-    const [requests, commerces, localities] = await Promise.all([
-      this.requests(locality, since),
-      this.commerces(locality, now),
-      this.localities(),
-    ]);
+    const [requests, commerces, localities, visits, history, targets] =
+      await Promise.all([
+        this.requests(locality, since),
+        this.commerces(locality, now),
+        this.localities(),
+        this.visits(locality, since),
+        this.history(locality, since),
+        this.targets(),
+      ]);
 
     const buckets = buildWeeklyBuckets(requests, weeks, now);
+    const visitBuckets = bucketVisits(visits, weeks, now);
     return {
       locality,
       weeks,
       generatedAt: now,
-      requests: { ...totalsOf(buckets), weekly: buckets },
+      requests: {
+        ...totalsOf(buckets),
+        weekly: buckets.map((b) => ({
+          ...b,
+          ...(visitBuckets.get(b.weekStart) ?? {
+            views: 0,
+            contacts: 0,
+            contactPct: null,
+          }),
+        })),
+      },
+      contacts: visitTotals(visitBuckets.values()),
       commerces,
+      history,
+      targets,
       localities,
     };
+  }
+
+  /** Metas de éxito que define el equipo local (vacío = sin metas). */
+  async targets(): Promise<PilotTargets> {
+    const row = await this.prisma.platformSetting.findUnique({
+      where: { key: PILOT_TARGETS_KEY },
+    });
+    return sanitizeTargets(row?.value);
+  }
+
+  async setTargets(userId: string, dto: UpdatePilotTargetsDto) {
+    const current = await this.targets();
+    const next: PilotTargets = { ...current };
+    for (const key of TARGET_KEYS) {
+      if (!(key in dto)) continue;
+      const v = dto[key];
+      if (v === null || v === undefined) delete next[key];
+      else next[key] = v;
+    }
+    await this.prisma.platformSetting.upsert({
+      where: { key: PILOT_TARGETS_KEY },
+      update: { value: next as Prisma.InputJsonValue, updatedById: userId },
+      create: {
+        key: PILOT_TARGETS_KEY,
+        value: next as Prisma.InputJsonValue,
+        updatedById: userId,
+      },
+    });
+    return next;
+  }
+
+  private localityCommerceWhere(
+    locality: string | null
+  ): Prisma.CommerceWhereInput {
+    if (!locality) return {};
+    const loc = { equals: locality, mode: 'insensitive' as const };
+    return { OR: [{ city: loc }, { municipality: loc }, { parish: loc }] };
+  }
+
+  /** Visitas y contactos diarios de las tiendas publicadas de la localidad. */
+  private visits(locality: string | null, since: Date) {
+    return this.prisma.storeDailyStat.findMany({
+      where: {
+        day: { gte: since },
+        commerce: {
+          slug: { not: null },
+          isPublic: true,
+          ...this.localityCommerceWhere(locality),
+        },
+      },
+      select: { day: true, storeViews: true, contactClicks: true },
+      take: MAX_VISIT_ROWS,
+    });
+  }
+
+  /** Fotos semanales guardadas (más antigua primero) de la localidad. */
+  private async history(locality: string | null, since: Date) {
+    const rows = await this.prisma.pilotWeeklySnapshot.findMany({
+      where: { locality: localityKey(locality), weekStart: { gte: since } },
+      orderBy: { weekStart: 'asc' },
+      take: 60,
+    });
+    return rows.map((r) => ({
+      weekStart: r.weekStart.toISOString().slice(0, 10),
+      published: r.published,
+      withCatalog: r.withCatalog,
+      updatedThisWeek: r.updatedThisWeek,
+      updatedPct: r.withCatalog
+        ? Math.round((r.updatedThisWeek / r.withCatalog) * 100)
+        : null,
+    }));
+  }
+
+  /** Foto de la semana actual para todas las localidades; la usa el scheduler. */
+  async saveSnapshots(now = new Date()): Promise<number> {
+    const week = weekStart(now);
+    const names = await this.localities();
+    const targets: (string | null)[] = [null, ...names];
+    let saved = 0;
+    for (const name of targets) {
+      const c = await this.commerces(name, now);
+      const key = localityKey(name);
+      await this.prisma.pilotWeeklySnapshot.upsert({
+        where: { weekStart_locality: { weekStart: week, locality: key } },
+        update: {
+          published: c.published,
+          withCatalog: c.withCatalog,
+          updatedThisWeek: c.updatedThisWeek,
+        },
+        create: {
+          weekStart: week,
+          locality: key,
+          published: c.published,
+          withCatalog: c.withCatalog,
+          updatedThisWeek: c.updatedThisWeek,
+        },
+      });
+      saved++;
+    }
+    return saved;
   }
 
   private async requests(locality: string | null, since: Date) {

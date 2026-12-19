@@ -40,6 +40,8 @@ Piloto: El Triunfo y Sierra Imataca (municipio Casacoima, Delta Amacuro), un sol
 Suscripción de comercio, promoción patrocinada etiquetada, herramientas avanzadas de profesional, coordinación de abastecimiento. Programa fundador con condiciones y duración definidas.
 
 ## Indicadores de éxito del piloto (definir umbrales con el equipo local)
+
+> Los umbrales se cargan como metas en `/pilot-admin` (clave `pilot.targets`). El historial de catálogos se guarda cada domingo; los contactos son un contador diario anónimo por tienda.
 - Solicitudes semanales por localidad.
 - % de solicitudes respondidas en menos de 24 h.
 - Comercios que actualizan su disponibilidad al menos una vez por semana.

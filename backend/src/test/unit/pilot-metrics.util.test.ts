@@ -1,4 +1,8 @@
 import {
+  bucketVisits,
+  localityKey,
+  sanitizeTargets,
+  visitTotals,
   buildWeeklyBuckets,
   firstResponseHours,
   totalsOf,
@@ -136,5 +140,42 @@ describe('totalsOf', () => {
       respondedIn24h: 3,
       respondedPct: 50,
     });
+  });
+});
+
+describe('bucketVisits / visitTotals', () => {
+  it('agrupa visitas y contactos por semana y calcula el porcentaje', () => {
+    const b = bucketVisits(
+      [
+        { day: at('2026-12-15T00:00:00Z'), storeViews: 30, contactClicks: 3 },
+        { day: at('2026-12-16T00:00:00Z'), storeViews: 20, contactClicks: 7 },
+        { day: at('2020-01-01T00:00:00Z'), storeViews: 99, contactClicks: 9 },
+      ],
+      2,
+      NOW
+    );
+    expect(b.size).toBe(2);
+    const last = [...b.values()].at(-1)!;
+    expect(last).toEqual({ views: 50, contacts: 10, contactPct: 20 });
+    expect(visitTotals(b.values()).views).toBe(50);
+  });
+
+  it('sin visitas el porcentaje es nulo', () => {
+    expect(
+      visitTotals(bucketVisits([], 3, NOW).values()).contactPct
+    ).toBeNull();
+  });
+});
+
+describe('sanitizeTargets / localityKey', () => {
+  it('conserva solo números válidos', () => {
+    expect(
+      sanitizeTargets({ requestsPerWeek: 5, respondedPct: -2, updatedPct: 'a' })
+    ).toEqual({ requestsPerWeek: 5 });
+    expect(sanitizeTargets(null)).toEqual({});
+  });
+  it('normaliza la localidad', () => {
+    expect(localityKey(' El Triunfo ')).toBe('el triunfo');
+    expect(localityKey(null)).toBe('');
   });
 });

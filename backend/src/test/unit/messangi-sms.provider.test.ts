@@ -73,4 +73,26 @@ describe('MessangiSmsProvider', () => {
     ).rejects.toThrow('El proveedor de SMS no está habilitado');
     expect(axios.post).not.toHaveBeenCalled();
   });
+
+  it('isConfigured exige habilitado, clave y remitente', () => {
+    const make = (values: Record<string, string | undefined>) =>
+      new MessangiSmsProvider({
+        get: (k: string) => values[k],
+      } as unknown as ConfigService);
+    const full = {
+      MESSANGI_SMS_ENABLED: 'true',
+      MESSANGI_API_KEY: 'k',
+      MESSANGI_SMS_FROM: 'WP',
+    };
+    expect(make(full).isConfigured()).toBe(true);
+    expect(
+      make({ ...full, MESSANGI_SMS_ENABLED: 'false' }).isConfigured()
+    ).toBe(false);
+    expect(make({ ...full, MESSANGI_API_KEY: undefined }).isConfigured()).toBe(
+      false
+    );
+    expect(make({ ...full, MESSANGI_SMS_FROM: undefined }).isConfigured()).toBe(
+      false
+    );
+  });
 });
