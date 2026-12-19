@@ -2668,6 +2668,8 @@ model CatalogOrder {
   // el pago directo cobra totalEstimate + deliveryFee.
   deliveryZone    String?
   deliveryFee     Decimal?  @db.Decimal(20, 2)
+  // Solo retiro en local: franja en que el comprador pasará (ver CATALOG_PICKUP_WINDOWS). null = cuando el comercio le avise.
+  pickupWindow    String?
 
   // El comercio marcó el pedido como entregado: el comprador tiene 72 h para
   // confirmar o reportar un problema; si no, se cierra solo (y se registra
