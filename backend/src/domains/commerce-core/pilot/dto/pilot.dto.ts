@@ -1,5 +1,6 @@
 import { Type } from 'class-transformer';
 import {
+  IsIn,
   IsInt,
   IsOptional,
   IsString,
@@ -7,6 +8,11 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
+
+export class SearchGateEventDto {
+  @IsIn(['SHOWN', 'CLICKED'])
+  kind: 'SHOWN' | 'CLICKED';
+}
 
 export class PilotQueryDto {
   /** Localidad (ciudad, municipio o parroquia). Vacío = todas. */

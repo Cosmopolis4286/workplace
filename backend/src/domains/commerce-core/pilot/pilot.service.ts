@@ -19,6 +19,37 @@ const WEEKLY_UPDATE_DAYS = 7;
 export class PilotService {
   constructor(private readonly prisma: PrismaService) {}
 
+  /** Suma 1 al contador del día (UTC). Sin datos del visitante. */
+  async recordSearchGate(kind: 'SHOWN' | 'CLICKED') {
+    const day = new Date(new Date().toISOString().slice(0, 10));
+    await this.prisma.searchGateDaily.upsert({
+      where: { day_kind: { day, kind } },
+      create: { day, kind, count: 1 },
+      update: { count: { increment: 1 } },
+    });
+  }
+
+  /** Visitas que llegaron al tope vs. las que tocaron «Inicia sesión». */
+  async searchGate(days = 30) {
+    const since = new Date(Date.now() - days * 86_400_000);
+    const rows = await this.prisma.searchGateDaily.findMany({
+      where: { day: { gte: since } },
+      orderBy: { day: 'asc' },
+    });
+    const shown = rows
+      .filter((r) => r.kind === 'SHOWN')
+      .reduce((a, r) => a + r.count, 0);
+    const clicked = rows
+      .filter((r) => r.kind === 'CLICKED')
+      .reduce((a, r) => a + r.count, 0);
+    return {
+      days,
+      shown,
+      clicked,
+      clickedPct: shown > 0 ? Math.round((clicked / shown) * 1000) / 10 : null,
+    };
+  }
+
   async metrics(dto: PilotQueryDto) {
     const weeks = dto.weeks ?? 4;
     const locality = dto.locality?.trim() || null;

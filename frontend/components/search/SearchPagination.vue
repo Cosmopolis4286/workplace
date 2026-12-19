@@ -20,7 +20,7 @@
       <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
     </button>
   </div>
-  <NuxtLink v-if="guestCapped" :to="`/login?redirect=${encodeURIComponent(route.fullPath)}`"
+  <NuxtLink v-if="guestCapped" :to="`/login?redirect=${encodeURIComponent(route.fullPath)}`" @click="trackSearchGate('CLICKED')"
     class="mt-3 text-sm font-semibold text-gray-600 hover:text-gray-900 underline underline-offset-2">
     Inicia sesión para ver más resultados
   </NuxtLink>
@@ -28,7 +28,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 
 type Accent = 'red' | 'blue' | 'emerald'
 type PageEntry = number | '...'
@@ -50,6 +50,28 @@ const GUEST_MAX_PAGE = 5
 const { user } = useAuth()
 const route = useRoute()
 const guestCapped = computed(() => !user.value && props.totalPages > GUEST_MAX_PAGE)
+
+// Medición anónima del tope: solo cuenta cuántos visitantes llegan a la última
+// página permitida y cuántos tocan «Inicia sesión». Una vez por sesión de navegador.
+function trackSearchGate(kind: 'SHOWN' | 'CLICKED') {
+  if (!import.meta.client) return
+  try {
+    const key = `search-gate-${kind}`
+    if (kind === 'SHOWN' && sessionStorage.getItem(key)) return
+    if (kind === 'SHOWN') sessionStorage.setItem(key, '1')
+    useApi().post('/public/search-gate', { kind }).catch(() => {})
+  } catch {
+    // La medición nunca debe afectar a la búsqueda.
+  }
+}
+watch(
+  () => [guestCapped.value, props.currentPage] as const,
+  ([capped, page]) => {
+    if (capped && page >= GUEST_MAX_PAGE) trackSearchGate('SHOWN')
+  },
+  { immediate: true },
+)
+
 const effectiveTotalPages = computed(() =>
   user.value ? props.totalPages : Math.min(props.totalPages, GUEST_MAX_PAGE),
 )

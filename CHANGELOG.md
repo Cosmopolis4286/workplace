@@ -4,6 +4,10 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Medición del tope de búsqueda sin cuenta (2026-12-19)
+- Se cuenta cuántos visitantes sin sesión llegan a la página 5 de búsqueda y cuántos tocan «Inicia sesión para ver más resultados». Son solo contadores por día (`search_gate_daily`): no se guarda quién es el visitante, y cada sesión del navegador cuenta una vez.
+- El panel del piloto muestra los últimos 30 días y el porcentaje que toca «Inicia sesión».
+
 ### Promotores: SMS verificable y reclamo con permisos de negocio (2026-12-19)
 
 - El administrador ve en Promotores si el SMS de consentimiento está activo (`GET /promoters/admin/sms-status`) y puede enviarse una prueba a su propio teléfono (`POST /promoters/admin/sms-test`, 3 por hora). Guía de prueba de campo en `docs/plans/modo-promotor.md`.
