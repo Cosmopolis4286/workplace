@@ -9,6 +9,7 @@ datasource db {
 
 model User {
   id                String                   @id @default(uuid())
+  catalogBlocksReceived CatalogBuyerBlock[] @relation("BlockedBuyer")
   email             String                   @unique
   username          String?                  @unique
   usernameUpdatedAt DateTime?
@@ -302,6 +303,7 @@ model Commerce {
 
   // Atribución del modo promotor: quién dio de alta este comercio. Inmutable
   // una vez fijada; es la base de cualquier reconocimiento futuro al promotor.
+  blockedBuyers       CatalogBuyerBlock[]
   createdByPromoterId String?
   createdByPromoter   PromoterProfile? @relation("CommerceCreatedByPromoter", fields: [createdByPromoterId], references: [id], onDelete: SetNull)
   promoterLinks       PromoterLink[]
@@ -613,6 +615,8 @@ model Customer {
   // Tope de fiado en USD que el comercio le da a este cliente (null = sin
   // tope). Solo avisa al registrar un fiado que lo pasa; no bloquea.
   creditLimitUsd     Decimal?            @db.Decimal(20, 2)
+  // Última vez que el comercio le recordó su fiado (por WhatsApp): evita insistir y le dice cuándo fue.
+  fiadoRemindedAt    DateTime?
   commerceId         String
   commerce           Commerce            @relation(fields: [commerceId], references: [id], onDelete: Cascade)
   appointments       Appointment[]
@@ -2610,6 +2614,23 @@ enum CatalogOrderStatus {
   // no existía forma de cancelar un pedido del catálogo público — con dinero
   // real de por medio, el comercio necesita poder cancelar y reembolsar.
   CANCELLED
+}
+
+/// Comprador que un comercio dejó de atender. Solo corta los pedidos nuevos del
+/// catálogo; no borra historial ni avisa al comprador del motivo.
+model CatalogBuyerBlock {
+  id         String   @id @default(uuid())
+  commerceId String
+  userId     String
+  reason     String?
+  createdAt  DateTime @default(now())
+
+  commerce Commerce @relation(fields: [commerceId], references: [id], onDelete: Cascade)
+  user     User     @relation("BlockedBuyer", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([commerceId, userId])
+  @@index([userId])
+  @@map("catalog_buyer_blocks")
 }
 
 model CatalogOrder {

@@ -63,6 +63,17 @@ export class AccountReceivablesController {
     return this.receivablesService.customerLedger(commerceId, customerId);
   }
 
+  // Registra que el comercio le recordó el fiado al cliente.
+  @Post('customers/:customerId/reminded')
+  @RequirePermission('accounts:edit')
+  async markReminded(
+    @Param('customerId') customerId: string,
+    @CurrentUser() user: any
+  ) {
+    const commerceId = await this.commerceResolver.resolve(user.id);
+    return this.receivablesService.markCustomerReminded(commerceId, customerId);
+  }
+
   @Patch('customers/:customerId/credit-limit')
   @RequirePermission('accounts:edit')
   async updateCreditLimit(

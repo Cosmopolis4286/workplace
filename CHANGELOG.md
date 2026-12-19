@@ -9,6 +9,16 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 - El dueño consulta su estado en `GET /platform-fees/founders/me` (vigente, vence el, tasa).
 - Los overrides de comisión ahora pueden vencer (`expiresAt`): pasada la fecha vuelve la tasa normal sin intervención.
 
+### Fiado con recordatorios (2026-12-19)
+- En **Cuentas por cobrar → por cliente**, los fiados **vencidos van primero** y se ve la etiqueta «Vencido · N d» con el atraso más largo.
+- Al pulsar **Recordar** (WhatsApp) se guarda la fecha: la lista muestra «Recordado hace N días» y atenúa el botón si fue hace menos de 2 días, para no insistir.
+- Aviso diario al comercio (in-app, máx. cada 3 días) cuando tiene clientes con fiado vencido y a cuánto suma. Migración `20261219130000_customer_fiado_reminded`.
+
+### Cierre del piloto: comprobante en Bs, bloqueo de compradores, Pago Móvil primero (2026-12-19)
+- El comprobante PDF muestra también el **total en bolívares** y la tasa usada (solo si el comercio vende en USD y hay tasa vigente).
+- El comercio puede **bloquear a un comprador** desde sus pedidos del catálogo (con motivo opcional, solo lo ve él) y desbloquearlo después. Un comprador bloqueado no puede crear pedidos nuevos en ese comercio; el mensaje es genérico. Migración `20261219120000_catalog_buyer_blocks`.
+- Al reportar un pago, **Pago Móvil aparece primero** y el efectivo al final.
+
 ### Ventas del día sin conexión (2026-12-19)
 
 - Nueva pantalla `/quick-sales` (permiso de Caja, sin requerir el módulo de pedidos) para anotar ventas de mostrador: artículos, cantidad, precio, moneda y medio de pago. `POST /counter-sales` es idempotente por `clientId`; el servidor calcula el total y rechaza ventas de más de 30 días.
