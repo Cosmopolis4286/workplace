@@ -4,6 +4,10 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Avisos de disponibilidad (2026-12-19)
+- «Mi tienda» tiene una tarjeta para avisar que llegó mercancía («llegaron cilindros de gas», «hay pollo fresco», hasta 140 caracteres). El aviso llega como notificación, con el enlace a la tienda, a quienes siguen al dueño (hasta 500).
+- Máximo 3 avisos por comercio cada 24 horas, para que sea una señal útil y no spam. La tarjeta muestra los últimos avisos y a cuántos seguidores llegaron. Nuevo `POST /catalog/stock-notices` y `GET /catalog/stock-notices/mine`.
+
 ### Medición del tope de búsqueda sin cuenta (2026-12-19)
 - Se cuenta cuántos visitantes sin sesión llegan a la página 5 de búsqueda y cuántos tocan «Inicia sesión para ver más resultados». Son solo contadores por día (`search_gate_daily`): no se guarda quién es el visitante, y cada sesión del navegador cuenta una vez.
 - El panel del piloto muestra los últimos 30 días y el porcentaje que toca «Inicia sesión».
