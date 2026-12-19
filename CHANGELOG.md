@@ -4,6 +4,11 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Promotores: SMS verificable y reclamo con permisos de negocio (2026-12-19)
+
+- El administrador ve en Promotores si el SMS de consentimiento está activo (`GET /promoters/admin/sms-status`) y puede enviarse una prueba a su propio teléfono (`POST /promoters/admin/sms-test`, 3 por hora). Guía de prueba de campo en `docs/plans/modo-promotor.md`.
+- Corrección: al reclamar su cuenta, el dueño recibe rol de negocio, billetera y perfiles Cliente y Negocio. Antes quedaba con rol de cliente y sin perfil de negocio, así que no tenía los permisos de Caja, Ventas del día, etc.
+
 ### Pedir ahora, recoger al volver (2026-12-19)
 - Al pedir con **Recoger**, el comprador puede elegir cuándo pasa: hoy en la mañana/tarde/noche o mañana en la mañana/tarde (opcional). Lista cerrada, sin texto libre.
 - El comercio ve la franja junto al tipo de entrega en sus pedidos del catálogo y deja el pedido listo para esa hora. Con domicilio o digital la franja se ignora. Migración `20261219140000_catalog_order_pickup_window`.

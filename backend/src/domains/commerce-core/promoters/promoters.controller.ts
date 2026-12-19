@@ -54,6 +54,23 @@ export class PromotersController {
     });
   }
 
+  @Get('admin/sms-status')
+  @Roles(Role.SUPERADMIN, Role.ADMIN)
+  smsStatus() {
+    return this.promoters.smsStatus();
+  }
+
+  @Post('admin/sms-test')
+  @Roles(Role.SUPERADMIN, Role.ADMIN)
+  @RateLimit({
+    windowMs: 60_000 * 60,
+    maxRequests: 3,
+    keyGenerator: byUser('promoter:sms-test'),
+  })
+  sendTestSms(@CurrentUser() user: any) {
+    return this.promoters.sendTestSms(user.id);
+  }
+
   @Get('admin')
   @Roles(Role.SUPERADMIN, Role.ADMIN)
   listForAdmin() {

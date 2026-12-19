@@ -44,7 +44,10 @@ function build() {
     ),
   };
   const audit: any = { log: jest.fn() };
-  const sms: any = { send: jest.fn().mockResolvedValue(undefined) };
+  const sms: any = {
+    send: jest.fn().mockResolvedValue(undefined),
+    isConfigured: jest.fn().mockReturnValue(true),
+  };
   const notifications: any = { createForUser: jest.fn().mockResolvedValue({}) };
   const service = new PromotersService(
     prisma,
@@ -409,5 +412,52 @@ describe('PromotersService', () => {
       actionsLast30d: 7,
     });
     expect(row.alerts.map((a) => a.code)).toEqual(['EXTREME_PRICE_CHANGE']);
+  });
+});
+
+describe('PromotersService · SMS de consentimiento', () => {
+  it('smsStatus refleja si el proveedor está configurado, sin credenciales', () => {
+    const { service, sms } = build();
+    expect(service.smsStatus()).toEqual({ configured: true });
+    sms.isConfigured.mockReturnValue(false);
+    expect(service.smsStatus()).toEqual({ configured: false });
+  });
+
+  it('SMS de prueba: no envía si el proveedor no está configurado', async () => {
+    const { service, sms } = build();
+    sms.isConfigured.mockReturnValue(false);
+    await expect(service.sendTestSms('admin1')).resolves.toEqual({
+      sent: false,
+      reason: 'NOT_CONFIGURED',
+    });
+    expect(sms.send).not.toHaveBeenCalled();
+  });
+
+  it('SMS de prueba: pide un teléfono a quien lo solicita', async () => {
+    const { service, prisma } = build();
+    prisma.user.findUnique.mockResolvedValue({ phone: null });
+    await expect(service.sendTestSms('admin1')).rejects.toThrow(
+      BadRequestException
+    );
+  });
+
+  it('SMS de prueba: se envía al teléfono del administrador', async () => {
+    const { service, prisma, sms } = build();
+    prisma.user.findUnique.mockResolvedValue({ phone: '+584121234567' });
+    await expect(service.sendTestSms('admin1')).resolves.toEqual({
+      sent: true,
+      reason: null,
+    });
+    expect(sms.send.mock.calls[0][0].to).toBe('+584121234567');
+  });
+
+  it('SMS de prueba: un fallo del proveedor se informa sin lanzar error', async () => {
+    const { service, prisma, sms } = build();
+    prisma.user.findUnique.mockResolvedValue({ phone: '+584121234567' });
+    sms.send.mockRejectedValue(new Error('boom'));
+    await expect(service.sendTestSms('admin1')).resolves.toEqual({
+      sent: false,
+      reason: 'PROVIDER_ERROR',
+    });
   });
 });
