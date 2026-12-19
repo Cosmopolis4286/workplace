@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { CounterSalesService } from '../../domains/operations/counter-sales/counter-sales.service';
 import {
   resolveSoldAt,
+  fractionalLines,
   saleTotal,
   stockLines,
 } from '../../domains/operations/counter-sales/counter-sale.util';
@@ -69,10 +70,16 @@ function build() {
       findUnique: jest.fn().mockResolvedValue(null),
       update: jest.fn(),
     },
+    $queryRaw: jest.fn().mockResolvedValue([{ id: 'p1' }]),
     $transaction: jest.fn((cb: (tx: any) => unknown) => cb(prisma)),
   };
   const resolver: any = { resolve: jest.fn().mockResolvedValue('c1') };
-  return { service: new CounterSalesService(prisma, resolver), prisma };
+  const cash: any = { applyLateCashSale: jest.fn().mockResolvedValue(null) };
+  return {
+    service: new CounterSalesService(prisma, resolver, cash),
+    prisma,
+    cash,
+  };
 }
 
 describe('CounterSalesService.create', () => {
@@ -263,5 +270,84 @@ describe('CounterSalesService.create — inventario', () => {
       }) as any
     );
     expect(prisma.product.updateMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('ventas por fracción', () => {
+  it('fractionalLines separa las cantidades no enteras', () => {
+    const items = [
+      { name: 'a', quantity: 2, unitPrice: 1, productId: 'p1' },
+      { name: 'b', quantity: 0.5, unitPrice: 1, productId: 'p2' },
+      { name: 'c', quantity: 1.25, unitPrice: 1 },
+    ];
+    expect(fractionalLines(items)).toEqual([
+      { productId: 'p2', quantity: 0.5 },
+    ]);
+    expect(stockLines(items)).toEqual([{ productId: 'p1', quantity: 2 }]);
+  });
+
+  it('una venta de 0,5 kg descuenta por fracción (un UPDATE atómico)', async () => {
+    const { service, prisma } = build();
+    prisma.product.findUnique.mockResolvedValue({
+      name: 'Queso',
+      stock: 4,
+      minStock: 1,
+      status: 'AVAILABLE',
+    });
+    await service.create(
+      'c1',
+      'u1',
+      dto({
+        items: [
+          { name: 'Queso', quantity: 0.5, unitPrice: 8, productId: 'p1' },
+        ],
+      }) as any
+    );
+    expect(prisma.$queryRaw).toHaveBeenCalledTimes(1);
+    expect(prisma.product.updateMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('venta en efectivo anotada tarde', () => {
+  it('avisa a la caja solo si es efectivo en dólares', async () => {
+    const { service, cash } = build();
+    await service.create('c1', 'u1', dto() as any);
+    expect(cash.applyLateCashSale).toHaveBeenCalledTimes(1);
+    expect(cash.applyLateCashSale.mock.calls[0][1]).toBe('c1');
+
+    cash.applyLateCashSale.mockClear();
+    await service.create(
+      'c1',
+      'u1',
+      dto({
+        clientId: '22222222-2222-4222-8222-222222222222',
+        paymentMethod: 'ZELLE',
+      }) as any
+    );
+    await service.create(
+      'c1',
+      'u1',
+      dto({
+        clientId: '33333333-3333-4333-8333-333333333333',
+        currency: 'VES',
+      }) as any
+    );
+    expect(cash.applyLateCashSale).not.toHaveBeenCalled();
+  });
+
+  it('un reenvío no vuelve a sumar a la caja', async () => {
+    const { service, prisma, cash } = build();
+    prisma.counterSale.findUnique.mockResolvedValue({
+      id: 'old',
+      clientId: 'x',
+      soldAt: NOW,
+      items: [],
+      total: new Prisma.Decimal(3),
+      currency: 'USD',
+      paymentMethod: 'CASH',
+      note: null,
+    });
+    await service.create('c1', 'u1', dto() as any);
+    expect(cash.applyLateCashSale).not.toHaveBeenCalled();
   });
 });

@@ -4,6 +4,11 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Ventas de mostrador: kilos y caja cerrada (2026-12-19)
+- Las ventas **por fracción** (0,5 kg, 1,25 L) ahora **descuentan inventario**: el stock sigue siendo entero y lo vendido se acumula hasta completar una unidad (dos ventas de 0,5 bajan 1). El selector muestra lo que queda con decimales («quedan 17,50»). Packs y platos con receta no se venden por fracción. Migración: `products.stockFraction`.
+- Si una venta **en efectivo (USD) anotada sin señal** llega cuando la caja donde se hizo ya cerró, se **suma al esperado de ese cierre**, se recalcula la diferencia y queda una nota en el cierre. Un reenvío no suma dos veces.
+- El selector de productos de «Ventas del día» se probó en el navegador y ahora se refresca tras cada venta.
+
 ### Aviso para verificar el teléfono (2026-12-19)
 - La verificación del teléfono por SMS ya existía, pero solo se encontraba en Perfil → Seguridad. Ahora un aviso en el panel y en «Mi tienda» invita a verificarlo («Teléfono verificado» aumenta la confianza del comprador). Solo aparece si el servidor tiene el SMS habilitado y el teléfono no está verificado; «Ahora no» lo oculta 7 días.
 

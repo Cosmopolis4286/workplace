@@ -196,7 +196,7 @@ const { user } = useAuth()
 const { pendingCount } = useOfflineStatus()
 const { confirm } = useConfirm()
 
-interface CatalogProduct { id: string; name: string; price: number | string; stock: number; unit?: string }
+interface CatalogProduct { id: string; name: string; price: number | string; stock: number; stockFraction?: number | string; unit?: string }
 // Productos para ligar la venta al inventario. Sin permiso de inventario o sin
 // señal ni copia, la lista queda vacía y la venta se anota como siempre (a mano).
 const products = ref<CatalogProduct[]>([])
@@ -212,7 +212,9 @@ function onNameInput(line: { name: string; unitPrice: string; productId: string 
 
 function stockHint(productId: string): string {
   const p = products.value.find(x => x.id === productId)
-  return p ? `quedan ${p.stock} ${p.unit ?? 'unidades'}` : ''
+  if (!p) return ''
+  const left = Math.max(0, p.stock - Number(p.stockFraction ?? 0))
+  return `quedan ${Number.isInteger(left) ? left : left.toFixed(2)} ${p.unit ?? 'unidades'}`
 }
 
 async function loadProducts() {
@@ -290,6 +292,8 @@ async function submit() {
     toast.success('Venta registrada', formatMoney(total.value, currency.value))
     reset()
     await load()
+    // El inventario cambió con la venta: se refresca lo que quedan.
+    void loadProducts()
   } catch (err) {
     if (err instanceof OfflineQueuedError) {
       toast.warning('Sin señal: venta guardada en este teléfono', 'Se enviará sola cuando vuelva la conexión.')
@@ -320,6 +324,7 @@ async function retryRejected(id: string) {
     removeRejected(id)
     toast.success('Venta registrada')
     await load()
+    void loadProducts()
   } catch (err) {
     if (err instanceof OfflineQueuedError) toast.warning('Sin señal', 'Reintenta cuando vuelva la conexión.')
     else toast.error('Sigue sin poder registrarse', getApiErrorMessage(err, 'El servidor la rechazó'))
@@ -366,6 +371,7 @@ function summaryOf(items: SaleLine[]): string {
 watch(pendingCount, () => {
   refreshPending()
   void load()
+  void loadProducts()
 })
 
 onMounted(() => {
