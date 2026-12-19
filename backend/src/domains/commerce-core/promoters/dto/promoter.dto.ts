@@ -2,6 +2,7 @@ import {
   Equals,
   IsEmail,
   IsEnum,
+  IsNumberString,
   IsOptional,
   IsString,
   IsUUID,
@@ -13,8 +14,9 @@ import {
 import { PromoterStatus } from '@prisma/client';
 
 export class AppointPromoterDto {
-  @IsUUID()
-  userId!: string;
+  /** La persona se designa por su correo (más fácil para un admin que un id). */
+  @IsEmail({}, { message: 'Correo electrónico inválido' })
+  email!: string;
 
   @IsString()
   @Length(2, 80)
@@ -108,4 +110,19 @@ export class ClaimCompleteDto {
       'Debes aceptar los Términos y Condiciones y la Política de Privacidad',
   })
   acceptTerms!: boolean;
+}
+
+export class AdminActivityQueryDto {
+  @IsOptional()
+  @IsUUID()
+  promoterId?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  locality?: string;
+
+  @IsOptional()
+  @IsNumberString()
+  page?: string;
 }

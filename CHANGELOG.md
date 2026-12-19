@@ -9,6 +9,11 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 - El comercio puede **bloquear a un comprador** desde sus pedidos del catálogo (con motivo opcional, solo lo ve él) y desbloquearlo después. Un comprador bloqueado no puede crear pedidos nuevos en ese comercio; el mensaje es genérico. Migración `20261219120000_catalog_buyer_blocks`.
 - Al reportar un pago, **Pago Móvil aparece primero** y el efectivo al final.
 
+### Promotores: vista de administrador (2026-12-19)
+- Nueva página `/promoters-admin` (solo admins, en Personas): designar promotores por correo y localidad, suspender o reactivar (suspender cierra todas sus autorizaciones al instante) y ver cuántos negocios creó cada uno.
+- Alertas de uso inusual para saber dónde mirar, sin bloquear nada: más de 150 cambios en un día, cambios de madrugada (hora de Venezuela) y cambios de precio de 5× o más repetidos.
+- Actividad de todos los promotores, con filtro por promotor y localidad, incluidas las reversiones hechas por los dueños.
+
 ### Reclamo de cuenta y control del dueño sobre los promotores (2026-12-15)
 - Nueva página pública `/reclamar`: el dueño de un negocio que registró un promotor confirma su teléfono con un código por SMS y elige su correo y contraseña. Nunca revela si un teléfono tiene una cuenta por reclamar.
 - Nueva página `/promotores` ("Ayuda de promotores", en el menú de Negocio): el dueño acepta o rechaza solicitudes, quita el acceso y ve la línea de tiempo de lo que hicieron los promotores.
