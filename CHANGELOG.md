@@ -8,6 +8,10 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 - Al pedir con **Recoger**, el comprador puede elegir cuándo pasa: hoy en la mañana/tarde/noche o mañana en la mañana/tarde (opcional). Lista cerrada, sin texto libre.
 - El comercio ve la franja junto al tipo de entrega en sus pedidos del catálogo y deja el pedido listo para esa hora. Con domicilio o digital la franja se ignora. Migración `20261219140000_catalog_order_pickup_window`.
 
+### Panel del piloto por localidad (2026-12-19)
+
+- Nuevo `/pilot-admin` (solo ADMIN/SUPERADMIN, `GET /admin/pilot`): solicitudes de servicio por semana, % respondido en menos de 24 h, negocios publicados y cuántos actualizaron su catálogo en la semana, filtrable por localidad y período (4/8/12 semanas).
+- La localidad de una solicitud es la del prestador. «Visitas sin cuenta que terminan en contacto» queda sin medir: hoy no se registra ese dato.
 
 ### Seguridad: vite parcheado (2026-12-19)
 

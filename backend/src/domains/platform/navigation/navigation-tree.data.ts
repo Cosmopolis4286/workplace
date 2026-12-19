@@ -504,6 +504,17 @@ export const NAVIGATION_TREE: NavSectionDef[] = [
         },
       },
       {
+        id: 'admin-pilot',
+        to: '/pilot-admin',
+        label: 'Panel del piloto',
+        icon: 'analytics',
+        order: 6,
+        condition: {
+          permission: null,
+          rolesOnly: [Role.SUPERADMIN, Role.ADMIN],
+        },
+      },
+      {
         id: 'admin-group-buying',
         to: '/group-buying-admin',
         label: 'Compra Agrupada (admin)',
