@@ -615,6 +615,8 @@ model Customer {
   // Tope de fiado en USD que el comercio le da a este cliente (null = sin
   // tope). Solo avisa al registrar un fiado que lo pasa; no bloquea.
   creditLimitUsd     Decimal?            @db.Decimal(20, 2)
+  // Última vez que el comercio le recordó su fiado (por WhatsApp): evita insistir y le dice cuándo fue.
+  fiadoRemindedAt    DateTime?
   commerceId         String
   commerce           Commerce            @relation(fields: [commerceId], references: [id], onDelete: Cascade)
   appointments       Appointment[]

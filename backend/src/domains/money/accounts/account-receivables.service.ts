@@ -362,8 +362,16 @@ export class AccountReceivablesService {
         paidAmount: true,
         amountUsd: true,
         createdAt: true,
+        dueDate: true,
+        status: true,
         customer: {
-          select: { id: true, name: true, phone: true, creditLimitUsd: true },
+          select: {
+            id: true,
+            name: true,
+            phone: true,
+            creditLimitUsd: true,
+            fiadoRemindedAt: true,
+          },
         },
         payments: {
           select: { createdAt: true },
@@ -381,6 +389,9 @@ export class AccountReceivablesService {
         creditLimitUsd: number | null;
       } | null;
       openCount: number;
+      overdueCount: number;
+      maxDaysOverdue: number;
+      lastRemindedAt: Date | null;
       balanceUsd: Prisma.Decimal;
       oldestOpenAt: Date;
       lastPaymentAt: Date | null;
@@ -391,7 +402,9 @@ export class AccountReceivablesService {
       const row: Row = groups.get(key) ?? {
         customer: r.customer
           ? {
-              ...r.customer,
+              id: r.customer.id,
+              name: r.customer.name,
+              phone: r.customer.phone,
               creditLimitUsd:
                 r.customer.creditLimitUsd === null
                   ? null
@@ -399,11 +412,19 @@ export class AccountReceivablesService {
             }
           : null,
         openCount: 0,
+        overdueCount: 0,
+        maxDaysOverdue: 0,
+        lastRemindedAt: r.customer?.fiadoRemindedAt ?? null,
         balanceUsd: toDecimal(0),
         oldestOpenAt: r.createdAt,
         lastPaymentAt: null,
       };
       row.openCount += 1;
+      const { isOverdue, daysOverdue } = overdueInfo(r);
+      if (isOverdue) {
+        row.overdueCount += 1;
+        row.maxDaysOverdue = Math.max(row.maxDaysOverdue, daysOverdue);
+      }
       row.balanceUsd = add(row.balanceUsd, receivableBalanceUsd(r));
       if (r.createdAt < row.oldestOpenAt) row.oldestOpenAt = r.createdAt;
       const lastPay = r.payments[0]?.createdAt ?? null;
@@ -428,6 +449,19 @@ export class AccountReceivablesService {
       ),
       customers,
     };
+  }
+
+  /**
+   * El comercio avisó a este cliente (WhatsApp): se guarda la fecha para no
+   * insistir y para que vea cuándo fue el último aviso.
+   */
+  async markCustomerReminded(commerceId: string, customerId: string) {
+    const { count } = await this.prisma.customer.updateMany({
+      where: { id: customerId, commerceId },
+      data: { fiadoRemindedAt: new Date() },
+    });
+    if (count === 0) throw new NotFoundException('Cliente no encontrado');
+    return { ok: true };
   }
 
   /** Historial de un cliente: sus cuentas (abiertas primero) con abonos. */

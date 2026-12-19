@@ -17,7 +17,7 @@
 
       <template v-else>
         <div
-          v-for="row in rows"
+          v-for="row in sortedRows"
           :key="row.customer?.id ?? 'sin-cliente'"
           class="p-4 flex flex-wrap items-center gap-3 hover:bg-gray-50 transition-colors"
         >
@@ -29,10 +29,16 @@
             <p class="font-medium text-gray-900 truncate">
               {{ row.customer?.name ?? 'Sin cliente asociado' }}
               <span v-if="row.overLimit" class="ml-1 badge bg-red-100 text-red-700">Pasó su tope</span>
+              <span
+                v-if="row.maxDaysOverdue > 0"
+                class="ml-1 badge bg-amber-100 text-amber-800"
+                :title="`${row.overdueCount} cuenta(s) vencida(s)`"
+              >Vencido · {{ row.maxDaysOverdue }} d</span>
             </p>
             <p class="text-sm text-gray-500">
               {{ row.openCount }} {{ row.openCount === 1 ? 'cuenta' : 'cuentas' }} · debe desde hace {{ daysAgo(row.oldestOpenAt) }}
               <template v-if="row.lastPaymentAt"> · último abono hace {{ daysAgo(row.lastPaymentAt) }}</template>
+              <template v-if="reminderAgeLabel(row.lastRemindedAt)"> · {{ reminderAgeLabel(row.lastRemindedAt) }}</template>
             </p>
           </button>
 
@@ -49,7 +55,11 @@
             :href="reminderUrl(row)"
             target="_blank"
             rel="noopener"
-            class="inline-flex items-center gap-1 rounded-lg border border-green-200 bg-green-50 px-3 py-1.5 text-xs font-medium text-green-700 hover:bg-green-100"
+            class="inline-flex items-center gap-1 rounded-lg border px-3 py-1.5 text-xs font-medium"
+            :class="wasRemindedRecently(row.lastRemindedAt)
+              ? 'border-gray-200 bg-gray-50 text-gray-500 hover:bg-gray-100'
+              : 'border-green-200 bg-green-50 text-green-700 hover:bg-green-100'"
+            @click="row.customer && markReminded(row.customer.id)"
             :title="row.customer.phone ? 'Abre tu WhatsApp con el mensaje listo' : 'Sin teléfono: elige el contacto en WhatsApp'"
           >
             <ChatBubbleLeftEllipsisIcon class="h-4 w-4" />
@@ -65,16 +75,21 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted } from 'vue'
+import { computed, onMounted } from 'vue'
 import { BookOpenIcon, ChatBubbleLeftEllipsisIcon } from '@heroicons/vue/24/outline'
 import type { LedgerRow } from '~/composables/commerce/useAccounts'
 import { useDualPrice } from '~/composables/catalog/useDualPrice'
 import { useAuth } from '~/composables/auth/useAuth'
 import { fiadoReminderText, fiadoReminderUrl } from '~/utils/fiadoReminder'
+import { sortForCollection, reminderAgeLabel, wasRemindedRecently } from '~/utils/fiadoLedger'
+import { useAccounts } from '~/composables/commerce/useAccounts'
 
-defineProps<{ rows: LedgerRow[]; loading: boolean }>()
+const props = defineProps<{ rows: LedgerRow[]; loading: boolean }>()
 defineEmits<{ create: []; open: [customerId: string] }>()
 
+const { markReminded } = useAccounts()
+// Lo vencido primero: es lo que más urge cobrar.
+const sortedRows = computed(() => sortForCollection(props.rows))
 const { loadRate, vesPerUsd } = useDualPrice()
 const { commerce } = useAuth()
 onMounted(() => { loadRate() })
