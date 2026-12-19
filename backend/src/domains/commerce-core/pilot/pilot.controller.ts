@@ -1,11 +1,24 @@
-import { Body, Controller, Get, Post, Query, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Post,
+  Put,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { Role } from '@prisma/client';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../../common/guards/roles.guard';
+import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { Roles } from '../../../common/decorators/roles.decorator';
 import { PilotService } from './pilot.service';
-import { PilotQueryDto, SearchGateEventDto } from './dto/pilot.dto';
+import {
+  PilotQueryDto,
+  SearchGateEventDto,
+  UpdatePilotTargetsDto,
+} from './dto/pilot.dto';
 
 /** Registro anónimo del tope de búsqueda: solo suma a un contador diario. */
 @Controller('public/search-gate')
@@ -35,5 +48,14 @@ export class PilotController {
   @Roles(Role.SUPERADMIN, Role.ADMIN)
   metrics(@Query() query: PilotQueryDto) {
     return this.pilot.metrics(query);
+  }
+
+  @Put('targets')
+  @Roles(Role.SUPERADMIN, Role.ADMIN)
+  setTargets(
+    @CurrentUser() user: { id: string },
+    @Body() dto: UpdatePilotTargetsDto
+  ) {
+    return this.pilot.setTargets(user.id, dto);
   }
 }

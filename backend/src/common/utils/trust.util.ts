@@ -1,3 +1,4 @@
+import { caracasYmd } from './caracas-date.util';
 // Señales de confianza de un negocio o profesional. Son estados DISTINTOS y se
 // muestran por separado: un teléfono confirmado no garantiza que una operación
 // vaya a salir bien, y un historial no verifica una identidad.
@@ -16,6 +17,18 @@ export interface TrustSignals {
   completedOperations: number;
   /** Tiene historial suficiente para mostrarlo. */
   hasHistory: boolean;
+}
+
+/** Ventana en que las ventas de mostrador cuentan para la confianza. */
+export const COUNTER_SALE_TRUST_DAYS = 90;
+
+/**
+ * Días distintos (hora de Caracas) con al menos una venta de mostrador.
+ * Son ventas que anota el propio dueño, así que cuentan como máximo una por
+ * día: anotar 50 ventas el mismo día no infla la insignia.
+ */
+export function countSaleDays(soldAt: Date[]): number {
+  return new Set(soldAt.map((d) => caracasYmd(d))).size;
 }
 
 export function buildTrust(input: {

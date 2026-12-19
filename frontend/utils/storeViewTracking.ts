@@ -36,6 +36,19 @@ export async function trackStoreView(
   return true
 }
 
+/** Un contacto (WhatsApp, red social o teléfono) por tienda y sesión; sin datos del visitante. */
+export async function trackStoreContact(
+  opts: { slug: string; storage: KeyValueStorage | null; send: (path: string, body: object) => Promise<unknown> },
+): Promise<boolean> {
+  if (!opts.slug || !claimView(opts.storage, `wp_contact_${opts.slug}`)) return false
+  try {
+    await opts.send(`/catalog/store/${encodeURIComponent(opts.slug)}/contact`, {})
+  } catch {
+    // Medir nunca debe molestar al visitante.
+  }
+  return true
+}
+
 /** sessionStorage, o null si el navegador no lo deja tocar (modo privado). */
 export function safeSessionStorage(): KeyValueStorage | null {
   try {

@@ -8,6 +8,15 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 - Se cuenta cuántos visitantes sin sesión llegan a la página 5 de búsqueda y cuántos tocan «Inicia sesión para ver más resultados». Son solo contadores por día (`search_gate_daily`): no se guarda quién es el visitante, y cada sesión del navegador cuenta una vez.
 - El panel del piloto muestra los últimos 30 días y el porcentaje que toca «Inicia sesión».
 
+### Ventas sin señal: rechazadas visibles y confianza (2026-12-19)
+- Si el servidor **rechaza** una venta anotada sin conexión (p. ej. tiene más de 30 días), ya no se pierde en silencio: queda en una lista roja en «Ventas del día» con el motivo, con **Reintentar** y **Descartar** (con confirmación).
+- Las ventas de mostrador suman a las **operaciones de la insignia de confianza** del negocio, como máximo **una por día con ventas** (últimos 90 días), porque las anota el propio dueño y así no se infla la insignia. Sin migración.
+
+### Piloto: contactos medidos, historial de catálogos y metas (2026-12-19)
+- El panel `/pilot-admin` mide ahora **«visitas que terminan en contacto»**: se suma un contador diario anónimo cuando alguien toca el teléfono, WhatsApp o una red social en la tienda pública (una vez por visita y tienda; no se guarda quién es). Se ve en la tarjeta nueva y por semana.
+- Cada domingo se guarda una **foto de los catálogos al día** por localidad, y el panel muestra el historial semana a semana (antes solo veía «hoy»).
+- Las **metas de éxito** (solicitudes por semana, % respondido, % catálogos al día, % contacto) se definen en el panel y cada tarjeta indica si se logró. Migración: columna `contactClicks` y tabla `pilot_weekly_snapshots`.
+
 ### Promotores: SMS verificable y reclamo con permisos de negocio (2026-12-19)
 
 - El administrador ve en Promotores si el SMS de consentimiento está activo (`GET /promoters/admin/sms-status`) y puede enviarse una prueba a su propio teléfono (`POST /promoters/admin/sms-test`, 3 por hora). Guía de prueba de campo en `docs/plans/modo-promotor.md`.

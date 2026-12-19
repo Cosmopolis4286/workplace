@@ -168,10 +168,15 @@
                     <MapPinIcon class="h-4 w-4" />
                     {{ store.address }}
                   </span>
-                  <span v-if="store.phone" class="flex items-center gap-1">
+                  <a
+                    v-if="store.phone"
+                    :href="`tel:${store.phone.replace(/[^+\d]/g, '')}`"
+                    class="flex items-center gap-1 hover:underline"
+                    @click="onContact"
+                  >
                     <PhoneIcon class="h-4 w-4" />
                     {{ store.phone }}
-                  </span>
+                  </a>
                 </div>
 
                 <!-- Entrega y retiro: costo, tiempos y mínimo para envío gratis -->
@@ -214,6 +219,7 @@
                     target="_blank"
                     rel="noopener noreferrer"
                     class="text-xs font-semibold text-workplace-red hover:underline"
+                    @click="onContact"
                   >
                     {{ link.label }}
                   </a>
@@ -290,7 +296,7 @@ import { useCheckoutResume } from '~/composables/catalog/useCheckoutResume'
 import { useDualPrice } from '~/composables/catalog/useDualPrice'
 import { buildDeliveryChips } from '~/utils/storeDelivery'
 import { followersLabel, nextFollowState } from '~/utils/storeFollow'
-import { safeSessionStorage, trackStoreView } from '~/utils/storeViewTracking'
+import { safeSessionStorage, trackStoreContact, trackStoreView } from '~/utils/storeViewTracking'
 import { getOpenStatus, parseBusinessHours, weeklySummary } from '~/utils/businessHours'
 import { catalogFreshnessLabel, type TrustSignals } from '~/utils/trust'
 import TrustBadges from '~/components/common/TrustBadges.vue'
@@ -475,6 +481,15 @@ const socialLinksList = computed(() => {
     .map(([key, raw]) => ({ key, url: safeSocialHref(key, raw), label: SOCIAL_LABELS[key] ?? key }))
     .filter((l): l is { key: string; url: string; label: string } => !!l.url)
 })
+/** Cuenta (una vez por sesión) que alguien tocó un medio de contacto de la tienda. */
+function onContact() {
+  if (store.value?.isPublic === false) return
+  void trackStoreContact({
+    slug: slug.value,
+    storage: safeSessionStorage(),
+    send: (path, body) => post(path, body),
+  })
+}
 const hasSocialLinks = computed(() => socialLinksList.value.length > 0)
 
 // Cada carga lleva un número: si el visitante cambia de tienda mientras otra

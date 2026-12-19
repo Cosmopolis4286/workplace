@@ -2,14 +2,16 @@ import { ApiError, useApi } from '~/composables/core/useApi'
 import { useAuth } from '~/composables/auth/useAuth'
 import { useOfflineStatus } from '~/composables/core/useOfflineStatus'
 import { useToast } from '~/composables/ui/useToast'
-import { isNetworkError, loadOutbox, saveOutbox } from '~/utils/offlineCache'
+import { addRejected, isNetworkError, loadOutbox, saveOutbox } from '~/utils/offlineCache'
 
 /**
  * Reenvía las acciones guardadas sin señal (utils/offlineCache.ts) cuando
  * vuelve la conexión. Solo las del usuario con sesión; en orden.
  * - Sin red: se detiene y reintenta en la próxima reconexión.
- * - El servidor la rechaza (4xx, p. ej. el pedido ya estaba entregado): se
- *   descarta para no trabar la cola para siempre, y se avisa.
+ * - El servidor la rechaza (4xx, p. ej. el pedido ya estaba entregado): sale
+ *   de la cola para no trabarla para siempre, y se avisa. Las ventas de
+ *   mostrador rechazadas se conservan (con el motivo) para que el dueño las
+ *   corrija o las descarte: son plata anotada, no se pierden en silencio.
  */
 export default defineNuxtPlugin(() => {
   const { apiFetch } = useApi()
@@ -31,6 +33,7 @@ export default defineNuxtPlugin(() => {
         } catch (err) {
           if (isNetworkError(err)) break
           const message = err instanceof ApiError ? err.message : 'error'
+          if (item.url === '/counter-sales') addRejected(item, message)
           toast.warning(`No se pudo enviar "${item.label}"`, message)
         }
         saveOutbox(loadOutbox().filter(i => i.id !== item.id))

@@ -45,6 +45,15 @@ export interface OutboxItem {
   label: string
 }
 
+const REJECTED_KEY = `${PREFIX}rejected`
+const MAX_REJECTED = 50
+
+/** Acción que el servidor rechazó al reenviarla: se conserva para corregirla o descartarla. */
+export interface RejectedItem extends OutboxItem {
+  reason: string
+  rejectedAt: string
+}
+
 const hasStorage = () => typeof localStorage !== 'undefined'
 
 export function isOfflineReadable(url: string): boolean {
@@ -91,6 +100,33 @@ export function saveOutbox(items: OutboxItem[]): void {
   } catch {
     // Sin espacio: la acción queda solo en memoria hasta recargar.
   }
+}
+
+export function loadRejected(): RejectedItem[] {
+  if (!hasStorage()) return []
+  try {
+    return JSON.parse(localStorage.getItem(REJECTED_KEY) ?? '[]') as RejectedItem[]
+  } catch {
+    return []
+  }
+}
+
+export function saveRejected(items: RejectedItem[]): void {
+  if (!hasStorage()) return
+  try {
+    localStorage.setItem(REJECTED_KEY, JSON.stringify(items.slice(-MAX_REJECTED)))
+  } catch {
+    // Sin espacio: no se puede conservar.
+  }
+}
+
+/** Guarda una acción rechazada por el servidor (no se pierde en silencio). */
+export function addRejected(item: OutboxItem, reason: string): void {
+  saveRejected([...loadRejected(), { ...item, reason, rejectedAt: new Date().toISOString() }])
+}
+
+export function removeRejected(id: string): void {
+  saveRejected(loadRejected().filter(i => i.id !== id))
 }
 
 export function enqueue(
