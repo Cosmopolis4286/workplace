@@ -1842,7 +1842,73 @@ export class CatalogService {
     }
   }
 
+  /**
+   * El comercio dejó de atender a este comprador. El mensaje es genérico a
+   * propósito: no revela quién bloqueó ni por qué (evita represalias).
+   */
+  private async assertBuyerNotBlocked(requesterId: string, commerceId: string) {
+    const block = await this.prisma.catalogBuyerBlock.findUnique({
+      where: { commerceId_userId: { commerceId, userId: requesterId } },
+      select: { id: true },
+    });
+    if (block) {
+      throw new ForbiddenException(
+        'Este comercio no puede recibir pedidos tuyos por ahora.'
+      );
+    }
+  }
+
+  /** El comercio bloquea al comprador de uno de sus pedidos (idempotente). */
+  async blockBuyerFromOrder(
+    orderId: string,
+    commerceId: string,
+    reason?: string
+  ) {
+    const order = await this.prisma.catalogOrder.findUnique({
+      where: { id: orderId },
+      select: { commerceId: true, requesterId: true },
+    });
+    if (!order) throw new NotFoundException('Pedido no encontrado');
+    if (order.commerceId !== commerceId) throw new ForbiddenException();
+    if (!order.requesterId) {
+      throw new BadRequestException(
+        'Este pedido no tiene una cuenta asociada que bloquear'
+      );
+    }
+    const cleanReason = reason?.trim().slice(0, 200) || null;
+    await this.prisma.catalogBuyerBlock.upsert({
+      where: {
+        commerceId_userId: { commerceId, userId: order.requesterId },
+      },
+      create: { commerceId, userId: order.requesterId, reason: cleanReason },
+      update: {},
+    });
+    return { blocked: true };
+  }
+
+  async unblockBuyer(commerceId: string, userId: string) {
+    await this.prisma.catalogBuyerBlock.deleteMany({
+      where: { commerceId, userId },
+    });
+    return { blocked: false };
+  }
+
+  async listBlockedBuyers(commerceId: string) {
+    const rows = await this.prisma.catalogBuyerBlock.findMany({
+      where: { commerceId },
+      orderBy: { createdAt: 'desc' },
+      select: {
+        userId: true,
+        reason: true,
+        createdAt: true,
+        user: { select: { username: true, firstName: true, lastName: true } },
+      },
+    });
+    return { data: rows };
+  }
+
   async createOrder(dto: CreateCatalogOrderDto, requesterId: string) {
+    await this.assertBuyerNotBlocked(requesterId, dto.commerceId);
     await this.assertOpenOrderLimits(requesterId, dto.commerceId);
     // productName/commerceName/unitPrice se derivan siempre del producto
     // real, nunca del body: el cliente no debe poder falsificar a qué

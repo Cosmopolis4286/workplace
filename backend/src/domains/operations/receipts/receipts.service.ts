@@ -1,12 +1,17 @@
 import { Prisma } from '@prisma/client';
 import {
   ConflictException,
+  Inject,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { I18nService } from 'nestjs-i18n';
 import { PrismaService } from '../../../prisma/prisma.service';
 import PDFDocument from 'pdfkit';
+import {
+  EXCHANGE_RATES_FACADE,
+  ExchangeRatesFacade,
+} from '../../money/exchange-rates/exchange-rates.facade';
 import {
   isPositive,
   toDecimal,
@@ -16,11 +21,22 @@ import {
 // Reintentos ante choque de número de comprobante (ver create()).
 const RECEIPT_NUMBER_MAX_ATTEMPTS = 5;
 
+/** Monto en USD convertido a bolívares, con formato es-VE (1.234,56). */
+export function formatBs(amountUsd: MoneyInput, bsPerUsd: number): string {
+  const bs = toDecimal(amountUsd).toNumber() * bsPerUsd;
+  return `Bs ${bs.toLocaleString('es-VE', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+}
+
 @Injectable()
 export class ReceiptsService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly i18n: I18nService
+    private readonly i18n: I18nService,
+    @Inject(EXCHANGE_RATES_FACADE)
+    private readonly exchangeRates: ExchangeRatesFacade
   ) {}
 
   async create(commerceId: string, orderId: string) {
@@ -95,6 +111,7 @@ export class ReceiptsService {
       where: { commerceId },
     });
     const currency = settings?.currency ?? 'USD';
+    const bsRate = await this.resolveBsRate(currency);
 
     return new Promise((resolve, reject) => {
       const doc = new PDFDocument({ size: 'A5', margin: 40 });
@@ -103,12 +120,29 @@ export class ReceiptsService {
       doc.on('end', () => resolve(Buffer.concat(chunks)));
       doc.on('error', reject);
 
-      this.renderPdf(doc, receipt, currency);
+      this.renderPdf(doc, receipt, currency, bsRate);
       doc.end();
     });
   }
 
-  private renderPdf(doc: PDFKit.PDFDocument, receipt: any, currency: string) {
+  /**
+   * Tasa Bs por USD para mostrar el total también en bolívares. Solo aplica si
+   * el comercio vende en USD (en Bs u otra moneda no hay conversión que mostrar).
+   * Sin tasa vigente devuelve null y el comprobante sale solo en USD.
+   */
+  private async resolveBsRate(currency: string): Promise<number | null> {
+    if (currency.toUpperCase() !== 'USD') return null;
+    const rate = await this.exchangeRates.resolveRateToUsd('VES');
+    if (!rate || !isPositive(rate.rateToUsd)) return null;
+    return toDecimal(rate.rateToUsd).toNumber();
+  }
+
+  private renderPdf(
+    doc: PDFKit.PDFDocument,
+    receipt: any,
+    currency: string,
+    bsRate: number | null = null
+  ) {
     const order = receipt.order;
     const money = (n: MoneyInput) => `${currency} ${toDecimal(n).toFixed(2)}`;
 
@@ -250,6 +284,23 @@ export class ReceiptsService {
         width: totalsWidth,
         align: 'right',
       });
+
+    if (bsRate) {
+      doc
+        .fontSize(11)
+        .fillColor('#111827')
+        .text(`Total en Bs: ${formatBs(order.total, bsRate)}`, totalsX, doc.y, {
+          width: totalsWidth,
+          align: 'right',
+        });
+      doc
+        .fontSize(8)
+        .fillColor('#6b7280')
+        .text(`Tasa: 1 USD = ${bsRate.toFixed(2)} Bs`, totalsX, doc.y, {
+          width: totalsWidth,
+          align: 'right',
+        });
+    }
 
     doc.moveDown(1.5);
     doc

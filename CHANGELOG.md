@@ -4,6 +4,11 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Cierre del piloto: comprobante en Bs, bloqueo de compradores, Pago Móvil primero (2026-12-19)
+- El comprobante PDF muestra también el **total en bolívares** y la tasa usada (solo si el comercio vende en USD y hay tasa vigente).
+- El comercio puede **bloquear a un comprador** desde sus pedidos del catálogo (con motivo opcional, solo lo ve él) y desbloquearlo después. Un comprador bloqueado no puede crear pedidos nuevos en ese comercio; el mensaje es genérico. Migración `20261219120000_catalog_buyer_blocks`.
+- Al reportar un pago, **Pago Móvil aparece primero** y el efectivo al final.
+
 ### Reclamo de cuenta y control del dueño sobre los promotores (2026-12-15)
 - Nueva página pública `/reclamar`: el dueño de un negocio que registró un promotor confirma su teléfono con un código por SMS y elige su correo y contraseña. Nunca revela si un teléfono tiene una cuenta por reclamar.
 - Nueva página `/promotores` ("Ayuda de promotores", en el menú de Negocio): el dueño acepta o rechaza solicitudes, quita el acceso y ve la línea de tiempo de lo que hicieron los promotores.
