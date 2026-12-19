@@ -9,6 +9,10 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 - Cada fila muestra la **última compra** (proveedor, costo y fecha). **Registrar compra** abre el formulario ya pre-llenado y **Pedir por WhatsApp** abre el chat con el proveedor con el pedido listo. Sin migración.
 - Arreglo: el reporte de márgenes ya no puede mostrarse también bajo «Historial» cuando este tiene una sola página.
 
+### Pedir ahora, recoger al volver (2026-12-19)
+- Al pedir con **Recoger**, el comprador puede elegir cuándo pasa: hoy en la mañana/tarde/noche o mañana en la mañana/tarde (opcional). Lista cerrada, sin texto libre.
+- El comercio ve la franja junto al tipo de entrega en sus pedidos del catálogo y deja el pedido listo para esa hora. Con domicilio o digital la franja se ignora. Migración `20261219140000_catalog_order_pickup_window`.
+
 ### Fiado con recordatorios (2026-12-19)
 - En **Cuentas por cobrar → por cliente**, los fiados **vencidos van primero** y se ve la etiqueta «Vencido · N d» con el atraso más largo.
 - Al pulsar **Recordar** (WhatsApp) se guarda la fecha: la lista muestra «Recordado hace N días» y atenúa el botón si fue hace menos de 2 días, para no insistir.
