@@ -14,7 +14,16 @@
       <div v-for="(line, i) in lines" :key="i" class="grid grid-cols-12 gap-2 items-end">
         <label class="col-span-12 sm:col-span-6 text-xs font-semibold text-gray-600">
           <span class="block mb-1">{{ i === 0 ? 'Qué vendiste' : `Artículo ${i + 1}` }}</span>
-          <input v-model="line.name" class="input-field" maxlength="80" placeholder="Ej. Harina 1 kg" :required="i === 0">
+          <input
+            v-model="line.name"
+            class="input-field"
+            maxlength="80"
+            placeholder="Ej. Harina 1 kg"
+            list="quick-sales-products"
+            :required="i === 0"
+            @input="onNameInput(line)"
+          >
+          <span v-if="line.productId" class="block mt-1 font-normal text-green-700">Del catálogo · {{ stockHint(line.productId) }}</span>
         </label>
         <label class="col-span-5 sm:col-span-2 text-xs font-semibold text-gray-600">
           <span class="block mb-1">Cantidad</span>
@@ -34,6 +43,9 @@
           Quitar
         </button>
       </div>
+      <datalist id="quick-sales-products">
+        <option v-for="p in products" :key="p.id" :value="p.name" />
+      </datalist>
       <button v-if="lines.length < 30" type="button" class="text-sm font-semibold text-primary-700 hover:underline" @click="addLine">
         + Agregar otro artículo
       </button>
@@ -184,7 +196,32 @@ const { user } = useAuth()
 const { pendingCount } = useOfflineStatus()
 const { confirm } = useConfirm()
 
-const newLine = () => reactive({ name: '', quantity: '1', unitPrice: '' })
+interface CatalogProduct { id: string; name: string; price: number | string; stock: number; unit?: string }
+// Productos para ligar la venta al inventario. Sin permiso de inventario o sin
+// señal ni copia, la lista queda vacía y la venta se anota como siempre (a mano).
+const products = ref<CatalogProduct[]>([])
+const productByName = computed(() => new Map(products.value.map(p => [p.name.trim().toLowerCase(), p])))
+
+const newLine = () => reactive({ name: '', quantity: '1', unitPrice: '', productId: '' })
+
+function onNameInput(line: { name: string; unitPrice: string; productId: string }) {
+  const product = productByName.value.get(line.name.trim().toLowerCase())
+  line.productId = product?.id ?? ''
+  if (product && !line.unitPrice.trim() && currency.value === 'USD') line.unitPrice = String(Number(product.price))
+}
+
+function stockHint(productId: string): string {
+  const p = products.value.find(x => x.id === productId)
+  return p ? `quedan ${p.stock} ${p.unit ?? 'unidades'}` : ''
+}
+
+async function loadProducts() {
+  try {
+    products.value = (await api.get<CatalogProduct[]>('/menu/products/selector')) ?? []
+  } catch {
+    products.value = []
+  }
+}
 const lines = ref([newLine()])
 const currency = ref<SaleCurrency>('USD')
 const paymentMethod = ref<SalePayment>('CASH')
@@ -209,7 +246,7 @@ function parsedLines(): SaleLine[] | null {
     const quantity = parseDecimal(l.quantity)
     const unitPrice = parseDecimal(l.unitPrice)
     if (!l.name.trim() || quantity === null || quantity <= 0 || unitPrice === null) return null
-    out.push({ name: l.name.trim(), quantity, unitPrice })
+    out.push({ name: l.name.trim(), quantity, unitPrice, ...(l.productId ? { productId: l.productId } : {}) })
   }
   return out.length ? out : null
 }
@@ -332,6 +369,7 @@ watch(pendingCount, () => {
 })
 
 onMounted(() => {
+  void loadProducts()
   refreshPending()
   void load()
 })

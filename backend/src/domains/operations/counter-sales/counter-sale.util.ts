@@ -9,6 +9,21 @@ export interface SaleLine {
   name: string;
   quantity: number;
   unitPrice: number;
+  productId?: string;
+}
+
+/**
+ * Líneas que mueven inventario: solo las ligadas a un producto y con cantidad
+ * entera (el stock del catálogo es entero; media libra no se redondea a 1).
+ */
+export function stockLines(
+  items: SaleLine[]
+): { productId: string; quantity: number }[] {
+  return items
+    .filter(
+      (i) => !!i.productId && Number.isInteger(i.quantity) && i.quantity > 0
+    )
+    .map((i) => ({ productId: i.productId as string, quantity: i.quantity }));
 }
 
 /** Total con aritmética decimal: sin errores de punto flotante. */

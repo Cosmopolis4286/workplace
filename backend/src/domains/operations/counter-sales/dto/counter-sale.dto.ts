@@ -25,6 +25,11 @@ export class CounterSaleItemDto {
   @MaxLength(80)
   name!: string;
 
+  /** Producto del catálogo: si viene, la venta descuenta su inventario. */
+  @IsOptional()
+  @IsUUID()
+  productId?: string;
+
   @IsNumber({ maxDecimalPlaces: 3 })
   @Min(0.001)
   @Max(99999)
