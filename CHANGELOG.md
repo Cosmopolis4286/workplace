@@ -4,6 +4,12 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Ventas del día sin conexión (2026-12-19)
+
+- Nueva pantalla `/quick-sales` (permiso de Caja, sin requerir el módulo de pedidos) para anotar ventas de mostrador: artículos, cantidad, precio, moneda y medio de pago. `POST /counter-sales` es idempotente por `clientId`; el servidor calcula el total y rechaza ventas de más de 30 días.
+- Sin señal la venta queda en la cola del teléfono y se envía sola al volver la conexión (varias ventas a la misma URL ya no se pisan: `enqueue(..., { keepAll })`). La pantalla muestra las ventas sin enviar y el listado del día se puede ver sin conexión.
+- Migración `20261219130000_counter_sales` (tabla nueva).
+
 ### Seguridad: vite parcheado (2026-12-19)
 
 - Se actualiza vite a 8.4.x y se fuerzan por `overrides` las ramas 7.x (>=7.3.8) y 8.x (>=8.3.7), corrigiendo la advisory crítica GHSA-p4f5-76q4-ffq7 que hacía fallar `pnpm audit` en CI.
