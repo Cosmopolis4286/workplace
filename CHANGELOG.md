@@ -4,6 +4,9 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Promotor: «Mis negocios» ordenado por urgencia (2026-12-19)
+- Arriba quedan los negocios que piden atención: autorización vencida, consentimiento pendiente del dueño y los que vencen en 14 días o menos (el vencimiento se resalta). Un resumen sobre la lista dice cuántos hay de cada tipo.
+
 ### Reseñas con foto del trabajo (2026-12-19)
 - Quien reseña puede adjuntar hasta 3 fotos (jpeg/png/webp, 5 MB) del trabajo o la compra; se ven como miniaturas en la reseña del perfil. Al editar la reseña se pueden quitar o añadir.
 - Backend: `Review.photos`, `POST /profiles/reviews/photo` (con límite de 20/min y verificación del contenido real del archivo). Solo se aceptan rutas propias `/uploads/reviews/…` que existan, nunca URLs externas; las fotos quitadas o de reseñas borradas se eliminan del disco.
