@@ -9,6 +9,10 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 - El comercio puede **bloquear a un comprador** desde sus pedidos del catálogo (con motivo opcional, solo lo ve él) y desbloquearlo después. Un comprador bloqueado no puede crear pedidos nuevos en ese comercio; el mensaje es genérico. Migración `20261219120000_catalog_buyer_blocks`.
 - Al reportar un pago, **Pago Móvil aparece primero** y el efectivo al final.
 
+### Panel del piloto por localidad (2026-12-19)
+
+- Nuevo `/pilot-admin` (solo ADMIN/SUPERADMIN, `GET /admin/pilot`): solicitudes de servicio por semana, % respondido en menos de 24 h, negocios publicados y cuántos actualizaron su catálogo en la semana, filtrable por localidad y período (4/8/12 semanas).
+- La localidad de una solicitud es la del prestador. «Visitas sin cuenta que terminan en contacto» queda sin medir: hoy no se registra ese dato.
 
 ### Seguridad: vite parcheado (2026-12-19)
 
