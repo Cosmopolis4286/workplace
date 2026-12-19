@@ -128,6 +128,23 @@
                 </div>
               </div>
 
+              <!-- Franja de retiro (solo recoger) -->
+              <div v-if="form.deliveryType === 'PICKUP'">
+                <label class="block text-xs font-bold text-gray-700 mb-2">¿Cuándo pasas a recogerlo? <span class="font-normal text-gray-400">(opcional)</span></label>
+                <div class="flex flex-wrap gap-2">
+                  <button
+                    v-for="w in PICKUP_WINDOWS" :key="w.value"
+                    type="button"
+                    class="px-3 py-1.5 rounded-full border text-xs font-semibold transition-colors"
+                    :class="form.pickupWindow === w.value
+                      ? 'border-red-500 bg-red-50 text-red-700'
+                      : 'border-gray-200 text-gray-600 hover:bg-gray-50'"
+                    @click="form.pickupWindow = form.pickupWindow === w.value ? '' : w.value"
+                  >{{ w.label }}</button>
+                </div>
+                <p class="text-[11px] text-gray-400 mt-1.5">Así el comercio te lo deja listo para cuando llegues.</p>
+              </div>
+
               <!-- Dirección (solo domicilio) -->
               <Transition
                 enter-active-class="duration-200 ease-out"
@@ -267,6 +284,7 @@ import { useAuth } from '~/composables/auth/useAuth'
 import { useKyc } from '~/composables/kyc/useKyc'
 import { useCheckoutResume } from '~/composables/catalog/useCheckoutResume'
 import { cartCount, cartToOrderItems, cartTotal, type CartLine } from '~/utils/storeCart'
+import { PICKUP_WINDOWS, pickupWindowFor, type PickupWindow } from '~/utils/pickupWindows'
 
 const props = defineProps<{
   modelValue: boolean
@@ -324,6 +342,7 @@ const defaultForm = () => ({
   buyerPhone: user.value?.phone ?? '',
   buyerEmail: user.value?.email ?? '',
   notes: '',
+  pickupWindow: '' as PickupWindow | '',
 })
 
 const form = ref(defaultForm())
@@ -436,6 +455,7 @@ async function submit() {
       buyerPhone: form.value.buyerPhone,
       buyerEmail: form.value.buyerEmail || undefined,
       notes: form.value.notes || undefined,
+      pickupWindow: pickupWindowFor(form.value.deliveryType, form.value.pickupWindow),
     })
     emit('update:modelValue', false)
     emit('success')

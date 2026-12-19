@@ -6,6 +6,7 @@ import {
   Max,
   IsEnum,
   IsEmail,
+  IsIn,
   MaxLength,
   IsArray,
   ArrayMinSize,
@@ -15,6 +16,19 @@ import {
 import { Type } from 'class-transformer';
 import { CatalogDeliveryType } from '@prisma/client';
 import { NoContactInfo } from '../../../../common/validators/no-contact-info.validator';
+
+/**
+ * Franjas de retiro: lista cerrada (sin texto libre) para que quien trabaja
+ * fuera del pueblo pida ahora y avise cuándo pasa a recoger.
+ */
+export const CATALOG_PICKUP_WINDOWS = [
+  'TODAY_MORNING',
+  'TODAY_AFTERNOON',
+  'TODAY_EVENING',
+  'TOMORROW_MORNING',
+  'TOMORROW_AFTERNOON',
+] as const;
+export type CatalogPickupWindow = (typeof CATALOG_PICKUP_WINDOWS)[number];
 
 export class CreateCatalogOrderItemDto {
   @IsString()
@@ -74,4 +88,9 @@ export class CreateCatalogOrderDto {
   @IsString()
   @MaxLength(60)
   deliveryZone?: string;
+
+  // Solo se guarda con deliveryType PICKUP; con otras entregas se ignora.
+  @IsOptional()
+  @IsIn(CATALOG_PICKUP_WINDOWS)
+  pickupWindow?: CatalogPickupWindow;
 }
