@@ -4,6 +4,10 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Ventas de mostrador: inventario y caja (2026-12-19)
+- Al anotar una venta se puede **elegir el producto del catálogo** (escribiendo su nombre): la venta **descuenta el inventario** y avisa cuántas unidades quedan. Solo mueve cantidades enteras; media libra se anota pero no descuenta. Sin permiso de inventario o sin copia, se anota a mano como antes. Un reenvío sin señal nunca descuenta dos veces.
+- Las ventas de mostrador **en efectivo y en dólares suman al efectivo esperado** de la caja abierta; las de otros medios aparecen en «Otros medios de pago» y las de **bolívares se informan aparte** (la caja lleva dólares), para no mezclar monedas. Sin migración.
+
 ### Medición del tope de búsqueda sin cuenta (2026-12-19)
 - Se cuenta cuántos visitantes sin sesión llegan a la página 5 de búsqueda y cuántos tocan «Inicia sesión para ver más resultados». Son solo contadores por día (`search_gate_daily`): no se guarda quién es el visitante, y cada sesión del navegador cuenta una vez.
 - El panel del piloto muestra los últimos 30 días y el porcentaje que toca «Inicia sesión».
