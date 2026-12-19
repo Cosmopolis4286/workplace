@@ -42,6 +42,10 @@ export interface CashSessionSummary extends CashSession {
   manualIncome: number
   manualWithdrawals: number
   otherSales?: { method: string; total: number; count: number }[]
+  /** Ventas de mostrador en efectivo (USD) ya incluidas en las ventas en efectivo. */
+  counterSalesCash?: { total: number; count: number }
+  /** Ventas de mostrador en bolívares: no entran al esperado en dólares. */
+  counterSalesVes?: { total: number; count: number }
 }
 
 export interface CashSessionFilters {

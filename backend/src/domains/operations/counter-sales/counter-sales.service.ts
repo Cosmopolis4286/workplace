@@ -12,7 +12,8 @@ import {
   CreateCounterSaleDto,
   ListCounterSalesDto,
 } from './dto/counter-sale.dto';
-import { resolveSoldAt, saleTotal } from './counter-sale.util';
+import { resolveSoldAt, saleTotal, stockLines } from './counter-sale.util';
+import { moveStock } from '../orders/move-stock.util';
 
 @Injectable()
 export class CounterSalesService {
@@ -39,6 +40,7 @@ export class CounterSalesService {
       name: i.name.trim(),
       quantity: i.quantity,
       unitPrice: i.unitPrice,
+      ...(i.productId ? { productId: i.productId } : {}),
     }));
     if (items.some((i) => !i.name)) {
       throw new BadRequestException('Cada artículo necesita un nombre');
@@ -49,18 +51,24 @@ export class CounterSalesService {
     }
 
     try {
-      const sale = await this.prisma.counterSale.create({
-        data: {
-          commerceId,
-          clientId: dto.clientId,
-          soldAt: resolveSoldAt(dto.soldAt),
-          items: items as unknown as Prisma.InputJsonValue,
-          total,
-          currency: dto.currency ?? 'USD',
-          paymentMethod: dto.paymentMethod,
-          note: dto.note?.trim() || null,
-          recordedBy: userId,
-        },
+      // La venta y el descuento de inventario van juntos: o ambos o ninguno,
+      // y un reenvío (P2002) nunca descuenta dos veces.
+      const sale = await this.prisma.$transaction(async (tx) => {
+        const created = await tx.counterSale.create({
+          data: {
+            commerceId,
+            clientId: dto.clientId,
+            soldAt: resolveSoldAt(dto.soldAt),
+            items: items as unknown as Prisma.InputJsonValue,
+            total,
+            currency: dto.currency ?? 'USD',
+            paymentMethod: dto.paymentMethod,
+            note: dto.note?.trim() || null,
+            recordedBy: userId,
+          },
+        });
+        await moveStock(tx, commerceId, stockLines(items), -1);
+        return created;
       });
       return { sale: this.present(sale), duplicate: false };
     } catch (err) {

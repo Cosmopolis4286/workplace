@@ -4,6 +4,7 @@ import { CounterSalesService } from '../../domains/operations/counter-sales/coun
 import {
   resolveSoldAt,
   saleTotal,
+  stockLines,
 } from '../../domains/operations/counter-sales/counter-sale.util';
 
 const NOW = new Date('2026-12-19T15:00:00Z');
@@ -62,6 +63,13 @@ function build() {
         total: new Prisma.Decimal(data.total),
       })),
     },
+    product: {
+      findMany: jest.fn().mockResolvedValue([]),
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      findUnique: jest.fn().mockResolvedValue(null),
+      update: jest.fn(),
+    },
+    $transaction: jest.fn((cb: (tx: any) => unknown) => cb(prisma)),
   };
   const resolver: any = { resolve: jest.fn().mockResolvedValue('c1') };
   return { service: new CounterSalesService(prisma, resolver), prisma };
@@ -180,5 +188,80 @@ describe('CounterSalesService.listDay', () => {
     await expect(service.listDay('c1', { day: '2026-13-45' })).rejects.toThrow(
       BadRequestException
     );
+  });
+});
+
+describe('stockLines', () => {
+  it('solo mueve líneas con producto y cantidad entera', () => {
+    expect(
+      stockLines([
+        { name: 'a', quantity: 2, unitPrice: 1, productId: 'p1' },
+        { name: 'b', quantity: 0.5, unitPrice: 1, productId: 'p2' },
+        { name: 'c', quantity: 1, unitPrice: 1 },
+      ])
+    ).toEqual([{ productId: 'p1', quantity: 2 }]);
+  });
+});
+
+describe('CounterSalesService.create — inventario', () => {
+  it('descuenta el stock de los productos ligados, solo del comercio', async () => {
+    const { service, prisma } = build();
+    prisma.product.findMany.mockResolvedValue([
+      { id: 'p1', isBundle: false, bundleItems: [], recipeItems: [] },
+    ]);
+    prisma.product.findUnique.mockResolvedValue({
+      name: 'Harina',
+      stock: 8,
+      minStock: 5,
+      status: 'AVAILABLE',
+    });
+    await service.create(
+      'c1',
+      'u1',
+      dto({
+        items: [
+          { name: 'Harina', quantity: 2, unitPrice: 1.5, productId: 'p1' },
+        ],
+      }) as any
+    );
+    expect(prisma.product.findMany.mock.calls[0][0].where).toMatchObject({
+      commerceId: 'c1',
+    });
+    expect(prisma.product.updateMany).toHaveBeenCalledWith({
+      where: { id: 'p1', commerceId: 'c1', stock: { gte: 2 } },
+      data: { stock: { decrement: 2 } },
+    });
+    expect(
+      prisma.counterSale.create.mock.calls[0][0].data.items[0].productId
+    ).toBe('p1');
+  });
+
+  it('sin producto ligado no toca el inventario', async () => {
+    const { service, prisma } = build();
+    await service.create('c1', 'u1', dto() as any);
+    expect(prisma.product.findMany).not.toHaveBeenCalled();
+    expect(prisma.product.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('un reenvío no descuenta dos veces', async () => {
+    const { service, prisma } = build();
+    prisma.counterSale.findUnique.mockResolvedValue({
+      id: 'old',
+      clientId: 'x',
+      soldAt: NOW,
+      items: [],
+      total: new Prisma.Decimal(3),
+      currency: 'USD',
+      paymentMethod: 'CASH',
+      note: null,
+    });
+    await service.create(
+      'c1',
+      'u1',
+      dto({
+        items: [{ name: 'a', quantity: 1, unitPrice: 1, productId: 'p1' }],
+      }) as any
+    );
+    expect(prisma.product.updateMany).not.toHaveBeenCalled();
   });
 });

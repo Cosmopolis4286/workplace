@@ -74,7 +74,7 @@
         <div class="card p-5">
           <p class="text-sm text-gray-500">Ventas en efectivo</p>
           <p class="text-2xl font-bold text-green-600 mt-1">{{ formatCurrency(current!.cashSalesTotal) }}</p>
-          <p class="text-xs text-gray-400 mt-1">{{ current!.cashSalesCount }} pedido(s)</p>
+          <p class="text-xs text-gray-400 mt-1">{{ current!.cashSalesCount }} venta(s)<template v-if="current!.counterSalesCash?.count"> · {{ current!.counterSalesCash.count }} de mostrador ({{ formatCurrency(current!.counterSalesCash.total) }})</template></p>
         </div>
         <div class="card p-5">
           <p class="text-sm text-gray-500">Movimientos</p>
@@ -98,6 +98,11 @@
           </span>
         </div>
       </div>
+
+      <p v-if="current!.counterSalesVes?.count" class="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-3">
+        También hay {{ current!.counterSalesVes.count }} venta(s) de mostrador en bolívares por <strong>Bs {{ current!.counterSalesVes.total.toLocaleString('es-VE', { minimumFractionDigits: 2 }) }}</strong>.
+        No suman al efectivo esperado, que se lleva en dólares: cuéntalas aparte al cerrar.
+      </p>
 
       <!-- Movements list -->
       <div class="card">
@@ -310,7 +315,7 @@ const {
 const { confirm } = useConfirm()
 
 const PAYMENT_LABELS: Record<string, string> = {
-  CARD: 'Tarjeta', TRANSFER: 'Transferencia', ONLINE: 'En línea', CASHEA: 'Cashea', KRECE: 'Krece',
+  CARD: 'Tarjeta', TRANSFER: 'Transferencia', PAGO_MOVIL: 'Pago Móvil', ZELLE: 'Zelle', OTHER: 'Otro', ONLINE: 'En línea', CASHEA: 'Cashea', KRECE: 'Krece',
 }
 
 const detail = ref<CashSession | null>(null)
