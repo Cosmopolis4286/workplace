@@ -85,6 +85,7 @@ describe('CatalogService', () => {
         groupBy: jest.fn().mockResolvedValue([]),
       },
       serviceRequest: { groupBy: jest.fn().mockResolvedValue([]) },
+      counterSale: { findMany: jest.fn().mockResolvedValue([]) },
       catalogOrder: {
         groupBy: jest.fn().mockResolvedValue([]),
         create: jest.fn(),
@@ -2114,6 +2115,7 @@ describe('CatalogService.getDirectory', () => {
           .fn()
           .mockResolvedValue([{ providerId: 'u1', _count: { _all: 1 } }]),
       },
+      counterSale: { findMany: jest.fn().mockResolvedValue([]) },
       product: {
         groupBy: jest
           .fn()
@@ -2170,6 +2172,40 @@ describe('CatalogService.getDirectory', () => {
     });
     // Catálogo sin tocar desde 2020: se avisa que puede estar desactualizado.
     expect(res.data[0].catalogStale).toBe(true);
+  });
+
+  it('las ventas de mostrador suman a la confianza como máximo una por día', async () => {
+    const row = {
+      id: 'c1',
+      name: 'Abasto Luz',
+      slug: 'luz',
+      type: 'Abasto',
+      description: null,
+      city: 'El Triunfo',
+      municipality: null,
+      parish: null,
+      state: null,
+      avgRating: 0,
+      reviewsCount: 0,
+      storeLogo: null,
+      updatedAt: new Date(),
+      userId: 'u1',
+      user: { phoneVerifiedAt: null, kycStatus: 'NONE' },
+      _count: { products: 1 },
+    };
+    const { prisma, service } = build([row]);
+    // 3 ventas en 2 días de Caracas distintos.
+    prisma.counterSale.findMany.mockResolvedValue([
+      { commerceId: 'c1', soldAt: new Date('2026-12-15T15:00:00Z') },
+      { commerceId: 'c1', soldAt: new Date('2026-12-15T16:00:00Z') },
+      { commerceId: 'c1', soldAt: new Date('2026-12-16T15:00:00Z') },
+    ]);
+    const res = await service.getDirectory({});
+    // 2 pedidos/servicios (mock) + 1 servicio = 3, más 2 días con ventas.
+    expect(res.data[0].trust.completedOperations).toBe(5);
+    expect(
+      prisma.counterSale.findMany.mock.calls[0][0].where.commerceId
+    ).toEqual({ in: ['c1'] });
   });
 
   it('filtra por localidad (ciudad, municipio o parroquia) y busca sin acentos', async () => {
