@@ -4,6 +4,11 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Plan fundador (2026-12-19)
+- Un superadmin puede otorgar el plan fundador a un negocio: 0 % de comisión en todos los tipos durante 90 días, máximo 50 negocios y una sola vez por usuario (`POST /platform-fees/founders`; lista en `GET /platform-fees/founders`).
+- El dueño consulta su estado en `GET /platform-fees/founders/me` (vigente, vence el, tasa).
+- Los overrides de comisión ahora pueden vencer (`expiresAt`): pasada la fecha vuelve la tasa normal sin intervención.
+
 ### Ventas del día sin conexión (2026-12-19)
 
 - Nueva pantalla `/quick-sales` (permiso de Caja, sin requerir el módulo de pedidos) para anotar ventas de mostrador: artículos, cantidad, precio, moneda y medio de pago. `POST /counter-sales` es idempotente por `clientId`; el servidor calcula el total y rechaza ventas de más de 30 días.

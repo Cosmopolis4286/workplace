@@ -3386,6 +3386,10 @@ model PlatformFeeOverride {
   userId   String?
   user     User?              @relation(fields: [userId], references: [id], onDelete: Cascade)
   isActive Boolean            @default(true)
+  // Vencimiento opcional: pasada esta fecha el override deja de aplicar.
+  expiresAt DateTime?
+  // Plan fundador (0 % de comisión por tiempo limitado a los primeros negocios).
+  isFounder Boolean @default(false)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

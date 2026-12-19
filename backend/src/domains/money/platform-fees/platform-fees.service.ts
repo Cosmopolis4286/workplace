@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { FeeTransactionType, FeePayer, Prisma } from '@prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
 import {
@@ -27,6 +31,17 @@ export interface CreateOverrideDto {
   userId?: string;
 }
 
+/** Plan fundador: primeros negocios del municipio, 0 % de comisión por 3 meses. */
+export const FOUNDER_LIMIT = 50;
+export const FOUNDER_DAYS = 90;
+const FOUNDER_TYPES: FeeTransactionType[] = [
+  'ORDER',
+  'SERVICE_REQUEST',
+  'RIDE',
+  'GROUP_BUYING',
+  'CATALOG_ORDER',
+];
+
 @Injectable()
 export class PlatformFeesService implements PlatformFeesFacade {
   constructor(
@@ -45,10 +60,12 @@ export class PlatformFeesService implements PlatformFeesFacade {
     userId?: string
   ): Promise<FeeConfig | null> {
     const global = await this.getGlobalRate(type);
+    const now = new Date();
+    const notExpired = [{ expiresAt: null }, { expiresAt: { gt: now } }];
 
     if (userId) {
       const userOverride = await this.prisma.platformFeeOverride.findFirst({
-        where: { type, userId, isActive: true },
+        where: { type, userId, isActive: true, OR: notExpired },
       });
       if (userOverride) {
         return {
@@ -64,7 +81,12 @@ export class PlatformFeesService implements PlatformFeesFacade {
       });
       if (subscription) {
         const planOverride = await this.prisma.platformFeeOverride.findFirst({
-          where: { type, planId: subscription.planId, isActive: true },
+          where: {
+            type,
+            planId: subscription.planId,
+            isActive: true,
+            OR: notExpired,
+          },
         });
         if (planOverride) {
           return {
@@ -222,6 +244,89 @@ export class PlatformFeesService implements PlatformFeesFacade {
         userId: dto.userId,
       },
     });
+  }
+
+  // ─── Plan fundador ───────────────────────────────────────────────────────────
+
+  /** Estado del plan fundador de un usuario (null si no es fundador vigente). */
+  async getFounderStatus(userId: string) {
+    const row = await this.prisma.platformFeeOverride.findFirst({
+      where: {
+        userId,
+        isFounder: true,
+        isActive: true,
+        expiresAt: { gt: new Date() },
+      },
+      orderBy: { expiresAt: 'desc' },
+      select: { expiresAt: true, rate: true },
+    });
+    if (!row?.expiresAt) return { isFounder: false as const };
+    return {
+      isFounder: true as const,
+      expiresAt: row.expiresAt,
+      rate: toNumber(row.rate, RATE_SCALE),
+    };
+  }
+
+  async listFounders() {
+    const [rows, used] = await Promise.all([
+      this.prisma.platformFeeOverride.findMany({
+        where: { isFounder: true, isActive: true },
+        distinct: ['userId'],
+        orderBy: { createdAt: 'asc' },
+        include: {
+          user: {
+            select: { id: true, firstName: true, lastName: true, email: true },
+          },
+        },
+      }),
+      this.countFounders(),
+    ]);
+    return { limit: FOUNDER_LIMIT, used, founders: rows };
+  }
+
+  private async countFounders() {
+    const rows = await this.prisma.platformFeeOverride.findMany({
+      where: { isFounder: true, isActive: true },
+      distinct: ['userId'],
+      select: { userId: true },
+    });
+    return rows.length;
+  }
+
+  /**
+   * Otorga el plan fundador: 0 % de comisión en todos los tipos durante
+   * FOUNDER_DAYS. Cupo máximo FOUNDER_LIMIT y uno por usuario (no se renueva).
+   */
+  async grantFounder(userId: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true },
+    });
+    if (!user) throw new NotFoundException('Usuario no encontrado');
+
+    const already = await this.prisma.platformFeeOverride.findFirst({
+      where: { userId, isFounder: true },
+      select: { id: true },
+    });
+    if (already) {
+      throw new ConflictException('Este usuario ya tuvo el plan fundador');
+    }
+    if ((await this.countFounders()) >= FOUNDER_LIMIT) {
+      throw new ConflictException(
+        `El plan fundador ya tiene sus ${FOUNDER_LIMIT} cupos ocupados`
+      );
+    }
+
+    const expiresAt = new Date(Date.now() + FOUNDER_DAYS * 86_400_000);
+    await this.prisma.$transaction(
+      FOUNDER_TYPES.map((type) =>
+        this.prisma.platformFeeOverride.create({
+          data: { type, rate: 0, userId, isFounder: true, expiresAt },
+        })
+      )
+    );
+    return { userId, expiresAt, rate: 0 };
   }
 
   async deleteOverride(id: string) {
