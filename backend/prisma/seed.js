@@ -394,7 +394,34 @@ async function seedPlans({ createOnly = false } = {}) {
     console.log(`  ✅ Plan: ${plan.name} ($${plan.price})`)
   }
 
+  await seedPlanFeatureRules({ createOnly })
+
   console.log('\n✨ Plans seeded.')
+}
+
+// Funciones que un plan incluye sin cobrar créditos. Sin estas reglas el vendedor
+// no puede activarlas desde su plan y el puesto patrocinado de /search siempre
+// se cobra en créditos. Usos por mes: Pro 3 puestos, Enterprise 10.
+const PLAN_FEATURE_RULES = [
+  { planName: 'Pro', featureKey: 'search_sponsor', durationDays: 30, usageMode: 'MULTI_USE', maxUses: 3, label: 'Puesto patrocinado en búsqueda' },
+  { planName: 'Enterprise', featureKey: 'search_sponsor', durationDays: 30, usageMode: 'MULTI_USE', maxUses: 10, label: 'Puesto patrocinado en búsqueda' },
+]
+
+async function seedPlanFeatureRules({ createOnly = false } = {}) {
+  for (const rule of PLAN_FEATURE_RULES) {
+    const plan = await prisma.plan.findFirst({ where: { name: rule.planName } })
+    if (!plan) continue
+    const { planName, ...data } = rule
+    const where = { planId_featureKey: { planId: plan.id, featureKey: rule.featureKey } }
+    const existing = await prisma.planFeatureRule.findUnique({ where })
+    if (existing && createOnly) continue
+    if (existing) {
+      await prisma.planFeatureRule.update({ where, data })
+    } else {
+      await prisma.planFeatureRule.create({ data: { planId: plan.id, ...data } })
+    }
+    console.log(`  ✅ Función del plan ${planName}: ${rule.featureKey} (${rule.maxUses}/mes)`)
+  }
 }
 
 const CATEGORIES = [

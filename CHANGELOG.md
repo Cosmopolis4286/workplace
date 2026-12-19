@@ -4,6 +4,9 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Seeds: puesto patrocinado incluido en planes (2026-12-19)
+- El seed de planes ahora crea la regla `search_sponsor` (puesto patrocinado en /search sin gastar créditos): Pro incluye 3 al mes y Enterprise 10. Sin esa regla el puesto siempre se cobraba en créditos. En producción solo se crea si falta; los montos se pueden ajustar luego desde el panel de funciones de plan.
+
 ### Ventas de mostrador: inventario y caja (2026-12-19)
 - Al anotar una venta se puede **elegir el producto del catálogo** (escribiendo su nombre): la venta **descuenta el inventario** y avisa cuántas unidades quedan. Solo mueve cantidades enteras; media libra se anota pero no descuenta. Sin permiso de inventario o sin copia, se anota a mano como antes. Un reenvío sin señal nunca descuenta dos veces.
 - Las ventas de mostrador **en efectivo y en dólares suman al efectivo esperado** de la caja abierta; las de otros medios aparecen en «Otros medios de pago» y las de **bolívares se informan aparte** (la caja lleva dólares), para no mezclar monedas. Sin migración.
