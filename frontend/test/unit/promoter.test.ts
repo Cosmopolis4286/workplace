@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { activityState, daysLeft, expiryLabel, isStrongPassword, isValidConsentCode, linkStatusInfo, parsePrice } from '../../utils/promoter'
+import { activityState, alertHint, daysLeft, expiryLabel, isStrongPassword, isValidConsentCode, linkStatusInfo, parsePrice } from '../../utils/promoter'
 
 const NOW = new Date('2026-12-15T12:00:00Z').getTime()
 const inDays = (d: number) => new Date(NOW + d * 24 * 60 * 60 * 1000).toISOString()
@@ -52,5 +52,12 @@ describe('promoter utils', () => {
     expect(activityState({ reverted: true, revertible: true })).toBe('reverted')
     expect(activityState({ reverted: false, revertible: true })).toBe('revertible')
     expect(activityState({ reverted: false, revertible: false })).toBe('fixed')
+  })
+
+  it('cada alerta explica qué mirar y las desconocidas tienen texto por defecto', () => {
+    expect(alertHint('EXTREME_PRICE_CHANGE')).toMatch(/error de digitación/)
+    expect(alertHint('HIGH_VOLUME')).toMatch(/carga masiva/)
+    expect(alertHint('NIGHT_ACTIVITY')).toMatch(/Venezuela/)
+    expect(alertHint('OTRA')).toMatch(/Uso inusual/)
   })
 })
