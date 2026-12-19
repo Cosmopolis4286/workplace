@@ -39,6 +39,14 @@ export class PurchasesController {
     return this.purchasesService.findAll(commerceId, query);
   }
 
+  // Productos por reponer, con la última compra para pre-llenar la siguiente.
+  @Get('restock')
+  @RequirePermission('purchases:view')
+  async getRestock(@CurrentUser() user: any) {
+    const commerceId = await this.commerceResolver.resolve(user.id);
+    return this.purchasesService.getRestockSuggestions(commerceId);
+  }
+
   @Get('replacement-cost/:productId')
   @RequirePermission('purchases:view')
   async getReplacementCost(
