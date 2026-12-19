@@ -8,6 +8,10 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 - Al pedir con **Recoger**, el comprador puede elegir cuándo pasa: hoy en la mañana/tarde/noche o mañana en la mañana/tarde (opcional). Lista cerrada, sin texto libre.
 - El comercio ve la franja junto al tipo de entrega en sus pedidos del catálogo y deja el pedido listo para esa hora. Con domicilio o digital la franja se ignora. Migración `20261219140000_catalog_order_pickup_window`.
 
+### Seguridad: vite parcheado (2026-12-19)
+
+- Se actualiza vite a 8.4.x y se fuerzan por `overrides` las ramas 7.x (>=7.3.8) y 8.x (>=8.3.7), corrigiendo la advisory crítica GHSA-p4f5-76q4-ffq7 que hacía fallar `pnpm audit` en CI.
+
 ### Promotores: vista de administrador (2026-12-19)
 - Nueva página `/promoters-admin` (solo admins, en Personas): designar promotores por correo y localidad, suspender o reactivar (suspender cierra todas sus autorizaciones al instante) y ver cuántos negocios creó cada uno.
 - Alertas de uso inusual para saber dónde mirar, sin bloquear nada: más de 150 cambios en un día, cambios de madrugada (hora de Venezuela) y cambios de precio de 5× o más repetidos.
