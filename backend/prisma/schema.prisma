@@ -2329,6 +2329,9 @@ model Review {
   verifiedOrderId   String?
   verifiedRequestId String?
 
+  // Fotos del trabajo/compra (hasta 3), subidas con POST /profiles/reviews/photo.
+  photos   String[] @default([])
+
   // Respuesta pública del negocio/freelancer reseñado
   response    String?
   respondedAt DateTime?

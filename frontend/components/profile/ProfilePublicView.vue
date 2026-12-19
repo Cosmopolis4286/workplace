@@ -373,6 +373,7 @@
         :loading="loadingReviews"
         :has-more="reviewsHasMore"
         :submit="submitOwnReview"
+        :upload-photo="uploadReviewPhoto"
         :remove="removeOwnReview"
         :respond="respondToReviewAs"
         :remove-response="removeReviewResponse"
@@ -782,7 +783,7 @@ const {
   loading, loadingPosts, loadingReviews, error,
   fetchProfile, fetchPosts, uploadMedia, uploadCover, createPost, deletePost, updatePostCaption,
   likePost, unlikePost,
-  follow, unfollow, fetchReviews, submitReview, deleteReview, updateProfileSettings,
+  follow, unfollow, fetchReviews, submitReview, uploadReviewPhoto, deleteReview, updateProfileSettings,
   respondToReview, deleteReviewResponse, reportReview,
 } = useProfiles()
 
@@ -1214,9 +1215,9 @@ async function submitNewPost(caption: string, files: File[]) {
 // operaciones con la API, porque la lista de reseñas es de este useProfiles().
 const reviewsTab = ref<InstanceType<typeof ProfileReviewsTab> | null>(null)
 
-async function submitOwnReview(rating: number, comment: string) {
+async function submitOwnReview(rating: number, comment: string, photos: string[]) {
   if (!profile.value) return
-  await submitReview(username.value, profile.value.id, rating, comment)
+  await submitReview(username.value, profile.value.id, rating, comment, photos)
   // Recargar stats del perfil (rating promedio y conteo) sin reemplazar la lista de reseñas
   if (profile.value?.username) fetchProfile(profile.value.username)
 }

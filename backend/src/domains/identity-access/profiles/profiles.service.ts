@@ -11,6 +11,10 @@ import { RedisService } from '../../../redis/redis.service';
 import { userFindByIdCacheKey } from '../../../common/utils/cache-keys.util';
 import { Role } from '@prisma/client';
 import { AccountTypeResolver } from '../../../common/account-type/account-type.resolver';
+import {
+  existingReviewPhotos,
+  removeReviewPhotos,
+} from '../../../common/utils/review-photos.util';
 import { CreatePostDto } from './dto/create-post.dto';
 import { CreateReviewDto } from './dto/create-review.dto';
 import { CreateCommentDto } from './dto/create-comment.dto';
@@ -529,9 +533,13 @@ export class ProfilesService {
 
     if (existing) {
       // Actualizar reseña existente
+      const photos =
+        dto.photos === undefined
+          ? existing.photos
+          : existingReviewPhotos(dto.photos);
       const updated = await this.prisma.review.update({
         where: { id: existing.id },
-        data: { rating: dto.rating, comment: dto.comment ?? null },
+        data: { rating: dto.rating, comment: dto.comment ?? null, photos },
         include: {
           author: {
             select: {
@@ -545,6 +553,10 @@ export class ProfilesService {
         },
       });
       await this.recalculateCommerceRating(dto.targetId);
+      // Las fotos que se quitaron de la reseña ya no se usan en ningún lado.
+      await removeReviewPhotos(
+        existing.photos.filter((p) => !photos.includes(p))
+      );
       return updated;
     }
 
@@ -554,6 +566,7 @@ export class ProfilesService {
         targetId: dto.targetId,
         rating: dto.rating,
         comment: dto.comment,
+        photos: existingReviewPhotos(dto.photos ?? []),
         verifiedOrderId: verification.orderId,
         verifiedRequestId: verification.requestId,
       },
@@ -657,6 +670,7 @@ export class ProfilesService {
       throw new ForbiddenException('No puedes eliminar esta reseña');
     await this.prisma.review.delete({ where: { id: reviewId } });
     await this.recalculateCommerceRating(review.targetId);
+    await removeReviewPhotos(review.photos);
     return { message: 'Reseña eliminada' };
   }
 
