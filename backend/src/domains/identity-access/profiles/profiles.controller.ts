@@ -17,6 +17,7 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor, FilesInterceptor } from '@nestjs/platform-express';
 import { diskStorage } from 'multer';
+import { Throttle } from '@nestjs/throttler';
 import { join } from 'path';
 import { existsSync, mkdirSync } from 'fs';
 import { extensionForMimetype } from '../../../common/utils/upload-extension.util';
@@ -303,6 +304,48 @@ export class ProfilesController {
     @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit: number
   ) {
     return this.profilesService.getReviews(username, page, limit);
+  }
+
+  // Foto para adjuntar a una reseña. Se sube aparte y luego se envía su URL en
+  // POST /profiles/reviews (así el formulario puede quitar fotos antes de enviar).
+  @Post('reviews/photo')
+  @UseGuards(JwtAuthGuard)
+  @Throttle({ default: { limit: 20, ttl: 60000 } })
+  @UseInterceptors(
+    FileInterceptor('file', {
+      storage: diskStorage({
+        destination: (_req, _file, cb) => {
+          const uploadPath = join(process.cwd(), 'uploads', 'reviews');
+          if (!existsSync(uploadPath))
+            mkdirSync(uploadPath, { recursive: true });
+          cb(null, uploadPath);
+        },
+        filename: (_req, file, cb) => {
+          const unique = Date.now() + '-' + Math.round(Math.random() * 1e9);
+          cb(null, unique + extensionForMimetype(file.mimetype));
+        },
+      }),
+      fileFilter: (_req, file, cb) => {
+        if (
+          !file.mimetype.match(/^image\/(jpeg|png|webp)$/) ||
+          !extensionForMimetype(file.mimetype)
+        ) {
+          return cb(
+            new BadRequestException(
+              'Solo se permiten imágenes (jpeg, png, webp)'
+            ),
+            false
+          );
+        }
+        cb(null, true);
+      },
+      limits: { fileSize: 5 * 1024 * 1024 }, // 5 MB
+    }),
+    VerifyUploadContentInterceptor
+  )
+  uploadReviewPhoto(@UploadedFile() file: Express.Multer.File) {
+    if (!file) throw new BadRequestException('No se recibió ningún archivo');
+    return { url: `/uploads/reviews/${file.filename}` };
   }
 
   @Post('reviews')
