@@ -8,6 +8,8 @@
       :stats="headerStats"
     />
 
+    <div v-if="founderText" class="mb-4 p-4 rounded-xl border border-green-200 bg-green-50 text-sm font-semibold text-green-800">{{ founderText }}</div>
+
     <div v-if="error" class="mb-4 p-4 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">{{ error }}</div>
 
     <div v-if="loading" class="space-y-3">
@@ -135,6 +137,8 @@
 import { ref, computed, onMounted } from 'vue'
 import { ExclamationTriangleIcon, ReceiptPercentIcon, XMarkIcon } from '@heroicons/vue/24/outline'
 import PageHeader from '~/components/ui/PageHeader.vue'
+import { usePlatformFees } from '~/composables/wallets/usePlatformFees'
+import { founderBannerText, type FounderStatus } from '~/utils/founderPlan'
 import PaymentReportForm, { type PaymentReportPayload } from '~/components/payments/PaymentReportForm.vue'
 import {
   useSellerBilling,
@@ -241,5 +245,12 @@ async function submitPayment(payload: PaymentReportPayload) {
   }
 }
 
-onMounted(load)
+const founder = ref<FounderStatus | null>(null)
+const founderText = computed(() => founderBannerText(founder.value))
+
+onMounted(() => {
+  load()
+  // El aviso es un extra: si falla, la pantalla funciona igual.
+  usePlatformFees().fetchMyFounderStatus().then((s) => { founder.value = s }).catch(() => {})
+})
 </script>

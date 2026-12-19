@@ -1,5 +1,6 @@
 import { ref } from 'vue'
 import { useApi } from '~/composables/core/useApi'
+import type { FounderStatus } from '~/utils/founderPlan'
 
 export type FeeTransactionType = 'ORDER' | 'SERVICE_REQUEST' | 'CORRIDA'
 export type FeePayer = 'CLIENT' | 'PROVIDER'
@@ -23,6 +24,8 @@ export interface PlatformFeeOverride {
   planId: string | null
   userId: string | null
   isActive: boolean
+  isFounder?: boolean
+  expiresAt?: string | null
   createdAt: string
   plan?: { id: string; name: string } | null
   user?: { id: string; firstName: string; lastName: string; email: string } | null
@@ -100,6 +103,18 @@ export function usePlatformFees() {
     return post('/platform-fees/overrides', dto)
   }
 
+  async function fetchMyFounderStatus(): Promise<FounderStatus> {
+    return get('/platform-fees/founders/me')
+  }
+
+  async function fetchFounders(): Promise<{ limit: number; used: number; founders: PlatformFeeOverride[] }> {
+    return get('/platform-fees/founders')
+  }
+
+  async function grantFounder(userId: string): Promise<{ userId: string; expiresAt: string; rate: number }> {
+    return post('/platform-fees/founders', { userId })
+  }
+
   async function deleteOverride(id: string): Promise<void> {
     await del(`/platform-fees/overrides/${id}`)
   }
@@ -113,6 +128,9 @@ export function usePlatformFees() {
     fetchOverrides,
     createOverride,
     deleteOverride,
+    fetchMyFounderStatus,
+    fetchFounders,
+    grantFounder,
     searchUsers,
   }
 }

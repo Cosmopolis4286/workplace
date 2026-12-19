@@ -4,6 +4,10 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Plan fundador: pantallas (2026-12-19)
+- En Comisiones, nueva tarjeta «Plan fundador» para el superadmin: busca al dueño, le otorga el plan (0 % por 90 días) y muestra los cupos libres y la lista de fundadores con su vencimiento. Sus excepciones ya no llenan la lista de «Excepciones».
+- En «Estado de cuenta» del negocio aparece un aviso verde mientras el plan fundador esté vigente, con los días que quedan.
+
 ### Plan fundador (2026-12-19)
 - Un superadmin puede otorgar el plan fundador a un negocio: 0 % de comisión en todos los tipos durante 90 días, máximo 50 negocios y una sola vez por usuario (`POST /platform-fees/founders`; lista en `GET /platform-fees/founders`).
 - El dueño consulta su estado en `GET /platform-fees/founders/me` (vigente, vence el, tasa).
