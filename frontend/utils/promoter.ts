@@ -77,3 +77,54 @@ export function alertHint(code: string): string {
       return 'Uso inusual: revisa la actividad de este promotor.'
   }
 }
+
+/** Una autorización se considera "por vencer" cuando quedan estos días o menos. */
+export const EXPIRING_SOON_DAYS = 14
+
+interface AttentionLink {
+  status: LinkStatus
+  expiresAt: string | null
+}
+
+/** Qué pide atención en un negocio: 0 vencida/sin acceso, 1 falta consentimiento, 2 por vencer, 3 al día. */
+function attentionRank(l: AttentionLink, now: number): number {
+  if (l.status === 'EXPIRED') return 0
+  if (l.status === 'PENDING') return 1
+  if (l.status === 'ACTIVE') {
+    const days = daysLeft(l.expiresAt, now)
+    return days !== null && days <= EXPIRING_SOON_DAYS ? 2 : 3
+  }
+  return 4
+}
+
+/** Ordena para que arriba queden los negocios que el promotor debe atender ya. */
+export function sortLinksByAttention<T extends AttentionLink>(links: readonly T[], now: number = Date.now()): T[] {
+  return [...links].sort((a, b) => {
+    const diff = attentionRank(a, now) - attentionRank(b, now)
+    if (diff !== 0) return diff
+    return (daysLeft(a.expiresAt, now) ?? Infinity) - (daysLeft(b.expiresAt, now) ?? Infinity)
+  })
+}
+
+/** Conteos para el resumen de "Mis negocios". */
+export function linkSummary(links: readonly AttentionLink[], now: number = Date.now()) {
+  let pending = 0
+  let expiringSoon = 0
+  let expired = 0
+  for (const l of links) {
+    const rank = attentionRank(l, now)
+    if (rank === 0) expired++
+    else if (rank === 1) pending++
+    else if (rank === 2) expiringSoon++
+  }
+  return { pending, expiringSoon, expired }
+}
+
+/** Frase corta del resumen; vacía si todo está al día. */
+export function linkSummaryText(summary: { pending: number; expiringSoon: number; expired: number }): string {
+  const parts: string[] = []
+  if (summary.pending) parts.push(`${summary.pending} esperando el código del dueño`)
+  if (summary.expiringSoon) parts.push(`${summary.expiringSoon} por vencer`)
+  if (summary.expired) parts.push(`${summary.expired} vencidos`)
+  return parts.join(' · ')
+}
