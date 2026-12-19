@@ -4,6 +4,11 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Cierre del piloto: comprobante en Bs, bloqueo de compradores, Pago Móvil primero (2026-12-19)
+- El comprobante PDF muestra también el **total en bolívares** y la tasa usada (solo si el comercio vende en USD y hay tasa vigente).
+- El comercio puede **bloquear a un comprador** desde sus pedidos del catálogo (con motivo opcional, solo lo ve él) y desbloquearlo después. Un comprador bloqueado no puede crear pedidos nuevos en ese comercio; el mensaje es genérico. Migración `20261219120000_catalog_buyer_blocks`.
+- Al reportar un pago, **Pago Móvil aparece primero** y el efectivo al final.
+
 ### Ventas del día sin conexión (2026-12-19)
 
 - Nueva pantalla `/quick-sales` (permiso de Caja, sin requerir el módulo de pedidos) para anotar ventas de mostrador: artículos, cantidad, precio, moneda y medio de pago. `POST /counter-sales` es idempotente por `clientId`; el servidor calcula el total y rechaza ventas de más de 30 días.

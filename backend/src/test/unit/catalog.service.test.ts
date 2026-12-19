@@ -91,6 +91,12 @@ describe('CatalogService', () => {
         // Pedidos sin atender del comprador (límite antiabuso).
         count: jest.fn().mockResolvedValue(0),
       },
+      catalogBuyerBlock: {
+        findUnique: jest.fn().mockResolvedValue(null),
+        upsert: jest.fn(),
+        deleteMany: jest.fn(),
+        findMany: jest.fn().mockResolvedValue([]),
+      },
       catalogOrderItem: { findMany: jest.fn().mockResolvedValue([]) },
       productBundleItem: { findMany: jest.fn().mockResolvedValue([]) },
       productRecipeItem: { findMany: jest.fn().mockResolvedValue([]) },
@@ -129,6 +135,57 @@ describe('CatalogService', () => {
     }).compile();
 
     service = module.get<CatalogService>(CatalogService);
+  });
+
+  describe('bloqueo de compradores', () => {
+    it('un comprador bloqueado no puede crear pedidos en ese comercio', async () => {
+      mockPrismaService.catalogBuyerBlock.findUnique.mockResolvedValueOnce({
+        id: 'b1',
+      });
+      await expect(
+        service.createOrder(baseDto() as any, REQUESTER_ID)
+      ).rejects.toThrow('no puede recibir pedidos tuyos');
+      expect(mockPrismaService.catalogOrder.create).not.toHaveBeenCalled();
+    });
+
+    it('bloquear desde un pedido ajeno es Forbidden', async () => {
+      mockPrismaService.catalogOrder.findUnique = jest
+        .fn()
+        .mockResolvedValue({ commerceId: 'otro', requesterId: 'u9' });
+      await expect(
+        service.blockBuyerFromOrder('o1', 'mi-comercio')
+      ).rejects.toThrow(ForbiddenException);
+      expect(mockPrismaService.catalogBuyerBlock.upsert).not.toHaveBeenCalled();
+    });
+
+    it('bloquea al comprador del pedido (idempotente) y recorta el motivo', async () => {
+      mockPrismaService.catalogOrder.findUnique = jest
+        .fn()
+        .mockResolvedValue({ commerceId: 'c1', requesterId: 'u9' });
+      await service.blockBuyerFromOrder('o1', 'c1', ` ${'x'.repeat(300)} `);
+      const arg = mockPrismaService.catalogBuyerBlock.upsert.mock.calls[0][0];
+      expect(arg.where).toEqual({
+        commerceId_userId: { commerceId: 'c1', userId: 'u9' },
+      });
+      expect(arg.create.reason).toHaveLength(200);
+      expect(arg.update).toEqual({});
+    });
+
+    it('un pedido sin cuenta asociada no se puede bloquear', async () => {
+      mockPrismaService.catalogOrder.findUnique = jest
+        .fn()
+        .mockResolvedValue({ commerceId: 'c1', requesterId: null });
+      await expect(service.blockBuyerFromOrder('o1', 'c1')).rejects.toThrow(
+        BadRequestException
+      );
+    });
+
+    it('desbloquear borra solo el bloqueo de ese comercio', async () => {
+      await service.unblockBuyer('c1', 'u9');
+      expect(
+        mockPrismaService.catalogBuyerBlock.deleteMany
+      ).toHaveBeenCalledWith({ where: { commerceId: 'c1', userId: 'u9' } });
+    });
   });
 
   describe('createOrder', () => {
