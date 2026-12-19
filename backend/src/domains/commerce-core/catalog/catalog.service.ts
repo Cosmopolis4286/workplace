@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../../../prisma/prisma.service';
 import {
+  CatalogDeliveryType,
   CatalogOrderStatus,
   NotificationType,
   Prisma,
@@ -2164,6 +2165,10 @@ export class CatalogService {
             totalEstimate,
             deliveryZone,
             deliveryFee,
+            pickupWindow:
+              dto.deliveryType === CatalogDeliveryType.PICKUP
+                ? (dto.pickupWindow ?? null)
+                : null,
             requesterId,
             ...(requiresEscrow
               ? {
