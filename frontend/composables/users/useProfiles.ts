@@ -66,6 +66,8 @@ export interface ProfileReview {
   verifiedRequestId?: string | null
   response?: string | null
   respondedAt?: string | null
+  /** Fotos del trabajo o la compra (hasta 3), rutas /uploads/reviews/… */
+  photos?: string[]
 }
 
 export interface ReviewStats {
@@ -208,8 +210,15 @@ export function useProfiles() {
     }
   }
 
-  async function submitReview(username: string, targetId: string, rating: number, comment: string) {
-    const review = await post<ProfileReview>('/profiles/reviews', { targetId, rating, comment: comment || undefined })
+  async function uploadReviewPhoto(file: File): Promise<string> {
+    const form = new FormData()
+    form.append('file', file)
+    const res = await post<{ url: string }>('/profiles/reviews/photo', form)
+    return res.url
+  }
+
+  async function submitReview(username: string, targetId: string, rating: number, comment: string, photos: string[] = []) {
+    const review = await post<ProfileReview>('/profiles/reviews', { targetId, rating, comment: comment || undefined, photos })
     // Re-sincroniza desde el backend: el promedio/conteo exactos solo viven ahí,
     // estimarlos con la página cargada en memoria desincroniza si hay paginación.
     await fetchReviews(username, 1)
@@ -323,6 +332,7 @@ export function useProfiles() {
     unfollow,
     fetchReviews,
     submitReview,
+    uploadReviewPhoto,
     deleteReview,
     respondToReview,
     deleteReviewResponse,

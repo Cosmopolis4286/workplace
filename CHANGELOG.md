@@ -4,6 +4,10 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Reseñas con foto del trabajo (2026-12-19)
+- Quien reseña puede adjuntar hasta 3 fotos (jpeg/png/webp, 5 MB) del trabajo o la compra; se ven como miniaturas en la reseña del perfil. Al editar la reseña se pueden quitar o añadir.
+- Backend: `Review.photos`, `POST /profiles/reviews/photo` (con límite de 20/min y verificación del contenido real del archivo). Solo se aceptan rutas propias `/uploads/reviews/…` que existan, nunca URLs externas; las fotos quitadas o de reseñas borradas se eliminan del disco.
+
 ### Seguridad: vite parcheado (2026-12-19)
 
 - Se actualiza vite a 8.4.x y se fuerzan por `overrides` las ramas 7.x (>=7.3.8) y 8.x (>=8.3.7), corrigiendo la advisory crítica GHSA-p4f5-76q4-ffq7 que hacía fallar `pnpm audit` en CI.
