@@ -19,12 +19,20 @@ export class MessangiSmsProvider {
 
   constructor(private readonly config: ConfigService) {}
 
+  /** Si el proveedor está habilitado y con credenciales (sin enviar nada). */
+  isConfigured(): boolean {
+    return (
+      this.config.get<string>('MESSANGI_SMS_ENABLED') === 'true' &&
+      Boolean(this.config.get<string>('MESSANGI_API_KEY')) &&
+      Boolean(this.config.get<string>('MESSANGI_SMS_FROM'))
+    );
+  }
+
   async send(message: OutboundSms): Promise<void> {
-    const enabled = this.config.get<string>('MESSANGI_SMS_ENABLED') === 'true';
     const apiKey = this.config.get<string>('MESSANGI_API_KEY');
     const sender = this.config.get<string>('MESSANGI_SMS_FROM');
 
-    if (!enabled || !apiKey || !sender) {
+    if (!this.isConfigured() || !apiKey || !sender) {
       throw new ServiceUnavailableException(
         'El proveedor de SMS no está habilitado'
       );

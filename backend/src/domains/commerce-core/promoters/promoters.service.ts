@@ -798,6 +798,42 @@ export class PromotersService {
     return a.length === b.length && timingSafeEqual(a, b);
   }
 
+  /** Si el SMS de consentimiento puede salir (sin revelar credenciales). */
+  smsStatus() {
+    return { configured: this.sms.isConfigured() };
+  }
+
+  /**
+   * Prueba de entrega real: manda un SMS al teléfono de quien administra, para
+   * comprobar el proveedor antes de salir a campo.
+   */
+  async sendTestSms(adminUserId: string) {
+    if (!this.sms.isConfigured()) {
+      return { sent: false, reason: 'NOT_CONFIGURED' as const };
+    }
+    const admin = await this.prisma.user.findUnique({
+      where: { id: adminUserId },
+      select: { phone: true },
+    });
+    if (!admin?.phone) {
+      throw new BadRequestException(
+        'Tu cuenta no tiene un teléfono registrado para recibir la prueba'
+      );
+    }
+    try {
+      await this.sms.send({
+        to: admin.phone,
+        text: 'WorkPlace: prueba del SMS de consentimiento de promotores. Si lo recibiste, la entrega funciona.',
+        externalId: `wp-promoter-test-${randomUUID()}`,
+        clientId: adminUserId,
+      });
+      return { sent: true, reason: null };
+    } catch {
+      this.logger.warn('Falló el SMS de prueba del modo promotor');
+      return { sent: false, reason: 'PROVIDER_ERROR' as const };
+    }
+  }
+
   /** Genera el código, lo guarda hasheado y lo manda por SMS. false si no se pudo entregar. */
   private async issueCode(
     linkId: string,

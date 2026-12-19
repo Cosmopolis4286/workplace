@@ -15,7 +15,13 @@ function build() {
       findFirst: jest.fn(),
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
+    wallet: { upsert: jest.fn().mockResolvedValue({}) },
+    userProfile: {
+      findFirst: jest.fn().mockResolvedValue(null),
+      create: jest.fn().mockResolvedValue({}),
+    },
   };
+  prisma.$transaction = jest.fn((fn: any) => fn(prisma));
   const redis: any = {
     setex: jest.fn(
       async (k: string, _t: number, v: string) => void store.set(k, v)
@@ -95,6 +101,53 @@ describe('PromoterClaimService', () => {
     expect(call.data.termsAcceptedAt).toBeInstanceOf(Date);
     expect(store.size).toBe(0);
     expect(audit.log).toHaveBeenCalled();
+  });
+
+  it('al reclamar la cuenta recibe rol de negocio, billetera y perfiles Cliente y Negocio', async () => {
+    const { service, prisma, store } = build();
+    prisma.user.findFirst
+      .mockResolvedValueOnce({ id: 'u1' })
+      .mockResolvedValueOnce(null);
+    store.set('promoter-claim:challenge:u1', digest('u1', '123456'));
+
+    await service.complete(dto());
+
+    expect(prisma.user.updateMany.mock.calls[0][0].data).toMatchObject({
+      role: 'PROFESIONAL',
+      country: 'Venezuela',
+    });
+    expect(prisma.wallet.upsert.mock.calls[0][0]).toMatchObject({
+      where: { userId: 'u1' },
+      create: { userId: 'u1', currency: 'USD' },
+    });
+    expect(
+      prisma.userProfile.create.mock.calls.map((c: any) => c[0].data.type)
+    ).toEqual(['CUSTOMER', 'BUSINESS']);
+  });
+
+  it('si el reclamo pierde la carrera no crea billetera ni perfiles', async () => {
+    const { service, prisma, store } = build();
+    prisma.user.findFirst
+      .mockResolvedValueOnce({ id: 'u1' })
+      .mockResolvedValueOnce(null);
+    prisma.user.updateMany.mockResolvedValue({ count: 0 });
+    store.set('promoter-claim:challenge:u1', digest('u1', '123456'));
+
+    await expect(service.complete(dto())).rejects.toThrow();
+    expect(prisma.wallet.upsert).not.toHaveBeenCalled();
+    expect(prisma.userProfile.create).not.toHaveBeenCalled();
+  });
+
+  it('no duplica perfiles que ya existen', async () => {
+    const { service, prisma, store } = build();
+    prisma.user.findFirst
+      .mockResolvedValueOnce({ id: 'u1' })
+      .mockResolvedValueOnce(null);
+    prisma.userProfile.findFirst.mockResolvedValue({ id: 'exists' });
+    store.set('promoter-claim:challenge:u1', digest('u1', '123456'));
+
+    await service.complete(dto());
+    expect(prisma.userProfile.create).not.toHaveBeenCalled();
   });
 
   it('un código incorrecto no cambia nada; tras 5 intentos hay que pedir otro', async () => {

@@ -122,7 +122,7 @@ async function complete() {
       password: form.password,
       acceptTerms: true,
     })
-    toast.success('¡Cuenta reclamada!', 'Ya puedes iniciar sesión con tu correo y tu contraseña.')
+    toast.success('¡Cuenta reclamada!', 'Inicia sesión con tu correo y contraseña. Luego completa los datos de tu negocio en Mi tienda.')
     await navigateTo('/login')
   } catch (err) {
     toast.error('No pudimos reclamar la cuenta', getApiErrorMessage(err, 'Revisa los datos e inténtalo de nuevo'))

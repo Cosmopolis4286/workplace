@@ -9,6 +9,11 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 - Cada domingo se guarda una **foto de los catálogos al día** por localidad, y el panel muestra el historial semana a semana (antes solo veía «hoy»).
 - Las **metas de éxito** (solicitudes por semana, % respondido, % catálogos al día, % contacto) se definen en el panel y cada tarjeta indica si se logró. Migración: columna `contactClicks` y tabla `pilot_weekly_snapshots`.
 
+### Promotores: SMS verificable y reclamo con permisos de negocio (2026-12-19)
+
+- El administrador ve en Promotores si el SMS de consentimiento está activo (`GET /promoters/admin/sms-status`) y puede enviarse una prueba a su propio teléfono (`POST /promoters/admin/sms-test`, 3 por hora). Guía de prueba de campo en `docs/plans/modo-promotor.md`.
+- Corrección: al reclamar su cuenta, el dueño recibe rol de negocio, billetera y perfiles Cliente y Negocio. Antes quedaba con rol de cliente y sin perfil de negocio, así que no tenía los permisos de Caja, Ventas del día, etc.
+
 ### Plan fundador (2026-12-19)
 - Un superadmin puede otorgar el plan fundador a un negocio: 0 % de comisión en todos los tipos durante 90 días, máximo 50 negocios y una sola vez por usuario (`POST /platform-fees/founders`; lista en `GET /platform-fees/founders`).
 - El dueño consulta su estado en `GET /platform-fees/founders/me` (vigente, vence el, tasa).
