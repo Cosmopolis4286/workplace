@@ -7,7 +7,7 @@
       </p>
       <div class="space-y-2">
         <label
-          v-for="acc in accounts"
+          v-for="acc in orderedAccounts"
           :key="acc.id"
           class="block p-3 rounded-xl border-2 transition-colors"
           :class="[
@@ -105,6 +105,7 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
 import { CheckIcon, ClipboardDocumentIcon } from '@heroicons/vue/24/outline'
+import { sortByPaymentPriority } from '~/utils/paymentMethodOrder'
 import {
   formatPaymentAmount,
   DIRECT_PAYMENT_METHOD_LABELS,
@@ -143,6 +144,8 @@ const copied = ref<string | null>(null)
 const localError = ref<string | null>(null)
 const form = ref({ reference: '', paidAt: today, payerBankCode: '' })
 
+// Pago Móvil primero (medio dominante), efectivo al final.
+const orderedAccounts = computed(() => sortByPaymentPriority(props.accounts))
 const selectedAccount = computed(() => props.accounts.find(a => a.id === selectedId.value) ?? null)
 const isCash = computed(() => selectedAccount.value?.method === 'CASH')
 
@@ -150,7 +153,7 @@ watch(
   () => props.accounts,
   (accounts) => {
     if (!accounts.some(a => a.id === selectedId.value)) {
-      selectedId.value = accounts.find(a => a.amount !== null)?.id ?? ''
+      selectedId.value = sortByPaymentPriority(accounts).find(a => a.amount !== null)?.id ?? ''
     }
   },
   { immediate: true },

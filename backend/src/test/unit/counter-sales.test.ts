@@ -1,0 +1,184 @@
+import { BadRequestException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { CounterSalesService } from '../../domains/operations/counter-sales/counter-sales.service';
+import {
+  resolveSoldAt,
+  saleTotal,
+} from '../../domains/operations/counter-sales/counter-sale.util';
+
+const NOW = new Date('2026-12-19T15:00:00Z');
+const dto = (over: any = {}) => ({
+  clientId: '11111111-1111-4111-8111-111111111111',
+  items: [{ name: 'Harina', quantity: 2, unitPrice: 1.5 }],
+  paymentMethod: 'CASH',
+  ...over,
+});
+
+describe('saleTotal', () => {
+  it('suma sin errores de punto flotante', () => {
+    expect(
+      saleTotal([
+        { name: 'a', quantity: 3, unitPrice: 0.1 },
+        { name: 'b', quantity: 1, unitPrice: 0.2 },
+      ])
+    ).toBe(0.5);
+  });
+  it('admite cantidades decimales (kilos)', () => {
+    expect(saleTotal([{ name: 'queso', quantity: 0.75, unitPrice: 8 }])).toBe(
+      6
+    );
+  });
+});
+
+describe('resolveSoldAt', () => {
+  it('sin fecha usa ahora', () => {
+    expect(resolveSoldAt(undefined, NOW)).toEqual(NOW);
+  });
+  it('acepta una venta anotada horas antes', () => {
+    const at = '2026-12-19T09:00:00Z';
+    expect(resolveSoldAt(at, NOW)).toEqual(new Date(at));
+  });
+  it('recorta una hora en el futuro a ahora', () => {
+    expect(resolveSoldAt('2026-12-20T09:00:00Z', NOW)).toEqual(NOW);
+  });
+  it('rechaza ventas de más de 30 días', () => {
+    expect(() => resolveSoldAt('2026-10-01T00:00:00Z', NOW)).toThrow(
+      BadRequestException
+    );
+  });
+  it('rechaza una fecha inválida', () => {
+    expect(() => resolveSoldAt('nope', NOW)).toThrow(BadRequestException);
+  });
+});
+
+function build() {
+  const prisma: any = {
+    counterSale: {
+      findUnique: jest.fn().mockResolvedValue(null),
+      findMany: jest.fn().mockResolvedValue([]),
+      create: jest.fn(async ({ data }: any) => ({
+        id: 's1',
+        ...data,
+        total: new Prisma.Decimal(data.total),
+      })),
+    },
+  };
+  const resolver: any = { resolve: jest.fn().mockResolvedValue('c1') };
+  return { service: new CounterSalesService(prisma, resolver), prisma };
+}
+
+describe('CounterSalesService.create', () => {
+  it('calcula el total en el servidor e ignora lo que diga el cliente', async () => {
+    const { service, prisma } = build();
+    const r = await service.create('c1', 'u1', dto({ total: 9999 }) as any);
+    expect(prisma.counterSale.create.mock.calls[0][0].data.total).toBe(3);
+    expect(r).toMatchObject({ duplicate: false, sale: { total: 3 } });
+  });
+
+  it('es idempotente: la misma venta devuelve la existente', async () => {
+    const { service, prisma } = build();
+    prisma.counterSale.findUnique.mockResolvedValue({
+      id: 'old',
+      clientId: 'x',
+      soldAt: NOW,
+      items: [],
+      total: new Prisma.Decimal(3),
+      currency: 'USD',
+      paymentMethod: 'CASH',
+      note: null,
+    });
+    const r = await service.create('c1', 'u1', dto() as any);
+    expect(r.duplicate).toBe(true);
+    expect(prisma.counterSale.create).not.toHaveBeenCalled();
+  });
+
+  it('una carrera por la restricción única devuelve la ganadora', async () => {
+    const { service, prisma } = build();
+    prisma.counterSale.create.mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError('dup', {
+        code: 'P2002',
+        clientVersion: 'x',
+      })
+    );
+    prisma.counterSale.findUnique
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({
+        id: 'won',
+        clientId: 'x',
+        soldAt: NOW,
+        items: [],
+        total: new Prisma.Decimal(3),
+        currency: 'USD',
+        paymentMethod: 'CASH',
+        note: null,
+      });
+    const r = await service.create('c1', 'u1', dto() as any);
+    expect(r).toMatchObject({ duplicate: true, sale: { id: 'won' } });
+  });
+
+  it('rechaza total 0 y nombres vacíos', async () => {
+    const { service } = build();
+    await expect(
+      service.create(
+        'c1',
+        'u1',
+        dto({ items: [{ name: 'x', quantity: 1, unitPrice: 0 }] }) as any
+      )
+    ).rejects.toThrow(BadRequestException);
+    await expect(
+      service.create(
+        'c1',
+        'u1',
+        dto({ items: [{ name: '  ', quantity: 1, unitPrice: 5 }] }) as any
+      )
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it('guarda la moneda y el medio de pago', async () => {
+    const { service, prisma } = build();
+    await service.create(
+      'c1',
+      'u1',
+      dto({ currency: 'VES', paymentMethod: 'PAGO_MOVIL' }) as any
+    );
+    expect(prisma.counterSale.create.mock.calls[0][0].data).toMatchObject({
+      currency: 'VES',
+      paymentMethod: 'PAGO_MOVIL',
+      recordedBy: 'u1',
+    });
+  });
+});
+
+describe('CounterSalesService.listDay', () => {
+  it('agrupa totales por moneda y medio de pago', async () => {
+    const { service, prisma } = build();
+    const row = (total: number, currency: string, paymentMethod: string) => ({
+      id: Math.random().toString(),
+      clientId: 'x',
+      soldAt: NOW,
+      items: [],
+      total: new Prisma.Decimal(total),
+      currency,
+      paymentMethod,
+      note: null,
+    });
+    prisma.counterSale.findMany.mockResolvedValue([
+      row(5, 'USD', 'CASH'),
+      row(2.5, 'USD', 'CASH'),
+      row(10, 'USD', 'ZELLE'),
+      row(300, 'VES', 'PAGO_MOVIL'),
+    ]);
+    const r = await service.listDay('c1', { day: '2026-12-19' });
+    const usd = r.totals.find((t) => t.currency === 'USD')!;
+    expect(usd).toMatchObject({ count: 3, total: 17.5 });
+    expect(usd.byMethod).toEqual({ CASH: 7.5, ZELLE: 10 });
+    expect(r.totals.find((t) => t.currency === 'VES')!.total).toBe(300);
+  });
+
+  it('rechaza un día inválido', async () => {
+    const { service } = build();
+    await expect(service.listDay('c1', { day: '2026-13-45' })).rejects.toThrow(
+      BadRequestException
+    );
+  });
+});

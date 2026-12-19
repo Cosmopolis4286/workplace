@@ -156,11 +156,23 @@ export function useApi() {
    * POST request simplificado. Si `body` es FormData se envía tal cual
    * (multipart); cualquier otro valor se serializa como JSON.
    */
-  async function post<T>(url: string, body: any): Promise<T> {
-    return apiFetch<T>(url, {
-      method: 'POST',
-      body: body instanceof FormData ? body : JSON.stringify(body),
-    })
+  async function post<T>(url: string, body: any, opts: { queueIfOffline?: string } = {}): Promise<T> {
+    try {
+      return await apiFetch<T>(url, {
+        method: 'POST',
+        body: body instanceof FormData ? body : JSON.stringify(body),
+      })
+    } catch (err) {
+      // Solo para envíos idempotentes (con identificador propio, p. ej. las
+      // ventas de mostrador): cada intento queda en cola, no se pisan entre sí.
+      if (opts.queueIfOffline && isNetworkError(err) && user.value?.id && !(body instanceof FormData)) {
+        enqueue({ userId: user.value.id, method: 'POST', url, body, label: opts.queueIfOffline }, { keepAll: true })
+        offline.markOnline(false)
+        offline.refreshPending()
+        throw new OfflineQueuedError(opts.queueIfOffline)
+      }
+      throw err
+    }
   }
 
   /**

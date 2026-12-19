@@ -8,6 +8,27 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 - Quien reseña puede adjuntar hasta 3 fotos (jpeg/png/webp, 5 MB) del trabajo o la compra; se ven como miniaturas en la reseña del perfil. Al editar la reseña se pueden quitar o añadir.
 - Backend: `Review.photos`, `POST /profiles/reviews/photo` (con límite de 20/min y verificación del contenido real del archivo). Solo se aceptan rutas propias `/uploads/reviews/…` que existan, nunca URLs externas; las fotos quitadas o de reseñas borradas se eliminan del disco.
 
+### Fiado con recordatorios (2026-12-19)
+- En **Cuentas por cobrar → por cliente**, los fiados **vencidos van primero** y se ve la etiqueta «Vencido · N d» con el atraso más largo.
+- Al pulsar **Recordar** (WhatsApp) se guarda la fecha: la lista muestra «Recordado hace N días» y atenúa el botón si fue hace menos de 2 días, para no insistir.
+- Aviso diario al comercio (in-app, máx. cada 3 días) cuando tiene clientes con fiado vencido y a cuánto suma. Migración `20261219130000_customer_fiado_reminded`.
+
+### Cierre del piloto: comprobante en Bs, bloqueo de compradores, Pago Móvil primero (2026-12-19)
+- El comprobante PDF muestra también el **total en bolívares** y la tasa usada (solo si el comercio vende en USD y hay tasa vigente).
+- El comercio puede **bloquear a un comprador** desde sus pedidos del catálogo (con motivo opcional, solo lo ve él) y desbloquearlo después. Un comprador bloqueado no puede crear pedidos nuevos en ese comercio; el mensaje es genérico. Migración `20261219120000_catalog_buyer_blocks`.
+- Al reportar un pago, **Pago Móvil aparece primero** y el efectivo al final.
+
+### Ventas del día sin conexión (2026-12-19)
+
+- Nueva pantalla `/quick-sales` (permiso de Caja, sin requerir el módulo de pedidos) para anotar ventas de mostrador: artículos, cantidad, precio, moneda y medio de pago. `POST /counter-sales` es idempotente por `clientId`; el servidor calcula el total y rechaza ventas de más de 30 días.
+- Sin señal la venta queda en la cola del teléfono y se envía sola al volver la conexión (varias ventas a la misma URL ya no se pisan: `enqueue(..., { keepAll })`). La pantalla muestra las ventas sin enviar y el listado del día se puede ver sin conexión.
+- Migración `20261219130000_counter_sales` (tabla nueva).
+
+### Panel del piloto por localidad (2026-12-19)
+
+- Nuevo `/pilot-admin` (solo ADMIN/SUPERADMIN, `GET /admin/pilot`): solicitudes de servicio por semana, % respondido en menos de 24 h, negocios publicados y cuántos actualizaron su catálogo en la semana, filtrable por localidad y período (4/8/12 semanas).
+- La localidad de una solicitud es la del prestador. «Visitas sin cuenta que terminan en contacto» queda sin medir: hoy no se registra ese dato.
+
 ### Seguridad: vite parcheado (2026-12-19)
 
 - Se actualiza vite a 8.4.x y se fuerzan por `overrides` las ramas 7.x (>=7.3.8) y 8.x (>=8.3.7), corrigiendo la advisory crítica GHSA-p4f5-76q4-ffq7 que hacía fallar `pnpm audit` en CI.

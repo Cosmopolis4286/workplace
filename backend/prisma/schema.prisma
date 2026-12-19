@@ -9,6 +9,7 @@ datasource db {
 
 model User {
   id                String                   @id @default(uuid())
+  catalogBlocksReceived CatalogBuyerBlock[] @relation("BlockedBuyer")
   email             String                   @unique
   username          String?                  @unique
   usernameUpdatedAt DateTime?
@@ -302,6 +303,7 @@ model Commerce {
 
   // Atribución del modo promotor: quién dio de alta este comercio. Inmutable
   // una vez fijada; es la base de cualquier reconocimiento futuro al promotor.
+  blockedBuyers       CatalogBuyerBlock[]
   createdByPromoterId String?
   createdByPromoter   PromoterProfile? @relation("CommerceCreatedByPromoter", fields: [createdByPromoterId], references: [id], onDelete: SetNull)
   promoterLinks       PromoterLink[]
@@ -340,6 +342,7 @@ model Commerce {
   stockSnapshots     ProductStockSnapshot[]
   cashSessions       CashSession[]
   cashMovements      CashMovement[]
+  counterSales       CounterSale[]
   receipts           Receipt[]
   bnplSettings       BnplSettings[]
   bnplTransactions   BnplTransaction[]
@@ -612,6 +615,8 @@ model Customer {
   // Tope de fiado en USD que el comercio le da a este cliente (null = sin
   // tope). Solo avisa al registrar un fiado que lo pasa; no bloquea.
   creditLimitUsd     Decimal?            @db.Decimal(20, 2)
+  // Última vez que el comercio le recordó su fiado (por WhatsApp): evita insistir y le dice cuándo fue.
+  fiadoRemindedAt    DateTime?
   commerceId         String
   commerce           Commerce            @relation(fields: [commerceId], references: [id], onDelete: Cascade)
   appointments       Appointment[]
@@ -1826,6 +1831,39 @@ model CashMovement {
   @@map("cash_movements")
 }
 
+// ─── Ventas de mostrador (registro simple, sirve sin señal) ───────────────────
+
+enum CounterSalePayment {
+  CASH
+  PAGO_MOVIL
+  TRANSFER
+  ZELLE
+  OTHER
+}
+
+// Venta hecha en el local y anotada por el comercio. El teléfono puede estar
+// sin señal: `clientId` lo genera el dispositivo y hace idempotente el envío
+// (reintentar la misma venta no la duplica). `soldAt` es la hora en que se hizo.
+model CounterSale {
+  id            String             @id @default(uuid())
+  commerceId    String
+  commerce      Commerce           @relation(fields: [commerceId], references: [id], onDelete: Cascade)
+  clientId      String
+  soldAt        DateTime
+  // [{ name, quantity, unitPrice }]
+  items         Json
+  total         Decimal            @db.Decimal(20, 2)
+  currency      String             @default("USD")
+  paymentMethod CounterSalePayment
+  note          String?
+  recordedBy    String
+  createdAt     DateTime           @default(now())
+
+  @@unique([commerceId, clientId])
+  @@index([commerceId, soldAt(sort: Desc)])
+  @@map("counter_sales")
+}
+
 // ─── Employees ────────────────────────────────────────────────────────────────
 
 enum EmployeeRole {
@@ -2579,6 +2617,23 @@ enum CatalogOrderStatus {
   // no existía forma de cancelar un pedido del catálogo público — con dinero
   // real de por medio, el comercio necesita poder cancelar y reembolsar.
   CANCELLED
+}
+
+/// Comprador que un comercio dejó de atender. Solo corta los pedidos nuevos del
+/// catálogo; no borra historial ni avisa al comprador del motivo.
+model CatalogBuyerBlock {
+  id         String   @id @default(uuid())
+  commerceId String
+  userId     String
+  reason     String?
+  createdAt  DateTime @default(now())
+
+  commerce Commerce @relation(fields: [commerceId], references: [id], onDelete: Cascade)
+  user     User     @relation("BlockedBuyer", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([commerceId, userId])
+  @@index([userId])
+  @@map("catalog_buyer_blocks")
 }
 
 model CatalogOrder {

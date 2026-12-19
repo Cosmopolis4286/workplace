@@ -312,6 +312,21 @@ export const NAVIGATION_TREE: NavSectionDef[] = [
           excludeRoles: [Role.SUPERADMIN, Role.ADMIN],
         },
       },
+      // Registro de ventas de mostrador (sirve sin señal: ver offlineCache en el
+      // frontend). Mismo permiso que la Caja, pero sin requerir el módulo de
+      // pedidos: un negocio de solo catálogo también vende en el local.
+      {
+        id: 'counter-sales',
+        to: '/quick-sales',
+        label: 'Ventas del día',
+        icon: 'cash',
+        order: 4.5,
+        condition: {
+          permission: 'cash:view',
+          requiresCapability: 'HAS_COMMERCE',
+          excludeRoles: [Role.SUPERADMIN, Role.ADMIN],
+        },
+      },
       // Business Shield (WORKPLACE_VISION.md §4-12): costo de reposición,
       // comparación de proveedores y riesgo de reposición sobre fiado.
       {
@@ -498,6 +513,17 @@ export const NAVIGATION_TREE: NavSectionDef[] = [
         label: 'Promotores',
         icon: 'customers',
         order: 5,
+        condition: {
+          permission: null,
+          rolesOnly: [Role.SUPERADMIN, Role.ADMIN],
+        },
+      },
+      {
+        id: 'admin-pilot',
+        to: '/pilot-admin',
+        label: 'Panel del piloto',
+        icon: 'analytics',
+        order: 6,
         condition: {
           permission: null,
           rolesOnly: [Role.SUPERADMIN, Role.ADMIN],
