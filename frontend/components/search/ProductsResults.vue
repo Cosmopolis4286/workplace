@@ -92,6 +92,13 @@
           >{{ w }}</button>
         </div>
       </div>
+      <NuxtLink
+        v-if="!showFavoritesOnly && searchInput"
+        :to="`/se-busca?q=${encodeURIComponent(searchInput)}`"
+        class="mb-4 inline-block text-sm font-semibold text-red-600 underline underline-offset-2"
+      >
+        ¿No lo encuentras? Publica lo que buscas y los comercios te responden
+      </NuxtLink>
       <button
         v-if="!showFavoritesOnly && activeKind"
         class="mb-4 text-xs font-semibold text-red-600 underline underline-offset-2"

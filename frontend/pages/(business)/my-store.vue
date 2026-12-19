@@ -127,6 +127,7 @@
         </section>
 
         <div class="space-y-5" :class="hasCommerce && storeUrl ? 'lg:col-span-2' : 'lg:col-span-5'">
+          <WantedFeedCard v-if="hasCommerce" />
           <StockNoticeCard v-if="hasCommerce" />
           <!-- Resumen de rendimiento -->
           <section v-if="hasCommerce && commerce?.slug && stats" class="card-premium p-6">
@@ -287,6 +288,7 @@ import { BuildingStorefrontIcon, BriefcaseIcon } from '@heroicons/vue/24/outline
 import PageHeader from '~/components/ui/PageHeader.vue'
 import StoreShareKit from '~/components/store/StoreShareKit.vue'
 import StockNoticeCard from '~/components/store/StockNoticeCard.vue'
+import WantedFeedCard from '~/components/store/WantedFeedCard.vue'
 import StoreAppearance from '~/components/store/StoreAppearance.vue'
 import { useSettings } from '~/composables/commerce/useSettings'
 import { useModules } from '~/composables/commerce/useModules'

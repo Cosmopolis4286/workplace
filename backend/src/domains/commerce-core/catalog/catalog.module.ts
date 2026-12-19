@@ -12,6 +12,7 @@ import { ReviewReminderScheduler } from './review-reminder.scheduler';
 import { CatalogFreshnessScheduler } from './catalog-freshness.scheduler';
 import { SponsoredPlacementsService } from './sponsored-placements.service';
 import { StockNoticesService } from './stock-notices.service';
+import { WantedService } from './wanted.service';
 
 @Module({
   imports: [
@@ -30,6 +31,7 @@ import { StockNoticesService } from './stock-notices.service';
     CatalogFreshnessScheduler,
     SponsoredPlacementsService,
     StockNoticesService,
+    WantedService,
   ],
   exports: [CatalogService],
 })
