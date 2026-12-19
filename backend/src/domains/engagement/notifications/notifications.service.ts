@@ -650,6 +650,27 @@ export class NotificationsService {
     );
   }
 
+  // Fiados vencidos: el comercio tiene clientes a quienes cobrar.
+  static readonly FIADO_OVERDUE_TITLE = '💸 Tienes fiados vencidos';
+  async notifyFiadoOverdue(
+    ownerId: string,
+    customers: number,
+    totalUsd: number
+  ) {
+    const who = customers === 1 ? '1 cliente' : `${customers} clientes`;
+    return this.createForUser(
+      ownerId,
+      {
+        type: NotificationType.ACTIVITY,
+        title: NotificationsService.FIADO_OVERDUE_TITLE,
+        message: `${who} con fiado vencido, en total $${totalUsd.toFixed(2)}. Mándales un recordatorio amable desde Cuentas por cobrar.`,
+        link: '/accounts',
+        metadata: { customers, totalUsd },
+      },
+      { push: false }
+    );
+  }
+
   // Segundo aviso, unos días después del cierre, para quien aún no calificó.
   async notifyReviewReminderFollowUp(
     clientId: string,

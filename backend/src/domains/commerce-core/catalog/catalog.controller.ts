@@ -4,6 +4,7 @@ import {
   Get,
   HttpCode,
   Post,
+  Delete,
   Patch,
   Param,
   Query,
@@ -222,6 +223,41 @@ export class CatalogController {
   async markDelivered(@Param('id') id: string, @CurrentUser() user: any) {
     const commerceId = await this.commerceResolver.resolve(user.id);
     return this.catalogService.markOrderDelivered(id, commerceId);
+  }
+
+  // El comercio deja de atender a un comprador (pedidos falsos o abusivos).
+  @Post('orders/:id/block-buyer')
+  @UseGuards(JwtAuthGuard, PermissionsGuard, CapabilityGuard)
+  @RequireCapability('HAS_COMMERCE')
+  @RequirePermission('catalog:manage_orders')
+  async blockBuyer(
+    @Param('id') id: string,
+    @Body('reason') reason: string | undefined,
+    @CurrentUser() user: any
+  ) {
+    const commerceId = await this.commerceResolver.resolve(user.id);
+    return this.catalogService.blockBuyerFromOrder(id, commerceId, reason);
+  }
+
+  @Get('blocked-buyers')
+  @UseGuards(JwtAuthGuard, PermissionsGuard, CapabilityGuard)
+  @RequireCapability('HAS_COMMERCE')
+  @RequirePermission('catalog:manage_orders')
+  async listBlockedBuyers(@CurrentUser() user: any) {
+    const commerceId = await this.commerceResolver.resolve(user.id);
+    return this.catalogService.listBlockedBuyers(commerceId);
+  }
+
+  @Delete('blocked-buyers/:userId')
+  @UseGuards(JwtAuthGuard, PermissionsGuard, CapabilityGuard)
+  @RequireCapability('HAS_COMMERCE')
+  @RequirePermission('catalog:manage_orders')
+  async unblockBuyer(
+    @Param('userId') userId: string,
+    @CurrentUser() user: any
+  ) {
+    const commerceId = await this.commerceResolver.resolve(user.id);
+    return this.catalogService.unblockBuyer(commerceId, userId);
   }
 
   @Patch('orders/:id/confirm-completion')
