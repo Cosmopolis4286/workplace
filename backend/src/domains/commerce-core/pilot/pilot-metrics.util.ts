@@ -102,3 +102,81 @@ export function totalsOf(buckets: WeekBucket[]): PilotTotals {
       : null,
   };
 }
+
+export interface VisitRow {
+  day: Date;
+  storeViews: number;
+  contactClicks: number;
+}
+
+export interface VisitBucket {
+  views: number;
+  contacts: number;
+  /** Contactos sobre visitas; null si no hubo visitas. */
+  contactPct: number | null;
+}
+
+const pctOf = (part: number, whole: number): number | null =>
+  whole > 0 ? Math.min(100, Math.round((part / whole) * 100)) : null;
+
+/** Visitas y contactos por semana (lunes), con las semanas vacías en cero. */
+export function bucketVisits(
+  rows: VisitRow[],
+  weeks: number,
+  now = new Date()
+): Map<string, VisitBucket> {
+  const current = weekStart(now).getTime();
+  const out = new Map<string, VisitBucket>();
+  for (let i = weeks - 1; i >= 0; i--) {
+    const key = new Date(current - i * 7 * DAY_MS).toISOString().slice(0, 10);
+    out.set(key, { views: 0, contacts: 0, contactPct: null });
+  }
+  for (const r of rows) {
+    const b = out.get(weekStart(r.day).toISOString().slice(0, 10));
+    if (!b) continue;
+    b.views += r.storeViews;
+    b.contacts += r.contactClicks;
+  }
+  for (const b of out.values()) b.contactPct = pctOf(b.contacts, b.views);
+  return out;
+}
+
+export function visitTotals(buckets: Iterable<VisitBucket>): VisitBucket {
+  let views = 0;
+  let contacts = 0;
+  for (const b of buckets) {
+    views += b.views;
+    contacts += b.contacts;
+  }
+  return { views, contacts, contactPct: pctOf(contacts, views) };
+}
+
+/** Clave estable de localidad para las fotos semanales ('' = todas). */
+export function localityKey(locality: string | null | undefined): string {
+  return (locality ?? '').trim().toLowerCase();
+}
+
+export interface PilotTargets {
+  requestsPerWeek?: number | null;
+  respondedPct?: number | null;
+  updatedPct?: number | null;
+  contactPct?: number | null;
+}
+
+export const TARGET_KEYS = [
+  'requestsPerWeek',
+  'respondedPct',
+  'updatedPct',
+  'contactPct',
+] as const;
+
+/** Solo los números válidos y no negativos; lo demás se ignora. */
+export function sanitizeTargets(raw: unknown): PilotTargets {
+  const out: PilotTargets = {};
+  if (!raw || typeof raw !== 'object') return out;
+  for (const key of TARGET_KEYS) {
+    const v = (raw as Record<string, unknown>)[key];
+    if (typeof v === 'number' && Number.isFinite(v) && v >= 0) out[key] = v;
+  }
+  return out;
+}

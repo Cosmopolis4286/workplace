@@ -4,6 +4,11 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Piloto: contactos medidos, historial de catálogos y metas (2026-12-19)
+- El panel `/pilot-admin` mide ahora **«visitas que terminan en contacto»**: se suma un contador diario anónimo cuando alguien toca el teléfono, WhatsApp o una red social en la tienda pública (una vez por visita y tienda; no se guarda quién es). Se ve en la tarjeta nueva y por semana.
+- Cada domingo se guarda una **foto de los catálogos al día** por localidad, y el panel muestra el historial semana a semana (antes solo veía «hoy»).
+- Las **metas de éxito** (solicitudes por semana, % respondido, % catálogos al día, % contacto) se definen en el panel y cada tarjeta indica si se logró. Migración: columna `contactClicks` y tabla `pilot_weekly_snapshots`.
+
 ### Reposición: «Por reponer» en Compras (2026-12-19)
 - Nueva pestaña **Por reponer** en Compras con los productos cuyo inventario llegó a su mínimo, los más urgentes primero, con una cantidad sugerida (hasta el doble del mínimo, sin pasar del máximo). No incluye packs ni platos con receta.
 - Cada fila muestra la **última compra** (proveedor, costo y fecha). **Registrar compra** abre el formulario ya pre-llenado y **Pedir por WhatsApp** abre el chat con el proveedor con el pedido listo. Sin migración.

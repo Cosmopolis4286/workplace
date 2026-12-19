@@ -632,6 +632,30 @@ export class CatalogService {
   }
 
   /**
+   * Cuenta un contacto (toque en WhatsApp, redes o teléfono de la tienda). Solo
+   * suma un contador diario, sin datos de quien tocó. Ignora al dueño y las
+   * tiendas ocultas, y nunca falla hacia el visitante.
+   */
+  async recordStoreContact(slug: string, viewerId?: string) {
+    const commerce = await this.prisma.commerce.findUnique({
+      where: { slug: slug.toLowerCase() },
+      select: {
+        id: true,
+        userId: true,
+        isPublic: true,
+        user: { select: { isActive: true } },
+      },
+    });
+    if (!commerce || !commerce.isPublic || !commerce.user.isActive) return;
+    if (viewerId && viewerId === commerce.userId) return;
+    await this.prisma.$executeRaw`
+      INSERT INTO "store_daily_stats" ("id", "commerceId", "day", "contactClicks")
+      VALUES (${randomUUID()}, ${commerce.id}, ${this.storeDay()}::date, 1)
+      ON CONFLICT ("commerceId", "day")
+      DO UPDATE SET "contactClicks" = "store_daily_stats"."contactClicks" + 1`;
+  }
+
+  /**
    * Visitas, pedidos y rankings de los últimos `days` días de un comercio, con
    * el periodo anterior de igual largo para comparar. Los pedidos cancelados no
    * cuentan: no son ventas.

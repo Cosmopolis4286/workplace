@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { claimView, trackStoreView, viewKey } from '../../utils/storeViewTracking'
+import { claimView, trackStoreContact, trackStoreView, viewKey } from '../../utils/storeViewTracking'
 
 function memoryStorage() {
   const m = new Map<string, string>()
@@ -37,5 +37,20 @@ describe('storeViewTracking', () => {
   it('un error de red no se propaga', async () => {
     const send = vi.fn().mockRejectedValue(new Error('offline'))
     await expect(trackStoreView({ slug: 'luz', storage: null, send })).resolves.toBe(true)
+  })
+})
+
+describe('trackStoreContact', () => {
+  it('envía un solo contacto por tienda y sesión', async () => {
+    const storage = memoryStorage()
+    const send = vi.fn().mockResolvedValue(undefined)
+    expect(await trackStoreContact({ slug: 'luz', storage, send })).toBe(true)
+    expect(await trackStoreContact({ slug: 'luz', storage, send })).toBe(false)
+    expect(send).toHaveBeenCalledTimes(1)
+    expect(send).toHaveBeenCalledWith('/catalog/store/luz/contact', {})
+  })
+  it('un fallo de red no rompe nada', async () => {
+    const send = vi.fn().mockRejectedValue(new Error('x'))
+    await expect(trackStoreContact({ slug: 'luz', storage: memoryStorage(), send })).resolves.toBe(true)
   })
 })
