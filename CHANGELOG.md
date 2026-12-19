@@ -8,6 +8,9 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 - «Mi tienda» tiene una tarjeta para avisar que llegó mercancía («llegaron cilindros de gas», «hay pollo fresco», hasta 140 caracteres). El aviso llega como notificación, con el enlace a la tienda, a quienes siguen al dueño (hasta 500).
 - Máximo 3 avisos por comercio cada 24 horas, para que sea una señal útil y no spam. La tarjeta muestra los últimos avisos y a cuántos seguidores llegaron. Nuevo `POST /catalog/stock-notices` y `GET /catalog/stock-notices/mine`.
 
+### Seeds: puesto patrocinado incluido en planes (2026-12-19)
+- El seed de planes ahora crea la regla `search_sponsor` (puesto patrocinado en /search sin gastar créditos): Pro incluye 3 al mes y Enterprise 10. Sin esa regla el puesto siempre se cobraba en créditos. En producción solo se crea si falta; los montos se pueden ajustar luego desde el panel de funciones de plan.
+
 ### Ventas de mostrador: inventario y caja (2026-12-19)
 - Al anotar una venta se puede **elegir el producto del catálogo** (escribiendo su nombre): la venta **descuenta el inventario** y avisa cuántas unidades quedan. Solo mueve cantidades enteras; media libra se anota pero no descuenta. Sin permiso de inventario o sin copia, se anota a mano como antes. Un reenvío sin señal nunca descuenta dos veces.
 - Las ventas de mostrador **en efectivo y en dólares suman al efectivo esperado** de la caja abierta; las de otros medios aparecen en «Otros medios de pago» y las de **bolívares se informan aparte** (la caja lleva dólares), para no mezclar monedas. Sin migración.
