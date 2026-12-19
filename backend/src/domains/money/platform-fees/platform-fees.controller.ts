@@ -34,6 +34,11 @@ class UpsertRateBodyDto {
   payer: FeePayer;
 }
 
+class GrantFounderBodyDto {
+  @IsString()
+  userId: string;
+}
+
 class CreateOverrideBodyDto {
   @IsEnum(FeeTransactionType)
   type: FeeTransactionType;
@@ -81,6 +86,29 @@ export class PlatformFeesController {
     @CurrentUser() user: any
   ) {
     return this.platformFeesService.upsertRate(type, dto, user.id);
+  }
+
+  // ─── Plan fundador ──────────────────────────────────────────────────────────
+  // Rutas fijas antes de cualquier ':id'.
+
+  @Get('founders/me')
+  @UseGuards(JwtAuthGuard)
+  getMyFounderStatus(@CurrentUser() user: { id: string }) {
+    return this.platformFeesService.getFounderStatus(user.id);
+  }
+
+  @Get('founders')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.SUPERADMIN, Role.ADMIN)
+  listFounders() {
+    return this.platformFeesService.listFounders();
+  }
+
+  @Post('founders')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.SUPERADMIN)
+  grantFounder(@Body() dto: GrantFounderBodyDto) {
+    return this.platformFeesService.grantFounder(dto.userId);
   }
 
   @Get('overrides')
