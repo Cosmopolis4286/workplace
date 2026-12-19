@@ -8,6 +8,9 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 - Si el servidor **rechaza** una venta anotada sin conexión (p. ej. tiene más de 30 días), ya no se pierde en silencio: queda en una lista roja en «Ventas del día» con el motivo, con **Reintentar** y **Descartar** (con confirmación).
 - Las ventas de mostrador suman a las **operaciones de la insignia de confianza** del negocio, como máximo **una por día con ventas** (últimos 90 días), porque las anota el propio dueño y así no se infla la insignia. Sin migración.
 
+### Promotor: «Mis negocios» ordenado por urgencia (2026-12-19)
+- Arriba quedan los negocios que piden atención: autorización vencida, consentimiento pendiente del dueño y los que vencen en 14 días o menos (el vencimiento se resalta). Un resumen sobre la lista dice cuántos hay de cada tipo.
+
 ### Reseñas con foto del trabajo (2026-12-19)
 - Quien reseña puede adjuntar hasta 3 fotos (jpeg/png/webp, 5 MB) del trabajo o la compra; se ven como miniaturas en la reseña del perfil. Al editar la reseña se pueden quitar o añadir.
 - Backend: `Review.photos`, `POST /profiles/reviews/photo` (con límite de 20/min y verificación del contenido real del archivo). Solo se aceptan rutas propias `/uploads/reviews/…` que existan, nunca URLs externas; las fotos quitadas o de reseñas borradas se eliminan del disco.
