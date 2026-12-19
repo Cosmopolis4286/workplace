@@ -42,6 +42,26 @@
           placeholder="Cuenta tu experiencia (opcional)…"
           class="w-full text-sm border border-gray-200 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-red-200 resize-none"
         />
+        <div class="flex flex-wrap items-center gap-2 mt-3">
+          <div v-for="(photo, i) in reviewForm.photos" :key="photo" class="relative h-16 w-16">
+            <img :src="photoSrc(photo, 160)" alt="Foto de tu reseña" class="h-16 w-16 rounded-lg object-cover border border-gray-200">
+            <button
+              type="button"
+              class="absolute -top-1.5 -right-1.5 h-5 w-5 rounded-full bg-gray-900 text-white text-xs leading-5 text-center"
+              aria-label="Quitar foto"
+              @click="removePhoto(i)"
+            >
+              ×
+            </button>
+          </div>
+          <label
+            v-if="reviewForm.photos.length < MAX_PHOTOS"
+            class="h-16 px-3 rounded-lg border border-dashed border-gray-300 text-xs text-gray-500 flex items-center justify-center cursor-pointer hover:bg-gray-50 text-center"
+          >
+            {{ uploadingPhoto ? 'Subiendo…' : 'Añadir foto del trabajo' }}
+            <input type="file" accept="image/jpeg,image/png,image/webp" multiple class="hidden" :disabled="uploadingPhoto" @change="handlePhotoPick">
+          </label>
+        </div>
         <p v-if="reviewError" class="text-xs text-red-600 mt-2">{{ reviewError }}</p>
         <div class="flex gap-3 mt-3">
           <button
@@ -51,7 +71,7 @@
             Cancelar
           </button>
           <button
-            :disabled="savingReview || reviewForm.rating === 0"
+            :disabled="savingReview || uploadingPhoto || reviewForm.rating === 0"
             class="flex-1 bg-workplace-red text-white font-semibold py-2 rounded-xl hover:bg-red-700 disabled:opacity-60 text-sm"
             @click="handleSubmitReview"
           >
@@ -121,6 +141,11 @@
               <span class="text-xs text-gray-400 ml-auto">{{ formatDateTime(review.createdAt) }}</span>
             </div>
             <p v-if="review.comment" class="text-sm text-gray-600">{{ review.comment }}</p>
+            <div v-if="review.photos?.length" class="flex flex-wrap gap-2 mt-2">
+              <a v-for="photo in review.photos" :key="photo" :href="getAssetUrl(photo) ?? photo" target="_blank" rel="noopener">
+                <img loading="lazy" decoding="async" :src="photoSrc(photo)" alt="Foto de la reseña" class="h-20 w-20 rounded-lg object-cover border border-gray-200">
+              </a>
+            </div>
 
             <!-- Respuesta del negocio/freelancer reseñado -->
             <div v-if="review.response" class="mt-3 ml-2 pl-3 border-l-2 border-gray-200">
@@ -235,7 +260,8 @@ const props = defineProps<{
   reviewStats: { averageRating: number | null; reviewsCount: number }
   loading: boolean
   hasMore: boolean
-  submit: (rating: number, comment: string) => Promise<void>
+  submit: (rating: number, comment: string, photos: string[]) => Promise<void>
+  uploadPhoto: (file: File) => Promise<string>
   remove: (reviewId: string) => Promise<void>
   respond: (reviewId: string, text: string) => Promise<void>
   removeResponse: (reviewId: string) => Promise<void>
@@ -259,13 +285,17 @@ function starFill(i: number, rating: number): number {
 
 // ─── Escribir / editar mi reseña ──────────────────────────────────────────────
 const showReviewForm = ref(false)
-const reviewForm = ref({ rating: 0, comment: '' })
+const MAX_PHOTOS = 3
+const reviewForm = ref<{ rating: number; comment: string; photos: string[] }>({ rating: 0, comment: '', photos: [] })
+const uploadingPhoto = ref(false)
 const savingReview = ref(false)
 const reviewError = ref('')
 
 function openReviewForm() {
   const own = props.reviews.find(r => r.author.id === props.currentUser?.id)
-  reviewForm.value = own ? { rating: own.rating, comment: own.comment ?? '' } : { rating: 0, comment: '' }
+  reviewForm.value = own
+    ? { rating: own.rating, comment: own.comment ?? '', photos: [...(own.photos ?? [])] }
+    : { rating: 0, comment: '', photos: [] }
   reviewError.value = ''
   showReviewForm.value = true
 }
@@ -274,15 +304,35 @@ async function handleSubmitReview() {
   if (!props.profile || reviewForm.value.rating === 0) return
   savingReview.value = true
   try {
-    await props.submit(reviewForm.value.rating, reviewForm.value.comment)
+    await props.submit(reviewForm.value.rating, reviewForm.value.comment, reviewForm.value.photos)
     showReviewForm.value = false
-    reviewForm.value = { rating: 0, comment: '' }
+    reviewForm.value = { rating: 0, comment: '', photos: [] }
   } catch (e: unknown) {
     reviewError.value = getApiErrorMessage(e, 'No se pudo enviar la reseña')
   } finally {
     savingReview.value = false
   }
 }
+
+async function handlePhotoPick(event: Event) {
+  const input = event.target as HTMLInputElement
+  const files = Array.from(input.files ?? []).slice(0, MAX_PHOTOS - reviewForm.value.photos.length)
+  input.value = ''
+  if (!files.length) return
+  uploadingPhoto.value = true
+  reviewError.value = ''
+  try {
+    for (const file of files) {
+      reviewForm.value.photos.push(await props.uploadPhoto(file))
+    }
+  } catch (e: unknown) {
+    reviewError.value = getApiErrorMessage(e, 'No se pudo subir la foto')
+  } finally {
+    uploadingPhoto.value = false
+  }
+}
+function removePhoto(index: number) { reviewForm.value.photos.splice(index, 1) }
+function photoSrc(url: string, width: 160 | 320 = 320) { return getAssetUrl(url, { width }) ?? '' }
 
 function handleDeleteReview(id: string) { return props.remove(id) }
 function handleDeleteResponse(id: string) { return props.removeResponse(id) }
