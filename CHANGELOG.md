@@ -4,6 +4,9 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Seeds: puesto patrocinado incluido en planes (2026-12-19)
+- El seed de planes ahora crea la regla `search_sponsor` (puesto patrocinado en /search sin gastar créditos): Pro incluye 3 al mes y Enterprise 10. Sin esa regla el puesto siempre se cobraba en créditos. En producción solo se crea si falta; los montos se pueden ajustar luego desde el panel de funciones de plan.
+
 ### Medición del tope de búsqueda sin cuenta (2026-12-19)
 - Se cuenta cuántos visitantes sin sesión llegan a la página 5 de búsqueda y cuántos tocan «Inicia sesión para ver más resultados». Son solo contadores por día (`search_gate_daily`): no se guarda quién es el visitante, y cada sesión del navegador cuenta una vez.
 - El panel del piloto muestra los últimos 30 días y el porcentaje que toca «Inicia sesión».
