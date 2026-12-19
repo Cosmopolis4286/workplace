@@ -295,6 +295,63 @@ describe('CatalogService', () => {
       });
     });
 
+    describe('franja de retiro', () => {
+      function prepare() {
+        mockPrismaService.product.findMany.mockImplementation(
+          ({ select }: any) =>
+            Promise.resolve(
+              select?.minStock
+                ? [{ id: PRODUCT_ID, minStock: 5, name: 'Torta de chocolate' }]
+                : [baseProduct()]
+            )
+        );
+        mockPrismaService.product.updateMany.mockResolvedValue({ count: 1 });
+        mockPrismaService.catalogOrder.create.mockImplementation(
+          ({ data }: any) =>
+            Promise.resolve({
+              id: 'order-1',
+              ...data,
+              items: data.items.create,
+            })
+        );
+      }
+
+      it('guarda la franja cuando el pedido es para recoger', async () => {
+        prepare();
+        const result = await service.createOrder(
+          {
+            ...baseDto(),
+            deliveryType: 'PICKUP',
+            pickupWindow: 'TODAY_EVENING',
+          } as any,
+          REQUESTER_ID
+        );
+        expect(result.data.pickupWindow).toBe('TODAY_EVENING');
+      });
+
+      it('la descarta si el pedido es a domicilio', async () => {
+        prepare();
+        const result = await service.createOrder(
+          {
+            ...baseDto(),
+            deliveryType: 'HOME_DELIVERY',
+            pickupWindow: 'TODAY_EVENING',
+          } as any,
+          REQUESTER_ID
+        );
+        expect(result.data.pickupWindow).toBeNull();
+      });
+
+      it('sin franja queda en null (el comercio avisa cuando esté listo)', async () => {
+        prepare();
+        const result = await service.createOrder(
+          { ...baseDto(), deliveryType: 'PICKUP' } as any,
+          REQUESTER_ID
+        );
+        expect(result.data.pickupWindow).toBeNull();
+      });
+    });
+
     it('descuenta stock del producto y rechaza si no alcanza (stock insuficiente)', async () => {
       mockPrismaService.product.findMany.mockResolvedValue([baseProduct()]);
       mockPrismaService.product.updateMany.mockResolvedValue({ count: 0 });

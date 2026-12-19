@@ -4,6 +4,10 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Pedir ahora, recoger al volver (2026-12-19)
+- Al pedir con **Recoger**, el comprador puede elegir cuándo pasa: hoy en la mañana/tarde/noche o mañana en la mañana/tarde (opcional). Lista cerrada, sin texto libre.
+- El comercio ve la franja junto al tipo de entrega en sus pedidos del catálogo y deja el pedido listo para esa hora. Con domicilio o digital la franja se ignora. Migración `20261219140000_catalog_order_pickup_window`.
+
 ### Promotores: vista de administrador (2026-12-19)
 - Nueva página `/promoters-admin` (solo admins, en Personas): designar promotores por correo y localidad, suspender o reactivar (suspender cierra todas sus autorizaciones al instante) y ver cuántos negocios creó cada uno.
 - Alertas de uso inusual para saber dónde mirar, sin bloquear nada: más de 150 cambios en un día, cambios de madrugada (hora de Venezuela) y cambios de precio de 5× o más repetidos.
