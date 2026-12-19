@@ -4,6 +4,11 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Reposición: «Por reponer» en Compras (2026-12-19)
+- Nueva pestaña **Por reponer** en Compras con los productos cuyo inventario llegó a su mínimo, los más urgentes primero, con una cantidad sugerida (hasta el doble del mínimo, sin pasar del máximo). No incluye packs ni platos con receta.
+- Cada fila muestra la **última compra** (proveedor, costo y fecha). **Registrar compra** abre el formulario ya pre-llenado y **Pedir por WhatsApp** abre el chat con el proveedor con el pedido listo. Sin migración.
+- Arreglo: el reporte de márgenes ya no puede mostrarse también bajo «Historial» cuando este tiene una sola página.
+
 ### Pedir ahora, recoger al volver (2026-12-19)
 - Al pedir con **Recoger**, el comprador puede elegir cuándo pasa: hoy en la mañana/tarde/noche o mañana en la mañana/tarde (opcional). Lista cerrada, sin texto libre.
 - El comercio ve la franja junto al tipo de entrega en sus pedidos del catálogo y deja el pedido listo para esa hora. Con domicilio o digital la franja se ignora. Migración `20261219140000_catalog_order_pickup_window`.
