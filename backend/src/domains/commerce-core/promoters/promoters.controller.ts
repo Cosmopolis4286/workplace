@@ -7,6 +7,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import { Role } from '@prisma/client';
@@ -21,6 +22,7 @@ import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { PromotersService } from './promoters.service';
 import { PromoterActivityService } from './promoter-activity.service';
 import {
+  AdminActivityQueryDto,
   AppointPromoterDto,
   ConfirmPromoterLinkDto,
   CreatePromoterCommerceDto,
@@ -41,6 +43,16 @@ export class PromotersController {
   ) {}
 
   // ── Admin ────────────────────────────────────────────────────────────────
+
+  @Get('admin/activity')
+  @Roles(Role.SUPERADMIN, Role.ADMIN)
+  adminActivity(@Query() query: AdminActivityQueryDto) {
+    return this.activity.listForAdmin({
+      promoterId: query.promoterId,
+      locality: query.locality,
+      page: query.page ? parseInt(query.page, 10) : 1,
+    });
+  }
 
   @Get('admin')
   @Roles(Role.SUPERADMIN, Role.ADMIN)

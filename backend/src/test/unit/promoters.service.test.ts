@@ -21,6 +21,7 @@ function build() {
     },
     commerce: { findFirst: jest.fn(), create: jest.fn() },
     promoterProfile: {
+      findMany: jest.fn(),
       findUnique: jest.fn(),
       upsert: jest.fn(),
       update: jest.fn(),
@@ -33,7 +34,7 @@ function build() {
       update: jest.fn(),
       updateMany: jest.fn(),
     },
-    auditLog: { groupBy: jest.fn() },
+    auditLog: { groupBy: jest.fn(), findMany: jest.fn().mockResolvedValue([]) },
   };
   prisma.$transaction = jest.fn((fn: any) => fn(prisma));
   const redis: any = { incrWithExpire: jest.fn().mockResolvedValue(1) };
@@ -66,16 +67,16 @@ const activePromoter = {
 describe('PromotersService', () => {
   it('designa promotor solo a usuarios activos con cuenta real', async () => {
     const { service, prisma } = build();
-    prisma.user.findUnique.mockResolvedValue({
+    prisma.user.findFirst.mockResolvedValue({
       id: 'u1',
       isActive: true,
       pendingClaim: true,
       email: 'x',
     });
     await expect(
-      service.appoint('admin', { userId: 'u1', locality: 'El Triunfo' })
+      service.appoint('admin', { email: 'a@b.c', locality: 'El Triunfo' })
     ).rejects.toBeInstanceOf(NotFoundException);
-    prisma.user.findUnique.mockResolvedValue({
+    prisma.user.findFirst.mockResolvedValue({
       id: 'u1',
       isActive: true,
       pendingClaim: false,
@@ -85,7 +86,10 @@ describe('PromotersService', () => {
       id: 'p1',
       locality: 'El Triunfo',
     });
-    await service.appoint('admin', { userId: 'u1', locality: ' El Triunfo ' });
+    await service.appoint('admin', {
+      email: 'A@B.c',
+      locality: ' El Triunfo ',
+    });
     expect(prisma.promoterProfile.upsert.mock.calls[0][0].create).toMatchObject(
       {
         userId: 'u1',
@@ -363,5 +367,47 @@ describe('PromotersService', () => {
     const [row] = await service.listLinks('u-prom');
     expect(row.status).toBe('EXPIRED');
     expect(row.owner.hasAccount).toBe(false);
+  });
+
+  it('el listado de admin trae alertas de uso anómalo', async () => {
+    const { service, prisma } = build();
+    prisma.promoterProfile.findMany.mockResolvedValue([
+      {
+        id: 'p1',
+        userId: 'u-prom',
+        locality: 'El Triunfo',
+        status: 'ACTIVE',
+        createdAt: new Date(),
+        user: { id: 'u-prom', firstName: 'L', lastName: 'M', email: 'l@m.c' },
+        _count: { commerces: 2 },
+      },
+    ]);
+    prisma.promoterLink.groupBy = jest
+      .fn()
+      .mockResolvedValue([
+        { promoterId: 'p1', status: 'ACTIVE', _count: { _all: 2 } },
+      ]);
+    prisma.auditLog.groupBy.mockResolvedValue([
+      { userId: 'u-prom', _count: { _all: 7 } },
+    ]);
+    const now = new Date();
+    prisma.auditLog.findMany.mockResolvedValue(
+      Array.from({ length: 3 }, () => ({
+        createdAt: now,
+        details: {
+          promoterId: 'p1',
+          kind: 'product_updated',
+          before: { price: 1 },
+          after: { price: 10 },
+        },
+      }))
+    );
+    const [row] = await service.listForAdmin();
+    expect(row.stats).toMatchObject({
+      commercesCreated: 2,
+      activeLinks: 2,
+      actionsLast30d: 7,
+    });
+    expect(row.alerts.map((a) => a.code)).toEqual(['EXTREME_PRICE_CHANGE']);
   });
 });

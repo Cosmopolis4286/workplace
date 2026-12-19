@@ -168,3 +168,84 @@ describe('PromoterActivityService', () => {
     );
   });
 });
+
+describe('PromoterActivityService.listForAdmin', () => {
+  const setup = () => {
+    const prisma: any = {
+      auditLog: {
+        findMany: jest.fn().mockResolvedValue([
+          {
+            id: 'a1',
+            createdAt: new Date(),
+            summary: '[PROMOTER_ACTION] Stock de "Harina" ajustado',
+            details: {
+              promoterId: 'p1',
+              commerceId: 'c1',
+              before: { stock: 1 },
+              after: { stock: 2 },
+            },
+          },
+          {
+            id: 'a2',
+            createdAt: new Date(),
+            summary: '[PROMOTER_REVERTED] Stock de "Harina" ajustado',
+            details: { promoterId: 'p1', commerceId: 'c1' },
+          },
+        ]),
+        count: jest.fn().mockResolvedValue(2),
+      },
+      promoterProfile: {
+        findMany: jest.fn().mockResolvedValue([
+          {
+            id: 'p1',
+            locality: 'El Triunfo',
+            user: { firstName: 'Luis', lastName: 'Mora' },
+          },
+        ]),
+      },
+      commerce: {
+        findMany: jest
+          .fn()
+          .mockResolvedValue([{ id: 'c1', name: 'Bodega Ana' }]),
+      },
+    };
+    return {
+      prisma,
+      service: new PromoterActivityService(
+        prisma,
+        {} as any,
+        { log: jest.fn() } as any
+      ),
+    };
+  };
+
+  it('muestra acciones y reversiones con promotor, localidad y negocio', async () => {
+    const { service } = setup();
+    const res = await service.listForAdmin({});
+    expect(res.total).toBe(2);
+    expect(res.data.map((r) => r.type)).toEqual(['ACTION', 'REVERTED']);
+    expect(res.data[0]).toMatchObject({
+      promoterName: 'Luis Mora',
+      locality: 'El Triunfo',
+      commerceName: 'Bodega Ana',
+      summary: 'Stock de "Harina" ajustado',
+    });
+  });
+
+  it('filtra por promotor', async () => {
+    const { service, prisma } = setup();
+    await service.listForAdmin({ promoterId: 'p1' });
+    const where = prisma.auditLog.findMany.mock.calls[0][0].where;
+    expect(where.AND[0].OR).toEqual([
+      { details: { path: ['promoterId'], equals: 'p1' } },
+    ]);
+  });
+
+  it('filtra por localidad y devuelve vacío si no hay promotores allí', async () => {
+    const { service, prisma } = setup();
+    prisma.promoterProfile.findMany.mockResolvedValueOnce([]);
+    const res = await service.listForAdmin({ locality: 'Nowhere' });
+    expect(res).toEqual({ data: [], total: 0, page: 1, limit: 50 });
+    expect(prisma.auditLog.findMany).not.toHaveBeenCalled();
+  });
+});

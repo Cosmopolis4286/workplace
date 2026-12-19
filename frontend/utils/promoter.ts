@@ -63,3 +63,17 @@ export function activityState(row: ActivityRow): 'reverted' | 'revertible' | 'fi
   if (row.reverted) return 'reverted'
   return row.revertible ? 'revertible' : 'fixed'
 }
+
+/** Qué significa cada alerta de uso, para que un admin sepa qué mirar. */
+export function alertHint(code: string): string {
+  switch (code) {
+    case 'HIGH_VOLUME':
+      return 'Muchos cambios en un día. Revisa que no sea una carga masiva por error.'
+    case 'NIGHT_ACTIVITY':
+      return 'Cambios de madrugada (hora de Venezuela). Puede ser normal, pero conviene confirmarlo.'
+    case 'EXTREME_PRICE_CHANGE':
+      return 'Precios multiplicados o divididos por 5 o más. Puede ser un error de digitación.'
+    default:
+      return 'Uso inusual: revisa la actividad de este promotor.'
+  }
+}

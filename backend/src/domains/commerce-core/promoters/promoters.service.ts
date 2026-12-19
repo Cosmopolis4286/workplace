@@ -35,6 +35,7 @@ import {
   NOTIFICATIONS_FACADE,
   type NotificationsFacade,
 } from '../../engagement/notifications/notifications.facade';
+import { detectPromoterAlerts } from './promoter-alerts.util';
 import { normalizeVenezuelanPhone } from '../../../common/utils/phone.util';
 import {
   AppointPromoterDto,
@@ -76,17 +77,17 @@ export class PromotersService {
   // ─── Admin: designar y suspender ─────────────────────────────────────────
 
   async appoint(adminId: string, dto: AppointPromoterDto) {
-    const user = await this.prisma.user.findUnique({
-      where: { id: dto.userId },
+    const user = await this.prisma.user.findFirst({
+      where: { email: { equals: dto.email.trim(), mode: 'insensitive' } },
       select: { id: true, isActive: true, pendingClaim: true, email: true },
     });
     if (!user || !user.isActive || user.pendingClaim) {
       throw new NotFoundException('Usuario no encontrado o inactivo');
     }
     const profile = await this.prisma.promoterProfile.upsert({
-      where: { userId: dto.userId },
+      where: { userId: user.id },
       create: {
-        userId: dto.userId,
+        userId: user.id,
         locality: dto.locality.trim(),
         notes: dto.notes?.trim() || null,
         appointedById: adminId,
@@ -103,7 +104,7 @@ export class PromotersService {
       module: PROMOTER_AUDIT_MODULE,
       entityId: profile.id,
       summary: `[PROMOTER_APPOINTED] ${user.email} → ${profile.locality}`,
-      details: { promoterUserId: dto.userId, locality: profile.locality },
+      details: { promoterUserId: user.id, locality: profile.locality },
     });
     return profile;
   }
@@ -161,7 +162,7 @@ export class PromotersService {
     if (profiles.length === 0) return [];
     const ids = profiles.map((p) => p.id);
     const since = new Date(Date.now() - 30 * DAY_MS);
-    const [linkCounts, actions] = await Promise.all([
+    const [linkCounts, actions, weekLogs] = await Promise.all([
       this.prisma.promoterLink.groupBy({
         by: ['promoterId', 'status'],
         where: { promoterId: { in: ids } },
@@ -182,7 +183,34 @@ export class PromotersService {
         _count: { _all: true },
         orderBy: { userId: 'asc' },
       }),
+      // Acciones de la semana para detectar uso anómalo (ver promoter-alerts.util).
+      this.prisma.auditLog.findMany({
+        where: {
+          module: PROMOTER_AUDIT_MODULE,
+          summary: { startsWith: PROMOTER_ACTION_PREFIX },
+          createdAt: { gte: new Date(Date.now() - 7 * DAY_MS) },
+        },
+        select: { createdAt: true, details: true },
+        orderBy: { createdAt: 'desc' },
+        take: 5000,
+      }),
     ]);
+    const alertsByPromoter = detectPromoterAlerts(
+      weekLogs.flatMap((l) => {
+        const d = (l.details ?? {}) as Record<string, any>;
+        return d.promoterId
+          ? [
+              {
+                promoterId: d.promoterId as string,
+                createdAt: l.createdAt,
+                kind: d.kind as string | undefined,
+                before: d.before,
+                after: d.after,
+              },
+            ]
+          : [];
+      })
+    );
     const actionsByUser = new Map(
       actions.map((a) => [a.userId, a._count._all])
     );
@@ -196,6 +224,7 @@ export class PromotersService {
         locality: p.locality,
         status: p.status,
         createdAt: p.createdAt,
+        alerts: alertsByPromoter.get(p.id) ?? [],
         stats: {
           commercesCreated: p._count.commerces,
           activeLinks: count(PromoterLinkStatus.ACTIVE),

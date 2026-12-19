@@ -4,7 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { AuditAction } from '@prisma/client';
+import { AuditAction, Prisma } from '@prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
 import {
   AUDIT_FACADE,
@@ -129,6 +129,118 @@ export class PromoterActivityService {
         revertible: !wasReverted && !!d.kind && REVERTIBLE.includes(d.kind),
       };
     });
+  }
+
+  /**
+   * Vista de administrador: todo lo que hacen los promotores, con filtros por
+   * promotor y localidad. Incluye las reversiones del dueño.
+   */
+  async listForAdmin(query: {
+    promoterId?: string;
+    locality?: string;
+    page?: number;
+  }) {
+    const limit = 50;
+    const page = Math.max(1, query.page ?? 1);
+
+    let promoterIds: string[] | null = query.promoterId
+      ? [query.promoterId]
+      : null;
+    if (query.locality?.trim()) {
+      const inLocality = await this.prisma.promoterProfile.findMany({
+        where: {
+          locality: { equals: query.locality.trim(), mode: 'insensitive' },
+          ...(query.promoterId ? { id: query.promoterId } : {}),
+        },
+        select: { id: true },
+      });
+      promoterIds = inLocality.map((p) => p.id);
+    }
+    if (promoterIds && promoterIds.length === 0) {
+      return { data: [], total: 0, page, limit };
+    }
+
+    const where: Prisma.AuditLogWhereInput = {
+      module: PROMOTER_AUDIT_MODULE,
+      OR: [
+        { summary: { startsWith: PROMOTER_ACTION_PREFIX } },
+        { summary: { startsWith: PROMOTER_REVERTED_PREFIX } },
+      ],
+      ...(promoterIds
+        ? {
+            AND: [
+              {
+                OR: promoterIds.map((id) => ({
+                  details: { path: ['promoterId'], equals: id },
+                })),
+              },
+            ],
+          }
+        : {}),
+    };
+    const [logs, total] = await Promise.all([
+      this.prisma.auditLog.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+      this.prisma.auditLog.count({ where }),
+    ]);
+
+    const ids = (key: 'promoterId' | 'commerceId') =>
+      [
+        ...new Set(
+          logs
+            .map((l) => (l.details as Record<string, string> | null)?.[key])
+            .filter(Boolean)
+        ),
+      ] as string[];
+    const [promoters, commerces] = await Promise.all([
+      this.prisma.promoterProfile.findMany({
+        where: { id: { in: ids('promoterId') } },
+        select: {
+          id: true,
+          locality: true,
+          user: { select: { firstName: true, lastName: true } },
+        },
+      }),
+      this.prisma.commerce.findMany({
+        where: { id: { in: ids('commerceId') } },
+        select: { id: true, name: true },
+      }),
+    ]);
+    const promoterById = new Map(promoters.map((p) => [p.id, p]));
+    const commerceName = new Map(commerces.map((c) => [c.id, c.name]));
+
+    return {
+      page,
+      limit,
+      total,
+      data: logs.map((l) => {
+        const d = (l.details ?? {}) as ActionDetails;
+        const promoter = d.promoterId ? promoterById.get(d.promoterId) : null;
+        const isRevert = l.summary.startsWith(PROMOTER_REVERTED_PREFIX);
+        return {
+          id: l.id,
+          at: l.createdAt,
+          type: isRevert ? 'REVERTED' : 'ACTION',
+          summary: l.summary
+            .replace(PROMOTER_ACTION_PREFIX, '')
+            .replace(PROMOTER_REVERTED_PREFIX, '')
+            .trim(),
+          promoterId: d.promoterId ?? null,
+          promoterName: promoter
+            ? `${promoter.user.firstName} ${promoter.user.lastName}`.trim()
+            : 'Promotor',
+          locality: promoter?.locality ?? null,
+          commerceName:
+            (d.commerceId && commerceName.get(d.commerceId)) || null,
+          before: d.before ?? null,
+          after: d.after ?? null,
+        };
+      }),
+    };
   }
 
   async revert(ownerId: string, auditId: string) {

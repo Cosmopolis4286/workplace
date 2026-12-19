@@ -493,6 +493,17 @@ export const NAVIGATION_TREE: NavSectionDef[] = [
         },
       },
       {
+        id: 'admin-promoters',
+        to: '/promoters-admin',
+        label: 'Promotores',
+        icon: 'customers',
+        order: 5,
+        condition: {
+          permission: null,
+          rolesOnly: [Role.SUPERADMIN, Role.ADMIN],
+        },
+      },
+      {
         id: 'admin-group-buying',
         to: '/group-buying-admin',
         label: 'Compra Agrupada (admin)',
