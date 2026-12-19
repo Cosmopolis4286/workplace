@@ -11,6 +11,7 @@ import { FeatureGrantsModule } from '../../money/feature-grants/feature-grants.m
 import { ReviewReminderScheduler } from './review-reminder.scheduler';
 import { CatalogFreshnessScheduler } from './catalog-freshness.scheduler';
 import { SponsoredPlacementsService } from './sponsored-placements.service';
+import { StockNoticesService } from './stock-notices.service';
 
 @Module({
   imports: [
@@ -28,6 +29,7 @@ import { SponsoredPlacementsService } from './sponsored-placements.service';
     ReviewReminderScheduler,
     CatalogFreshnessScheduler,
     SponsoredPlacementsService,
+    StockNoticesService,
   ],
   exports: [CatalogService],
 })

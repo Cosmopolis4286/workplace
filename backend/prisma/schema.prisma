@@ -359,6 +359,7 @@ model Commerce {
   @@index([createdByPromoterId])
   @@map("commerces")
   sponsoredPlacements SponsoredPlacement[]
+  stockNotices        StockNotice[]
 }
 
 // ─── User Profiles (perfiles múltiples) ────────────────────────────────────
@@ -4775,6 +4776,22 @@ enum SponsoredPlacementSource {
 
 // Un producto destacado ("Patrocinado") arriba de los resultados de /search
 // que coinciden con él, durante un periodo. Activo = startsAt <= ahora < endsAt.
+// Aviso corto de disponibilidad que el comercio publica («llegaron cilindros de
+// gas», «hay pollo»). Se avisa a quienes siguen al dueño; aquí queda el registro
+// y sirve para limitar cuántos puede enviar por día.
+model StockNotice {
+  id         String   @id @default(uuid())
+  commerceId String
+  commerce   Commerce @relation(fields: [commerceId], references: [id], onDelete: Cascade)
+  text       String   @db.VarChar(140)
+  // A cuántos seguidores se les envió.
+  notified   Int      @default(0)
+  createdAt  DateTime @default(now())
+
+  @@index([commerceId, createdAt])
+  @@map("stock_notices")
+}
+
 model SponsoredPlacement {
   id         String                   @id @default(uuid())
   commerceId String

@@ -14,6 +14,8 @@ import {
 import { Throttle } from '@nestjs/throttler';
 import { CatalogService } from './catalog.service';
 import { SponsoredPlacementsService } from './sponsored-placements.service';
+import { StockNoticesService } from './stock-notices.service';
+import { CreateStockNoticeDto } from './dto/create-stock-notice.dto';
 import { PurchaseSponsoredPlacementDto } from './dto/purchase-sponsored-placement.dto';
 import { RequireKycOperation } from '../../../common/decorators/require-kyc-operation.decorator';
 import { QueryCatalogDto, CatalogKind } from './dto/query-catalog.dto';
@@ -43,7 +45,8 @@ export class CatalogController {
   constructor(
     private readonly catalogService: CatalogService,
     private readonly commerceResolver: CommerceResolverService,
-    private readonly sponsored: SponsoredPlacementsService
+    private readonly sponsored: SponsoredPlacementsService,
+    private readonly stockNotices: StockNoticesService
   ) {}
 
   @Get('categories')
@@ -158,6 +161,25 @@ export class CatalogController {
     @CurrentUser() user: any
   ) {
     return this.sponsored.purchase(user.id, dto.productId, dto.days);
+  }
+
+  // Avisos de disponibilidad a los seguidores («llegaron cilindros de gas»).
+  @Get('stock-notices/mine')
+  @UseGuards(JwtAuthGuard, PermissionsGuard, CapabilityGuard)
+  @RequireCapability('HAS_COMMERCE')
+  stockNoticesMine(@CurrentUser() user: any) {
+    return this.stockNotices.listMine(user.id);
+  }
+
+  @Post('stock-notices')
+  @UseGuards(JwtAuthGuard, PermissionsGuard, CapabilityGuard)
+  @RequireCapability('HAS_COMMERCE')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  createStockNotice(
+    @Body() dto: CreateStockNoticeDto,
+    @CurrentUser() user: any
+  ) {
+    return this.stockNotices.create(user.id, dto.text);
   }
 
   @Get('tags')
