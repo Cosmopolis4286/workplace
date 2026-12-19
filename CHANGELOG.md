@@ -9,6 +9,10 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 - Al pulsar **Recordar** (WhatsApp) se guarda la fecha: la lista muestra «Recordado hace N días» y atenúa el botón si fue hace menos de 2 días, para no insistir.
 - Aviso diario al comercio (in-app, máx. cada 3 días) cuando tiene clientes con fiado vencido y a cuánto suma. Migración `20261219130000_customer_fiado_reminded`.
 
+### Panel del piloto por localidad (2026-12-19)
+
+- Nuevo `/pilot-admin` (solo ADMIN/SUPERADMIN, `GET /admin/pilot`): solicitudes de servicio por semana, % respondido en menos de 24 h, negocios publicados y cuántos actualizaron su catálogo en la semana, filtrable por localidad y período (4/8/12 semanas).
+- La localidad de una solicitud es la del prestador. «Visitas sin cuenta que terminan en contacto» queda sin medir: hoy no se registra ese dato.
 
 ### Seguridad: vite parcheado (2026-12-19)
 
