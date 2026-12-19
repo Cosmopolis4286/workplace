@@ -342,6 +342,7 @@ model Commerce {
   stockSnapshots     ProductStockSnapshot[]
   cashSessions       CashSession[]
   cashMovements      CashMovement[]
+  counterSales       CounterSale[]
   receipts           Receipt[]
   bnplSettings       BnplSettings[]
   bnplTransactions   BnplTransaction[]
@@ -1826,6 +1827,39 @@ model CashMovement {
   @@index([sessionId])
   @@index([commerceId])
   @@map("cash_movements")
+}
+
+// ─── Ventas de mostrador (registro simple, sirve sin señal) ───────────────────
+
+enum CounterSalePayment {
+  CASH
+  PAGO_MOVIL
+  TRANSFER
+  ZELLE
+  OTHER
+}
+
+// Venta hecha en el local y anotada por el comercio. El teléfono puede estar
+// sin señal: `clientId` lo genera el dispositivo y hace idempotente el envío
+// (reintentar la misma venta no la duplica). `soldAt` es la hora en que se hizo.
+model CounterSale {
+  id            String             @id @default(uuid())
+  commerceId    String
+  commerce      Commerce           @relation(fields: [commerceId], references: [id], onDelete: Cascade)
+  clientId      String
+  soldAt        DateTime
+  // [{ name, quantity, unitPrice }]
+  items         Json
+  total         Decimal            @db.Decimal(20, 2)
+  currency      String             @default("USD")
+  paymentMethod CounterSalePayment
+  note          String?
+  recordedBy    String
+  createdAt     DateTime           @default(now())
+
+  @@unique([commerceId, clientId])
+  @@index([commerceId, soldAt(sort: Desc)])
+  @@map("counter_sales")
 }
 
 // ─── Employees ────────────────────────────────────────────────────────────────

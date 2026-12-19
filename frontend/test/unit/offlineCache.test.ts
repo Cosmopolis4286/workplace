@@ -39,6 +39,13 @@ describe('offlineCache (modo sin conexión)', () => {
     ])
   })
 
+  it('con keepAll conserva varias acciones sobre la misma URL (ventas)', () => {
+    const base = { userId: 'u1', method: 'POST' as const, url: '/counter-sales', label: 'Venta' }
+    enqueue({ ...base, body: { clientId: 'a' } }, { keepAll: true })
+    enqueue({ ...base, body: { clientId: 'b' } }, { keepAll: true })
+    expect(loadOutbox().map(i => (i.body as any).clientId)).toEqual(['a', 'b'])
+  })
+
   it('al cerrar sesión borra copias y cola, y nada más', () => {
     saveRead('u1', '/orders', {})
     enqueue({ userId: 'u1', method: 'PATCH', url: '/x', body: {}, label: 'x' })

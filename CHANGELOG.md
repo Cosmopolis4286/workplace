@@ -9,6 +9,12 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 - El comercio puede **bloquear a un comprador** desde sus pedidos del catálogo (con motivo opcional, solo lo ve él) y desbloquearlo después. Un comprador bloqueado no puede crear pedidos nuevos en ese comercio; el mensaje es genérico. Migración `20261219120000_catalog_buyer_blocks`.
 - Al reportar un pago, **Pago Móvil aparece primero** y el efectivo al final.
 
+### Ventas del día sin conexión (2026-12-19)
+
+- Nueva pantalla `/quick-sales` (permiso de Caja, sin requerir el módulo de pedidos) para anotar ventas de mostrador: artículos, cantidad, precio, moneda y medio de pago. `POST /counter-sales` es idempotente por `clientId`; el servidor calcula el total y rechaza ventas de más de 30 días.
+- Sin señal la venta queda en la cola del teléfono y se envía sola al volver la conexión (varias ventas a la misma URL ya no se pisan: `enqueue(..., { keepAll })`). La pantalla muestra las ventas sin enviar y el listado del día se puede ver sin conexión.
+- Migración `20261219130000_counter_sales` (tabla nueva).
+
 ### Panel del piloto por localidad (2026-12-19)
 
 - Nuevo `/pilot-admin` (solo ADMIN/SUPERADMIN, `GET /admin/pilot`): solicitudes de servicio por semana, % respondido en menos de 24 h, negocios publicados y cuántos actualizaron su catálogo en la semana, filtrable por localidad y período (4/8/12 semanas).
