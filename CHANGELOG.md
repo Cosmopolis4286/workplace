@@ -9,6 +9,10 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 - Al pulsar **Recordar** (WhatsApp) se guarda la fecha: la lista muestra «Recordado hace N días» y atenúa el botón si fue hace menos de 2 días, para no insistir.
 - Aviso diario al comercio (in-app, máx. cada 3 días) cuando tiene clientes con fiado vencido y a cuánto suma. Migración `20261219130000_customer_fiado_reminded`.
 
+### Seguridad: vite parcheado (2026-12-19)
+
+- Se actualiza vite a 8.4.x y se fuerzan por `overrides` las ramas 7.x (>=7.3.8) y 8.x (>=8.3.7), corrigiendo la advisory crítica GHSA-p4f5-76q4-ffq7 que hacía fallar `pnpm audit` en CI.
+
 ### Promotores: vista de administrador (2026-12-19)
 - Nueva página `/promoters-admin` (solo admins, en Personas): designar promotores por correo y localidad, suspender o reactivar (suspender cierra todas sus autorizaciones al instante) y ver cuántos negocios creó cada uno.
 - Alertas de uso inusual para saber dónde mirar, sin bloquear nada: más de 150 cambios en un día, cambios de madrugada (hora de Venezuela) y cambios de precio de 5× o más repetidos.
