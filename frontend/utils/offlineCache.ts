@@ -27,6 +27,7 @@ export const OFFLINE_READ_PREFIXES = [
   '/payments/manual/reports/incoming',
   '/services/requests/mine',
   '/cash',
+  '/counter-sales',
 ]
 
 export interface CachedRead<T = unknown> {
@@ -92,14 +93,21 @@ export function saveOutbox(items: OutboxItem[]): void {
   }
 }
 
-export function enqueue(item: Omit<OutboxItem, 'id' | 'createdAt'>): OutboxItem {
+export function enqueue(
+  item: Omit<OutboxItem, 'id' | 'createdAt'>,
+  // `keepAll`: acciones distintas sobre la misma URL (p. ej. varias ventas
+  // POST /counter-sales). Cada una lleva su propio identificador idempotente.
+  opts: { keepAll?: boolean } = {},
+): OutboxItem {
   const full: OutboxItem = {
     ...item,
     id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     createdAt: new Date().toISOString(),
   }
   // La misma acción sobre el mismo recurso no se duplica.
-  const rest = loadOutbox().filter(i => !(i.userId === item.userId && i.method === item.method && i.url === item.url))
+  const rest = opts.keepAll
+    ? loadOutbox()
+    : loadOutbox().filter(i => !(i.userId === item.userId && i.method === item.method && i.url === item.url))
   saveOutbox([...rest, full])
   return full
 }

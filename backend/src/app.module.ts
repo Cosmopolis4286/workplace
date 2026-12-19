@@ -40,6 +40,7 @@ import { NotificationsModule } from './domains/engagement/notifications/notifica
 import { EmployeesModule } from './domains/commerce-core/employees/employees.module';
 import { BranchesModule } from './domains/commerce-core/branches/branches.module';
 import { CatalogModule } from './domains/commerce-core/catalog/catalog.module';
+import { CounterSalesModule } from './domains/operations/counter-sales/counter-sales.module';
 import { PilotModule } from './domains/commerce-core/pilot/pilot.module';
 import { PromotersModule } from './domains/commerce-core/promoters/promoters.module';
 import { PermissionsModule } from './domains/identity-access/permissions/permissions.module';
@@ -140,6 +141,7 @@ import { appConfig } from './config/app-config';
     BranchesModule,
     CatalogModule,
     PromotersModule,
+    CounterSalesModule,
     PilotModule,
     PermissionsModule,
     SystemModulesModule,
