@@ -107,6 +107,11 @@ const props = defineProps<{
   isOpen: boolean
   productId: string
   productName?: string
+  // Pre-llenado desde «Por reponer»: cantidad sugerida y datos de la última compra.
+  initialQuantity?: number
+  initialSupplierId?: string
+  initialUnitCost?: number
+  initialCurrency?: string
 }>()
 
 const emit = defineEmits<{ close: []; saved: [] }>()
@@ -132,9 +137,18 @@ const form = ref({
 })
 
 function resetForm() {
-  form.value = { supplierId: '', quantity: 1, unitCost: 0, currencyCode: 'USD', notes: '', updateProductCost: false }
+  form.value = {
+    supplierId: props.initialSupplierId ?? '',
+    quantity: props.initialQuantity && props.initialQuantity > 0 ? props.initialQuantity : 1,
+    unitCost: props.initialUnitCost ?? 0,
+    currencyCode: props.initialCurrency ?? 'USD',
+    notes: '',
+    updateProductCost: false,
+  }
 }
 
+// También al montarse: «Por reponer» lo monta ya abierto y el watch no se dispara.
+resetForm()
 watch(() => props.isOpen, (open) => { if (open) resetForm() })
 
 const usdEquivalent = computed(() => {
