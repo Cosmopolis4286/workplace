@@ -2527,6 +2527,23 @@ model AuditLog {
   @@map("audit_logs")
 }
 
+// Contadores diarios del tope de resultados para visitantes sin sesión
+// (página 5 de búsqueda). Solo cantidades por día: no guarda quién ni desde dónde.
+enum SearchGateKind {
+  SHOWN // el visitante llegó al tope y vio el aviso «Inicia sesión»
+  CLICKED // tocó «Inicia sesión para ver más resultados»
+}
+
+model SearchGateDaily {
+  id    String         @id @default(uuid())
+  day   DateTime       @db.Date
+  kind  SearchGateKind
+  count Int            @default(0)
+
+  @@unique([day, kind])
+  @@map("search_gate_daily")
+}
+
 // ─── Modo promotor (red económica local) ─────────────────────────────────────
 
 enum PromoterStatus {

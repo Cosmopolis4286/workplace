@@ -4,6 +4,10 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Medición del tope de búsqueda sin cuenta (2026-12-19)
+- Se cuenta cuántos visitantes sin sesión llegan a la página 5 de búsqueda y cuántos tocan «Inicia sesión para ver más resultados». Son solo contadores por día (`search_gate_daily`): no se guarda quién es el visitante, y cada sesión del navegador cuenta una vez.
+- El panel del piloto muestra los últimos 30 días y el porcentaje que toca «Inicia sesión».
+
 ### Plan fundador: pantallas (2026-12-19)
 - En Comisiones, nueva tarjeta «Plan fundador» para el superadmin: busca al dueño, le otorga el plan (0 % por 90 días) y muestra los cupos libres y la lista de fundadores con su vencimiento. Sus excepciones ya no llenan la lista de «Excepciones».
 - En «Estado de cuenta» del negocio aparece un aviso verde mientras el plan fundador esté vigente, con los días que quedan.

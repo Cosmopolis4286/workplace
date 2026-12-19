@@ -113,6 +113,15 @@
         </p>
       </section>
 
+      <section v-if="gate" class="bg-white rounded-2xl border border-gray-200 p-5 space-y-1">
+        <h3 class="text-sm font-bold text-gray-900">Tope de búsqueda sin cuenta (últimos {{ gate.days }} días)</h3>
+        <p class="text-sm text-gray-700">
+          <strong>{{ gate.shown }}</strong> visitantes llegaron a la página 5 ·
+          <strong>{{ gate.clicked }}</strong> tocaron «Inicia sesión» ({{ pctText(gate.clickedPct) }})
+        </p>
+        <p class="text-xs text-gray-500">Solo cuentas por día; no se guarda quién es el visitante. Una visita cuenta una vez por sesión del navegador.</p>
+      </section>
+
       <!-- Historial de catálogos -->
       <section class="bg-white rounded-2xl border border-gray-200 p-5 space-y-3">
         <h3 class="text-sm font-bold text-gray-900">Catálogos al día, semana a semana</h3>
@@ -204,6 +213,8 @@ const error = ref('')
 const locality = ref('')
 const weeks = ref(4)
 
+const gate = ref<{ days: number; shown: number; clicked: number; clickedPct: number | null } | null>(null)
+
 const toast = useToast()
 const saving = ref(false)
 const form = ref<Record<TargetKey, string>>({ requestsPerWeek: '', respondedPct: '', updatedPct: '', contactPct: '' })
@@ -251,6 +262,7 @@ async function load() {
     const params = new URLSearchParams({ weeks: String(weeks.value) })
     if (locality.value) params.set('locality', locality.value)
     data.value = await api.get<PilotData>(`/admin/pilot?${params.toString()}`)
+    gate.value = await api.get<NonNullable<typeof gate.value>>('/admin/pilot/search-gate').catch(() => null)
     fillForm(data.value.targets)
   } catch (e) {
     error.value = getApiErrorMessage(e, 'No se pudieron cargar los indicadores')
