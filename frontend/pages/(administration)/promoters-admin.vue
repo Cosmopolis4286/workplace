@@ -7,6 +7,28 @@
       :breadcrumb="[{ label: 'Personas' }]"
     />
 
+    <!-- Estado del SMS de consentimiento -->
+    <section
+      v-if="sms"
+      class="rounded-2xl border p-4 space-y-2"
+      :class="sms.configured ? 'border-green-200 bg-green-50' : 'border-amber-200 bg-amber-50'"
+    >
+      <p class="text-sm font-bold" :class="sms.configured ? 'text-green-900' : 'text-amber-900'">
+        {{ sms.configured ? 'El SMS de consentimiento está activo' : 'El SMS de consentimiento no está activo' }}
+      </p>
+      <p class="text-xs" :class="sms.configured ? 'text-green-800' : 'text-amber-800'">
+        <template v-if="sms.configured">
+          Antes de salir a campo manda una prueba a tu teléfono: confirmar que llega es lo único que demuestra que la entrega funciona.
+        </template>
+        <template v-else>
+          Los dueños solo podrán autorizar aceptando dentro de la app. Pide activar el proveedor (variables <code>MESSANGI_*</code>) antes de trabajar con negocios sin cuenta.
+        </template>
+      </p>
+      <button v-if="sms.configured" type="button" class="text-sm font-semibold text-green-900 underline" :disabled="testingSms" @click="sendSmsTest">
+        {{ testingSms ? 'Enviando…' : 'Enviar SMS de prueba a mi teléfono' }}
+      </button>
+    </section>
+
     <!-- Designar -->
     <form class="bg-white rounded-2xl border border-gray-200 p-5 space-y-3" @submit.prevent="appoint">
       <h3 class="text-sm font-bold text-gray-900">Designar un promotor</h3>
@@ -202,7 +224,31 @@ function askStatus(p: AdminPromoter) {
   })
 }
 
+const sms = ref<{ configured: boolean } | null>(null)
+const testingSms = ref(false)
+
+async function loadSmsStatus() {
+  try {
+    sms.value = await get<{ configured: boolean }>('/promoters/admin/sms-status')
+  } catch {
+    sms.value = null
+  }
+}
+
+async function sendSmsTest() {
+  testingSms.value = true
+  try {
+    const res = await post<{ sent: boolean; reason: string | null }>('/promoters/admin/sms-test', {})
+    if (res.sent) toast.success('Prueba enviada', 'Revisa tu teléfono. Si no llega en un par de minutos, la entrega falla.')
+    else toast.warning('No se pudo enviar la prueba', res.reason === 'NOT_CONFIGURED' ? 'El proveedor no está configurado.' : 'El proveedor rechazó el envío.')
+  } catch (err) {
+    toast.error('No se pudo enviar la prueba', getApiErrorMessage(err, 'Inténtalo de nuevo'))
+  } finally {
+    testingSms.value = false
+  }
+}
+
 onMounted(async () => {
-  await Promise.all([loadPromoters(), loadActivity()])
+  await Promise.all([loadPromoters(), loadActivity(), loadSmsStatus()])
 })
 </script>
