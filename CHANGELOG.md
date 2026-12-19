@@ -9,6 +9,7 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 - El comercio puede **bloquear a un comprador** desde sus pedidos del catálogo (con motivo opcional, solo lo ve él) y desbloquearlo después. Un comprador bloqueado no puede crear pedidos nuevos en ese comercio; el mensaje es genérico. Migración `20261219120000_catalog_buyer_blocks`.
 - Al reportar un pago, **Pago Móvil aparece primero** y el efectivo al final.
 
+
 ### Seguridad: vite parcheado (2026-12-19)
 
 - Se actualiza vite a 8.4.x y se fuerzan por `overrides` las ramas 7.x (>=7.3.8) y 8.x (>=8.3.7), corrigiendo la advisory crítica GHSA-p4f5-76q4-ffq7 que hacía fallar `pnpm audit` en CI.
