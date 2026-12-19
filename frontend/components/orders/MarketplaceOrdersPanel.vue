@@ -85,9 +85,25 @@
             class="text-xs px-2 py-1 rounded-lg font-medium bg-blue-100 hover:bg-blue-200 text-blue-700 transition-colors"
             @click="chatOrderId = chatOrderId === mo.id ? null : mo.id"
           >{{ chatOrderId === mo.id ? 'Cerrar chat' : 'Chat' }}</button>
+          <button
+            v-if="mo.requesterId && mo.status !== 'CLOSED'"
+            class="text-xs px-2 py-1 rounded-lg font-medium bg-gray-100 hover:bg-gray-200 text-gray-500 transition-colors"
+            title="Dejar de recibir pedidos de este comprador"
+            @click="blockBuyer(mo)"
+          >Bloquear comprador</button>
         </div>
       </div>
     </div>
+
+    <details v-if="blocked.length" class="px-5 py-3 border-t border-gray-100">
+      <summary class="text-xs font-medium text-gray-500 cursor-pointer">Compradores bloqueados ({{ blocked.length }})</summary>
+      <ul class="mt-2 space-y-1">
+        <li v-for="b in blocked" :key="b.userId" class="flex items-center justify-between gap-2 text-xs text-gray-600">
+          <span class="truncate">{{ blockedName(b) }}<template v-if="b.reason"> · {{ b.reason }}</template></span>
+          <button class="text-red-600 hover:underline flex-shrink-0" @click="unblockBuyer(b.userId)">Desbloquear</button>
+        </li>
+      </ul>
+    </details>
 
     <div v-if="totalPages > 1" class="px-5 py-3 border-t border-gray-100 flex items-center justify-between">
       <span class="text-xs text-gray-400">Página {{ page }} de {{ totalPages }}</span>
@@ -108,6 +124,7 @@ import { useDateFormat } from '~/composables/core/useDateFormat'
 import ConversationChat from '~/components/conversations/ConversationChat.vue'
 import { pickupWindowLabel } from '~/utils/pickupWindows'
 import { useAuth } from '~/composables/auth/useAuth'
+import { useConfirm } from '~/composables/ui/useConfirm'
 
 const { user: authUser } = useAuth()
 const currentUserId = computed(() => authUser.value?.id ?? '')
@@ -116,7 +133,7 @@ const chatOrderId = ref<string | null>(null)
 type MktOrderStatus = 'PENDING' | 'SEEN' | 'CONTACTED' | 'CLOSED'
 type MktDeliveryType = 'HOME_DELIVERY' | 'PICKUP' | 'DIGITAL'
 interface MktOrderItem { productId: string; productName: string; unitPrice: number; quantity: number; isBundle: boolean }
-interface MktOrder { id: string; pickupWindow?: string | null; commerceCompletedAt?: string | null; items: MktOrderItem[]; deliveryType: MktDeliveryType; address?: string; city?: string; buyerName: string; buyerPhone: string; buyerEmail?: string; notes?: string; totalEstimate?: number; deliveryZone?: string | null; deliveryFee?: number | string | null; status: MktOrderStatus; createdAt: string }
+interface MktOrder { id: string; requesterId?: string | null; pickupWindow?: string | null; commerceCompletedAt?: string | null; items: MktOrderItem[]; deliveryType: MktDeliveryType; address?: string; city?: string; buyerName: string; buyerPhone: string; buyerEmail?: string; notes?: string; totalEstimate?: number; deliveryZone?: string | null; deliveryFee?: number | string | null; status: MktOrderStatus; createdAt: string }
 
 function itemsSummary(order: MktOrder): string {
   if (!order.items?.length) return ''
@@ -185,9 +202,55 @@ async function markDelivered(id: string) {
   }
 }
 
+// ─── Compradores bloqueados ──────────────────────────────────────────────────
+interface BlockedBuyer { userId: string; reason?: string | null; user?: { username?: string | null; firstName?: string | null; lastName?: string | null } | null }
+const blocked = ref<BlockedBuyer[]>([])
+const { confirm } = useConfirm()
+
+function blockedName(b: BlockedBuyer): string {
+  const u = b.user
+  return u?.username || [u?.firstName, u?.lastName].filter(Boolean).join(' ') || 'Comprador'
+}
+
+async function loadBlocked() {
+  try {
+    const { get } = useApi()
+    const res = await get<{ data: BlockedBuyer[] }>('/catalog/blocked-buyers')
+    blocked.value = res.data ?? []
+  } catch { blocked.value = [] }
+}
+
+async function blockBuyer(mo: MktOrder) {
+  await confirm({
+    title: 'Bloquear comprador',
+    message: `${mo.buyerName} ya no podrá hacerte pedidos nuevos. Sus pedidos anteriores no cambian y no se le avisa el motivo. Puedes desbloquearlo cuando quieras.`,
+    confirmText: 'Bloquear',
+    variant: 'danger',
+    reason: { label: 'Motivo (opcional, solo lo ves tú)', maxLength: 200 },
+    onConfirm: async (reason) => {
+      try {
+        const { post } = useApi()
+        await post(`/catalog/orders/${mo.id}/block-buyer`, { reason })
+        useToast().success('Comprador bloqueado')
+        await loadBlocked()
+      } catch (e: any) {
+        return e?.message || 'No se pudo bloquear al comprador'
+      }
+    },
+  })
+}
+
+async function unblockBuyer(userId: string) {
+  try {
+    const { del } = useApi()
+    await del(`/catalog/blocked-buyers/${userId}`)
+    blocked.value = blocked.value.filter(b => b.userId !== userId)
+  } catch { useToast().error('No se pudo desbloquear') }
+}
+
 function formatFee(fee: number | string) { return '$' + Number(fee).toFixed(2) }
 function changePage(p: number) { page.value = p; load() }
 function formatPrice(p: number) { return new Intl.NumberFormat('es-CO', { minimumFractionDigits: 0 }).format(p) }
 
-onMounted(load)
+onMounted(() => { load(); loadBlocked() })
 </script>

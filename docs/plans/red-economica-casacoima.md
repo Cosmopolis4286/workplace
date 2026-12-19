@@ -29,8 +29,8 @@ Piloto: El Triunfo y Sierra Imataca (municipio Casacoima, Delta Amacuro), un sol
 - Etiquetas de confianza separadas en perfiles/tiendas (teléfono confirmado, datos revisados, con historial).
 - «Actualizado hace…» en disponibilidad y precios; recordatorio al comercio cuando lleva > 7 días sin actualizar.
 - Modo promotor: alta asistida de comercios con registro de auditoría (quién, qué, cuándo) y permisos acotados.
-- Panel del piloto por localidad con los indicadores de éxito.
-- Modo «offline primero» para registrar ventas (cola local que sincroniza).
+- ~~Panel del piloto por localidad con los indicadores de éxito.~~ Hecho: `/pilot-admin`.
+- ~~Modo «offline primero» para registrar ventas (cola local que sincroniza).~~ Hecho: `/quick-sales`.
 
 ### Fase 3 — Abastecimiento
 - Solicitud de abastecimiento: un comercio publica lo que necesita, varios proveedores cotizan; cierre directo entre partes.

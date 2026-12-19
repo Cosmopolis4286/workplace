@@ -67,6 +67,11 @@ export interface LedgerRow {
   oldestOpenAt: string
   lastPaymentAt: string | null
   overLimit: boolean
+  /** Cuentas abiertas con fecha de vencimiento ya pasada. */
+  overdueCount: number
+  maxDaysOverdue: number
+  /** Último recordatorio enviado por el comercio (WhatsApp). */
+  lastRemindedAt: string | null
 }
 
 export interface CustomerLedger {
@@ -193,6 +198,17 @@ export function useAccounts() {
     }
   }
 
+  /** El comercio avisó a este cliente: se guarda la fecha y se refleja en el libro. */
+  async function markReminded(customerId: string) {
+    try {
+      await post(`/accounts/receivables/customers/${customerId}/reminded`, {})
+      const row = ledger.value.find(r => r.customer?.id === customerId)
+      if (row) row.lastRemindedAt = new Date().toISOString()
+    } catch {
+      // El recordatorio ya salió por WhatsApp; no se molesta al usuario si el registro falla.
+    }
+  }
+
   async function loadCustomerLedger(customerId: string): Promise<CustomerLedger | null> {
     try {
       return await get<CustomerLedger>(`/accounts/receivables/customers/${customerId}`)
@@ -316,6 +332,7 @@ export function useAccounts() {
     // actions
     loadReceivables,
     loadLedger,
+    markReminded,
     loadCustomerLedger,
     updateCreditLimit,
     addPayment,
