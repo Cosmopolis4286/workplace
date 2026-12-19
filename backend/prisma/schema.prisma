@@ -765,6 +765,9 @@ model StoreDailyStat {
   day          DateTime @db.Date
   storeViews   Int      @default(0)
   productViews Int      @default(0)
+  // Toques en WhatsApp, redes o teléfono de la tienda. Solo un contador: no
+  // se guarda quién tocó.
+  contactClicks Int     @default(0)
 
   @@unique([commerceId, day])
   @@map("store_daily_stats")
@@ -4687,6 +4690,23 @@ model DeliveryRating {
 
   @@index([driverId])
   @@map("delivery_ratings")
+}
+
+// Foto semanal del piloto por localidad ('' = todas). Sin esto la
+// actualización de catálogo solo se ve «de hoy»: el historial se guarda cada
+// domingo (PilotSnapshotScheduler). `locality` va en minúsculas y sin espacios
+// sobrantes para que no se duplique por mayúsculas.
+model PilotWeeklySnapshot {
+  id               String   @id @default(uuid())
+  weekStart        DateTime @db.Date
+  locality         String   @default("")
+  published        Int
+  withCatalog      Int
+  updatedThisWeek  Int
+  createdAt        DateTime @default(now())
+
+  @@unique([weekStart, locality])
+  @@map("pilot_weekly_snapshots")
 }
 
 // ─── Ajustes globales de la plataforma (admin) ───────────────────────────────

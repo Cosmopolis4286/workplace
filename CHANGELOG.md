@@ -4,6 +4,11 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Piloto: contactos medidos, historial de catálogos y metas (2026-12-19)
+- El panel `/pilot-admin` mide ahora **«visitas que terminan en contacto»**: se suma un contador diario anónimo cuando alguien toca el teléfono, WhatsApp o una red social en la tienda pública (una vez por visita y tienda; no se guarda quién es). Se ve en la tarjeta nueva y por semana.
+- Cada domingo se guarda una **foto de los catálogos al día** por localidad, y el panel muestra el historial semana a semana (antes solo veía «hoy»).
+- Las **metas de éxito** (solicitudes por semana, % respondido, % catálogos al día, % contacto) se definen en el panel y cada tarjeta indica si se logró. Migración: columna `contactClicks` y tabla `pilot_weekly_snapshots`.
+
 ### Promotores: SMS verificable y reclamo con permisos de negocio (2026-12-19)
 
 - El administrador ve en Promotores si el SMS de consentimiento está activo (`GET /promoters/admin/sms-status`) y puede enviarse una prueba a su propio teléfono (`POST /promoters/admin/sms-test`, 3 por hora). Guía de prueba de campo en `docs/plans/modo-promotor.md`.
