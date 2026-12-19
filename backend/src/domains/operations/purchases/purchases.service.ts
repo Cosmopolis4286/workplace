@@ -17,6 +17,7 @@ import {
   caracasDayStartOf,
 } from '../../../common/utils/caracas-date.util';
 import { CreatePurchaseDto } from './dto/create-purchase.dto';
+import { needsRestock, suggestRestockQty } from './restock.util';
 import { QueryPurchasesDto } from './dto/query-purchases.dto';
 import { AlertType, Prisma, ProductStatus } from '@prisma/client';
 import {
@@ -326,6 +327,76 @@ export class PurchasesService {
       marginReplacementPct: this.marginPct(price, averageReplacementCostUsd),
       hasPurchaseData: true,
       samplesUsed: recentPurchases.length,
+    };
+  }
+
+  /**
+   * Productos que conviene reponer (stock en o bajo su mínimo), los más
+   * urgentes primero, con la última compra para pre-llenar la siguiente.
+   * Excluye packs y platos con receta: su stock real vive en sus componentes.
+   */
+  async getRestockSuggestions(commerceId: string) {
+    const candidates = await this.prisma.product.findMany({
+      where: {
+        commerceId,
+        isBundle: false,
+        recipeItems: { none: {} },
+        minStock: { gt: 0 },
+      },
+      select: {
+        id: true,
+        name: true,
+        stock: true,
+        minStock: true,
+        maxStock: true,
+      },
+      take: 2000,
+    });
+    const low = candidates
+      .filter(needsRestock)
+      .sort((a, b) => a.stock - a.minStock - (b.stock - b.minStock))
+      .slice(0, 50);
+    if (low.length === 0) return { data: [] };
+
+    const purchases = await this.prisma.purchase.findMany({
+      where: { commerceId, productId: { in: low.map((p) => p.id) } },
+      orderBy: { purchasedAt: 'desc' },
+      select: {
+        productId: true,
+        supplierId: true,
+        unitCost: true,
+        currencyCode: true,
+        purchasedAt: true,
+        supplier: { select: { name: true, phone: true } },
+      },
+      take: 1000,
+    });
+    const lastByProduct = new Map<string, (typeof purchases)[number]>();
+    for (const p of purchases) {
+      if (!lastByProduct.has(p.productId)) lastByProduct.set(p.productId, p);
+    }
+
+    return {
+      data: low.map((p) => {
+        const last = lastByProduct.get(p.id);
+        return {
+          productId: p.id,
+          name: p.name,
+          stock: p.stock,
+          minStock: p.minStock,
+          suggestedQty: suggestRestockQty(p),
+          lastPurchase: last
+            ? {
+                supplierId: last.supplierId,
+                supplierName: last.supplier?.name ?? null,
+                supplierPhone: last.supplier?.phone ?? null,
+                unitCost: toNumber(last.unitCost, RATE_SCALE),
+                currencyCode: last.currencyCode,
+                purchasedAt: last.purchasedAt,
+              }
+            : null,
+        };
+      }),
     };
   }
 

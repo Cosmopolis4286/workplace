@@ -68,7 +68,25 @@ export interface MarginReportRow {
 
 // ─── Global reactive state ────────────────────────────────────────────────────
 
+export interface RestockRow {
+  productId: string
+  name: string
+  stock: number
+  minStock: number
+  suggestedQty: number
+  lastPurchase: {
+    supplierId: string | null
+    supplierName: string | null
+    supplierPhone: string | null
+    unitCost: number
+    currencyCode: string
+    purchasedAt: string
+  } | null
+}
+
 const purchases = ref<Purchase[]>([])
+const restock = ref<RestockRow[]>([])
+const restockLoading = ref(false)
 const loading = ref(false)
 const error = ref<string | null>(null)
 const totalCount = ref(0)
@@ -143,6 +161,19 @@ export function usePurchases() {
     }
   }
 
+  // Productos por reponer (stock en o bajo su mínimo), con la última compra.
+  async function loadRestock() {
+    restockLoading.value = true
+    try {
+      const res = await get<{ data: RestockRow[] }>('/purchases/restock')
+      restock.value = res.data ?? []
+    } catch {
+      restock.value = []
+    } finally {
+      restockLoading.value = false
+    }
+  }
+
   // Reporte de Costos: todos los productos con compras registradas,
   // ordenados por mayor caída de margen (histórico vs. reposición).
   async function loadMarginReport(page = 1) {
@@ -170,6 +201,9 @@ export function usePurchases() {
     error,
     totalCount,
     currentPage,
+    restock,
+    restockLoading,
+    loadRestock,
     marginReport,
     marginReportLoading,
     marginReportTotal,

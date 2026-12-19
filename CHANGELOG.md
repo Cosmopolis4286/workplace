@@ -4,6 +4,11 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Reposición: «Por reponer» en Compras (2026-12-19)
+- Nueva pestaña **Por reponer** en Compras con los productos cuyo inventario llegó a su mínimo, los más urgentes primero, con una cantidad sugerida (hasta el doble del mínimo, sin pasar del máximo). No incluye packs ni platos con receta.
+- Cada fila muestra la **última compra** (proveedor, costo y fecha). **Registrar compra** abre el formulario ya pre-llenado y **Pedir por WhatsApp** abre el chat con el proveedor con el pedido listo. Sin migración.
+- Arreglo: el reporte de márgenes ya no puede mostrarse también bajo «Historial» cuando este tiene una sola página.
+
 ### Promotores: vista de administrador (2026-12-19)
 - Nueva página `/promoters-admin` (solo admins, en Personas): designar promotores por correo y localidad, suspender o reactivar (suspender cierra todas sus autorizaciones al instante) y ver cuántos negocios creó cada uno.
 - Alertas de uso inusual para saber dónde mirar, sin bloquear nada: más de 150 cambios en un día, cambios de madrugada (hora de Venezuela) y cambios de precio de 5× o más repetidos.
