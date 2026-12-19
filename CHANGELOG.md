@@ -4,6 +4,11 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Panel del piloto por localidad (2026-12-19)
+
+- Nuevo `/pilot-admin` (solo ADMIN/SUPERADMIN, `GET /admin/pilot`): solicitudes de servicio por semana, % respondido en menos de 24 h, negocios publicados y cuántos actualizaron su catálogo en la semana, filtrable por localidad y período (4/8/12 semanas).
+- La localidad de una solicitud es la del prestador. «Visitas sin cuenta que terminan en contacto» queda sin medir: hoy no se registra ese dato.
+
 ### Seguridad: vite parcheado (2026-12-19)
 
 - Se actualiza vite a 8.4.x y se fuerzan por `overrides` las ramas 7.x (>=7.3.8) y 8.x (>=8.3.7), corrigiendo la advisory crítica GHSA-p4f5-76q4-ffq7 que hacía fallar `pnpm audit` en CI.
