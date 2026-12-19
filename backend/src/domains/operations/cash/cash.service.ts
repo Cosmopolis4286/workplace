@@ -235,7 +235,7 @@ export class CashService {
     session: { id: string; openingAmount: MoneyInput; openedAt: Date },
     client: Prisma.TransactionClient | PrismaService = this.prisma
   ) {
-    const [cashSales, movements, otherSales] = await Promise.all([
+    const [cashSales, movements, otherSales, counterSales] = await Promise.all([
       client.order.aggregate({
         // El efectivo entra a la caja cuando la venta se completa (ver
         // OrdersService.update: no se puede entregar una venta en efectivo
@@ -269,6 +269,14 @@ export class CashService {
         _sum: { total: true },
         _count: true,
       }),
+      // Ventas de mostrador del turno (anotadas con `soldAt`, incluso sin
+      // señal). La caja lleva dólares: las de Bs se informan aparte.
+      client.counterSale.groupBy({
+        by: ['currency', 'paymentMethod'],
+        where: { commerceId, soldAt: { gte: session.openedAt } },
+        _sum: { total: true },
+        _count: true,
+      }),
     ]);
 
     const movementsByType: Record<CashMovementType, Prisma.Decimal> = {
@@ -278,7 +286,15 @@ export class CashService {
     for (const m of movements)
       movementsByType[m.type] = toDecimal(m._sum.amount ?? 0);
 
-    const cashSalesTotal = toNumber(cashSales._sum.total ?? 0);
+    const counterCash = counterSales.filter(
+      (c) => c.currency === 'USD' && c.paymentMethod === 'CASH'
+    );
+    const counterCashTotal = sum(counterCash.map((c) => c._sum.total ?? 0));
+    const counterCashCount = counterCash.reduce((n, c) => n + c._count, 0);
+    const counterVes = counterSales.filter((c) => c.currency === 'VES');
+    const cashSalesTotal = toNumber(
+      sum([cashSales._sum.total ?? 0, counterCashTotal])
+    );
     const expectedAmount = sub(
       sum([session.openingAmount, cashSalesTotal, movementsByType.INCOME]),
       movementsByType.WITHDRAWAL
@@ -286,15 +302,33 @@ export class CashService {
 
     return {
       cashSalesTotal,
-      cashSalesCount: cashSales._count,
+      cashSalesCount: cashSales._count + counterCashCount,
+      counterSalesCash: {
+        total: toNumber(counterCashTotal),
+        count: counterCashCount,
+      },
+      // Efectivo y otros medios en bolívares: no entran al esperado en dólares.
+      counterSalesVes: {
+        total: toNumber(sum(counterVes.map((c) => c._sum.total ?? 0))),
+        count: counterVes.reduce((n, c) => n + c._count, 0),
+      },
       manualIncome: toNumber(movementsByType.INCOME),
       manualWithdrawals: toNumber(movementsByType.WITHDRAWAL),
       expectedAmount: toNumber(expectedAmount),
-      otherSales: (otherSales ?? []).map((o) => ({
-        method: o.paymentMethod,
-        total: toNumber(o._sum.total ?? 0),
-        count: o._count,
-      })),
+      otherSales: [
+        ...(otherSales ?? []).map((o) => ({
+          method: o.paymentMethod as string,
+          total: toNumber(o._sum.total ?? 0),
+          count: o._count,
+        })),
+        ...counterSales
+          .filter((c) => c.currency === 'USD' && c.paymentMethod !== 'CASH')
+          .map((c) => ({
+            method: c.paymentMethod as string,
+            total: toNumber(c._sum.total ?? 0),
+            count: c._count,
+          })),
+      ],
     };
   }
 }

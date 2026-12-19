@@ -20,6 +20,8 @@ export interface SaleLine {
   name: string
   quantity: number
   unitPrice: number
+  /** Producto del catálogo: la venta descuenta su inventario. */
+  productId?: string
 }
 
 /** Total en centavos enteros: evita 0.1 × 3 = 0.30000000000000004. */

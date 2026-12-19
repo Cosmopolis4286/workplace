@@ -25,6 +25,7 @@ describe('CashService', () => {
       aggregate: jest.fn(),
       groupBy: jest.fn().mockResolvedValue([]),
     },
+    counterSale: { groupBy: jest.fn().mockResolvedValue([]) },
     $queryRaw: jest.fn().mockResolvedValue([]),
     $transaction: jest.fn((callback: (tx: any) => unknown) =>
       callback(mockPrismaService)
@@ -44,6 +45,7 @@ describe('CashService', () => {
 
   beforeEach(async () => {
     jest.clearAllMocks();
+    mockPrismaService.counterSale.groupBy.mockResolvedValue([]);
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -261,6 +263,53 @@ describe('CashService', () => {
           }),
         })
       );
+    });
+
+    it('las ventas de mostrador en efectivo (USD) suman al esperado; las de Bs y otros medios solo se informan', async () => {
+      mockPrismaService.cashSession.findFirst.mockResolvedValue({
+        ...open,
+        movements: [],
+      });
+      mockPrismaService.order.aggregate.mockResolvedValue({
+        _sum: { total: 20 },
+        _count: 1,
+      });
+      mockPrismaService.cashMovement.groupBy.mockResolvedValue([]);
+      mockPrismaService.counterSale.groupBy.mockResolvedValue([
+        {
+          currency: 'USD',
+          paymentMethod: 'CASH',
+          _sum: { total: 15 },
+          _count: 3,
+        },
+        {
+          currency: 'USD',
+          paymentMethod: 'ZELLE',
+          _sum: { total: 40 },
+          _count: 1,
+        },
+        {
+          currency: 'VES',
+          paymentMethod: 'CASH',
+          _sum: { total: 900 },
+          _count: 2,
+        },
+      ]);
+      const r: any = await service.getCurrent(commerceId);
+      // 100 apertura + 20 pedidos + 15 mostrador USD
+      expect(r.expectedAmount).toBe(135);
+      expect(r.cashSalesTotal).toBe(35);
+      expect(r.cashSalesCount).toBe(4);
+      expect(r.counterSalesCash).toEqual({ total: 15, count: 3 });
+      expect(r.counterSalesVes).toEqual({ total: 900, count: 2 });
+      expect(r.otherSales).toContainEqual({
+        method: 'ZELLE',
+        total: 40,
+        count: 1,
+      });
+      expect(
+        mockPrismaService.counterSale.groupBy.mock.calls[0][0].where
+      ).toEqual({ commerceId, soldAt: { gte: open.openedAt } });
     });
 
     it('rechaza una salida mayor al efectivo en caja', async () => {
