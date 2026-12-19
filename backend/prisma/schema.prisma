@@ -10,6 +10,7 @@ datasource db {
 model User {
   id                String                   @id @default(uuid())
   catalogBlocksReceived CatalogBuyerBlock[] @relation("BlockedBuyer")
+  wantedPosts           WantedPost[]
   email             String                   @unique
   username          String?                  @unique
   usernameUpdatedAt DateTime?
@@ -360,6 +361,7 @@ model Commerce {
   @@map("commerces")
   sponsoredPlacements SponsoredPlacement[]
   stockNotices        StockNotice[]
+  wantedResponses     WantedResponse[]
 }
 
 // ─── User Profiles (perfiles múltiples) ────────────────────────────────────
@@ -4776,6 +4778,44 @@ enum SponsoredPlacementSource {
 
 // Un producto destacado ("Patrocinado") arriba de los resultados de /search
 // que coinciden con él, durante un periodo. Activo = startsAt <= ahora < endsAt.
+// «Se busca»: el comprador dice qué necesita y dónde; los comercios del municipio
+// lo ven y responden «lo tengo». Vence solo a los 7 días.
+enum WantedStatus {
+  OPEN
+  CLOSED
+}
+
+model WantedPost {
+  id           String           @id @default(uuid())
+  userId       String
+  user         User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  text         String           @db.VarChar(200)
+  municipality String?
+  parish       String?
+  status       WantedStatus     @default(OPEN)
+  expiresAt    DateTime
+  createdAt    DateTime         @default(now())
+  responses    WantedResponse[]
+
+  @@index([status, municipality, expiresAt])
+  @@index([userId, status])
+  @@map("wanted_posts")
+}
+
+model WantedResponse {
+  id         String     @id @default(uuid())
+  postId     String
+  post       WantedPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  commerceId String
+  commerce   Commerce   @relation(fields: [commerceId], references: [id], onDelete: Cascade)
+  message    String?    @db.VarChar(200)
+  createdAt  DateTime   @default(now())
+
+  @@unique([postId, commerceId])
+  @@index([commerceId])
+  @@map("wanted_responses")
+}
+
 // Aviso corto de disponibilidad que el comercio publica («llegaron cilindros de
 // gas», «hay pollo»). Se avisa a quienes siguen al dueño; aquí queda el registro
 // y sirve para limitar cuántos puede enviar por día.

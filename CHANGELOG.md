@@ -4,6 +4,11 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### «Se busca»: compradores piden, comercios responden (2026-12-19)
+- Nueva página `/se-busca`: el comprador escribe qué necesita (hasta 200 caracteres, máximo 3 búsquedas abiertas, dura 7 días), ve qué comercios respondieron y la cierra con «Ya lo conseguí». Desde una búsqueda sin resultados hay un enlace para publicarla.
+- Se avisa (hasta 30 comercios) a los del mismo municipio que tienen un producto con palabras parecidas. En «Mi tienda», la tarjeta «Lo que buscan en tu zona» muestra primero lo de su parroquia, y «Lo tengo» le avisa al comprador con el enlace de la tienda (una respuesta por comercio).
+- Backend: `WantedPost` y `WantedResponse`; `POST /catalog/wanted`, `GET /catalog/wanted/mine`, `PATCH /catalog/wanted/:id/close`, `GET /catalog/wanted/feed`, `POST /catalog/wanted/:id/respond`.
+
 ### Avisos de disponibilidad (2026-12-19)
 - «Mi tienda» tiene una tarjeta para avisar que llegó mercancía («llegaron cilindros de gas», «hay pollo fresco», hasta 140 caracteres). El aviso llega como notificación, con el enlace a la tienda, a quienes siguen al dueño (hasta 500).
 - Máximo 3 avisos por comercio cada 24 horas, para que sea una señal útil y no spam. La tarjeta muestra los últimos avisos y a cuántos seguidores llegaron. Nuevo `POST /catalog/stock-notices` y `GET /catalog/stock-notices/mine`.

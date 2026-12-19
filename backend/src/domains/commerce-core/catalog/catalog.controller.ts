@@ -9,12 +9,15 @@ import {
   Param,
   Query,
   Body,
+  ParseUUIDPipe,
   UseGuards,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { CatalogService } from './catalog.service';
 import { SponsoredPlacementsService } from './sponsored-placements.service';
 import { StockNoticesService } from './stock-notices.service';
+import { WantedService } from './wanted.service';
+import { CreateWantedDto, RespondWantedDto } from './dto/wanted.dto';
 import { CreateStockNoticeDto } from './dto/create-stock-notice.dto';
 import { PurchaseSponsoredPlacementDto } from './dto/purchase-sponsored-placement.dto';
 import { RequireKycOperation } from '../../../common/decorators/require-kyc-operation.decorator';
@@ -46,7 +49,8 @@ export class CatalogController {
     private readonly catalogService: CatalogService,
     private readonly commerceResolver: CommerceResolverService,
     private readonly sponsored: SponsoredPlacementsService,
-    private readonly stockNotices: StockNoticesService
+    private readonly stockNotices: StockNoticesService,
+    private readonly wanted: WantedService
   ) {}
 
   @Get('categories')
@@ -180,6 +184,48 @@ export class CatalogController {
     @CurrentUser() user: any
   ) {
     return this.stockNotices.create(user.id, dto.text);
+  }
+
+  // «Se busca»: el comprador publica lo que necesita y los comercios responden.
+  @Post('wanted')
+  @UseGuards(JwtAuthGuard)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  createWanted(@Body() dto: CreateWantedDto, @CurrentUser() user: any) {
+    return this.wanted.create(user.id, dto);
+  }
+
+  @Get('wanted/mine')
+  @UseGuards(JwtAuthGuard)
+  wantedMine(@CurrentUser() user: any) {
+    return this.wanted.listMine(user.id);
+  }
+
+  @Patch('wanted/:id/close')
+  @UseGuards(JwtAuthGuard)
+  closeWanted(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: any
+  ) {
+    return this.wanted.close(user.id, id);
+  }
+
+  @Get('wanted/feed')
+  @UseGuards(JwtAuthGuard, PermissionsGuard, CapabilityGuard)
+  @RequireCapability('HAS_COMMERCE')
+  wantedFeed(@CurrentUser() user: any) {
+    return this.wanted.feed(user.id);
+  }
+
+  @Post('wanted/:id/respond')
+  @UseGuards(JwtAuthGuard, PermissionsGuard, CapabilityGuard)
+  @RequireCapability('HAS_COMMERCE')
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  respondWanted(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: RespondWantedDto,
+    @CurrentUser() user: any
+  ) {
+    return this.wanted.respond(user.id, id, dto.message);
   }
 
   @Get('tags')
