@@ -4,6 +4,10 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Plan fundador: pantallas (2026-12-19)
+- En Comisiones, nueva tarjeta «Plan fundador» para el superadmin: busca al dueño, le otorga el plan (0 % por 90 días) y muestra los cupos libres y la lista de fundadores con su vencimiento. Sus excepciones ya no llenan la lista de «Excepciones».
+- En «Estado de cuenta» del negocio aparece un aviso verde mientras el plan fundador esté vigente, con los días que quedan.
+
 ### Ventas sin señal: rechazadas visibles y confianza (2026-12-19)
 - Si el servidor **rechaza** una venta anotada sin conexión (p. ej. tiene más de 30 días), ya no se pierde en silencio: queda en una lista roja en «Ventas del día» con el motivo, con **Reintentar** y **Descartar** (con confirmación).
 - Las ventas de mostrador suman a las **operaciones de la insignia de confianza** del negocio, como máximo **una por día con ventas** (últimos 90 días), porque las anota el propio dueño y así no se infla la insignia. Sin migración.
