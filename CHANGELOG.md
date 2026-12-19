@@ -4,6 +4,11 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Reclamo de cuenta y control del dueño sobre los promotores (2026-12-15)
+- Nueva página pública `/reclamar`: el dueño de un negocio que registró un promotor confirma su teléfono con un código por SMS y elige su correo y contraseña. Nunca revela si un teléfono tiene una cuenta por reclamar.
+- Nueva página `/promotores` ("Ayuda de promotores", en el menú de Negocio): el dueño acepta o rechaza solicitudes, quita el acceso y ve la línea de tiempo de lo que hicieron los promotores.
+- El dueño puede **deshacer** un cambio de un promotor (producto creado, precio, existencias, pausa). Si el producto ya cambió después, no se toca y se avisa.
+
 ### Panel del promotor (2026-12-15)
 - Nueva página `/promotor` (solo para promotores activos, con entrada en el menú): registrar un negocio sin cuenta, pedir autorización sobre uno existente, confirmar el código del dueño y ver el estado de cada autorización.
 - Con autorización vigente, el promotor administra el catálogo del negocio: categorías, productos, precio, existencias y pausar/reactivar. Aplican los mismos límites de plan que al dueño.
@@ -27,6 +32,7 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 - **Aparece en Google y en las vistas previas de WhatsApp**: metaetiquetas para `/servicio/:id` (como tiendas y perfiles) y servicios + `/explorar` en el sitemap.
 - **Mejor con señal inestable**: las lecturas públicas del directorio y del catálogo de servicios se guardan en el dispositivo y se refrescan en segundo plano.
 - Plan completo del piloto en `docs/plans/red-economica-casacoima.md`.
+
 ### Solicitudes de servicio: lectura más clara (2026-12-14)
 
 - **Estado del proceso en 5 etapas** (Recibida → Aceptada → En curso → Confirmación → Cerrada) que caben sin scroll horizontal, con el paso exacto actual («Ahora: Programada · hace 1 semana»), su tiempo y qué sigue. La pausa se marca en ámbar.
@@ -50,6 +56,7 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 - **Solicitudes atascadas**: cliente o proveedor pueden cancelar de común acuerdo un trato ya aceptado si no hay garantía retenida, y las solicitudes sin avances se vencen solas (14 días sin respuesta, 30 aceptadas sin moverse), con aviso a ambos.
 - Rechazar una solicitud pide confirmación; «Vista» se marca tras unos segundos con el detalle abierto, no al primer clic.
 - **Mis servicios**: cada tarjeta muestra sus solicitudes (con enlace filtrado), «Ver como cliente», copiar enlace, duplicar y archivar; nueva tarjeta de solicitudes en curso, estado vacío con guía y el aviso de cuenta de cobro lleva a la pestaña correcta. Corrige que al editar un servicio no se precargaba su categoría.
+
 ### Mi tienda al siguiente nivel: QR que sí funciona, menos repetición (2026-12-14)
 
 - El QR ya se genera y comparte: se muestra directo en Mi tienda (Tienda/Perfil), con «Enviar por WhatsApp», «Copiar link», «Descargar QR» y «Imprimir cartel» (hoja lista para pegar en el local, con el color de tu marca). Si falla, avisa y deja «Reintentar» en vez de un spinner infinito; en desarrollo se precarga la librería que causaba el fallo. El modal de compartir de la tienda pública usa el mismo componente y ahora se cierra con Esc.
@@ -65,13 +72,16 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 - «Mi tienda» muestra el rendimiento por periodo (7, 30 o 90 días) con la comparación frente al periodo anterior (▲/▼), la tasa de pedidos por cada 100 visitas, los días con pedidos en el gráfico y los rankings «Más vistos» y «Más pedidos».
 - Las vistas por producto se guardan como un contador diario anónimo (nunca quién las hizo). Los pedidos cancelados ya no cuentan como pedidos.
+
 ### Recordatorio para reseñar tras un pedido (2026-12-14)
 
 - Un día después de cerrar un pedido de catálogo, el comprador recibe un aviso («¿Qué tal tu pedido?») con enlace para reseñar la tienda. Se envía una sola vez, no se insiste pasadas dos semanas, y no se avisa si ya reseñó la tienda o ya se le avisó por otro pedido de ella. Respeta sus preferencias de notificación.
+
 ### Duplicar productos y orden de la tienda (2026-12-14)
 
 - En Productos, cada tarjeta tiene un botón «Duplicar»: crea una copia («… (copia)») al final de su categoría, sin destacar, sin oferta y sin código de barras. No aplica a packs y respeta el límite del plan.
 - La tienda pública ahora respeta el orden que el dueño arma arrastrando productos en su menú (categoría y luego posición). «Novedades» queda como opción del selector de orden.
+
 ### El dueño responde a las reseñas desde su tienda (2026-12-14)
 
 - En la tienda pública, el dueño ve «Responder» / «Editar» / «Eliminar respuesta» en cada reseña y un aviso con las reseñas sin responder. Eliminar pide confirmación con el modal de la app. Los visitantes solo ven las respuestas publicadas.
@@ -94,6 +104,7 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 - El color de marca también tiñe la página de cada producto. El color es una clave de paleta validada por la API, nunca CSS libre.
 - Si la API rechaza guardar un producto (p. ej. un séptimo destacado), ahora se avisa con un mensaje en vez de cerrar el formulario en silencio.
 - Migración: nuevas columnas en `commerces` (brandColor, announcement, announcementEndsAt, catalogLayout, catalogGrouping, storeLogo, storeBanner) y `products.isFeatured`.
+
 ### Compartir: elegir entre el QR de la tienda y el del perfil (2026-12-13)
 
 - El modal de compartir tiene un selector Tienda / Perfil. Por defecto es la tienda (lo que ven los clientes); el perfil sirve para tarjetas, bio de redes o currículum.

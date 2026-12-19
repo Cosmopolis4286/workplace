@@ -33,9 +33,12 @@ import { FreelancerProfileCompletionStrategy } from './strategies/freelancer-pro
 import { userFindByIdCacheKey } from '../../../common/utils/cache-keys.util';
 import { RoleResolverService } from '../../../common/account-type/role-resolver.service';
 import { AccountTypeResolver } from '../../../common/account-type/account-type.resolver';
+import { CURRENT_TERMS_VERSION } from '../../../common/constants/terms';
 import { CommerceResolverService } from '../../../common/commerce-resolver/commerce-resolver.service';
 
-export const CURRENT_TERMS_VERSION = '2.0';
+// Versión de los términos: vive en common para que otros dominios la usen sin
+// depender de este servicio.
+export { CURRENT_TERMS_VERSION };
 
 // Días de espera obligatorios entre dos cambios de username — compartida
 // entre updateProfile() y checkUsernameAvailability() para que ambos
