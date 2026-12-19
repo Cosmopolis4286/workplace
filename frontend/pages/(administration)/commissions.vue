@@ -77,6 +77,8 @@
           </div>
         </div>
 
+        <FounderPlanCard />
+
         <!-- ── Overrides ──────────────────────────────────────────────────── -->
         <div class="card">
           <div class="px-5 py-3.5 border-b border-gray-100 flex items-center justify-between">
@@ -230,6 +232,7 @@ import {
   UsersIcon,
 } from '@heroicons/vue/24/outline'
 import PageHeader from '~/components/ui/PageHeader.vue'
+import FounderPlanCard from '~/components/admin/FounderPlanCard.vue'
 import {
   usePlatformFees,
   FEE_TYPE_LABELS, FEE_PAYER_LABELS,
@@ -385,7 +388,8 @@ onMounted(async () => {
   try {
     const [r, o] = await Promise.all([fetchRates(), fetchOverrides()])
     rates.value = r
-    overrides.value = o
+    // Las excepciones del plan fundador se gestionan en su propia tarjeta (5 filas por negocio serían ruido).
+    overrides.value = o.filter(ov => !ov.isFounder)
   } catch (e: any) {
     error.value = e.message
   } finally {
