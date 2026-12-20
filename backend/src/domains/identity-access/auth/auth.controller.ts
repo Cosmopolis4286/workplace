@@ -1,3 +1,4 @@
+import { ReferralsService } from './referrals.service';
 import {
   Controller,
   Post,
@@ -56,7 +57,8 @@ export class AuthController {
     private authService: AuthService,
     private config: ConfigService,
     private accountDeletion: AccountDeletionService,
-    private readonly phoneVerification: PhoneVerificationService
+    private readonly phoneVerification: PhoneVerificationService,
+    private readonly referrals: ReferralsService
   ) {}
 
   // ─── Google OAuth ────────────────────────────────────────────────────────────
@@ -423,6 +425,13 @@ export class AuthController {
   @UseGuards(JwtAuthGuard)
   async revokeAllSessions(@CurrentUser() user: any) {
     return this.authService.revokeAllSessions(user.id);
+  }
+
+  // Código de invitación del usuario y a quién ha traído.
+  @Get('referrals/me')
+  @UseGuards(JwtAuthGuard)
+  myReferrals(@CurrentUser() user: any) {
+    return this.referrals.getMine(user.id);
   }
 
   // Estado de la verificación telefónica del usuario y si el servidor puede

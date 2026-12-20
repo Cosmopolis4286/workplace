@@ -11,6 +11,8 @@ import { UsersModule } from '../users/users.module';
 import { MailModule } from '../../engagement/mail/mail.module';
 import { SessionCleanupScheduler } from '../../../common/schedulers/session-cleanup.scheduler';
 import { PhoneVerificationService } from './phone-verification.service';
+import { ReferralsService } from './referrals.service';
+import { NotificationsModule } from '../../engagement/notifications/notifications.module';
 import { MessangiSmsProvider } from './messangi-sms.provider';
 
 @Module({
@@ -19,10 +21,12 @@ import { MessangiSmsProvider } from './messangi-sms.provider';
     JwtModule.register({}), // secrets configured per-call in service
     UsersModule,
     MailModule,
+    NotificationsModule,
   ],
   providers: [
     AuthService,
     PhoneVerificationService,
+    ReferralsService,
     MessangiSmsProvider,
     TwoFactorService,
     JwtStrategy,

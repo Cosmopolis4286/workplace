@@ -1,3 +1,4 @@
+import { ReferralsService } from './referrals.service';
 import {
   Injectable,
   UnauthorizedException,
@@ -57,7 +58,8 @@ export class AuthService {
     private i18n: I18nService,
     private twoFactor: TwoFactorService,
     private recaptcha: RecaptchaService,
-    private accountTypeResolver: AccountTypeResolver
+    private accountTypeResolver: AccountTypeResolver,
+    private referrals: ReferralsService
   ) {}
 
   async register(dto: RegisterDto, securityContext?: any) {
@@ -70,10 +72,12 @@ export class AuthService {
       throw new ForbiddenException(this.i18n.t('auth.recaptcha.failed'));
     }
 
+    const { referralCode, ...userData } = dto;
     const user = await this.usersService.create({
-      ...dto,
+      ...userData,
       acceptTerms: dto.acceptTerms,
     });
+    await this.referrals.attach(user.id, referralCode);
     const tokens = await this.generateTokens(
       user.id,
       user.email,

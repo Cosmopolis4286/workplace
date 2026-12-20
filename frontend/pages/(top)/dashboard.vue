@@ -62,6 +62,13 @@
     <PurchasingPowerWidget v-if="!isPlatformAdmin && (canViewWidget('salesToday') || canViewWidget('activeOrders'))" />
 
     <PhoneVerificationNudge />
+    <NuxtLink
+      to="/invitar"
+      class="mb-4 flex items-center justify-between gap-3 rounded-2xl border border-red-100 bg-red-50/60 px-4 py-3 text-sm hover:bg-red-50"
+    >
+      <span class="font-semibold text-gray-800">👋 Invita a tus vecinos y comercios a Workplace</span>
+      <span class="font-bold text-workplace-red whitespace-nowrap">Invitar →</span>
+    </NuxtLink>
 
     <!-- Alertas dinámicas (bajo stock, gastos vencidos, etc.) -->
     <DashboardAlerts v-if="canViewWidget('salesToday') || canViewWidget('activeOrders')" />

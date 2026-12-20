@@ -5,6 +5,7 @@ import {
   IsEnum,
   IsDateString,
   MinLength,
+  MaxLength,
   Matches,
   IsOptional,
   Equals,
@@ -80,4 +81,10 @@ export class RegisterDto {
   @IsOptional()
   @IsString()
   recaptchaToken?: string;
+
+  // Código de invitación de quien lo trajo (opcional; uno inválido se ignora).
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  referralCode?: string;
 }

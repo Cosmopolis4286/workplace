@@ -11,6 +11,9 @@ model User {
   id                String                   @id @default(uuid())
   catalogBlocksReceived CatalogBuyerBlock[] @relation("BlockedBuyer")
   wantedPosts           WantedPost[]
+  referralCode          String?  @unique
+  referralsMade         Referral[] @relation("ReferralReferrer")
+  referredBy            Referral?  @relation("ReferralReferred")
   email             String                   @unique
   username          String?                  @unique
   usernameUpdatedAt DateTime?
@@ -4852,4 +4855,18 @@ model SponsoredPlacement {
   @@index([commerceId, endsAt])
   @@index([endsAt])
   @@map("sponsored_placements")
+}
+
+// Invitación entre usuarios: quién llegó a Workplace con el código de quién.
+// Un usuario solo puede haber sido invitado una vez (referredId único).
+model Referral {
+  id         String   @id @default(uuid())
+  referrerId String
+  referrer   User     @relation("ReferralReferrer", fields: [referrerId], references: [id], onDelete: Cascade)
+  referredId String   @unique
+  referred   User     @relation("ReferralReferred", fields: [referredId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+
+  @@index([referrerId, createdAt])
+  @@map("referrals")
 }

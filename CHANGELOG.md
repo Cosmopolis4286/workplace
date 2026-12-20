@@ -4,6 +4,12 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Invitaciones entre usuarios (2026-12-20)
+- Nueva página `/invitar` (con un aviso en el panel): cada usuario tiene un **código de invitación** de 8 caracteres y un enlace `/register?ref=CÓDIGO`; puede compartirlo por WhatsApp o copiarlo y ve cuántos entraron con él. Al registrarse alguien con ese código, quien invitó recibe un aviso.
+- El registro guarda el código del enlace (también si la persona navega antes de registrarse). Un código inválido o propio se ignora sin romper el registro; una persona solo puede haber sido invitada una vez. Sin recompensas por ahora: primero se mide cuánta gente trae cada uno.
+- Backend: `User.referralCode`, modelo `Referral`, `GET /auth/referrals/me`, `referralCode` opcional en `POST /auth/register`. Migración `20261220100000_referrals`.
+
+
 ### El comercio ve quién lo registró (2026-12-20)
 - En «Ayuda de promotores», el dueño ve ahora «Quién registró tu negocio»: nombre y localidad del promotor que dio de alta cada comercio y la fecha. Es un dato histórico: sigue visible aunque el acceso se haya quitado o vencido. Backend: `GET /promoters/mine/registered-by`.
 
