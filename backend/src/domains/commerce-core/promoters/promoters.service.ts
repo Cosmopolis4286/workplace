@@ -555,6 +555,40 @@ export class PromotersService {
     }));
   }
 
+  /**
+   * Quién dio de alta cada comercio del dueño. Es un dato histórico: sigue
+   * visible aunque el acceso se haya quitado o vencido, para que el dueño sepa
+   * a quién preguntar por cómo quedó registrado su negocio.
+   */
+  async registeredByForOwner(ownerId: string) {
+    const commerces = await this.prisma.commerce.findMany({
+      where: { userId: ownerId, createdByPromoterId: { not: null } },
+      orderBy: { createdAt: 'desc' },
+      take: 20,
+      select: {
+        id: true,
+        name: true,
+        createdAt: true,
+        createdByPromoter: {
+          select: {
+            locality: true,
+            user: { select: { firstName: true, lastName: true } },
+          },
+        },
+      },
+    });
+    return commerces
+      .filter((c) => c.createdByPromoter)
+      .map((c) => ({
+        commerceId: c.id,
+        commerceName: c.name,
+        registeredAt: c.createdAt,
+        promoterName:
+          `${c.createdByPromoter!.user.firstName} ${c.createdByPromoter!.user.lastName}`.trim(),
+        locality: c.createdByPromoter!.locality,
+      }));
+  }
+
   /** El dueño acepta dentro de su cuenta. Solo él puede hacerlo. */
   async acceptInApp(ownerId: string, linkId: string) {
     const link = await this.prisma.promoterLink.findFirst({

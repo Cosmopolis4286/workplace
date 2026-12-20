@@ -19,7 +19,7 @@ function build() {
       create: jest.fn(),
       updateMany: jest.fn(),
     },
-    commerce: { findFirst: jest.fn(), create: jest.fn() },
+    commerce: { findFirst: jest.fn(), findMany: jest.fn(), create: jest.fn() },
     promoterProfile: {
       findMany: jest.fn(),
       findUnique: jest.fn(),
@@ -459,5 +459,45 @@ describe('PromotersService · SMS de consentimiento', () => {
       sent: false,
       reason: 'PROVIDER_ERROR',
     });
+  });
+});
+
+describe('PromotersService · registeredByForOwner', () => {
+  it('lista quién registró cada comercio del dueño, aunque no haya vínculo activo', async () => {
+    const { service, prisma } = build();
+    prisma.commerce.findMany.mockResolvedValue([
+      {
+        id: 'c1',
+        name: 'Bodega Delta',
+        createdAt: new Date('2026-11-01'),
+        createdByPromoter: {
+          locality: 'El Triunfo',
+          user: { firstName: 'Ana', lastName: 'Pérez' },
+        },
+      },
+    ]);
+    const res = await service.registeredByForOwner('owner1');
+    expect(prisma.commerce.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { userId: 'owner1', createdByPromoterId: { not: null } },
+      })
+    );
+    expect(res).toEqual([
+      {
+        commerceId: 'c1',
+        commerceName: 'Bodega Delta',
+        registeredAt: new Date('2026-11-01'),
+        promoterName: 'Ana Pérez',
+        locality: 'El Triunfo',
+      },
+    ]);
+  });
+
+  it('omite comercios cuyo promotor ya no existe', async () => {
+    const { service, prisma } = build();
+    prisma.commerce.findMany.mockResolvedValue([
+      { id: 'c2', name: 'X', createdAt: new Date(), createdByPromoter: null },
+    ]);
+    expect(await service.registeredByForOwner('owner1')).toEqual([]);
   });
 });

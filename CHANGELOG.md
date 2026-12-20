@@ -4,6 +4,9 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### El comercio ve quién lo registró (2026-12-20)
+- En «Ayuda de promotores», el dueño ve ahora «Quién registró tu negocio»: nombre y localidad del promotor que dio de alta cada comercio y la fecha. Es un dato histórico: sigue visible aunque el acceso se haya quitado o vencido. Backend: `GET /promoters/mine/registered-by`.
+
 ### Ventas de mostrador: kilos y caja cerrada (2026-12-19)
 - Las ventas **por fracción** (0,5 kg, 1,25 L) ahora **descuentan inventario**: el stock sigue siendo entero y lo vendido se acumula hasta completar una unidad (dos ventas de 0,5 bajan 1). El selector muestra lo que queda con decimales («quedan 17,50»). Packs y platos con receta no se venden por fracción. Migración: `products.stockFraction`.
 - Si una venta **en efectivo (USD) anotada sin señal** llega cuando la caja donde se hizo ya cerró, se **suma al esperado de ese cierre**, se recalcula la diferencia y queda una nota en el cierre. Un reenvío no suma dos veces.
