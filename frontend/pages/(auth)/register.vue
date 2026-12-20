@@ -191,6 +191,7 @@
 </template>
 
 <script setup lang="ts">
+import { forgetReferralCode, recalledReferralCode, rememberReferralCode, sanitizeReferralCode } from '~/utils/referral'
 definePageMeta({ layout: 'auth' })
 
 import { ref, reactive, computed } from 'vue'
@@ -225,7 +226,10 @@ function safeRedirectTarget(): string {
 }
 
 // F: auto-redirect si ya hay sesión activa
-onMounted(() => { if (isAuthenticated.value) navigateTo(safeRedirectTarget()) })
+onMounted(() => {
+  rememberReferralCode(route.query.ref)
+  if (isAuthenticated.value) navigateTo(safeRedirectTarget())
+})
 
 const form = reactive({
   firstName: '', lastName: '', email: '', birthDate: '', sex: '',
@@ -305,8 +309,10 @@ const handleSubmit = async () => {
       sex: form.sex as 'MALE' | 'FEMALE' | 'OTHER',
       password: form.password,
       acceptTerms: form.acceptTerms,
-      recaptchaToken
+      recaptchaToken,
+      referralCode: sanitizeReferralCode(route.query.ref) || recalledReferralCode()
     })
+    forgetReferralCode()
     const redirect = route.query.redirect as string | undefined
     const suffix = redirect ? `&redirect=${encodeURIComponent(redirect)}` : ''
     await navigateTo(`/verify-email?email=${encodeURIComponent(form.email)}${suffix}`)

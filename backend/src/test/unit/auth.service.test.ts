@@ -11,6 +11,7 @@ import { MailService } from '../../domains/engagement/mail/mail.service';
 import { AuditService } from '../../domains/identity-access/audit/audit.service';
 import { TwoFactorService } from '../../domains/identity-access/auth/two-factor.service';
 import { RecaptchaService } from '../../common/recaptcha/recaptcha.service';
+import { ReferralsService } from '../../domains/identity-access/auth/referrals.service';
 import { AccountTypeResolver } from '../../common/account-type/account-type.resolver';
 
 describe('AuthService', () => {
@@ -157,6 +158,10 @@ describe('AuthService', () => {
         {
           provide: AccountTypeResolver,
           useValue: mockAccountTypeResolver,
+        },
+        {
+          provide: ReferralsService,
+          useValue: { attach: jest.fn().mockResolvedValue(false) },
         },
       ],
     }).compile();

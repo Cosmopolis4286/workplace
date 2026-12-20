@@ -93,6 +93,7 @@ interface RegisterCredentials {
   password: string
   acceptTerms: boolean
   recaptchaToken?: string
+  referralCode?: string
 }
 
 interface LoginCredentials {
@@ -275,6 +276,7 @@ export const useAuth = () => {
         password: credentials.password,
         acceptTerms: credentials.acceptTerms,
         recaptchaToken: credentials.recaptchaToken,
+        referralCode: credentials.referralCode || undefined,
       },
     })
     setSession(data)

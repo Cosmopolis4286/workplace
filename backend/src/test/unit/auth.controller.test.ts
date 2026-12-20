@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { Sex } from '@prisma/client';
 import { AuthController } from '../../domains/identity-access/auth/auth.controller';
+import { ReferralsService } from '../../domains/identity-access/auth/referrals.service';
 import { PhoneVerificationService } from '../../domains/identity-access/auth/phone-verification.service';
 import { AccountDeletionService } from '../../domains/identity-access/users/account-deletion.service';
 import { AuthService } from '../../domains/identity-access/auth/auth.service';
@@ -54,6 +55,10 @@ describe('AuthController', () => {
             sendCode: jest.fn(),
             verifyCode: jest.fn(),
           },
+        },
+        {
+          provide: ReferralsService,
+          useValue: { getMine: jest.fn(), attach: jest.fn() },
         },
         JwtService,
       ],
