@@ -12,17 +12,26 @@ export interface SaleLine {
   productId?: string;
 }
 
-/**
- * Líneas que mueven inventario: solo las ligadas a un producto y con cantidad
- * entera (el stock del catálogo es entero; media libra no se redondea a 1).
- */
+/** Líneas ligadas a un producto del catálogo con cantidad positiva. */
+function linked(items: SaleLine[]) {
+  return items.filter((i) => !!i.productId && i.quantity > 0);
+}
+
+/** Líneas de cantidad entera: bajan el stock directamente. */
 export function stockLines(
   items: SaleLine[]
 ): { productId: string; quantity: number }[] {
-  return items
-    .filter(
-      (i) => !!i.productId && Number.isInteger(i.quantity) && i.quantity > 0
-    )
+  return linked(items)
+    .filter((i) => Number.isInteger(i.quantity))
+    .map((i) => ({ productId: i.productId as string, quantity: i.quantity }));
+}
+
+/** Líneas por fracción (kilos, litros): se acumulan en `stockFraction`. */
+export function fractionalLines(
+  items: SaleLine[]
+): { productId: string; quantity: number }[] {
+  return linked(items)
+    .filter((i) => !Number.isInteger(i.quantity))
     .map((i) => ({ productId: i.productId as string, quantity: i.quantity }));
 }
 

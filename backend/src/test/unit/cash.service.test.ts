@@ -312,6 +312,49 @@ describe('CashService', () => {
       ).toEqual({ commerceId, soldAt: { gte: open.openedAt } });
     });
 
+    it('applyLateCashSale suma la venta al esperado de la sesión cerrada donde se hizo', async () => {
+      mockPrismaService.cashSession.findFirst.mockResolvedValue({
+        id: 's9',
+        expectedAmount: 100,
+        countedAmount: 112,
+        closingNotes: null,
+      });
+      mockPrismaService.cashSession.update.mockResolvedValue({});
+      const soldAt = new Date('2026-07-03T12:00:00Z');
+      await service.applyLateCashSale(
+        mockPrismaService as any,
+        commerceId,
+        soldAt,
+        12
+      );
+      expect(mockPrismaService.cashSession.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            commerceId,
+            status: 'CLOSED',
+            openedAt: { lte: soldAt },
+            closedAt: { gte: soldAt },
+          },
+        })
+      );
+      const data = mockPrismaService.cashSession.update.mock.calls[0][0].data;
+      expect(Number(data.expectedAmount)).toBe(112);
+      expect(Number(data.difference)).toBe(0);
+      expect(data.closingNotes).toContain('+12.00');
+    });
+
+    it('applyLateCashSale no hace nada si la hora no cae en una sesión cerrada', async () => {
+      mockPrismaService.cashSession.findFirst.mockResolvedValue(null);
+      const r = await service.applyLateCashSale(
+        mockPrismaService as any,
+        commerceId,
+        new Date(),
+        5
+      );
+      expect(r).toBeNull();
+      expect(mockPrismaService.cashSession.update).not.toHaveBeenCalled();
+    });
+
     it('rechaza una salida mayor al efectivo en caja', async () => {
       mockPrismaService.cashSession.findFirst.mockResolvedValue(open);
       mockPrismaService.order.aggregate.mockResolvedValue({

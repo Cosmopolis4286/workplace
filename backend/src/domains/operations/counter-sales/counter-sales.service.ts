@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { CashService } from '../cash/cash.service';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { CommerceResolverService } from '../../../common/commerce-resolver/commerce-resolver.service';
 import {
@@ -12,14 +13,20 @@ import {
   CreateCounterSaleDto,
   ListCounterSalesDto,
 } from './dto/counter-sale.dto';
-import { resolveSoldAt, saleTotal, stockLines } from './counter-sale.util';
-import { moveStock } from '../orders/move-stock.util';
+import {
+  fractionalLines,
+  resolveSoldAt,
+  saleTotal,
+  stockLines,
+} from './counter-sale.util';
+import { moveFractionalStock, moveStock } from '../orders/move-stock.util';
 
 @Injectable()
 export class CounterSalesService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly commerceResolver: CommerceResolverService
+    private readonly commerceResolver: CommerceResolverService,
+    private readonly cash: CashService
   ) {}
 
   getCommerceId(userId: string) {
@@ -68,6 +75,17 @@ export class CounterSalesService {
           },
         });
         await moveStock(tx, commerceId, stockLines(items), -1);
+        await moveFractionalStock(tx, commerceId, fractionalLines(items));
+        // Efectivo en dólares anotado tarde: si ya cerró la caja donde se hizo,
+        // se suma a ese cierre (la sesión abierta lo cuenta sola por soldAt).
+        if (created.currency === 'USD' && created.paymentMethod === 'CASH') {
+          await this.cash.applyLateCashSale(
+            tx,
+            commerceId,
+            created.soldAt,
+            created.total
+          );
+        }
         return created;
       });
       return { sale: this.present(sale), duplicate: false };

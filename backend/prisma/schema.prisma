@@ -803,6 +803,9 @@ model Product {
   isFeatured      Boolean             @default(false)
   cost            Decimal             @default(0) @db.Decimal(20, 8)
   stock           Int                 @default(0)
+  // Parte ya vendida de la unidad en curso (ventas por kilo/fracción): el
+  // stock es entero; el disponible real es stock - stockFraction (0 ≤ x < 1).
+  stockFraction   Decimal             @default(0) @db.Decimal(4, 3)
   minStock        Int                 @default(5)
   maxStock        Int                 @default(100)
   unit            String              @default("unidad")

@@ -70,24 +70,75 @@ export async function moveStock(
         });
       }
     }
-    const product = await tx.product.findUnique({
-      where: { id: productId },
-      select: { name: true, stock: true, minStock: true, status: true },
-    });
-    // UNAVAILABLE lo decide el comercio; solo se recalculan estados de stock.
-    if (!product || product.status === ProductStatus.UNAVAILABLE) continue;
-    const status =
-      product.stock === 0
-        ? ProductStatus.OUT_OF_STOCK
-        : product.stock <= product.minStock
-          ? ProductStatus.LOW_STOCK
-          : ProductStatus.AVAILABLE;
-    if (status !== product.status) {
-      await tx.product.update({ where: { id: productId }, data: { status } });
-    }
-    if (direction === -1 && status !== ProductStatus.AVAILABLE) {
-      low.push({ name: product.name, stock: product.stock });
+    const refreshed = await refreshStockStatus(tx, productId);
+    if (direction === -1 && refreshed && refreshed.status !== 'AVAILABLE') {
+      low.push({ name: refreshed.name, stock: refreshed.stock });
     }
   }
   return low;
+}
+
+/**
+ * Recalcula AVAILABLE / LOW_STOCK / OUT_OF_STOCK según el stock actual.
+ * UNAVAILABLE lo decide el comercio y no se toca. Devuelve null si no aplica.
+ */
+async function refreshStockStatus(
+  tx: Prisma.TransactionClient,
+  productId: string
+) {
+  const product = await tx.product.findUnique({
+    where: { id: productId },
+    select: { name: true, stock: true, minStock: true, status: true },
+  });
+  if (!product || product.status === ProductStatus.UNAVAILABLE) return null;
+  const status =
+    product.stock === 0
+      ? ProductStatus.OUT_OF_STOCK
+      : product.stock <= product.minStock
+        ? ProductStatus.LOW_STOCK
+        : ProductStatus.AVAILABLE;
+  if (status !== product.status) {
+    await tx.product.update({ where: { id: productId }, data: { status } });
+  }
+  return { name: product.name, stock: product.stock, status };
+}
+
+/**
+ * Venta por fracción (0,5 kg, 1,25 L): el stock es entero, así que lo vendido
+ * se acumula en `stockFraction` y solo baja una unidad entera cuando la
+ * fracción llega a 1. Un solo UPDATE atómico (dos ventas a la vez no se
+ * pisan), sin bajar de 0. Packs y platos con receta no se venden por fracción:
+ * esos se ignoran. Devuelve cuántas líneas descontó.
+ */
+export async function moveFractionalStock(
+  tx: Prisma.TransactionClient,
+  commerceId: string,
+  items: { productId: string; quantity: number }[]
+) {
+  let moved = 0;
+  for (const item of items) {
+    if (!(item.quantity > 0)) continue;
+    const rows = await tx.$queryRaw<{ id: string }[]>`
+      UPDATE "products" p
+      SET "stock" = CASE
+            WHEN p."stock" - FLOOR(p."stockFraction" + ${item.quantity}::numeric) <= 0 THEN 0
+            ELSE p."stock" - FLOOR(p."stockFraction" + ${item.quantity}::numeric)::int
+          END,
+          "stockFraction" = CASE
+            WHEN p."stock" - FLOOR(p."stockFraction" + ${item.quantity}::numeric) <= 0 THEN 0
+            ELSE (p."stockFraction" + ${item.quantity}::numeric)
+                 - FLOOR(p."stockFraction" + ${item.quantity}::numeric)
+          END
+      WHERE p."id" = ${item.productId}
+        AND p."commerceId" = ${commerceId}
+        AND p."isBundle" = false
+        AND NOT EXISTS (
+          SELECT 1 FROM "product_recipe_items" r WHERE r."dishProductId" = p."id"
+        )
+      RETURNING p."id"`;
+    if (rows.length === 0) continue;
+    await refreshStockStatus(tx, item.productId);
+    moved++;
+  }
+  return moved;
 }

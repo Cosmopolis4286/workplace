@@ -317,6 +317,7 @@ export class MenuService {
         price: true,
         cost: true,
         stock: true,
+        stockFraction: true,
         image: true,
         unit: true,
         status: true,

@@ -143,6 +143,45 @@ export class CashService {
     });
   }
 
+  /**
+   * Una venta en efectivo (USD) anotada sin señal puede llegar cuando la caja
+   * donde se hizo ya cerró. Ese efectivo sí estaba en el cajón al contar, así
+   * que el cierre salió con «sobrante»: se suma al esperado de esa sesión y se
+   * recalcula la diferencia, dejando una nota. Si la hora de la venta no cae
+   * en ninguna sesión cerrada (la sesión sigue abierta o no había caja), no
+   * hace nada: el esperado de la sesión abierta ya la cuenta por `soldAt`.
+   */
+  async applyLateCashSale(
+    tx: Prisma.TransactionClient,
+    commerceId: string,
+    soldAt: Date,
+    amount: MoneyInput
+  ) {
+    const closed = await tx.cashSession.findFirst({
+      where: {
+        commerceId,
+        status: 'CLOSED',
+        openedAt: { lte: soldAt },
+        closedAt: { gte: soldAt },
+      },
+      orderBy: { closedAt: 'desc' },
+    });
+    if (!closed) return null;
+    await this.lockSession(tx, closed.id);
+    const expected = sum([closed.expectedAmount ?? 0, amount]);
+    const note = `Venta de mostrador anotada sin señal (+${toNumber(amount).toFixed(2)}) sumada al esperado después del cierre.`;
+    return tx.cashSession.update({
+      where: { id: closed.id },
+      data: {
+        expectedAmount: expected,
+        difference: sub(closed.countedAmount ?? 0, expected),
+        closingNotes: closed.closingNotes
+          ? `${closed.closingNotes}\n${note}`
+          : note,
+      },
+    });
+  }
+
   // ── Movimientos manuales ────────────────────────────────────────────────────
 
   async addMovement(commerceId: string, dto: CreateMovementDto) {
