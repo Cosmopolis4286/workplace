@@ -9,6 +9,18 @@
     <div v-if="loading" class="text-center text-gray-400 py-16">Cargando…</div>
 
     <template v-else>
+      <!-- Quién registró el comercio (dato histórico, no depende del acceso actual) -->
+      <div v-if="registered.length" class="card-premium p-6 mb-8 !transform-none">
+        <h3 class="text-lg font-bold text-gray-900 mb-1">Quién registró tu negocio</h3>
+        <p class="text-sm text-gray-500 mb-3">Estas personas dieron de alta tu comercio en Workplace. Si tienes dudas sobre cómo quedó, pregúntales a ellas.</p>
+        <ul class="divide-y divide-gray-100">
+          <li v-for="r in registered" :key="r.commerceId" class="py-3">
+            <p class="font-semibold text-gray-900">{{ r.commerceName }}</p>
+            <p class="text-xs text-gray-500">Registrado por {{ r.promoterName }} · {{ r.locality }} · {{ formatDay(r.registeredAt) }}</p>
+          </li>
+        </ul>
+      </div>
+
       <!-- Autorizaciones -->
       <div class="card-premium p-6 mb-8 !transform-none">
         <h3 class="text-lg font-bold text-gray-900 mb-4">Autorizaciones</h3>
@@ -83,6 +95,13 @@ interface OwnerLink {
   locality: string
   expiresAt: string | null
 }
+interface RegisteredBy {
+  commerceId: string
+  commerceName: string
+  registeredAt: string
+  promoterName: string
+  locality: string
+}
 interface Snap { name?: string; price?: number | string; stock?: number; status?: string }
 interface Activity {
   id: string
@@ -103,6 +122,9 @@ const loading = ref(true)
 const busy = ref(false)
 const links = ref<OwnerLink[]>([])
 const activity = ref<Activity[]>([])
+const registered = ref<RegisteredBy[]>([])
+
+const formatDay = (iso: string) => new Date(iso).toLocaleDateString('es', { day: 'numeric', month: 'short', year: 'numeric' })
 
 const formatWhen = (iso: string) =>
   new Date(iso).toLocaleString('es', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
@@ -123,7 +145,12 @@ function detail(a: Activity): string {
 
 async function load() {
   try {
-    const [l, a] = await Promise.all([get<OwnerLink[]>('/promoters/mine'), get<Activity[]>('/promoters/mine/activity')])
+    const [l, a, r] = await Promise.all([
+      get<OwnerLink[]>('/promoters/mine'),
+      get<Activity[]>('/promoters/mine/activity'),
+      get<RegisteredBy[]>('/promoters/mine/registered-by'),
+    ])
+    registered.value = r
     links.value = l.filter((x) => x.status === 'PENDING' || x.status === 'ACTIVE')
     activity.value = a
   } catch (err) {

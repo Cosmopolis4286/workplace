@@ -100,6 +100,12 @@ export class PromotersController {
     return this.promoters.listForOwner(user.id);
   }
 
+  /** Qué promotor dio de alta cada comercio del dueño. */
+  @Get('mine/registered-by')
+  registeredBy(@CurrentUser() user: any) {
+    return this.promoters.registeredByForOwner(user.id);
+  }
+
   /** Lo que los promotores hicieron en el negocio del dueño. */
   @Get('mine/activity')
   listActivity(@CurrentUser() user: any) {
