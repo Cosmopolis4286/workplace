@@ -4,6 +4,13 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Menú lateral renovado (2026-12-23)
+- **Buscar en el menú:** caja con atajo **Ctrl/⌘+K**; filtra por nombre o sección sin importar tildes, Enter abre el primer resultado y Esc limpia. En el rail contraído hay un botón de lupa, y el rail no se cierra mientras se escribe.
+- **Ruta activa más precisa:** `/users/123` enciende «Usuarios» (antes no se marcaba ninguno) y nunca se prenden dos ítems; barra roja lateral igual en claro y oscuro, anillo de foco con teclado y `aria-current`.
+- **Secciones con ícono** y las cuatro de administración bajo un solo título «Administración» (sus nombres pasan a Personas/Catálogo/Dinero/Sistema).
+- **Menús nuevos:** sección **Comunidad** (Se busca, Invitar a tu gente) y cinco páginas de administración que existían sin entrada en el menú: Reportes de usuarios, Solicitudes de servicio, Categorías de servicio, Billeteras y Depósitos a billetera (estas dos solo con Pago Protegido activo).
+- Logo «W» en lugar de «iF», respeto de «reducir movimiento» y atajo oculto en móvil. Backend: `icon` y `group` opcionales por sección en `GET /navigation`.
+
 ### Vencimientos, mermas y cierre del día compartible (2026-12-23)
 - **Vencimientos:** al editar un producto puedes ponerle «Vence el». El inventario marca en naranja lo que vence en 3 días o menos y en rojo lo ya vencido (si aún queda stock), y cada mañana (7:30, hora de Caracas) llega un aviso con lo que hay que mover primero. Una fecha por producto: la del lote que vence antes.
 - **Mermas:** nueva pantalla `/mermas` (Inventario → «Vencimientos y mermas») con dos pestañas: lo que está por vencer, con el costo en riesgo, y el historial del mes por motivo. Registrar una merma baja el inventario sobre lo realmente disponible (también con decimales en kg o litros), guarda el costo al que estaba el producto y no deja perder más de lo que hay.

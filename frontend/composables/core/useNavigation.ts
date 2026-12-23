@@ -19,6 +19,9 @@ export interface NavItem {
 export interface NavSection {
   id: string
   label: string | null
+  // Ícono y grupo opcionales: los manda el backend (un backend viejo no los trae).
+  icon?: string
+  group?: string
   flat: boolean
   items: NavItem[]
 }

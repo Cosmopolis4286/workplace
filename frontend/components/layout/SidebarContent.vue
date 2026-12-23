@@ -10,8 +10,71 @@
     />
 
     <!-- ── Nav ─────────────────────────────────────────────────────────── -->
-    <nav class="flex-1 min-h-0 overflow-y-auto overflow-x-hidden py-2" :class="collapsed ? 'px-1.5' : 'px-2'">
+    <nav class="flex-1 min-h-0 overflow-y-auto overflow-x-hidden py-2" :class="collapsed ? 'px-1.5' : 'px-2'" aria-label="Menú principal">
 
+      <!-- Buscar en el menú (Ctrl/⌘+K) -->
+      <div v-if="!collapsed" class="px-1 pb-2">
+        <label class="relative block">
+          <span class="sr-only">Buscar en el menú</span>
+          <MagnifyingGlassIcon class="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2" :class="dark ? 'text-gray-500' : 'text-gray-400'" />
+          <input
+            ref="searchInput"
+            v-model="menuQuery"
+            type="search"
+            autocomplete="off"
+            placeholder="Buscar en el menú…"
+            class="w-full rounded-lg border py-1.5 pl-8 pr-12 text-sm outline-none transition-colors focus:ring-2 focus:ring-workplace-red/40"
+            :class="dark ? 'border-white/10 bg-white/5 text-white placeholder-gray-500' : 'border-gray-200 bg-gray-50 text-gray-900 placeholder-gray-400'"
+            @focus="setSearchFocused(true)"
+            @blur="setSearchFocused(false)"
+            @keydown.enter.prevent="openFirstHit"
+            @keydown.esc.prevent="clearSearch"
+          />
+          <kbd
+            v-if="!menuQuery"
+            class="pointer-events-none absolute right-2 top-1/2 hidden -translate-y-1/2 rounded border px-1 text-[10px] font-semibold lg:block"
+            :class="dark ? 'border-white/10 text-gray-500' : 'border-gray-200 text-gray-400'"
+          >{{ shortcutLabel }}</kbd>
+        </label>
+      </div>
+      <button
+        v-else
+        type="button"
+        class="relative mx-auto mb-1 flex h-10 w-10 items-center justify-center rounded-xl transition-colors"
+        :class="dark ? 'text-gray-400 hover:bg-white/10 hover:text-white' : 'text-gray-500 hover:bg-gray-50 hover:text-gray-900'"
+        title="Buscar en el menú"
+        aria-label="Buscar en el menú"
+        @click="openSearch"
+      >
+        <MagnifyingGlassIcon class="h-5 w-5" />
+      </button>
+
+      <!-- Resultados de la búsqueda (reemplazan el árbol mientras se escribe) -->
+      <div v-if="isSearching && !collapsed">
+        <p v-if="!searchHits.length" class="px-3 py-6 text-center text-sm" :class="dark ? 'text-gray-500' : 'text-gray-400'">
+          Nada en el menú con «{{ menuQuery.trim() }}»
+        </p>
+        <template v-else>
+          <p class="mx-1 mb-1 px-1.5 text-[10px] font-bold uppercase tracking-widest" :class="dark ? 'text-gray-500' : 'text-gray-400'">
+            {{ searchHits.length }} {{ searchHits.length === 1 ? 'resultado' : 'resultados' }}
+          </p>
+          <NavLink
+            v-for="hit in searchHits"
+            :key="hit.item.id"
+            :to="hit.item.to"
+            :label="hit.item.label"
+            :hint="hit.sectionLabel"
+            :dark="dark"
+            :collapsed="false"
+            :active="hit.item.to === activeTo"
+            @click="onSearchNavigate"
+          >
+            <template #icon><component :is="NAV_ICONS[hit.item.icon]" class="h-5 w-5" /></template>
+          </NavLink>
+        </template>
+      </div>
+
+      <template v-else>
       <!-- Búsqueda -->
       <NavLink to="/search" label="Búsqueda" :dark="dark" :collapsed="collapsed" @click="$emit('navigate')">
         <template #icon>
@@ -29,6 +92,7 @@
           :dark="dark"
           :collapsed="collapsed"
           :unread-count="item.to === '/service-requests' ? unreadServiceRequestsCount : 0"
+          :active="item.to === activeTo"
           @click="$emit('navigate')"
         >
           <template #icon><component :is="NAV_ICONS[item.icon]" class="h-5 w-5" /></template>
@@ -43,9 +107,11 @@
         <SidebarNavSection
           :section-id="group.id"
           :label="group.label"
+          :icon="group.icon"
           :items="group.items"
           :dark="dark"
           :collapsed="collapsed"
+          :active-to="activeTo"
           :force-open="sectionHasActiveRoute(group)"
           :unread-service-requests-count="unreadServiceRequestsCount"
           @navigate="$emit('navigate')"
@@ -54,13 +120,23 @@
 
       <!-- Administración: 4 sub-secciones (personas/catálogo/dinero/sistema),
            el backend ya omite cada una si no tiene items visibles -->
-      <template v-for="admin in adminSections" :key="admin.id">
+      <template v-for="(admin, index) in adminSections" :key="admin.id">
+        <!-- Título común de las 4 secciones: "Administración" -->
+        <div
+          v-if="!collapsed && admin.group && admin.group !== adminSections[index - 1]?.group"
+          class="mx-1 mt-4 mb-0.5 flex items-center gap-2 px-1.5"
+        >
+          <span class="text-[11px] font-extrabold uppercase tracking-widest text-workplace-red">{{ admin.group }}</span>
+          <span class="h-px flex-1" :class="dark ? 'bg-white/10' : 'bg-gray-200'" />
+        </div>
         <SidebarNavSection
           :section-id="admin.id"
           :label="admin.label"
+          :icon="admin.icon"
           :items="admin.items"
           :dark="dark"
           :collapsed="collapsed"
+          :active-to="activeTo"
           :force-open="sectionHasActiveRoute(admin)"
           :unread-service-requests-count="unreadServiceRequestsCount"
           @navigate="$emit('navigate')"
@@ -72,9 +148,11 @@
         v-if="miCuentaSection"
         section-id="my-account"
         :label="miCuentaSection.label"
+        :icon="miCuentaSection.icon"
         :items="miCuentaSection.items"
         :dark="dark"
         :collapsed="collapsed"
+        :active-to="activeTo"
         :force-open="true"
         :unread-service-requests-count="unreadServiceRequestsCount"
         @navigate="$emit('navigate')"
@@ -85,13 +163,16 @@
         v-if="negocioSection"
         section-id="business"
         :label="negocioSection.label"
+        :icon="negocioSection.icon"
         :items="negocioSection.items"
         :dark="dark"
         :collapsed="collapsed"
+        :active-to="activeTo"
         :force-open="sectionHasActiveRoute(negocioSection)"
         :unread-service-requests-count="unreadServiceRequestsCount"
         @navigate="$emit('navigate')"
       />
+      </template>
 
     </nav>
 
@@ -109,10 +190,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed, watch, nextTick, onMounted } from 'vue'
+import { computed, ref, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
+import { MagnifyingGlassIcon } from '@heroicons/vue/24/outline'
 import { useRoute } from 'vue-router'
 import { MAX_QUICK_ACCESS, type QuickAccessCandidate } from '~/composables/dashboard/useQuickAccess'
 import { NAV_ICONS } from '~/config/sidebarNavIcons'
+import { findActiveTo, searchNavItems } from '~/utils/sidebarNav'
+import { useSidebarSearch } from '~/composables/ui/useSidebarSearch'
 import NavLink from '~/components/layout/NavLink.vue'
 import QuickAccessGrid from '~/components/layout/QuickAccessGrid.vue'
 import SidebarNavSection from '~/components/layout/SidebarNavSection.vue'
@@ -123,9 +207,10 @@ const { user, logout } = useAuth()
 const { can, initialized: permissionsInitialized, fetchPermissions } = usePermissions()
 const { loadModules } = useModules()
 const {
-  loaded: navigationLoaded, loadNavigation,
+  loaded: navigationLoaded, loadNavigation, sections,
   topSection, adminSections, miCuentaSection, negocioSection, groupSections,
 } = useNavigation()
+const { focusTick, setFocused: setSearchFocused } = useSidebarSearch()
 const { savedIds: savedQuickAccessIds, availableFor: availableQuickAccess } = useQuickAccess()
 const { unreadCount: unreadServiceRequestsCount, refresh: refreshUnreadBadge } = useServiceRequestsUnreadBadge()
 const { notifications } = useNotifications()
@@ -146,8 +231,46 @@ const role = computed(() => user.value?.role ?? 'NORMAL')
 // Auto-expande la sección que contiene la ruta activa, aunque el usuario la
 // haya colapsado antes — evita que navegar a un ítem lo deje "escondido".
 function sectionHasActiveRoute(section: { items: { to: string }[] }): boolean {
-  return section.items.some((item) => item.to === route.path)
+  return !!activeTo.value && section.items.some((item) => item.to === activeTo.value)
 }
+
+// Ítem activo de TODO el menú: el de ruta más específica (así /users/123
+// enciende "Usuarios" y nunca se prenden dos a la vez). El buscador de
+// Búsqueda (/search) no es un ítem del árbol y se compara aparte.
+const allItems = computed(() => sections.value.flatMap((s) => s.items))
+const activeTo = computed(() => findActiveTo(route.path, allItems.value))
+
+// ─── Buscar en el menú ─────────────────────────────────────────────────────
+const menuQuery = ref('')
+const searchInput = ref<HTMLInputElement | null>(null)
+const isSearching = computed(() => menuQuery.value.trim().length > 0)
+const searchHits = computed(() => searchNavItems(sections.value, menuQuery.value))
+const shortcutLabel = computed(() =>
+  typeof navigator !== 'undefined' && /mac|iphone|ipad/i.test(navigator.platform ?? '') ? '⌘K' : 'Ctrl K',
+)
+
+function clearSearch() {
+  menuQuery.value = ''
+  searchInput.value?.blur()
+}
+function onSearchNavigate() {
+  menuQuery.value = ''
+  emit('navigate')
+}
+function openFirstHit() {
+  const first = searchHits.value[0]
+  if (!first) return
+  onSearchNavigate()
+  navigateTo(first.item.to)
+}
+function openSearch() {
+  // Rail contraído: se pide abrirlo y luego se enfoca (ver AppSidebar).
+  useSidebarSearch().requestFocus()
+}
+// Ctrl/⌘+K (desde AppSidebar) pide el foco; con el rail recién abierto el
+// input aparece en el siguiente tick.
+watch(focusTick, () => nextTick(() => searchInput.value?.focus()))
+onBeforeUnmount(() => setSearchFocused(false))
 
 // El árbol de navegación ya viene filtrado por el backend (permisos, rol,
 // módulos, categoría) — el frontend solo espera a que cargue y pinta.
@@ -165,7 +288,7 @@ const props = withDefaults(
   defineProps<{ collapsed?: boolean; dark?: boolean }>(),
   { collapsed: false, dark: false }
 )
-defineEmits(['navigate'])
+const emit = defineEmits(['navigate'])
 
 // ─── Nav data: el árbol completo (topSection, groupSections, adminSections,
 // miCuentaSection, negocioSection) viene de useNavigation() — ver arriba.

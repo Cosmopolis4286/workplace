@@ -19,7 +19,7 @@
             <div class="h-16 flex-shrink-0 flex items-center justify-between px-5 bg-gradient-to-r from-workplace-red to-red-700 shadow-md" style="padding-top: env(safe-area-inset-top)">
               <div class="flex items-center gap-3">
                 <div class="w-8 h-8 rounded-lg bg-white/20 flex items-center justify-center">
-                  <span class="text-white font-black text-sm">iF</span>
+                  <span class="text-white font-black text-sm">W</span>
                 </div>
                 <div>
                   <p class="text-white font-bold text-sm leading-tight">WorkPlace Manager</p>
@@ -47,7 +47,7 @@
   <div
     class="hidden lg:flex lg:flex-col lg:fixed lg:inset-y-0 z-30 rail transition-colors duration-300"
     :class="[
-      open || hovered ? 'rail-open' : 'rail-closed',
+      open || hovered || searching ? 'rail-open' : 'rail-closed',
       isDark ? 'bg-gray-900 border-white/10' : 'bg-white border-gray-200'
     ]"
     style="border-right-width: 1px; border-right-style: solid;"
@@ -65,7 +65,7 @@
         <div class="w-16 flex-shrink-0 flex items-center justify-center">
           <NuxtLink to="/dashboard" class="block">
             <div class="w-9 h-9 rounded-xl bg-workplace-red flex items-center justify-center shadow-lg ring-2 ring-workplace-red/30 hover:scale-105 transition-transform duration-200">
-              <span class="text-white font-black text-sm">iF</span>
+              <span class="text-white font-black text-sm">W</span>
             </div>
           </NuxtLink>
         </div>
@@ -73,7 +73,7 @@
         <!-- Brand + pin — visibles al expandir -->
         <div class="flex-1 min-w-0 overflow-hidden">
           <Transition name="fade-slide">
-            <div v-if="open || hovered" class="pr-3 flex items-center justify-between">
+            <div v-if="open || hovered || searching" class="pr-3 flex items-center justify-between">
               <div class="min-w-0">
                 <p class="font-bold text-sm leading-tight whitespace-nowrap" :class="isDark ? 'text-white' : 'text-gray-900'">WorkPlace</p>
                 <p class="text-xs leading-tight whitespace-nowrap" :class="isDark ? 'text-gray-400' : 'text-gray-500'">Manager</p>
@@ -101,7 +101,7 @@
       <!-- Nav content -->
       <div class="flex-1 min-h-0 overflow-y-auto overflow-x-hidden rail-scroll">
         <SidebarContent
-          :collapsed="!open && !hovered"
+          :collapsed="!open && !hovered && !searching"
           :dark="isDark"
         />
       </div>
@@ -110,7 +110,7 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { XMarkIcon } from '@heroicons/vue/24/outline'
 
 defineProps({ open: Boolean })
@@ -118,14 +118,33 @@ const emit = defineEmits(['update:open', 'update:expanded'])
 
 const { isDark } = useColorMode()
 const hovered = ref(false)
+const { focused: searchFocused, requestFocus } = useSidebarSearch()
+// Mientras se escribe en el buscador del menú el rail no se cierra, aunque el
+// mouse salga de él.
+const searching = computed(() => searchFocused.value)
 
-watch(hovered, (val) => emit('update:expanded', val))
+watch([hovered, searching], ([h, q]) => emit('update:expanded', h || q))
+
+// Ctrl/⌘+K: abre el menú (rail en escritorio, cajón en móvil) y enfoca la búsqueda.
+function onShortcut(event) {
+  if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'k') return
+  event.preventDefault()
+  if (window.matchMedia('(min-width: 1024px)').matches) hovered.value = true
+  else emit('update:open', true)
+  setTimeout(requestFocus, 60)
+}
+onMounted(() => window.addEventListener('keydown', onShortcut))
+onBeforeUnmount(() => window.removeEventListener('keydown', onShortcut))
 </script>
 
 <style scoped>
 .rail {
   transition: width 0.22s cubic-bezier(0.4, 0, 0.2, 1);
   will-change: width;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rail, .drawer-enter-active, .drawer-leave-active, .overlay-enter-active, .overlay-leave-active,
+  .fade-slide-enter-active, .fade-slide-leave-active { transition: none; }
 }
 .rail-closed { width: 64px; }
 .rail-open   { width: 272px; }

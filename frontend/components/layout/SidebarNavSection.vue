@@ -5,9 +5,13 @@
       class="mt-3 mb-1 mx-1 px-1.5 py-1 rounded-md w-[calc(100%-0.5rem)] flex items-center justify-between transition-colors"
       :class="dark ? 'hover:bg-white/5' : 'hover:bg-gray-100'"
       :aria-expanded="isOpen"
+      :aria-controls="`nav-section-${sectionId}`"
       @click="toggleSection(sectionId)"
     >
-      <span class="text-[10px] font-bold uppercase tracking-widest" :class="dark ? 'text-gray-500' : 'text-gray-400'">{{ label }}</span>
+      <span class="flex items-center gap-1.5 min-w-0">
+        <component :is="NAV_ICONS[icon]" v-if="icon && NAV_ICONS[icon]" class="h-3.5 w-3.5 flex-shrink-0" :class="dark ? 'text-gray-500' : 'text-gray-400'" />
+        <span class="text-[10px] font-bold uppercase tracking-widest truncate" :class="dark ? 'text-gray-500' : 'text-gray-400'">{{ label }}</span>
+      </span>
       <svg
         class="h-3 w-3 transition-transform duration-150"
         :class="[isOpen ? 'rotate-180' : '', dark ? 'text-gray-500' : 'text-gray-400']"
@@ -25,7 +29,7 @@
     @after-enter="onAfterEnter"
     @leave="onLeave"
   >
-    <div v-show="collapsed || isOpen" class="overflow-hidden">
+    <div v-show="collapsed || isOpen" :id="`nav-section-${sectionId}`" class="overflow-hidden">
       <NavLink
         v-for="item in items"
         :key="item.id"
@@ -34,6 +38,7 @@
         :dark="dark"
         :collapsed="collapsed"
         :unread-count="item.to === '/service-requests' ? unreadServiceRequestsCount : 0"
+        :active="activeTo === undefined ? undefined : item.to === activeTo"
         @click="$emit('navigate')"
       >
         <template #icon><component :is="NAV_ICONS[item.icon]" class="h-5 w-5" /></template>
@@ -52,12 +57,16 @@ import NavLink from '~/components/layout/NavLink.vue'
 const props = defineProps<{
   sectionId: string
   label: string | null
+  /** Ícono de la sección (opcional: lo manda el backend). */
+  icon?: string
   items: NavItem[]
   dark: boolean
   collapsed: boolean
   unreadServiceRequestsCount: number
   /** true cuando la ruta activa está dentro de esta sección: fuerza abierta aunque el usuario la haya colapsado */
   forceOpen?: boolean
+  /** Ruta del ítem activo en todo el menú (la más específica); undefined = comparación exacta. */
+  activeTo?: string | null
 }>()
 
 defineEmits<{
@@ -92,5 +101,8 @@ function onLeave(el: Element) {
 <style scoped>
 div.overflow-hidden {
   transition: height 150ms ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  div.overflow-hidden { transition: none; }
 }
 </style>

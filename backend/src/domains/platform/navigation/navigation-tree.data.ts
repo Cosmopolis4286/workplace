@@ -48,6 +48,7 @@ export const NAVIGATION_TREE: NavSectionDef[] = [
   {
     id: 'catalog',
     label: 'Mi Catálogo',
+    icon: 'inventory',
     order: 1,
     flat: false,
     items: [
@@ -106,6 +107,7 @@ export const NAVIGATION_TREE: NavSectionDef[] = [
   {
     id: 'activity',
     label: 'Mi Actividad',
+    icon: 'requests',
     order: 2,
     flat: false,
     items: [
@@ -216,8 +218,40 @@ export const NAVIGATION_TREE: NavSectionDef[] = [
     ],
   },
   {
+    id: 'community',
+    label: 'Comunidad',
+    icon: 'community',
+    order: 2.5,
+    flat: false,
+    items: [
+      // Comprador: cuenta qué necesita y los comercios de su municipio responden.
+      // Los administradores no compran, así que no la ven.
+      {
+        id: 'wanted',
+        to: '/se-busca',
+        label: 'Se busca',
+        icon: 'wanted',
+        order: 1,
+        condition: {
+          permission: null,
+          excludeRoles: [Role.SUPERADMIN, Role.ADMIN],
+        },
+      },
+      // Código y enlace de invitación: cualquiera con sesión puede traer gente.
+      {
+        id: 'invite',
+        to: '/invitar',
+        label: 'Invitar a tu gente',
+        icon: 'invite',
+        order: 2,
+        condition: { permission: null },
+      },
+    ],
+  },
+  {
     id: 'sales',
     label: 'Ventas & Analytics',
+    icon: 'ventas_group',
     order: 3,
     flat: false,
     items: [
@@ -273,6 +307,7 @@ export const NAVIGATION_TREE: NavSectionDef[] = [
   {
     id: 'operations',
     label: 'Operaciones',
+    icon: 'ops_group',
     order: 4,
     flat: false,
     items: [
@@ -458,6 +493,7 @@ export const NAVIGATION_TREE: NavSectionDef[] = [
   {
     id: 'company',
     label: 'Empresa',
+    icon: 'empresa_group',
     order: 5,
     flat: false,
     items: [
@@ -517,7 +553,9 @@ export const NAVIGATION_TREE: NavSectionDef[] = [
   // NavSectionId y la auditoría de sidebar que motivó este cambio.
   {
     id: 'administration-people',
-    label: 'Administración · Personas',
+    label: 'Personas',
+    icon: 'users_admin',
+    group: 'Administración',
     order: 6,
     flat: false,
     items: [
@@ -595,11 +633,35 @@ export const NAVIGATION_TREE: NavSectionDef[] = [
           rolesOnly: [Role.SUPERADMIN, Role.ADMIN],
         },
       },
+      {
+        id: 'admin-reports',
+        to: '/reports-admin',
+        label: 'Reportes de usuarios',
+        icon: 'report_issue',
+        order: 7,
+        condition: {
+          permission: null,
+          rolesOnly: [Role.SUPERADMIN, Role.ADMIN],
+        },
+      },
+      {
+        id: 'admin-service-requests',
+        to: '/service-requests-admin',
+        label: 'Solicitudes de servicio',
+        icon: 'requests',
+        order: 8,
+        condition: {
+          permission: null,
+          rolesOnly: [Role.SUPERADMIN, Role.ADMIN],
+        },
+      },
     ],
   },
   {
     id: 'administration-catalog',
-    label: 'Administración · Catálogo',
+    label: 'Catálogo',
+    icon: 'categories',
+    group: 'Administración',
     order: 7,
     flat: false,
     items: [
@@ -635,11 +697,24 @@ export const NAVIGATION_TREE: NavSectionDef[] = [
         order: 3,
         condition: { permission: 'categories_user:manage' },
       },
+      {
+        id: 'admin-service-categories',
+        to: '/service-categories-admin',
+        label: 'Categorías de servicio',
+        icon: 'categories',
+        order: 4,
+        condition: {
+          permission: null,
+          rolesOnly: [Role.SUPERADMIN, Role.ADMIN],
+        },
+      },
     ],
   },
   {
     id: 'administration-money',
-    label: 'Administración · Dinero',
+    label: 'Dinero',
+    icon: 'billing',
+    group: 'Administración',
     order: 8,
     flat: false,
     items: [
@@ -711,11 +786,37 @@ export const NAVIGATION_TREE: NavSectionDef[] = [
           rolesOnly: [Role.SUPERADMIN, Role.ADMIN],
         },
       },
+      {
+        id: 'admin-wallets',
+        to: '/wallets-admin',
+        label: 'Billeteras',
+        icon: 'wallet',
+        order: 6,
+        condition: {
+          permission: null,
+          rolesOnly: [Role.SUPERADMIN, Role.ADMIN],
+          requiresFeature: 'protectedPayments',
+        },
+      },
+      {
+        id: 'admin-wallet-deposits',
+        to: '/wallet-deposit-requests-admin',
+        label: 'Depósitos a billetera',
+        icon: 'payments',
+        order: 7,
+        condition: {
+          permission: null,
+          rolesOnly: [Role.SUPERADMIN, Role.ADMIN],
+          requiresFeature: 'protectedPayments',
+        },
+      },
     ],
   },
   {
     id: 'administration-system',
-    label: 'Administración · Sistema',
+    label: 'Sistema',
+    icon: 'settings',
+    group: 'Administración',
     order: 9,
     flat: false,
     items: [
@@ -759,6 +860,7 @@ export const NAVIGATION_TREE: NavSectionDef[] = [
   {
     id: 'my-account',
     label: 'Mi Cuenta',
+    icon: 'profile',
     order: 10,
     flat: false,
     items: [
@@ -802,6 +904,7 @@ export const NAVIGATION_TREE: NavSectionDef[] = [
   {
     id: 'business',
     label: 'Negocio',
+    icon: 'plan',
     order: 11,
     flat: false,
     items: [
