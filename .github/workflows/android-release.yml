@@ -1,0 +1,167 @@
+name: Android Release
+
+# Construye la APK y el AAB (Play Store) de la app Capacitor, firmados, y los
+# deja como artefactos del run. Es manual a propósito: la app se publica cuando
+# alguien lo decide, no en cada merge. No corre en pull requests, así los
+# secretos de firma nunca llegan a código de una rama ajena.
+#
+#   Actions → Android Release → Run workflow
+#   (o `git tag android-v1.0.12 && git push origin android-v1.0.12`)
+#
+# Secretos del repositorio (Settings → Secrets and variables → Actions):
+#   ANDROID_KEYSTORE_BASE64    keystore en base64:  base64 -w0 workplace-release.keystore
+#   ANDROID_KEYSTORE_PASSWORD  contraseña del keystore
+#   ANDROID_KEY_PASSWORD       contraseña de la clave
+#   ANDROID_KEY_ALIAS          (opcional) alias; por defecto "workplace"
+#   GOOGLE_SERVICES_JSON_BASE64 (opcional) google-services.json de Firebase, para el push
+# Sin keystore el run igual compila, pero deja una APK de depuración (sin firma
+# de release) y lo avisa. Ver frontend/docs/CAPACITOR_APK_BUILD.md, sección 14.
+
+on:
+  workflow_dispatch:
+    inputs:
+      api_url:
+        description: 'URL pública de la API que se empaqueta en la app'
+        required: true
+        default: 'https://playrke.com/api'
+      version_name:
+        description: 'versionName que ve el usuario (ej. 1.0.12). Vacío = 1.0.<número de run>'
+        required: false
+        default: ''
+      minify:
+        description: 'Minificar con R8 (más liviana, pero hay que probarla en un teléfono)'
+        type: boolean
+        default: false
+  push:
+    tags: ['android-v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Compilar APK y AAB
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      API_URL: ${{ inputs.api_url || 'https://playrke.com/api' }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/setup-node-pnpm
+        with:
+          node-version: '22'
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Versión de la app
+        env:
+          # Los inputs entran por entorno, nunca interpolados en el script.
+          VERSION_INPUT: ${{ inputs.version_name }}
+        run: |
+          if [ -n "$VERSION_INPUT" ]; then
+            name="$VERSION_INPUT"
+          elif [[ "${GITHUB_REF_NAME}" == android-v* ]]; then
+            name="${GITHUB_REF_NAME#android-v}"
+          else
+            name="1.0.${GITHUB_RUN_NUMBER}"
+          fi
+          # versionCode debe subir en cada subida a Play: el número de run
+          # siempre crece. El desfase de 100 deja espacio sobre las APK de
+          # prueba ya repartidas (versionCode 1…).
+          code=$((GITHUB_RUN_NUMBER + 100))
+          echo "ANDROID_VERSION_NAME=$name" >> "$GITHUB_ENV"
+          echo "ANDROID_VERSION_CODE=$code" >> "$GITHUB_ENV"
+          echo "versionName=$name versionCode=$code"
+
+      - name: Compilar la web (nuxt generate)
+        working-directory: frontend
+        env:
+          NUXT_PUBLIC_API_URL: ${{ env.API_URL }}
+        run: pnpm exec nuxt generate
+
+      - name: Crear el proyecto Android
+        working-directory: frontend
+        run: |
+          npx cap add android
+          npx --yes @capacitor/assets generate --android --assetPath capacitor-assets
+
+      - name: Preparar secretos de firma y push
+        working-directory: frontend
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          GSERVICES_B64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+          KS_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            if [ -z "$KS_PASSWORD" ] || [ -z "$KEY_PASSWORD" ]; then
+              echo "::error::Hay keystore pero faltan ANDROID_KEYSTORE_PASSWORD o ANDROID_KEY_PASSWORD."
+              exit 1
+            fi
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+            {
+              echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.keystore"
+              echo "ANDROID_KEYSTORE_PASSWORD=$KS_PASSWORD"
+              echo "ANDROID_KEY_PASSWORD=$KEY_PASSWORD"
+              echo "ANDROID_KEY_ALIAS=${KEY_ALIAS:-workplace}"
+              echo "SIGNED=true"
+            } >> "$GITHUB_ENV"
+          else
+            echo "::warning::Sin ANDROID_KEYSTORE_BASE64: se compila una APK de depuración, no apta para distribuir."
+            echo "SIGNED=false" >> "$GITHUB_ENV"
+          fi
+          if [ -n "$GSERVICES_B64" ]; then
+            echo "$GSERVICES_B64" | base64 -d > "$RUNNER_TEMP/google-services.json"
+            echo "GOOGLE_SERVICES_JSON_FILE=$RUNNER_TEMP/google-services.json" >> "$GITHUB_ENV"
+          fi
+
+      - name: Aplicar manifest, versión y firma
+        working-directory: frontend
+        env:
+          ANDROID_MINIFY: ${{ inputs.minify && 'true' || 'false' }}
+        run: node scripts/android-prepare.mjs
+
+      - name: Sincronizar plugins y web
+        working-directory: frontend
+        run: npx cap sync android
+
+      - name: Compilar (firmado)
+        if: env.SIGNED == 'true'
+        working-directory: frontend/android
+        run: ./gradlew --no-daemon assembleRelease bundleRelease
+
+      - name: Compilar (depuración, sin firma de release)
+        if: env.SIGNED != 'true'
+        working-directory: frontend/android
+        run: ./gradlew --no-daemon assembleDebug
+
+      - name: Verificar la firma y mostrar la huella
+        if: env.SIGNED == 'true'
+        working-directory: frontend/android
+        run: |
+          apksigner="$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)"
+          apk=app/build/outputs/apk/release/app-release.apk
+          "$apksigner" verify --print-certs "$apk"
+          echo "::notice::Compara el SHA-256 de arriba con frontend/public/.well-known/assetlinks.json (los deep links dependen de él)."
+
+      - name: Subir artefactos
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-${{ env.ANDROID_VERSION_NAME }}-${{ env.ANDROID_VERSION_CODE }}
+          if-no-files-found: error
+          retention-days: 30
+          path: |
+            frontend/android/app/build/outputs/apk/release/*.apk
+            frontend/android/app/build/outputs/apk/debug/*.apk
+            frontend/android/app/build/outputs/bundle/release/*.aab

@@ -4,6 +4,11 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### APK/AAB firmados desde GitHub Actions (2026-12-23)
+- Nuevo workflow manual **Android Release** (o etiqueta `android-v*`): compila la web, crea el proyecto Capacitor, aplica manifest/versión/firma y deja la **APK** y el **AAB** (Play Store) como artefactos, con la firma verificada. `versionCode` sube solo en cada run; el keystore y las contraseñas viajan como secretos del repositorio y el workflow no corre en pull requests.
+- `frontend/scripts/android-prepare.mjs` automatiza lo que antes se rehacía a mano tras `cap add android` (permisos y deep links, versión, firma, `google-services.json`), con tests.
+- Pendiente tuyo: cargar los secretos y, cuando el keystore esté respaldado, quitarlo del repositorio (ver `CAPACITOR_APK_BUILD.md`, sección 14). **No ejecutado aún de punta a punta.**
+
 ### APK: compartir, guardar archivos y enlaces que abren la app (2026-12-23)
 - **Compartir y descargar funcionaban solo en el navegador:** el WebView de Android no soporta `navigator.share` ni `<a download>`. Ahora todo pasa por `utils/nativeFile.ts`: en la app se abre la hoja de compartir del sistema (WhatsApp, Archivos, Drive) y en la web se descarga como siempre. Afecta al QR, el cartel y la imagen para el estado de la tienda, el botón «Compartir» de tienda y producto, los recibos PDF y las exportaciones CSV/JSON (gastos, ventas, reportes, inventario, compras, categorías). En la app el cartel no se imprime desde un iframe: se entrega la imagen.
 - **Deep links:** además de contraseña y verificación de correo, ahora abren la app los enlaces `/loja/*` (tienda y producto), `/p/*`, `/pro/*`, `/servicio/*`, `/presupuesto/*` y `/register?ref=` (invitaciones). Lista única en `utils/deepLink.ts`, validada contra el manifest por un test; el manejador solo acepta `https` y el dominio propio.
