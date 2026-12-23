@@ -4,6 +4,12 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Tokens de sesión de la app Android en almacenamiento seguro (2026-12-23)
+- En la app, los tokens de sesión estaban en `localStorage` (texto plano en el WebView, legible también desde una copia de respaldo). Ahora van en el almacén seguro del sistema (Android Keystore, AES-GCM) con `@aparajita/capacitor-secure-storage`. En la web no cambia nada: siguen en cookies httpOnly.
+- **Nadie pierde la sesión al actualizar:** los tokens que una versión anterior dejó en `localStorage` se migran al almacén seguro y se borra la copia en claro. Si el almacén falla, la app sigue funcionando con `localStorage` y lo avisa en consola.
+- El plugin de auth espera la carga de los tokens antes de la primera petición, y guardar/borrar van en cola para que un cierre de sesión lento no borre el inicio de sesión siguiente.
+- Límite: protege el dato en reposo, no contra un XSS (el JS de la app sí puede leerlo). Plugin nuevo: `npx cap sync android` y recompilar. **No probado en dispositivo.**
+
 ### Aviso de «versión nueva» en la app Android (2026-12-23)
 - La APK se reparte desde el sitio y hasta ahora nadie se enteraba de que había otra. Ahora la app compara su `versionCode` con el ajuste público `app.android` y, si hay una más nueva, muestra un aviso con el botón «Actualizar» (abre la APK en el navegador). Se puede descartar por versión; con un *mínimo compatible* el aviso no se descarta, pero no bloquea el uso.
 - El SUPERADMIN lo maneja en **Ajustes de la plataforma → App Android**, sin desplegar: con código 0 no avisa a nadie. El backend valida el ajuste (enteros, mínimo ≤ último, enlace https o ruta del sitio) y un valor dañado nunca llega a la app. El workflow de Android imprime en su resumen el código a escribir.
