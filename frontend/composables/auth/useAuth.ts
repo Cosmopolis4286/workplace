@@ -5,6 +5,7 @@ import { resetWallets } from '../wallets/useWallets'
 import type { ProfileActivation } from '../users/useProfileActivations'
 import { createKeyedSingleFlight } from '../../utils/keyedSingleFlight'
 import { getTokenVault } from '../../utils/secureTokens'
+import type { SecurityEvent } from '../../utils/securityEvents'
 
 interface Commerce {
   id: string
@@ -544,6 +545,11 @@ export const useAuth = () => {
     })
   }
 
+  async function getSecurityEvents(): Promise<SecurityEvent[]> {
+    const res = await authFetch<{ data?: SecurityEvent[] }>(`${apiUrl}/auth/security-events`, { credentials: 'include' })
+    return Array.isArray(res?.data) ? res.data : []
+  }
+
   async function uploadAvatar(file: File): Promise<User> {
     const formData = new FormData()
     formData.append('avatar', file)
@@ -586,5 +592,6 @@ export const useAuth = () => {
     enableTwoFactor,
     disableTwoFactor,
     revokeAllSessions,
+    getSecurityEvents,
   }
 }

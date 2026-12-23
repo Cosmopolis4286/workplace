@@ -42,7 +42,13 @@
         />
       </div>
 
-      <!-- Seguridad: 2FA (todos los roles) y bloqueo de la app (app nativa). -->
+    </section>
+
+    <!-- ═══ Seguridad: toda cuenta ═════════════════════════════════════════ -->
+    <section v-if="seen.has('seguridad')" v-show="activeTab === 'seguridad'" role="tabpanel" aria-labelledby="tab-seguridad" class="space-y-6">
+      <SecurityChecklistCard :input="securityInput" anchor-base="/profile?seccion=seguridad" />
+
+      <!-- 2FA (todos los roles) y bloqueo de la app (app nativa). -->
       <div id="two-factor" class="scroll-mt-24 space-y-3">
         <p
           v-if="route.query.activar === '2fa' && !user?.twoFactorEnabled"
@@ -54,6 +60,21 @@
         <TwoFactorSettings />
       </div>
       <AppLockCard @toggled="showToast" />
+
+      <div class="card-premium p-6 flex items-center justify-between gap-4">
+        <div class="min-w-0">
+          <h3 class="font-bold text-gray-900">Contraseña, sesiones y alertas</h3>
+          <p class="text-sm text-gray-500">Cambia tu contraseña, revisa dónde tienes la sesión abierta y mira las alertas de tu cuenta.</p>
+        </div>
+        <NuxtLink to="/profile?seccion=seguridad" class="flex-shrink-0 text-sm font-semibold text-workplace-red hover:underline">
+          Abrir
+        </NuxtLink>
+      </div>
+    </section>
+
+    <!-- ═══ Privacidad: toda cuenta ════════════════════════════════════════ -->
+    <section v-if="seen.has('privacidad')" v-show="activeTab === 'privacidad'" role="tabpanel" aria-labelledby="tab-privacidad">
+      <PrivacyCard :user="user" :store="hasCommerce ? commerce : null" />
     </section>
 
     <!-- ═══ Mi negocio: quien vende ═══════════════════════════════════════ -->
@@ -195,6 +216,8 @@ import {
   BanknotesIcon,
   ShieldCheckIcon,
   DevicePhoneMobileIcon,
+  LockClosedIcon,
+  EyeIcon,
 } from '@heroicons/vue/24/outline'
 import PageHeader from '~/components/ui/PageHeader.vue'
 import SectionTabs, { type SectionTab } from '~/components/ui/SectionTabs.vue'
@@ -217,6 +240,8 @@ import PriceGuardSettingsCard from '~/components/settings/PriceGuardSettingsCard
 import LocationSettingsCard from '~/components/settings/LocationSettingsCard.vue'
 import AlertRulesSettingsCard from '~/components/settings/AlertRulesSettingsCard.vue'
 import AppLockCard from '~/components/settings/AppLockCard.vue'
+import PrivacyCard from '~/components/settings/PrivacyCard.vue'
+import SecurityChecklistCard from '~/components/profile/SecurityChecklistCard.vue'
 import SellerPaymentAccountsCard from '~/components/settings/SellerPaymentAccountsCard.vue'
 import { useSettings, type CommerceSettings, type FreelancerSettingsData } from '~/composables/commerce/useSettings'
 import { useAuth } from '~/composables/auth/useAuth'
@@ -230,6 +255,12 @@ const { features: platformFeatures } = useFeatures()
 const bnplEnabled = computed(() => platformFeatures.value.bnpl)
 
 const { user } = useAuth()
+// Resumen de seguridad (pestaña Seguridad).
+const securityInput = computed(() => ({
+  emailVerified: user.value?.emailVerified,
+  phoneVerified: !!user.value?.phoneVerifiedAt,
+  twoFactorEnabled: user.value?.twoFactorEnabled,
+}))
 const route = useRoute()
 const router = useRouter()
 const { userCategory } = usePermissions()
@@ -260,11 +291,13 @@ const roleLabel = computed(() => ({
 } as Record<string, string>)[role.value] ?? role.value)
 
 // ─── Pestañas ────────────────────────────────────────────────────────────────
-type TabId = 'cuenta' | 'negocio' | 'ventas' | 'proteccion' | 'dispositivo'
+type TabId = 'cuenta' | 'seguridad' | 'privacidad' | 'negocio' | 'ventas' | 'proteccion' | 'dispositivo'
 
 const tabs = computed<SectionTab[]>(() => {
   const list: (SectionTab & { id: TabId })[] = [
-    { id: 'cuenta', label: 'Cuenta y avisos', icon: BellAlertIcon },
+    { id: 'cuenta', label: 'Avisos', icon: BellAlertIcon },
+    { id: 'seguridad', label: 'Seguridad', icon: LockClosedIcon },
+    { id: 'privacidad', label: 'Privacidad', icon: EyeIcon },
   ]
   if (isSeller.value) {
     list.push({ id: 'negocio', label: 'Mi negocio', icon: BuildingStorefrontIcon })
@@ -277,8 +310,10 @@ const tabs = computed<SectionTab[]>(() => {
 
 const validTab = (id: unknown): id is TabId => tabs.value.some(t => t.id === id)
 const requested = Array.isArray(route.query.seccion) ? route.query.seccion[0] : route.query.seccion
-// ?activar=2fa (lo manda useApi cuando el panel exige 2FA) abre Cuenta y baja a la tarjeta.
-const activeTab = ref<TabId>(validTab(requested) ? requested : 'cuenta')
+// ?activar=2fa (lo manda useApi cuando el panel exige 2FA) y #two-factor abren
+// Seguridad y bajan a la tarjeta; antes vivían en la pestaña de avisos.
+const wantsTwoFactor = route.query.activar === '2fa' || route.hash === '#two-factor'
+const activeTab = ref<TabId>(wantsTwoFactor ? 'seguridad' : validTab(requested) ? requested : 'cuenta')
 
 // Cada sección se monta al visitarla por primera vez y queda montada: el mapa
 // de ubicación (Leaflet) no se crea dentro de un contenedor oculto, y lo que se
@@ -294,8 +329,8 @@ watch(activeTab, (id) => {
 watch(tabs, () => { if (!validTab(activeTab.value)) activeTab.value = 'cuenta' })
 
 onMounted(() => {
-  if (route.query.activar === '2fa') {
-    activeTab.value = 'cuenta'
+  if (wantsTwoFactor) {
+    activeTab.value = 'seguridad'
     nextTick(() => document.getElementById('two-factor')?.scrollIntoView({ behavior: 'smooth' }))
   }
 })

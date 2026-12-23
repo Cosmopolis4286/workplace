@@ -4,6 +4,12 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Seguridad, avisos y privacidad al mismo nivel (2026-12-23)
+- **Configuración** ahora separa tres temas en pestañas propias: *Avisos* (antes «Cuenta y avisos»), *Seguridad* y *Privacidad*. Los enlaces antiguos siguen funcionando: `?activar=2fa` y `#two-factor` abren Seguridad y bajan a la tarjeta del 2FA.
+- **Seguridad:** un resumen de cuánta protección tiene la cuenta (correo verificado, teléfono verificado, verificación en dos pasos) con porcentaje, qué falta, por qué importa y el botón para resolverlo. Aparece en Configuración → Seguridad y arriba de Mi perfil → Seguridad. Ahí mismo, **Alertas de seguridad**: hasta ahora el backend guardaba los eventos raros de la cuenta (sesión renovada desde otra red o dispositivo, intento de reutilizar una sesión cerrada…) pero ninguna pantalla los mostraba. Se traducen a lenguaje simple, se resaltan las que piden atención (últimos 30 días) y hay un botón «Cerrar todas mis sesiones».
+- **Privacidad:** nueva pestaña «Lo que otros ven de ti» (nombre, foto, perfil público, y para quien vende, si la tienda y su contacto son visibles —con la razón si el administrador desactivó el contacto público—) con el enlace para cambiar cada cosa, más acceso a la política de privacidad, los términos y la eliminación de cuenta.
+- Sin cambios en el backend. **No probado en la app Android.**
+
 ### Modo ahorro de datos (2026-12-23)
 - Nueva tarjeta **Ahorro de datos** en Configuración → Este dispositivo, con cuatro modos: *Automático* (se activa solo si el teléfono tiene el ahorro de datos encendido o la red es 2G o peor), *Solo con datos móviles*, *Siempre* y *Nunca*. Se aplica al instante, sin recargar, y sigue los cambios de red en caliente.
 - Con el ahorro activo, las fotos que pasan por `getAssetUrl` se piden en una miniatura más chica (el backend ya las reduce a WebP): las que iban en original bajan a 640 px y las de 960/640 px bajan un escalón. Los avatares y miniaturas ya chicas no cambian. Los enlaces «ver foto» y los metadatos para compartir siguen usando la foto completa.

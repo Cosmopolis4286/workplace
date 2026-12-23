@@ -78,7 +78,8 @@
         </section>
 
         <section v-if="seen.has('seguridad')" v-show="activeTab === 'seguridad'" role="tabpanel" aria-labelledby="tab-seguridad" class="space-y-6">
-          <ProfileEmailVerificationCard @success="showSuccess" @error="showError" />
+          <SecurityChecklistCard :input="securityInput" />
+          <ProfileEmailVerificationCard id="email-verification" class="scroll-mt-24" @success="showSuccess" @error="showError" />
           <ProfilePasswordCard @success="showSuccess" @error="showError" />
           <ProfilePhoneVerificationCard id="phone-verification" @success="showSuccess" @error="showError" />
 
@@ -103,6 +104,7 @@
           </div>
 
           <ProfileSessionsCard @success="showSuccess" @error="showError" />
+          <SecurityAlertsCard @success="showSuccess" @error="showError" />
         </section>
 
         <section v-if="seen.has('perfiles')" v-show="activeTab === 'perfiles'" role="tabpanel" aria-labelledby="tab-perfiles" class="space-y-6">
@@ -151,6 +153,8 @@ import ProfilePasswordCard from '~/components/profile/ProfilePasswordCard.vue'
 import ProfilePhoneVerificationCard from '~/components/profile/ProfilePhoneVerificationCard.vue'
 import ProfileActivationsCard from '~/components/profile/ProfileActivationsCard.vue'
 import ProfileSessionsCard from '~/components/profile/ProfileSessionsCard.vue'
+import SecurityChecklistCard from '~/components/profile/SecurityChecklistCard.vue'
+import SecurityAlertsCard from '~/components/profile/SecurityAlertsCard.vue'
 import ProfileQuickAccessCard from '~/components/profile/ProfileQuickAccessCard.vue'
 import ProfileQuickActionsCard from '~/components/profile/ProfileQuickActionsCard.vue'
 import ProfileDeleteAccountCard from '~/components/profile/ProfileDeleteAccountCard.vue'
@@ -175,6 +179,13 @@ const kycBadge = computed(() => {
     REJECTED: { label: 'Verificación rechazada', icon: ExclamationCircleIcon, class: 'bg-red-100 text-red-600 hover:bg-red-200' },
   })[status]
 })
+
+// ─── Estado de seguridad (resumen de la pestaña Seguridad) ────────────────────
+const securityInput = computed(() => ({
+  emailVerified: auth.user.value?.emailVerified,
+  phoneVerified: !!auth.user.value?.phoneVerifiedAt,
+  twoFactorEnabled: auth.user.value?.twoFactorEnabled,
+}))
 
 // ─── Completitud del perfil ───────────────────────────────────────────────────
 const completenessInput = computed(() => ({
