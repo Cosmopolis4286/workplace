@@ -30,6 +30,8 @@ describe('stockQty', () => {
     expect(isWholeUnit(' Unidades ')).toBe(true)
     expect(isWholeUnit(undefined)).toBe(true)
     expect(isWholeUnit('kg')).toBe(false)
+    expect(isWholeUnit('paquete')).toBe(true)
+    expect(isWholeUnit(' Litros ')).toBe(false)
   })
 
   it('nivel: agotado, bajo o bien según lo disponible', () => {

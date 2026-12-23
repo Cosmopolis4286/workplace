@@ -128,7 +128,7 @@
               <p class="text-xs text-gray-400">{{ formatDateTime(m.createdAt) }}</p>
             </div>
             <p class="font-semibold" :class="m.type === 'INCOME' ? 'text-green-600' : 'text-red-600'">
-              {{ m.type === 'INCOME' ? '+' : '-' }}{{ formatCurrency(m.amount) }}
+              {{ m.type === 'INCOME' ? '+' : '-' }}{{ formatMovement(m) }}
             </p>
           </div>
         </div>
@@ -211,7 +211,7 @@
             <ul v-else class="divide-y divide-gray-100 text-sm">
               <li v-for="m in detail.movements" :key="m.id" class="py-2 flex justify-between gap-3">
                 <span class="text-gray-700">{{ m.reason }} <span class="text-xs text-gray-400">{{ formatDateTime(m.createdAt) }}</span></span>
-                <span :class="m.type === 'INCOME' ? 'text-green-600' : 'text-red-600'">{{ m.type === 'INCOME' ? '+' : '-' }}{{ formatCurrency(m.amount) }}</span>
+                <span :class="m.type === 'INCOME' ? 'text-green-600' : 'text-red-600'">{{ m.type === 'INCOME' ? '+' : '-' }}{{ formatMovement(m) }}</span>
               </li>
             </ul>
             <div class="flex justify-end mt-5"><button class="btn-secondary" @click="detail = null">Cerrar</button></div>
@@ -249,6 +249,19 @@
               <div>
                 <label class="block text-sm font-medium text-gray-700 mb-1">Monto</label>
                 <input v-model.number="movementForm.amount" type="number" min="0.01" step="0.01" required class="input-field" />
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Moneda del efectivo</label>
+                <div class="flex gap-2">
+                  <button
+                    v-for="c in (['USD', 'VES'] as const)"
+                    :key="c"
+                    type="button"
+                    class="flex-1 py-2 text-sm font-medium rounded-xl border-2"
+                    :class="movementForm.currency === c ? 'bg-indigo-50 border-indigo-300 text-indigo-700' : 'border-gray-200 text-gray-500'"
+                    @click="movementForm.currency = c"
+                  >{{ c === 'USD' ? 'Dólares' : 'Bolívares' }}</button>
+                </div>
               </div>
               <div>
                 <label class="block text-sm font-medium text-gray-700 mb-1">Motivo</label>
@@ -382,16 +395,20 @@ async function handleOpen() {
 
 // ── Movement modal ─────────────────────────────────────────────────────────
 const showMovementModal = ref(false)
-const movementForm = ref<{ type: CashMovementType; amount: number | null; reason: string }>({
-  type: 'WITHDRAWAL', amount: null, reason: '',
+const movementForm = ref<{ type: CashMovementType; amount: number | null; currency: 'USD' | 'VES'; reason: string }>({
+  type: 'WITHDRAWAL', amount: null, currency: 'USD', reason: '',
 })
+
+// Los movimientos viejos no traen moneda: eran en dólares.
+const formatMovement = (m: { amount: number | string; currency?: string }) =>
+  m.currency === 'VES' ? formatBs(Number(m.amount)) : formatCurrency(Number(m.amount))
 
 async function handleAddMovement() {
   if (!movementForm.value.amount) return
   if (movementForm.value.type === 'WITHDRAWAL') {
     const go = await confirm({
       title: 'Registrar retiro de caja',
-      message: `Se retirarán ${formatCurrency(movementForm.value.amount)} del efectivo en caja por: "${movementForm.value.reason}". El movimiento no se puede deshacer.`,
+      message: `Se retirarán ${movementForm.value.currency === 'VES' ? formatBs(movementForm.value.amount) : formatCurrency(movementForm.value.amount)} del efectivo en caja por: "${movementForm.value.reason}". El movimiento no se puede deshacer.`,
       confirmText: 'Registrar retiro',
       variant: 'warning',
     })
@@ -400,11 +417,12 @@ async function handleAddMovement() {
   const ok = await addMovement({
     type: movementForm.value.type,
     amount: movementForm.value.amount,
+    currency: movementForm.value.currency,
     reason: movementForm.value.reason,
   })
   if (ok) {
     showMovementModal.value = false
-    movementForm.value = { type: 'WITHDRAWAL', amount: null, reason: '' }
+    movementForm.value = { type: 'WITHDRAWAL', amount: null, currency: 'USD', reason: '' }
   }
 }
 

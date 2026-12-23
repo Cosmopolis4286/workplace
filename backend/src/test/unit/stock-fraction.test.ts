@@ -42,6 +42,9 @@ describe('stock-fraction.util', () => {
     expect(isWholeUnit(undefined)).toBe(true);
     expect(isWholeUnit('kg')).toBe(false);
     expect(isWholeUnit('L')).toBe(false);
+    expect(isWholeUnit('paquete')).toBe(true);
+    expect(isWholeUnit('Caja')).toBe(true);
+    expect(isWholeUnit(' Litros ')).toBe(false);
   });
 });
 

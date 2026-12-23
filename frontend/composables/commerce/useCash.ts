@@ -11,6 +11,8 @@ export interface CashMovement {
   id: string
   type: CashMovementType
   amount: number
+  /** USD (por defecto) o VES: el efectivo en Bs se arquea aparte. */
+  currency?: 'USD' | 'VES'
   reason: string
   sessionId: string
   commerceId: string
@@ -143,7 +145,7 @@ export function useCash() {
     }
   }
 
-  async function addMovement(payload: { type: CashMovementType; amount: number; reason: string }): Promise<boolean> {
+  async function addMovement(payload: { type: CashMovementType; amount: number; currency?: 'USD' | 'VES'; reason: string }): Promise<boolean> {
     loadingAction.value = true
     error.value = null
     try {

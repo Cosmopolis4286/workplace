@@ -27,10 +27,20 @@ export function formatStock(p: StockLike & { unit?: string | null }): string {
   return isWholeUnit(p.unit) ? qty : `${qty} ${p.unit}`
 }
 
-/** Las unidades que se venden de una en una solo admiten enteros. */
+/** Unidades de medida: admiten decimales (12,5 kg). Todo lo demás (unidad, paquete, caja...) se cuenta en enteros. */
+const MEASURE_UNITS = new Set([
+  'kg', 'kilo', 'kilos', 'kilogramo', 'kilogramos',
+  'g', 'gr', 'gramo', 'gramos',
+  'lb', 'libra', 'libras',
+  'l', 'lt', 'litro', 'litros',
+  'ml', 'mililitro', 'mililitros',
+  'm', 'metro', 'metros', 'cm',
+])
+
+/** Se cuenta en enteros: «unidad», «paquete», «caja»... Solo las medidas admiten decimales. */
 export function isWholeUnit(unit: string | null | undefined): boolean {
   const u = (unit ?? 'unidad').trim().toLowerCase()
-  return u === '' || u === 'unidad' || u === 'unidades' || u === 'und'
+  return !MEASURE_UNITS.has(u)
 }
 
 export type StockLevel = 'out' | 'low' | 'ok'

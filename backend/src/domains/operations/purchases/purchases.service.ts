@@ -18,7 +18,11 @@ import {
 } from '../../../common/utils/caracas-date.util';
 import { CreatePurchaseDto } from './dto/create-purchase.dto';
 import { needsRestock, suggestRestockQty } from './restock.util';
-import { stockAvailable } from '../../../common/utils/stock-fraction.util';
+import {
+  isWholeUnit,
+  splitStock,
+  stockAvailable,
+} from '../../../common/utils/stock-fraction.util';
 import { QueryPurchasesDto } from './dto/query-purchases.dto';
 import { AlertType, Prisma, ProductStatus } from '@prisma/client';
 import {
@@ -71,6 +75,13 @@ export class PurchasesService {
     if (!product)
       throw new NotFoundException(this.i18n.t('purchases.product_not_found'));
 
+    // 2,5 «unidades» no existe: lo decimal es para kg, litros, etc.
+    if (!Number.isInteger(dto.quantity) && isWholeUnit(product.unit)) {
+      throw new BadRequestException(
+        'Este producto se vende por unidad: la cantidad comprada debe ser un número entero. Cambia la unidad del producto a kg o litros para comprar con decimales.'
+      );
+    }
+
     if (dto.supplierId) {
       const supplier = await this.prisma.supplier.findFirst({
         where: { id: dto.supplierId, commerceId },
@@ -116,7 +127,7 @@ export class PurchasesService {
         },
         include: {
           supplier: { select: { id: true, name: true } },
-          product: { select: { id: true, name: true } },
+          product: { select: { id: true, name: true, unit: true } },
         },
       });
 
@@ -152,23 +163,43 @@ export class PurchasesService {
     productId: string,
     delta: number
   ) {
-    if (delta < 0) {
-      // Nunca bajar de 0 (si ya se vendió parte de lo comprado).
-      const taken = await tx.product.updateMany({
-        where: { id: productId, commerceId, stock: { gte: -delta } },
-        data: { stock: { decrement: -delta } },
-      });
-      if (taken.count === 0) {
+    if (Number.isInteger(delta)) {
+      // Camino entero: atómico en la base, sin leer antes.
+      if (delta < 0) {
+        // Nunca bajar de 0 (si ya se vendió parte de lo comprado).
+        const taken = await tx.product.updateMany({
+          where: { id: productId, commerceId, stock: { gte: -delta } },
+          data: { stock: { decrement: -delta } },
+        });
+        if (taken.count === 0) {
+          await tx.product.updateMany({
+            where: { id: productId, commerceId },
+            data: { stock: 0, stockFraction: 0 },
+          });
+        }
+      } else {
         await tx.product.updateMany({
           where: { id: productId, commerceId },
-          data: { stock: 0 },
+          data: { stock: { increment: delta } },
         });
       }
     } else {
-      await tx.product.updateMany({
-        where: { id: productId, commerceId },
-        data: { stock: { increment: delta } },
-      });
+      // Cantidad con decimales: lo disponible es stock − fracción vendida, así
+      // que se recalcula con la fila bloqueada (dos compras a la vez no se
+      // pisan) y se vuelve a partir en entero + fracción.
+      const rows = await tx.$queryRaw<
+        { stock: number; stockFraction: Prisma.Decimal | string | number }[]
+      >`SELECT "stock", "stockFraction" FROM "products"
+        WHERE "id" = ${productId} AND "commerceId" = ${commerceId}
+        FOR UPDATE`;
+      if (rows.length > 0) {
+        const available = stockAvailable(rows[0].stock, rows[0].stockFraction);
+        const next = splitStock(Math.max(0, available + delta));
+        await tx.product.updateMany({
+          where: { id: productId, commerceId },
+          data: next,
+        });
+      }
     }
     const updated = await tx.product.findUnique({
       where: { id: productId },
@@ -241,7 +272,7 @@ export class PurchasesService {
         where,
         include: {
           supplier: { select: { id: true, name: true } },
-          product: { select: { id: true, name: true } },
+          product: { select: { id: true, name: true, unit: true } },
         },
         orderBy: { purchasedAt: 'desc' },
         skip: (page - 1) * limit,
@@ -267,7 +298,7 @@ export class PurchasesService {
         tx,
         commerceId,
         purchase.productId,
-        -purchase.quantity
+        -toNumber(purchase.quantity, 3)
       );
     });
     return { message: this.i18n.t('purchases.deleted') };

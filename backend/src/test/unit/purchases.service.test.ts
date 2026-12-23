@@ -30,6 +30,7 @@ describe('PurchasesService', () => {
       delete: jest.fn(),
       count: jest.fn(),
     },
+    $queryRaw: jest.fn(),
     $transaction: jest.fn((callback: (tx: any) => unknown) =>
       callback(mockPrismaService)
     ),
@@ -538,6 +539,91 @@ describe('PurchasesService', () => {
       expect(mockPrismaService.product.updateMany).toHaveBeenCalledWith({
         where: { id: 'prod-1', commerceId, stock: { gte: 4 } },
         data: { stock: { decrement: 4 } },
+      });
+    });
+  });
+
+  describe('compras con decimales (kg, litros)', () => {
+    const kgDto = {
+      productId: 'prod-1',
+      quantity: 2.5,
+      unitCost: 4,
+      currencyCode: 'usd',
+    };
+    const kgProduct = { id: 'prod-1', name: 'Queso', unit: 'kg', commerceId };
+
+    beforeEach(() => {
+      mockPrismaService.purchase.create.mockResolvedValue({ id: 'pu-1' });
+      mockPrismaService.product.findUnique.mockResolvedValue({
+        stock: 4,
+        minStock: 2,
+        status: 'AVAILABLE',
+      });
+    });
+
+    it('un producto por unidad rechaza cantidades con decimales sin crear nada', async () => {
+      mockPrismaService.product.findFirst.mockResolvedValue({
+        ...kgProduct,
+        unit: 'unidad',
+      });
+      await expect(service.create(commerceId, userId, kgDto)).rejects.toThrow(
+        /por unidad/
+      );
+      expect(mockPrismaService.purchase.create).not.toHaveBeenCalled();
+    });
+
+    it('suma sobre lo disponible: 3,5 disponibles (4 con 0,5 vendido) + 2,5 = 6', async () => {
+      mockPrismaService.product.findFirst.mockResolvedValue(kgProduct);
+      mockPrismaService.$queryRaw.mockResolvedValue([
+        { stock: 4, stockFraction: '0.500' },
+      ]);
+      mockPrismaService.product.updateMany.mockClear();
+      await service.create(commerceId, userId, kgDto);
+      expect(mockPrismaService.product.updateMany).toHaveBeenCalledWith({
+        where: { id: 'prod-1', commerceId },
+        data: { stock: 6, stockFraction: 0 },
+      });
+    });
+
+    it('con parte decimal guarda entero + fracción vendida', async () => {
+      mockPrismaService.product.findFirst.mockResolvedValue(kgProduct);
+      mockPrismaService.$queryRaw.mockResolvedValue([
+        { stock: 0, stockFraction: 0 },
+      ]);
+      mockPrismaService.product.updateMany.mockClear();
+      await service.create(commerceId, userId, { ...kgDto, quantity: 12.5 });
+      expect(mockPrismaService.product.updateMany).toHaveBeenCalledWith({
+        where: { id: 'prod-1', commerceId },
+        data: { stock: 13, stockFraction: 0.5 },
+      });
+    });
+
+    it('anular una compra decimal resta lo mismo y no baja de 0', async () => {
+      mockPrismaService.purchase.findFirst = jest.fn().mockResolvedValue({
+        id: 'purchase-1',
+        commerceId,
+        productId: 'prod-1',
+        quantity: new Prisma.Decimal('2.5'),
+      });
+      mockPrismaService.purchase.delete = jest.fn().mockResolvedValue({});
+      mockPrismaService.$queryRaw.mockResolvedValue([
+        { stock: 3, stockFraction: '0.500' }, // 2,5 disponibles
+      ]);
+      mockPrismaService.product.updateMany.mockClear();
+      await service.remove('purchase-1', commerceId);
+      expect(mockPrismaService.product.updateMany).toHaveBeenCalledWith({
+        where: { id: 'prod-1', commerceId },
+        data: { stock: 0, stockFraction: 0 },
+      });
+    });
+
+    it('una compra entera sobre un producto con fracción vendida la conserva', async () => {
+      mockPrismaService.product.findFirst.mockResolvedValue(kgProduct);
+      mockPrismaService.product.updateMany.mockClear();
+      await service.create(commerceId, userId, { ...kgDto, quantity: 5 });
+      expect(mockPrismaService.product.updateMany).toHaveBeenCalledWith({
+        where: { id: 'prod-1', commerceId },
+        data: { stock: { increment: 5 } },
       });
     });
   });
