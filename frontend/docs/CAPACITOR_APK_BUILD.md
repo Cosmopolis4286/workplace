@@ -479,3 +479,29 @@ sitio. Código: `utils/appUpdate.ts`, `composables/core/useAppUpdate.ts`,
 Usa `@capacitor/browser`: tras `pnpm install` corre `npx cap sync android`. En el
 teléfono, Android pedirá permitir «instalar apps desconocidas» al navegador la
 primera vez. **No probado en dispositivo.**
+
+
+## 16. Tokens de sesión en almacenamiento seguro
+
+En la web los tokens viven en cookies httpOnly. En la app no hay cookies de
+sesión, así que estaban en `localStorage` (texto plano en el WebView). Ahora van
+en el almacén seguro del sistema con `@aparajita/capacitor-secure-storage`
+(Android: AES-GCM con una clave del Keystore; iOS: Keychain).
+
+- `utils/tokenVault.ts` (lógica, con tests) y `utils/secureTokens.ts` (plugin).
+- `plugins/auth.client.ts` espera `hydrateNativeSession()` antes de verificar la
+  sesión: el almacén es asíncrono y la primera petición debe salir con token.
+- **Migración sin cerrar sesiones:** si el teléfono tiene los tokens en
+  `localStorage` (versión anterior), se pasan al almacén seguro y se borra la
+  copia en claro. Si el almacén falla, se conservan en `localStorage` (la sesión
+  sigue) y se avisa en consola.
+- Cierre de sesión borra los dos sitios. Las operaciones van en cola para que un
+  cierre lento no borre el inicio de sesión siguiente.
+- Si Android restaura una copia de respaldo en otro teléfono, la clave del
+  Keystore no viaja: el almacén no se puede leer y el usuario simplemente vuelve
+  a iniciar sesión.
+
+**Límite:** protege el dato en reposo (copias de respaldo, lectura del
+almacenamiento, root). **No** protege contra un XSS: el JavaScript de la propia
+app sí puede pedirle el token al almacén. Tras `pnpm install` hay que correr
+`npx cap sync android` y recompilar. **No probado en dispositivo.**

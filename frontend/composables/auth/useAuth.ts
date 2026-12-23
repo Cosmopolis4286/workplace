@@ -4,6 +4,7 @@ import { Capacitor } from '@capacitor/core'
 import { resetWallets } from '../wallets/useWallets'
 import type { ProfileActivation } from '../users/useProfileActivations'
 import { createKeyedSingleFlight } from '../../utils/keyedSingleFlight'
+import { getTokenVault } from '../../utils/secureTokens'
 
 interface Commerce {
   id: string
@@ -153,25 +154,39 @@ let sessionVerification: Promise<void> | null = null
 function rehydrate(): void {
   if (initialized.value || !process.client) return
   initialized.value = true
-  const isNative = Capacitor.isNativePlatform()
   try {
     const storedUser = localStorage.getItem('auth_user')
     if (storedUser) currentUser.value = JSON.parse(storedUser) as User
-
-    if (isNative) {
-      const storedAccess = localStorage.getItem('auth_access_token')
-      const storedRefresh = localStorage.getItem('auth_refresh_token')
-      if (storedUser && storedAccess) {
-        accessToken.value = storedAccess
-        refreshToken.value = storedRefresh
-      } else {
-        currentUser.value = null
-      }
-    }
+    // En la app nativa los tokens no están en localStorage sino en el almacén
+    // seguro del sistema, que es asíncrono: los carga hydrateNativeSession()
+    // antes de que arranque la sesión (plugins/auth.client.ts).
   } catch {
     localStorage.removeItem('auth_user')
     localStorage.removeItem('auth_access_token')
     localStorage.removeItem('auth_refresh_token')
+  }
+}
+
+/**
+ * App nativa: carga los tokens del almacén seguro (y migra los que una versión
+ * anterior dejó en localStorage). Sin tokens no hay sesión: el usuario guardado
+ * se descarta, igual que antes. Debe resolverse antes de la primera petición
+ * autenticada; el plugin de auth la espera antes de verificar la sesión.
+ */
+export async function hydrateNativeSession(): Promise<void> {
+  if (!process.client || !Capacitor.isNativePlatform()) return
+  rehydrate()
+  let tokens: Awaited<ReturnType<ReturnType<typeof getTokenVault>['load']>> = null
+  try {
+    tokens = await getTokenVault().load()
+  } catch {
+    tokens = null
+  }
+  if (currentUser.value && tokens) {
+    accessToken.value = tokens.accessToken
+    refreshToken.value = tokens.refreshToken
+  } else {
+    currentUser.value = null
   }
 }
 
@@ -202,8 +217,9 @@ export const useAuth = () => {
     if (process.client) {
       localStorage.setItem('auth_user', JSON.stringify(data.user))
       if (isNative) {
-        localStorage.setItem('auth_access_token', data.accessToken)
-        localStorage.setItem('auth_refresh_token', data.refreshToken)
+        void getTokenVault()
+          .save({ accessToken: data.accessToken, refreshToken: data.refreshToken })
+          .catch(() => {})
       }
       // La respuesta de login/register/2FA no trae profiles/capabilities/
       // accountType (solo GET /auth/me). Sin esto, el dashboard caía al hero
@@ -224,6 +240,7 @@ export const useAuth = () => {
       localStorage.removeItem('auth_user')
       localStorage.removeItem('auth_access_token')
       localStorage.removeItem('auth_refresh_token')
+      if (isNative) void getTokenVault().clear().catch(() => {})
       // Copias y acciones sin conexión del usuario que se va.
       clearOfflineData()
     }
@@ -403,8 +420,9 @@ export const useAuth = () => {
         accessToken.value = data.accessToken
         refreshToken.value = data.refreshToken
         if (process.client && isNative) {
-          localStorage.setItem('auth_access_token', data.accessToken)
-          localStorage.setItem('auth_refresh_token', data.refreshToken)
+          void getTokenVault()
+            .save({ accessToken: data.accessToken, refreshToken: data.refreshToken })
+            .catch(() => {})
         }
         return true
       } catch (err: unknown) {
