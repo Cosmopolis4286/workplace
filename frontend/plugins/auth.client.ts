@@ -1,8 +1,14 @@
+import { hydrateNativeSession } from '~/composables/auth/useAuth'
+
 // JWT expira en 15 minutos; refrescamos preventivamente a los 12 para evitar
 // que una llamada a mitad de sesión dependa del reintento reactivo en 401.
 const REFRESH_INTERVAL = 12 * 60 * 1000
 
-export default defineNuxtPlugin(() => {
+export default defineNuxtPlugin(async () => {
+  // App nativa: los tokens viven en el almacén seguro (asíncrono). Hay que
+  // tenerlos cargados antes de verificar la sesión o de cualquier petición,
+  // si no la primera llamada saldría sin token y cerraría la sesión.
+  await hydrateNativeSession()
   const auth = useAuth()
   auth.ensureSessionVerified().catch(() => {})
 
