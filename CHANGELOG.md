@@ -4,6 +4,12 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Seguridad, avisos y privacidad al mismo nivel (2026-12-23)
+- **Configuración** ahora separa tres temas en pestañas propias: *Avisos* (antes «Cuenta y avisos»), *Seguridad* y *Privacidad*. Los enlaces antiguos siguen funcionando: `?activar=2fa` y `#two-factor` abren Seguridad y bajan a la tarjeta del 2FA.
+- **Seguridad:** un resumen de cuánta protección tiene la cuenta (correo verificado, teléfono verificado, verificación en dos pasos) con porcentaje, qué falta, por qué importa y el botón para resolverlo. Aparece en Configuración → Seguridad y arriba de Mi perfil → Seguridad. Ahí mismo, **Alertas de seguridad**: hasta ahora el backend guardaba los eventos raros de la cuenta (sesión renovada desde otra red o dispositivo, intento de reutilizar una sesión cerrada…) pero ninguna pantalla los mostraba. Se traducen a lenguaje simple, se resaltan las que piden atención (últimos 30 días) y hay un botón «Cerrar todas mis sesiones».
+- **Privacidad:** nueva pestaña «Lo que otros ven de ti» (nombre, foto, perfil público, y para quien vende, si la tienda y su contacto son visibles —con la razón si el administrador desactivó el contacto público—) con el enlace para cambiar cada cosa, más acceso a la política de privacidad, los términos y la eliminación de cuenta.
+- Sin cambios en el backend. **No probado en la app Android.**
+
 ### El usuario ya no puede cambiar su nombre (2026-12-23)
 - El formulario del perfil ya mostraba nombre y apellido de solo lectura, pero la API (`PATCH /auth/me`) seguía aceptando un cambio desde cualquier cliente. Ahora el backend lo rechaza (400): el nombre respalda la verificación de identidad (KYC), los recibos y la confianza entre compradores y vendedores. Reenviar el mismo nombre no cuenta como cambio (el formulario manda todos sus campos), y el panel de administración sigue pudiendo corregirlo.
 - En la pantalla se explica el porqué, con un candado, y se indica que un error se corrige pidiéndolo a soporte desde «Reportar un problema».
