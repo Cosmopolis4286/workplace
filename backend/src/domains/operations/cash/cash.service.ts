@@ -86,6 +86,7 @@ export class CashService {
           commerceId,
           openedBy,
           openingAmount: dto.openingAmount,
+          openingAmountVes: dto.openingAmountVes ?? 0,
           notes: dto.notes,
         },
       });
@@ -125,8 +126,13 @@ export class CashService {
           this.i18n.t('cash.session.no_open_session')
         );
 
-      const { expectedAmount } = await this.getSummary(commerceId, session, tx);
+      const { expectedAmount, expectedAmountVes } = await this.getSummary(
+        commerceId,
+        session,
+        tx
+      );
       const difference = sub(dto.countedAmount, expectedAmount);
+      const vesCounted = dto.countedAmountVes !== undefined;
 
       return tx.cashSession.update({
         where: { id: session.id },
@@ -135,6 +141,16 @@ export class CashService {
           countedAmount: dto.countedAmount,
           expectedAmount,
           difference,
+          ...(vesCounted
+            ? {
+                countedAmountVes: dto.countedAmountVes,
+                expectedAmountVes,
+                differenceVes: sub(
+                  dto.countedAmountVes ?? 0,
+                  expectedAmountVes
+                ),
+              }
+            : {}),
           closedAt: new Date(),
           closedBy,
           closingNotes: dto.closingNotes,
@@ -155,7 +171,8 @@ export class CashService {
     tx: Prisma.TransactionClient,
     commerceId: string,
     soldAt: Date,
-    amount: MoneyInput
+    amount: MoneyInput,
+    currency: 'USD' | 'VES' = 'USD'
   ) {
     const closed = await tx.cashSession.findFirst({
       where: {
@@ -168,6 +185,23 @@ export class CashService {
     });
     if (!closed) return null;
     await this.lockSession(tx, closed.id);
+    if (currency === 'VES') {
+      // Solo se ajusta si ese cierre contó los bolívares; si no, no hay nada
+      // que comparar.
+      if (closed.countedAmountVes == null) return null;
+      const expectedVes = sum([closed.expectedAmountVes ?? 0, amount]);
+      const noteVes = `Venta de mostrador en Bs anotada sin señal (+${toNumber(amount).toFixed(2)} Bs) sumada al esperado después del cierre.`;
+      return tx.cashSession.update({
+        where: { id: closed.id },
+        data: {
+          expectedAmountVes: expectedVes,
+          differenceVes: sub(closed.countedAmountVes, expectedVes),
+          closingNotes: closed.closingNotes
+            ? `${closed.closingNotes}\n${noteVes}`
+            : noteVes,
+        },
+      });
+    }
     const expected = sum([closed.expectedAmount ?? 0, amount]);
     const note = `Venta de mostrador anotada sin señal (+${toNumber(amount).toFixed(2)}) sumada al esperado después del cierre.`;
     return tx.cashSession.update({
@@ -271,7 +305,12 @@ export class CashService {
 
   private async getSummary(
     commerceId: string,
-    session: { id: string; openingAmount: MoneyInput; openedAt: Date },
+    session: {
+      id: string;
+      openingAmount: MoneyInput;
+      openingAmountVes?: MoneyInput;
+      openedAt: Date;
+    },
     client: Prisma.TransactionClient | PrismaService = this.prisma
   ) {
     const [cashSales, movements, otherSales, counterSales] = await Promise.all([
@@ -331,6 +370,11 @@ export class CashService {
     const counterCashTotal = sum(counterCash.map((c) => c._sum.total ?? 0));
     const counterCashCount = counterCash.reduce((n, c) => n + c._count, 0);
     const counterVes = counterSales.filter((c) => c.currency === 'VES');
+    const counterVesCash = counterVes.filter((c) => c.paymentMethod === 'CASH');
+    const expectedAmountVes = sum([
+      session.openingAmountVes ?? 0,
+      ...counterVesCash.map((c) => c._sum.total ?? 0),
+    ]);
     const cashSalesTotal = toNumber(
       sum([cashSales._sum.total ?? 0, counterCashTotal])
     );
@@ -354,6 +398,9 @@ export class CashService {
       manualIncome: toNumber(movementsByType.INCOME),
       manualWithdrawals: toNumber(movementsByType.WITHDRAWAL),
       expectedAmount: toNumber(expectedAmount),
+      // Efectivo esperado en bolívares: lo que había al abrir + ventas de
+      // mostrador en Bs cobradas en efectivo. Sin movimientos manuales en Bs.
+      expectedAmountVes: toNumber(expectedAmountVes),
       otherSales: [
         ...(otherSales ?? []).map((o) => ({
           method: o.paymentMethod as string,

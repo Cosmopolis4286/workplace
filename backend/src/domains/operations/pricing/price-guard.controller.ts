@@ -18,6 +18,14 @@ export class PriceGuardController {
     private readonly commerceResolver: CommerceResolverService
   ) {}
 
+  // Antes de ':productId/...' para que «margin-alerts» no se lea como id.
+  @Get('margin-alerts')
+  @RequirePermission('purchases:view')
+  async marginAlerts(@CurrentUser() user: any) {
+    const commerceId = await this.commerceResolver.resolve(user.id);
+    return this.priceGuardService.getMarginAlerts(commerceId);
+  }
+
   @Get(':productId/min-price')
   @RequirePermission('purchases:view')
   async getMinPrice(

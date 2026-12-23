@@ -2,7 +2,13 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { I18nService } from 'nestjs-i18n';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { PurchasesService } from '../purchases/purchases.service';
-import { RATE_SCALE, toNumber } from '../../../common/money/money';
+import { average, RATE_SCALE, toNumber } from '../../../common/money/money';
+import { evaluateMargin } from './margin-alert.util';
+
+// Mismas 5 compras recientes que usa el costo de reposición del producto.
+const SAMPLE = 5;
+const MAX_PRODUCTS = 2000;
+const MAX_PURCHASES = 20000;
 
 @Injectable()
 export class PriceGuardService {
@@ -109,5 +115,87 @@ export class PriceGuardService {
       simulatedMarginPct,
       belowSimulatedMinPrice: price < simulatedMinPrice,
     };
+  }
+
+  /**
+   * Productos cuyo precio ya no cubre el costo de reposición con el margen
+   * mínimo, los más desfasados primero. Una sola pasada para todo el
+   * comercio (no producto por producto).
+   */
+  async getMarginAlerts(commerceId: string) {
+    const [products, settings] = await Promise.all([
+      this.prisma.product.findMany({
+        where: {
+          commerceId,
+          isBundle: false,
+          price: { gt: 0 },
+          status: { not: 'UNAVAILABLE' },
+        },
+        select: {
+          id: true,
+          name: true,
+          price: true,
+          cost: true,
+          minMarginPct: true,
+        },
+        take: MAX_PRODUCTS,
+      }),
+      this.prisma.commerceSettings.findUnique({
+        where: { commerceId },
+        select: { minMarginPct: true },
+      }),
+    ]);
+    if (products.length === 0) return { data: [] };
+
+    const defaultMargin = toNumber(settings?.minMarginPct ?? 15, RATE_SCALE);
+    const purchases = await this.prisma.purchase.findMany({
+      where: { commerceId, productId: { in: products.map((p) => p.id) } },
+      orderBy: { purchasedAt: 'desc' },
+      select: { productId: true, unitCostUsd: true },
+      take: MAX_PURCHASES,
+    });
+    const recent = new Map<
+      string,
+      (typeof purchases)[number]['unitCostUsd'][]
+    >();
+    for (const p of purchases) {
+      const list = recent.get(p.productId) ?? [];
+      if (list.length < SAMPLE) {
+        list.push(p.unitCostUsd);
+        recent.set(p.productId, list);
+      }
+    }
+
+    const data = products
+      .map((p) => {
+        const samples = recent.get(p.id);
+        const fromPurchases = !!samples && samples.length > 0;
+        const costUsd = fromPurchases
+          ? toNumber(average(samples), RATE_SCALE)
+          : toNumber(p.cost, RATE_SCALE);
+        const price = toNumber(p.price);
+        const minMarginPct =
+          p.minMarginPct !== null && p.minMarginPct !== undefined
+            ? toNumber(p.minMarginPct, RATE_SCALE)
+            : defaultMargin;
+        const e = evaluateMargin({ price, costUsd, minMarginPct });
+        return {
+          productId: p.id,
+          name: p.name,
+          price,
+          costUsd,
+          usingReplacementCost: fromPurchases,
+          minMarginPct,
+          marginPct: e.marginPct,
+          minPrice: e.minPrice,
+          gapUsd: e.gapUsd,
+          belowMin: e.belowMin,
+        };
+      })
+      .filter((r) => r.belowMin)
+      .sort((a, b) => b.gapUsd - a.gapUsd)
+      .slice(0, 100)
+      .map(({ belowMin: _belowMin, ...row }) => row);
+    return { data };
   }
 }

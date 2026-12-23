@@ -41,6 +41,11 @@
           />
         </div>
         <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">Bolívares en el cajón (opcional)</label>
+          <input v-model.number="openForm.openingAmountVes" type="number" min="0" step="0.01" class="input-field" placeholder="0.00" />
+          <p class="text-xs text-gray-400 mt-1">Si cobras en efectivo en Bs, anótalos aquí para cuadrarlos al cerrar.</p>
+        </div>
+        <div>
           <label class="block text-sm font-medium text-gray-700 mb-1">Notas (opcional)</label>
           <input v-model="openForm.notes" type="text" class="input-field" placeholder="Ej. Cambio inicial del turno" />
         </div>
@@ -100,8 +105,8 @@
       </div>
 
       <p v-if="current!.counterSalesVes?.count" class="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-3">
-        También hay {{ current!.counterSalesVes.count }} venta(s) de mostrador en bolívares por <strong>Bs {{ current!.counterSalesVes.total.toLocaleString('es-VE', { minimumFractionDigits: 2 }) }}</strong>.
-        No suman al efectivo esperado, que se lleva en dólares: cuéntalas aparte al cerrar.
+        También hay {{ current!.counterSalesVes.count }} venta(s) de mostrador en bolívares por <strong>{{ formatBs(current!.counterSalesVes.total) }}</strong>.
+        No suman al efectivo en dólares: al cerrar cuenta los bolívares aparte (esperado en efectivo: <strong>{{ formatBs(current!.expectedAmountVes ?? 0) }}</strong>).
       </p>
 
       <!-- Movements list -->
@@ -173,6 +178,9 @@
             >
               {{ (s.difference ?? 0) === 0 ? 'Cuadrada' : (s.difference ?? 0) > 0 ? `Sobrante ${formatCurrency(s.difference!)}` : `Faltante ${formatCurrency(Math.abs(s.difference!))}` }}
             </p>
+            <p v-if="s.differenceVes != null && Number(s.differenceVes) !== 0" class="text-xs font-medium" :class="Number(s.differenceVes) > 0 ? 'text-green-600' : 'text-red-600'">
+              Bs: {{ Number(s.differenceVes) > 0 ? 'sobrante' : 'faltante' }} {{ formatBs(Math.abs(Number(s.differenceVes))) }}
+            </p>
           </div>
         </button>
       </div>
@@ -191,6 +199,11 @@
               <div class="flex justify-between"><dt class="text-gray-500">Esperado</dt><dd>{{ formatCurrency(detail.expectedAmount ?? 0) }}</dd></div>
               <div class="flex justify-between"><dt class="text-gray-500">Contado</dt><dd>{{ formatCurrency(detail.countedAmount ?? 0) }}</dd></div>
               <div class="flex justify-between font-semibold"><dt>Diferencia</dt><dd :class="(detail.difference ?? 0) === 0 ? 'text-gray-600' : (detail.difference ?? 0) > 0 ? 'text-green-600' : 'text-red-600'">{{ formatCurrency(detail.difference ?? 0) }}</dd></div>
+              <template v-if="detail.countedAmountVes != null">
+                <div class="flex justify-between pt-2"><dt class="text-gray-500">Bs esperados</dt><dd>{{ formatBs(Number(detail.expectedAmountVes ?? 0)) }}</dd></div>
+                <div class="flex justify-between"><dt class="text-gray-500">Bs contados</dt><dd>{{ formatBs(Number(detail.countedAmountVes)) }}</dd></div>
+                <div class="flex justify-between font-semibold"><dt>Diferencia Bs</dt><dd :class="Number(detail.differenceVes ?? 0) === 0 ? 'text-gray-600' : Number(detail.differenceVes) > 0 ? 'text-green-600' : 'text-red-600'">{{ formatBs(Number(detail.differenceVes ?? 0)) }}</dd></div>
+              </template>
               <div v-if="detail.closingNotes" class="pt-2 text-gray-600"><span class="text-gray-500">Notas:</span> {{ detail.closingNotes }}</div>
             </dl>
             <h4 class="text-sm font-semibold text-gray-700 mb-2">Movimientos</h4>
@@ -262,6 +275,7 @@
             <DialogTitle class="text-lg font-semibold text-gray-900 mb-2">Cerrar caja</DialogTitle>
             <p class="text-sm text-gray-500 mb-4">
               Esperado en caja: <strong>{{ formatCurrency(current?.expectedAmount ?? 0) }}</strong>
+              <template v-if="hasVes"> · <strong>{{ formatBs(current?.expectedAmountVes ?? 0) }}</strong> en efectivo</template>
             </p>
             <form class="space-y-4" @submit.prevent="handleClose">
               <div>
@@ -270,6 +284,13 @@
               </div>
               <p v-if="closeForm.countedAmount !== null" class="text-sm font-medium" :class="closeDifferenceClass">
                 {{ closeDifferenceLabel }}
+              </p>
+              <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Bolívares contados <span class="text-gray-400 font-normal">(opcional)</span></label>
+                <input v-model.number="closeForm.countedAmountVes" type="number" min="0" step="0.01" class="input-field" placeholder="Déjalo vacío si no manejas Bs" />
+              </div>
+              <p v-if="closeDifferenceVes !== null" class="text-sm font-medium" :class="closeDifferenceVes === 0 ? 'text-gray-500' : closeDifferenceVes > 0 ? 'text-green-600' : 'text-red-600'">
+                {{ vesDifferenceLabel(closeDifferenceVes) }}
               </p>
               <div>
                 <label class="block text-sm font-medium text-gray-700 mb-1">Notas (opcional)</label>
@@ -290,6 +311,7 @@
 </template>
 
 <script setup lang="ts">
+import { formatBs, vesDifference, vesDifferenceLabel } from '~/utils/cashVes'
 definePageMeta({ middleware: 'auth' })
 
 import { ref, computed, onMounted } from 'vue'
@@ -346,12 +368,16 @@ const closingsChartData = computed(() => {
 })
 
 // ── Open form ──────────────────────────────────────────────────────────────
-const openForm = ref<{ openingAmount: number | null; notes: string }>({ openingAmount: null, notes: '' })
+const openForm = ref<{ openingAmount: number | null; openingAmountVes: number | null; notes: string }>({ openingAmount: null, openingAmountVes: null, notes: '' })
 
 async function handleOpen() {
   if (openForm.value.openingAmount === null) return
-  const ok = await openSession({ openingAmount: openForm.value.openingAmount, notes: openForm.value.notes || undefined })
-  if (ok) openForm.value = { openingAmount: null, notes: '' }
+  const ok = await openSession({
+    openingAmount: openForm.value.openingAmount,
+    openingAmountVes: openForm.value.openingAmountVes ?? undefined,
+    notes: openForm.value.notes || undefined,
+  })
+  if (ok) openForm.value = { openingAmount: null, openingAmountVes: null, notes: '' }
 }
 
 // ── Movement modal ─────────────────────────────────────────────────────────
@@ -384,7 +410,14 @@ async function handleAddMovement() {
 
 // ── Close modal ─────────────────────────────────────────────────────────────
 const showCloseModal = ref(false)
-const closeForm = ref<{ countedAmount: number | null; closingNotes: string }>({ countedAmount: null, closingNotes: '' })
+const closeForm = ref<{ countedAmount: number | null; countedAmountVes: number | null; closingNotes: string }>({ countedAmount: null, countedAmountVes: null, closingNotes: '' })
+
+// Hay bolívares en juego si se abrió con Bs o hubo ventas en efectivo en Bs.
+const hasVes = computed(() => (current.value?.expectedAmountVes ?? 0) > 0)
+
+// El campo vacío llega como '' con v-model.number: eso es «no contó».
+const countedVes = computed(() => (typeof closeForm.value.countedAmountVes === 'number' ? closeForm.value.countedAmountVes : null))
+const closeDifferenceVes = computed(() => vesDifference(countedVes.value, current.value?.expectedAmountVes ?? 0))
 
 const closeDifference = computed(() => {
   if (closeForm.value.countedAmount === null || !current.value) return null
@@ -410,18 +443,19 @@ async function handleClose() {
   const diff = closeDifference.value ?? 0
   const go = await confirm({
     title: 'Cerrar caja',
-    message: `${closeDifferenceLabel.value || 'La caja cuadra.'} Esperado ${formatCurrency(current.value?.expectedAmount ?? 0)} · Contado ${formatCurrency(closeForm.value.countedAmount)}. Una vez cerrada no se puede reabrir ni modificar el arqueo.`,
+    message: `${closeDifferenceLabel.value || 'La caja cuadra.'} Esperado ${formatCurrency(current.value?.expectedAmount ?? 0)} · Contado ${formatCurrency(closeForm.value.countedAmount)}.${closeDifferenceVes.value !== null ? ` ${vesDifferenceLabel(closeDifferenceVes.value)}` : ''} Una vez cerrada no se puede reabrir ni modificar el arqueo.`,
     confirmText: 'Cerrar caja',
-    variant: diff === 0 ? 'primary' : 'danger',
+    variant: diff === 0 && !closeDifferenceVes.value ? 'primary' : 'danger',
   })
   if (!go) return
   const closed = await closeSession({
     countedAmount: closeForm.value.countedAmount,
+    countedAmountVes: countedVes.value ?? undefined,
     closingNotes: closeForm.value.closingNotes || undefined,
   })
   if (closed) {
     showCloseModal.value = false
-    closeForm.value = { countedAmount: null, closingNotes: '' }
+    closeForm.value = { countedAmount: null, countedAmountVes: null, closingNotes: '' }
     await loadHistory()
   }
 }

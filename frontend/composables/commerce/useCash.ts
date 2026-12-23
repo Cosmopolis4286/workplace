@@ -21,12 +21,17 @@ export interface CashSession {
   id: string
   status: CashSessionStatus
   openingAmount: number
+  openingAmountVes?: number | string
   openedAt: string
   openedBy: string
   notes?: string
   countedAmount?: number
   expectedAmount?: number
   difference?: number
+  // Arqueo del efectivo en bolívares (null si ese cierre no lo contó).
+  countedAmountVes?: number | string | null
+  expectedAmountVes?: number | string | null
+  differenceVes?: number | string | null
   closedAt?: string
   closedBy?: string
   closingNotes?: string
@@ -41,6 +46,8 @@ export interface CashSessionSummary extends CashSession {
   cashSalesCount: number
   manualIncome: number
   manualWithdrawals: number
+  /** Bs esperados en efectivo: apertura en Bs + ventas de mostrador en Bs cobradas en efectivo. */
+  expectedAmountVes?: number
   otherSales?: { method: string; total: number; count: number }[]
   /** Ventas de mostrador en efectivo (USD) ya incluidas en las ventas en efectivo. */
   counterSalesCash?: { total: number; count: number }
@@ -106,7 +113,7 @@ export function useCash() {
     }
   }
 
-  async function openSession(payload: { openingAmount: number; notes?: string }): Promise<boolean> {
+  async function openSession(payload: { openingAmount: number; openingAmountVes?: number; notes?: string }): Promise<boolean> {
     loadingAction.value = true
     error.value = null
     try {
@@ -121,7 +128,7 @@ export function useCash() {
     }
   }
 
-  async function closeSession(payload: { countedAmount: number; closingNotes?: string }): Promise<CashSession | null> {
+  async function closeSession(payload: { countedAmount: number; countedAmountVes?: number; closingNotes?: string }): Promise<CashSession | null> {
     loadingAction.value = true
     error.value = null
     try {

@@ -1,5 +1,11 @@
 <template>
   <div class="space-y-4">
+    <div v-if="queue.length > 0" class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3">
+      <p class="text-sm text-amber-900">
+        <strong>{{ queue.length }}</strong> {{ queue.length === 1 ? 'cliente vencido' : 'clientes vencidos' }} sin recordatorio reciente.
+      </p>
+      <button class="btn-primary text-sm" @click="showQueue = true">Cobrar a los vencidos</button>
+    </div>
     <div class="card divide-y divide-gray-100">
       <template v-if="loading">
         <div v-for="i in 3" :key="i" class="p-4 flex items-center gap-4">
@@ -68,6 +74,13 @@
         </div>
       </template>
     </div>
+    <CollectionQueueModal
+      :open="showQueue"
+      :queue="frozenQueue"
+      :commerce-name="commerce?.name"
+      :ves-per-usd="vesPerUsd"
+      @close="showQueue = false"
+    />
     <p class="text-xs text-gray-400">
       Los saldos están en dólares a la tasa del día de cada venta. El recordatorio lo envías tú desde tu WhatsApp.
     </p>
@@ -75,13 +88,14 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
+import CollectionQueueModal from '~/components/accounts/CollectionQueueModal.vue'
 import { BookOpenIcon, ChatBubbleLeftEllipsisIcon } from '@heroicons/vue/24/outline'
 import type { LedgerRow } from '~/composables/commerce/useAccounts'
 import { useDualPrice } from '~/composables/catalog/useDualPrice'
 import { useAuth } from '~/composables/auth/useAuth'
 import { fiadoReminderText, fiadoReminderUrl } from '~/utils/fiadoReminder'
-import { sortForCollection, reminderAgeLabel, wasRemindedRecently } from '~/utils/fiadoLedger'
+import { sortForCollection, collectionQueue, reminderAgeLabel, wasRemindedRecently } from '~/utils/fiadoLedger'
 import { useAccounts } from '~/composables/commerce/useAccounts'
 
 const props = defineProps<{ rows: LedgerRow[]; loading: boolean }>()
@@ -90,6 +104,11 @@ defineEmits<{ create: []; open: [customerId: string] }>()
 const { markReminded } = useAccounts()
 // Lo vencido primero: es lo que más urge cobrar.
 const sortedRows = computed(() => sortForCollection(props.rows))
+const queue = computed(() => collectionQueue(props.rows))
+const showQueue = ref(false)
+// Copia al abrir: marcar «recordado» recarga la lista y la cola no debe cambiar a medias.
+const frozenQueue = ref<LedgerRow[]>([])
+watch(showQueue, (v) => { if (v) frozenQueue.value = [...queue.value] })
 const { loadRate, vesPerUsd } = useDualPrice()
 const { commerce } = useAuth()
 onMounted(() => { loadRate() })

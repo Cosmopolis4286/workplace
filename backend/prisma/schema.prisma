@@ -1814,6 +1814,12 @@ model CashSession {
   closedAt       DateTime?
   closedBy       String?
   closingNotes   String?
+  // Efectivo en bolívares: se cuenta aparte (la caja en dólares no lo mezcla).
+  // countedAmountVes null = no se contó (cierres anteriores o sin bolívares).
+  openingAmountVes  Decimal        @default(0) @db.Decimal(20, 2)
+  countedAmountVes  Decimal?       @db.Decimal(20, 2)
+  expectedAmountVes Decimal?       @db.Decimal(20, 2)
+  differenceVes     Decimal?       @db.Decimal(20, 2)
   movements      CashMovement[]
   commerceId     String
   commerce       Commerce          @relation(fields: [commerceId], references: [id], onDelete: Cascade)
