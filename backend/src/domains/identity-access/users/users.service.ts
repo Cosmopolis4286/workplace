@@ -1367,6 +1367,26 @@ export class UsersService {
   }
 
   async updateProfile(id: string, dto: UpdateProfileDto) {
+    // El nombre legal no lo cambia el propio usuario: respalda la verificación
+    // de identidad (KYC), los recibos y la confianza entre compradores y
+    // vendedores. Un error al registrarse lo corrige soporte (el panel de
+    // administración sí edita usuarios). Enviar el mismo valor que ya tiene no
+    // es un cambio: el formulario del perfil reenvía todos sus campos.
+    if (dto.firstName !== undefined || dto.lastName !== undefined) {
+      const current = await this.prisma.user.findUnique({
+        where: { id },
+        select: { firstName: true, lastName: true },
+      });
+      const changes = (next: string | undefined, now: string | undefined) =>
+        next !== undefined && next.trim() !== (now ?? '').trim();
+      if (
+        changes(dto.firstName, current?.firstName) ||
+        changes(dto.lastName, current?.lastName)
+      ) {
+        throw new BadRequestException(this.i18n.t('users.name_locked'));
+      }
+    }
+
     let previousEmail: string | undefined;
     let phoneChanged = false;
     if (dto.phone !== undefined) {

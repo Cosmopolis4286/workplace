@@ -1,4 +1,4 @@
-import { NotFoundException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { UsersService } from '../../domains/identity-access/users/users.service';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -696,6 +696,67 @@ describe('UsersService', () => {
         where: { id: 'p1' },
         data: { status: 'SUSPENDED' },
       });
+    });
+  });
+
+  describe('updateProfile — el nombre no lo cambia el usuario', () => {
+    const current = { firstName: 'Ana', lastName: 'Pérez' };
+
+    beforeEach(() => {
+      mockPrismaService.user.update.mockReset();
+      mockPrismaService.user.findUnique.mockReset();
+      mockPrismaService.user.findUnique.mockResolvedValue(current);
+      mockPrismaService.user.update.mockResolvedValue({
+        id: 'u1',
+        ...current,
+        password: 'x',
+        twoFactorSecret: null,
+      });
+    });
+
+    it('rechaza un nombre distinto y no escribe nada', async () => {
+      await expect(
+        service.updateProfile('u1', { firstName: 'Luisa' } as any)
+      ).rejects.toThrow(BadRequestException);
+      await expect(
+        service.updateProfile('u1', { lastName: 'Gómez' } as any)
+      ).rejects.toThrow(BadRequestException);
+      await expect(
+        service.updateProfile('u1', {
+          firstName: 'Ana',
+          lastName: 'Gómez',
+        } as any)
+      ).rejects.toThrow(BadRequestException);
+      expect(mockPrismaService.user.update).not.toHaveBeenCalled();
+    });
+
+    it('usa el mensaje del nombre bloqueado', async () => {
+      await expect(
+        service.updateProfile('u1', { firstName: 'Luisa' } as any)
+      ).rejects.toThrow('users.name_locked');
+    });
+
+    it('acepta reenviar el mismo nombre (el formulario manda todos los campos)', async () => {
+      await service.updateProfile('u1', {
+        firstName: 'Ana',
+        lastName: 'Pérez',
+        city: 'Tucupita',
+      } as any);
+      expect(mockPrismaService.user.update).toHaveBeenCalledTimes(1);
+      expect(mockPrismaService.user.update.mock.calls[0][0].data.city).toBe(
+        'Tucupita'
+      );
+    });
+
+    it('espacios alrededor no cuentan como un cambio', async () => {
+      await service.updateProfile('u1', { firstName: ' Ana ' } as any);
+      expect(mockPrismaService.user.update).toHaveBeenCalledTimes(1);
+    });
+
+    it('sin nombre en el cuerpo ni siquiera consulta el nombre', async () => {
+      await service.updateProfile('u1', { city: 'Tucupita' } as any);
+      expect(mockPrismaService.user.findUnique).not.toHaveBeenCalled();
+      expect(mockPrismaService.user.update).toHaveBeenCalledTimes(1);
     });
   });
 
