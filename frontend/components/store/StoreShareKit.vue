@@ -103,6 +103,7 @@ import { useToast } from '~/composables/ui/useToast'
 import { useStoreStatusImage, type StatusHighlight } from '~/composables/catalog/useStoreStatusImage'
 import { shareFileName, whatsappLink, type ShareTarget } from '~/utils/shareLinks'
 import { renderPoster } from '~/utils/storePoster'
+import { canShare, isNativeApp, saveDataUrl, shareLink } from '~/utils/nativeFile'
 
 const props = defineProps<{
   url: string
@@ -131,7 +132,7 @@ const qrDataUrl = ref<string | null>(null)
 const qrFailed = ref(false)
 const copied = ref(false)
 const busy = ref<'poster' | 'status' | null>(null)
-const canNativeShare = typeof navigator !== 'undefined' && !!navigator.share
+const canNativeShare = canShare()
 
 // El QR se regenera al cambiar entre tienda y perfil. Si se cambia rápido, solo
 // se aplica el último resultado; un fallo deja un botón de reintento.
@@ -151,19 +152,22 @@ async function buildQr() {
 watch(currentUrl, buildQr)
 onMounted(buildQr)
 
-function saveFile(href: string, name: string) {
-  const a = document.createElement('a')
-  a.href = href
-  a.download = name
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
+// En la web descarga el archivo; en la APK abre la hoja de compartir (el
+// WebView no descarga). 'cancelled' = cerró la hoja sin elegir: sin aviso.
+async function saveFile(href: string, name: string): Promise<boolean> {
+  const outcome = await saveDataUrl(href, name, { title: props.title })
+  return outcome !== 'cancelled'
 }
 
-function downloadQr() {
+async function downloadQr() {
   if (!qrDataUrl.value) return
-  saveFile(qrDataUrl.value, shareFileName('qr', props.title, target.value))
-  toast.success('QR descargado')
+  try {
+    if (await saveFile(qrDataUrl.value, shareFileName('qr', props.title, target.value))) {
+      toast.success(isNativeApp() ? 'QR listo' : 'QR descargado')
+    }
+  } catch {
+    toast.error('No pudimos guardar el QR', 'Inténtalo de nuevo.')
+  }
 }
 
 // Cartel A4 con el QR grande: se abre el diálogo de impresión sin salir de la
@@ -179,6 +183,14 @@ async function printPoster() {
       brand: props.brand,
       headline: target.value === 'profile' ? 'Conóceme en WorkPlace' : 'Haz tu pedido aquí',
     })
+    // El WebView de la APK no imprime desde un iframe: ahí se entrega la imagen
+    // para guardarla o mandarla a imprimir desde el teléfono.
+    if (isNativeApp()) {
+      if (await saveFile(poster, shareFileName('cartel', props.title, target.value))) {
+        toast.info('Cartel listo', 'Guárdalo o envíalo a quien te lo imprima.')
+      }
+      return
+    }
     const frame = document.createElement('iframe')
     frame.setAttribute('aria-hidden', 'true')
     frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;'
@@ -205,7 +217,7 @@ async function printPoster() {
     // Dar tiempo al diálogo antes de quitar el iframe.
     setTimeout(() => frame.remove(), 60_000)
     if (!printed) {
-      saveFile(poster, shareFileName('cartel', props.title, target.value))
+      await saveFile(poster, shareFileName('cartel', props.title, target.value))
       toast.info('Cartel descargado', 'No pudimos abrir la impresión: imprímelo desde tus descargas.')
     }
   } catch {
@@ -224,7 +236,7 @@ async function downloadStatusImage() {
       url: currentUrl.value,
       highlights: props.highlights,
     })
-    saveFile(dataUrl, shareFileName('estado', props.title, target.value))
+    await saveFile(dataUrl, shareFileName('estado', props.title, target.value))
   } catch {
     toast.error('No pudimos preparar la imagen', 'Inténtalo de nuevo.')
   } finally {
@@ -244,10 +256,7 @@ async function copyLink() {
 }
 
 async function nativeShare() {
-  try {
-    await navigator.share({ title: props.title, url: currentUrl.value })
-  } catch {
-    // AbortError si el usuario cancela el share sheet — no es un error real.
-  }
+  // 'cancelled' (cerró la hoja) no es un error: sin aviso.
+  await shareLink({ title: props.title, url: currentUrl.value })
 }
 </script>

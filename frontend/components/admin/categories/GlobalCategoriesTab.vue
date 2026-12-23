@@ -233,6 +233,7 @@
 
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted } from 'vue'
+import { saveBlob } from '~/utils/nativeFile'
 import { XMarkIcon } from '@heroicons/vue/24/outline'
 
 interface GSub { id: string; name: string; description?: string }
@@ -413,11 +414,7 @@ async function gConfirmDeleteSub(sub: GSub) {
 async function exportGlobal() {
   try {
     const csv = await get<string>('/categories-global/export/csv')
-    const a   = document.createElement('a')
-    a.href    = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }))
-    a.download = 'categorias-globales.csv'
-    a.click()
-    URL.revokeObjectURL(a.href)
+    await saveBlob(new Blob([csv], { type: 'text/csv' }), 'categorias-globales.csv')
     showToast('Categorías exportadas')
   } catch (e: any) {
     showToast(e?.message || 'Error al exportar', 'error')

@@ -1,5 +1,6 @@
 import { ref, computed } from 'vue'
 import { useApi } from '../core/useApi'
+import { saveBlob } from '../../utils/nativeFile'
 import { useUserPreferences } from '../users/useUserPreferences'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -329,12 +330,7 @@ export function useExpenses() {
     })
     const qs = params.toString()
     const blob = await get<Blob>(`/expenses/export${qs ? '?' + qs : ''}`, { parseAs: 'blob' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `gastos-${new Date().toISOString().slice(0, 10)}.csv`
-    a.click()
-    setTimeout(() => URL.revokeObjectURL(url), 10_000)
+    await saveBlob(blob, `gastos-${new Date().toISOString().slice(0, 10)}.csv`, { title: 'Gastos' })
   }
 
   // La foto del recibo es privada: se pide autenticada y se abre como blob.

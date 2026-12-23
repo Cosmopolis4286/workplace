@@ -2,14 +2,12 @@
 // →click→revokeObjectURL que antes vivía triplicado (reports.vue, sales.vue,
 // useAnalytics.ts) y la construcción manual de CSV con comillas que vivía
 // duplicada (StockReportModal.vue, inventory.vue).
+import { saveBlob } from '../../utils/nativeFile'
 
+// En la web descarga; en la APK abre la hoja de compartir (el WebView no
+// descarga). Un fallo al guardar no debe romper la pantalla que exporta.
 function downloadBlob(blob: Blob, filename: string) {
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = filename
-  a.click()
-  URL.revokeObjectURL(url)
+  saveBlob(blob, filename).catch((err) => console.error('No se pudo guardar el archivo:', err))
 }
 
 function dateStamp(): string {

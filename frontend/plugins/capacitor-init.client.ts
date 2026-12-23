@@ -3,6 +3,7 @@ import { StatusBar, Style } from '@capacitor/status-bar'
 import { SplashScreen } from '@capacitor/splash-screen'
 import { App } from '@capacitor/app'
 import { Keyboard } from '@capacitor/keyboard'
+import { deepLinkTarget } from '~/utils/deepLink'
 
 export default defineNuxtPlugin(async () => {
   // Solo ejecutar en dispositivo nativo
@@ -33,15 +34,12 @@ export default defineNuxtPlugin(async () => {
       }
     })
 
-    // Deep links (Android App Links): enlaces de https://playrke.com/reset-password
-    // y /verify-email abren la app y navegan a la ruta correspondiente del SPA
+    // Deep links (Android App Links): los enlaces de playrke.com listados en
+    // utils/deepLink.ts (tienda, producto, perfil, invitación…) abren la app y
+    // navegan a la ruta del SPA
     App.addListener('appUrlOpen', ({ url }) => {
-      try {
-        const { pathname, search } = new URL(url)
-        navigateTo(`${pathname}${search}`)
-      } catch (e) {
-        console.error('❌ Error procesando deep link:', e)
-      }
+      const target = deepLinkTarget(url)
+      if (target) navigateTo(target)
     })
 
     // Configurar teclado
