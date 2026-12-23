@@ -148,9 +148,11 @@
                       <option value="unidad">Unidad</option>
                       <option value="g">Gramos (g)</option>
                       <option value="ml">Mililitros (ml)</option>
-                      <option v-if="form.unit && !['unidad','g','ml'].includes(form.unit)" :value="form.unit">{{ form.unit }}</option>
+                      <option value="kg">Kilos (kg)</option>
+                      <option value="L">Litros (L)</option>
+                      <option v-if="form.unit && !['unidad','g','ml','kg','L'].includes(form.unit)" :value="form.unit">{{ form.unit }}</option>
                     </select>
-                    <p class="text-xs text-gray-400 mt-1">Para insumos de recetas usa g o ml: así puedes escribir 0,25 kg o 0,5 L.</p>
+                    <p class="text-xs text-gray-400 mt-1">Para insumos de recetas usa g o ml. Con kg o L el stock admite decimales (12,5).</p>
                   </div>
 
                   <div>
@@ -158,6 +160,8 @@
                     <input
                       v-model.number="form.stock"
                       type="number"
+                      min="0"
+                      :step="wholeUnit ? 1 : 0.001"
                       required
                       class="input-field"
                       placeholder="0"
@@ -401,6 +405,7 @@
 
 <script setup>
 import { ref, watch, computed, onMounted } from 'vue'
+import { availableStock, isWholeUnit } from '~/utils/stockQty'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
 import { CameraIcon } from '@heroicons/vue/24/outline'
 import { useDefaultRate } from '~/composables/wallets/useDefaultRate'
@@ -477,6 +482,9 @@ const form = ref({
   tags: []
 })
 
+// Un producto por «unidad» solo admite stock entero; kg y litros, decimales.
+const wholeUnit = computed(() => isWholeUnit(form.value.unit))
+
 const resetForm = () => {
   form.value = {
     name: '',
@@ -509,6 +517,9 @@ watch(() => props.product, (product) => {
     form.value = {
       ...product,
       tags: product.tags ?? [],
+      // Lo disponible real (12,5 kg), no el entero de la columna: si no, guardar
+      // sin tocar el stock borraría la parte ya vendida de la unidad en curso.
+      stock: availableStock(product),
       compareAtPrice: product.compareAtPrice != null ? Number(product.compareAtPrice) : null,
       offerEndsAt: toLocalInput(product.offerEndsAt)
     }

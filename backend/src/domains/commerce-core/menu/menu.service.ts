@@ -30,6 +30,10 @@ import {
   PLAN_LIMITS_FACADE,
 } from '../../money/plans/plan-limits.facade';
 import { normalizeTags } from '../../../common/utils/tags.util';
+import {
+  isWholeUnit,
+  splitStock,
+} from '../../../common/utils/stock-fraction.util';
 import { MAX_FEATURED_PRODUCTS } from '../../../common/utils/store-theme.util';
 
 // Estado derivado del stock: lo único que decide si un producto con
@@ -42,6 +46,23 @@ export function deriveStockStatus(
   if (stock <= 0) return ProductStatus.OUT_OF_STOCK;
   if (stock <= minStock) return ProductStatus.LOW_STOCK;
   return ProductStatus.AVAILABLE;
+}
+
+/**
+ * Stock escrito por la persona (12,5 kg) → columnas `stock` + `stockFraction`.
+ * Un producto por «unidad» solo admite enteros: 2,5 unidades no existe.
+ */
+export function stockColumns(
+  amount: number,
+  unit: string | null | undefined
+): { stock: number; stockFraction: number } {
+  const split = splitStock(amount);
+  if (split.stockFraction > 0 && isWholeUnit(unit)) {
+    throw new BadRequestException(
+      'Este producto se vende por unidad: el stock debe ser un número entero. Cambia la unidad a kg o litros para usar decimales.'
+    );
+  }
+  return split;
 }
 
 // Avisos de oferta a seguidores: 1 por tienda al día, a los últimos 500 seguidores.
@@ -405,15 +426,17 @@ export class MenuService {
         'El stock máximo no puede ser menor que el stock mínimo'
       );
     }
+    const initialStock = stockColumns(dto.stock ?? 0, dto.unit);
     if (dto.status !== ProductStatusDto.UNAVAILABLE) {
       rest.status = deriveStockStatus(
-        dto.stock ?? 0,
+        initialStock.stock,
         dto.minStock ?? 5
       ) as unknown as typeof rest.status;
     }
     const created = await this.prisma.product.create({
       data: {
         ...rest,
+        ...initialStock,
         ...(gtin !== undefined ? { gtin } : {}),
         ...(offerEndsAt !== undefined ? { offerEndsAt } : {}),
         tags: normalizeTags(dto.tags) ?? [],
@@ -582,6 +605,10 @@ export class MenuService {
     }
     // Si cambia stock/mínimo o se reactiva, el estado se recalcula: no se
     // acepta AVAILABLE a mano sobre un producto sin existencias.
+    const stockData =
+      dto.stock !== undefined
+        ? stockColumns(dto.stock, dto.unit ?? current.unit)
+        : null;
     const stockTouched = dto.stock !== undefined || dto.minStock !== undefined;
     const wantsActive =
       dto.status !== undefined && dto.status !== ProductStatus.UNAVAILABLE;
@@ -594,7 +621,7 @@ export class MenuService {
       rest.status = (isDish
         ? ProductStatus.AVAILABLE
         : deriveStockStatus(
-            dto.stock ?? current.stock,
+            stockData?.stock ?? current.stock,
             minStock
           )) as unknown as typeof rest.status;
     }
@@ -602,6 +629,7 @@ export class MenuService {
       where: { id: productId },
       data: {
         ...rest,
+        ...(stockData ?? {}),
         ...(gtin !== undefined ? { gtin } : {}),
         ...(offerEndsAt !== undefined ? { offerEndsAt } : {}),
         tags: normalizeTags(dto.tags),
@@ -1029,9 +1057,10 @@ export class MenuService {
         await this.prisma.product.updateMany({ where, data: { stock: 0 } });
       }
     } else {
+      // Fijar la cantidad es un conteo nuevo: ya no hay «parte vendida».
       await this.prisma.product.updateMany({
         where,
-        data: { stock: dto.quantity },
+        data: { stock: dto.quantity, stockFraction: 0 },
       });
     }
 
@@ -1048,7 +1077,11 @@ export class MenuService {
 
     const updated = await this.prisma.product.update({
       where: { id: productId },
-      data: { status: newStatus },
+      data: {
+        status: newStatus,
+        // Sin unidades enteras no queda parte vendida de la unidad en curso.
+        ...(fresh.stock === 0 ? { stockFraction: 0 } : {}),
+      },
       include: { category: { select: { id: true, name: true, color: true } } },
     });
 

@@ -88,9 +88,25 @@ async function refreshStockStatus(
 ) {
   const product = await tx.product.findUnique({
     where: { id: productId },
-    select: { name: true, stock: true, minStock: true, status: true },
+    select: {
+      name: true,
+      stock: true,
+      stockFraction: true,
+      minStock: true,
+      status: true,
+    },
   });
-  if (!product || product.status === ProductStatus.UNAVAILABLE) return null;
+  if (!product) return null;
+  // Sin unidades enteras no queda «parte vendida de la unidad en curso»: si
+  // una venta entera dejó el stock en 0, la fracción vieja se descarta (si no,
+  // al reponer quedaría restando de más).
+  if (product.stock === 0 && Number(product.stockFraction) > 0) {
+    await tx.product.update({
+      where: { id: productId },
+      data: { stockFraction: 0 },
+    });
+  }
+  if (product.status === ProductStatus.UNAVAILABLE) return null;
   const status =
     product.stock === 0
       ? ProductStatus.OUT_OF_STOCK

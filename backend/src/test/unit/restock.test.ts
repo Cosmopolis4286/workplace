@@ -6,6 +6,13 @@ import {
 } from '../../domains/operations/purchases/restock.util';
 
 describe('restock util', () => {
+  it('la cantidad sugerida es entera aunque el stock tenga decimales', () => {
+    // objetivo 10, hay 2,5 → faltan 7,5 → se pide 8 (las compras son enteras)
+    expect(suggestRestockQty({ stock: 2.5, minStock: 5, maxStock: 100 })).toBe(
+      8
+    );
+  });
+
   it('sugiere llevar el stock al doble del mínimo, sin pasar del máximo', () => {
     expect(suggestRestockQty({ stock: 2, minStock: 5, maxStock: 100 })).toBe(8);
     expect(suggestRestockQty({ stock: 0, minStock: 50, maxStock: 60 })).toBe(
@@ -64,6 +71,17 @@ describe('PurchasesService.getRestockSuggestions', () => {
     prisma.product.findMany.mockResolvedValue([prod('a', 50)]);
     expect(await service.getRestockSuggestions('c1')).toEqual({ data: [] });
     expect(prisma.purchase.findMany).not.toHaveBeenCalled();
+  });
+
+  it('compara y devuelve lo realmente disponible: 3 con 0,5 vendido son 2,5', async () => {
+    prisma.product.findMany.mockResolvedValue([
+      { ...prod('a', 6, 5), stockFraction: new Prisma.Decimal('0.5') }, // 5,5: no necesita
+      { ...prod('b', 6, 5), stockFraction: new Prisma.Decimal('1.000') }, // 5: en el mínimo
+    ]);
+    prisma.purchase.findMany.mockResolvedValue([]);
+    const { data } = await service.getRestockSuggestions('c1');
+    expect(data.map((d) => d.productId)).toEqual(['b']);
+    expect(data[0].stock).toBe(5);
   });
 
   it('ordena por urgencia y adjunta la última compra de cada producto', async () => {

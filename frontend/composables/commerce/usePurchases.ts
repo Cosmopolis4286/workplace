@@ -71,6 +71,7 @@ export interface MarginReportRow {
 export interface RestockRow {
   productId: string
   name: string
+  // Ya es lo disponible (stock − parte vendida), puede tener decimales.
   stock: number
   minStock: number
   suggestedQty: number

@@ -80,7 +80,7 @@
                       >
                       <div class="flex-1 min-w-0">
                         <p class="text-sm font-semibold text-gray-800 truncate">{{ product.name }}</p>
-                        <p class="text-xs text-gray-400">${{ product.price.toFixed(2) }} · stock {{ product.stock }}</p>
+                        <p class="text-xs text-gray-400">${{ product.price.toFixed(2) }} · stock {{ formatStock(product) }}</p>
                       </div>
                       <input
                         v-if="isSelected(product.id)"
@@ -112,6 +112,7 @@
 
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
+import { formatStock } from '~/utils/stockQty'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
 import type { Category, Product, CreateBundlePayload } from '~/composables/catalog/useMenu'
 

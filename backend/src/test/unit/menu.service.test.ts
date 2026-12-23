@@ -353,6 +353,49 @@ describe('MenuService', () => {
       });
     });
 
+    describe('stock con decimales (kg, litros)', () => {
+      const dto = (over: Record<string, unknown>) =>
+        ({
+          name: 'Queso',
+          price: 9,
+          categoryId: 'cat-123',
+          minStock: 2,
+          ...over,
+        }) as CreateProductDto;
+
+      beforeEach(() => {
+        mockPrismaService.commerce.findUnique.mockResolvedValue({
+          id: 'commerce-123',
+        });
+        mockPlanLimitsService.assertProductLimit.mockResolvedValue(undefined);
+        mockPrismaService.category.findUnique.mockResolvedValue({
+          id: 'cat-123',
+          commerceId: 'commerce-123',
+        });
+        mockPrismaService.product.create.mockResolvedValue({ id: 'p' });
+      });
+
+      it('12,5 kg se guarda como 13 con 0,5 vendido', async () => {
+        await service.createProduct('u', dto({ stock: 12.5, unit: 'kg' }));
+        const data = mockPrismaService.product.create.mock.calls.at(-1)[0].data;
+        expect(data).toMatchObject({ stock: 13, stockFraction: 0.5 });
+      });
+
+      it('un producto por unidad rechaza decimales y no crea nada', async () => {
+        mockPrismaService.product.create.mockClear();
+        await expect(
+          service.createProduct('u', dto({ stock: 2.5, unit: 'unidad' }))
+        ).rejects.toThrow(/por unidad/);
+        expect(mockPrismaService.product.create).not.toHaveBeenCalled();
+      });
+
+      it('sin unidad indicada se trata como unidad (enteros)', async () => {
+        await expect(
+          service.createProduct('u', dto({ stock: 0.5 }))
+        ).rejects.toThrow(/por unidad/);
+      });
+    });
+
     describe('duplicateProduct', () => {
       const source = {
         id: 'p1',
@@ -816,6 +859,40 @@ describe('MenuService', () => {
             quantity: 0,
           });
           expect(r.status).toBe('OUT_OF_STOCK');
+        });
+
+        it('fijar la cantidad es un conteo nuevo: borra la parte vendida', async () => {
+          mockPrismaService.product.findUnique.mockResolvedValue({
+            ...base,
+            stock: 12,
+            status: 'AVAILABLE',
+          });
+          await service.updateStock('u', 'p-1', {
+            type: StockUpdateType.SET,
+            quantity: 12,
+          });
+          expect(mockPrismaService.product.updateMany).toHaveBeenCalledWith({
+            where: { id: 'p-1', commerceId: 'commerce-123' },
+            data: { stock: 12, stockFraction: 0 },
+          });
+        });
+
+        it('al quedar en 0 descarta la fracción pendiente', async () => {
+          mockPrismaService.product.findUnique.mockResolvedValue({
+            ...base,
+            stock: 0,
+            status: 'AVAILABLE',
+          });
+          await service.updateStock('u', 'p-1', {
+            type: StockUpdateType.SUBTRACT,
+            quantity: 1,
+          });
+          const lastUpdate =
+            mockPrismaService.product.update.mock.calls.at(-1)[0];
+          expect(lastUpdate.data).toMatchObject({
+            status: 'OUT_OF_STOCK',
+            stockFraction: 0,
+          });
         });
 
         it('no permite ajustar el stock de un pack', async () => {

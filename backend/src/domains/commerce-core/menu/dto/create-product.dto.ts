@@ -10,6 +10,7 @@ import {
   IsBoolean,
   IsDateString,
   Min,
+  Max,
   MaxLength,
 } from 'class-validator';
 
@@ -55,9 +56,12 @@ export class CreateProductDto {
   @Min(0)
   cost?: number;
 
+  // Hasta 3 decimales: un producto en kg o litros puede tener 12,5 en stock.
+  // Los de «unidad» solo admiten enteros (lo valida el servicio).
   @IsOptional()
-  @IsInt()
+  @IsNumber({ maxDecimalPlaces: 3 })
   @Min(0)
+  @Max(100_000_000)
   stock?: number;
 
   @IsOptional()
