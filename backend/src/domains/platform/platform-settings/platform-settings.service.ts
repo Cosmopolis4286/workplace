@@ -50,6 +50,66 @@ export const DEFAULT_KYC_PROGRESSIVE_POLICY: KycProgressivePolicy = {
   operations: { ...KYC_POLICY_MINIMUMS },
 };
 
+/**
+ * Versión de la APK de Android que se está repartiendo. La app instalada la
+ * compara con su `versionCode` y, si es menor, avisa que hay una nueva. El
+ * SUPERADMIN la actualiza al publicar una APK, sin desplegar.
+ * - latestVersionCode: la APK más nueva. 0 = no avisar nunca.
+ * - minVersionCode: por debajo de esta el aviso no se puede descartar.
+ */
+export interface AndroidAppRelease {
+  latestVersionCode: number;
+  latestVersionName: string;
+  minVersionCode: number;
+  downloadUrl: string;
+}
+
+export const DEFAULT_ANDROID_APP_RELEASE: AndroidAppRelease = {
+  latestVersionCode: 0,
+  latestVersionName: '',
+  minVersionCode: 0,
+  downloadUrl: '/downloads/workplace-manager.apk',
+};
+
+const MAX_VERSION_CODE = 2_100_000_000;
+
+function isVersionCode(value: unknown): value is number {
+  return (
+    typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value >= 0 &&
+    value <= MAX_VERSION_CODE
+  );
+}
+
+/** Solo https absoluto o una ruta del propio sitio ("/downloads/…"). */
+function isSafeDownloadUrl(value: string): boolean {
+  if (value.length === 0 || value.length > 500) return false;
+  if (value.startsWith('/')) return !value.startsWith('//');
+  try {
+    return new URL(value).protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+export function validateAndroidAppRelease(
+  value: unknown
+): value is AndroidAppRelease {
+  if (!isPlainObject(value)) return false;
+  const { latestVersionCode, latestVersionName, minVersionCode, downloadUrl } =
+    value;
+  return (
+    isVersionCode(latestVersionCode) &&
+    isVersionCode(minVersionCode) &&
+    minVersionCode <= latestVersionCode &&
+    typeof latestVersionName === 'string' &&
+    /^[0-9A-Za-z.+_-]{0,40}$/.test(latestVersionName) &&
+    typeof downloadUrl === 'string' &&
+    isSafeDownloadUrl(downloadUrl)
+  );
+}
+
 export const PLATFORM_SETTINGS = {
   'store.publicContact': { type: 'boolean', default: true, public: true },
   'identity.kycPolicy': {
@@ -66,6 +126,11 @@ export const PLATFORM_SETTINGS = {
   // administración lo enciende y además decide qué comercios participan u
   // organizan (ver GroupBuyingAccess).
   'groupBuying.enabled': { type: 'boolean', default: false, public: true },
+  'app.android': {
+    type: 'object',
+    default: DEFAULT_ANDROID_APP_RELEASE,
+    public: true,
+  },
   'security.staffTwoFactorRequired': {
     type: 'boolean',
     default: false,
@@ -212,6 +277,10 @@ export class PlatformSettingsService {
         ) {
           return [key, DEFAULT_KYC_PROGRESSIVE_POLICY];
         }
+        // Es público: un valor guardado dañado no debe llegar a la app.
+        if (key === 'app.android' && !validateAndroidAppRelease(value)) {
+          return [key, DEFAULT_ANDROID_APP_RELEASE];
+        }
         return [key, value];
       });
     return Object.fromEntries(entries) as Record<PlatformSettingKey, unknown>;
@@ -238,6 +307,12 @@ export class PlatformSettingsService {
       if (!reason || reason.trim().length < 10 || reason.trim().length > 500) {
         throw new BadRequestException(
           'Indica un motivo de entre 10 y 500 caracteres para cambiar la política KYC'
+        );
+      }
+    } else if (key === 'app.android') {
+      if (!validateAndroidAppRelease(value)) {
+        throw new BadRequestException(
+          'La versión de la app no es válida: los códigos son enteros, el mínimo no supera al último y el enlace es https o una ruta del sitio'
         );
       }
     } else if (typeof value !== def.type) {
@@ -281,7 +356,9 @@ export class PlatformSettingsService {
       summary:
         key === 'identity.kycPolicy'
           ? 'Política progresiva KYC actualizada'
-          : `Ajuste de plataforma actualizado: ${key}`,
+          : key === 'app.android'
+            ? 'Versión de la app Android actualizada'
+            : `Ajuste de plataforma actualizado: ${key}`,
       details: {
         key,
         previousValue: previous?.value ?? def.default,
