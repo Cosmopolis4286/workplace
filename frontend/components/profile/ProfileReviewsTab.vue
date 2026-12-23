@@ -142,7 +142,7 @@
             </div>
             <p v-if="review.comment" class="text-sm text-gray-600">{{ review.comment }}</p>
             <div v-if="review.photos?.length" class="flex flex-wrap gap-2 mt-2">
-              <a v-for="photo in review.photos" :key="photo" :href="getAssetUrl(photo) ?? photo" target="_blank" rel="noopener">
+              <a v-for="photo in review.photos" :key="photo" :href="getAssetUrl(photo, { original: true }) ?? photo" target="_blank" rel="noopener">
                 <img loading="lazy" decoding="async" :src="photoSrc(photo)" alt="Foto de la reseña" class="h-20 w-20 rounded-lg object-cover border border-gray-200">
               </a>
             </div>

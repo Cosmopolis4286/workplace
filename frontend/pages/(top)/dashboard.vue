@@ -266,6 +266,8 @@ definePageMeta({
 })
 
 import { ExclamationTriangleIcon, ServerIcon, AdjustmentsHorizontalIcon } from '@heroicons/vue/24/outline'
+import { startAdaptiveInterval } from '~/utils/adaptiveInterval'
+import { useDataSaver } from '~/composables/core/useDataSaver'
 import { useDashboard } from '~/composables/dashboard/useDashboard'
 import { useCustomerDashboard } from '~/composables/dashboard/useCustomerDashboard'
 import { useFreelancerDashboard } from '~/composables/dashboard/useFreelancerDashboard'
@@ -470,7 +472,8 @@ async function handleMarkPaid(id: string) {
 }
 
 // Auto-refresh every 60s
-let refreshTimer: ReturnType<typeof setInterval>
+let stopRefresh: (() => void) | null = null
+const { intervalFactor } = useDataSaver()
 
 // PROFESIONAL sin Commerce — misma condición con la que el backend elige la
 // estrategia de analytics/reportes (HAS_COMMERCE), no accountType.
@@ -494,7 +497,7 @@ onMounted(async () => {
   if (isFreelancerAccount.value) {
     await loadFreelancerData()
   }
-  refreshTimer = setInterval(refreshAll, 60_000)
+  stopRefresh = startAdaptiveInterval(refreshAll, 60_000, intervalFactor)
   document.addEventListener('visibilitychange', onVisible)
 })
 
@@ -519,7 +522,7 @@ function onVisible() {
 }
 
 onUnmounted(() => {
-  clearInterval(refreshTimer)
+  stopRefresh?.()
   document.removeEventListener('visibilitychange', onVisible)
   clearTimeout(toastTimer)
 })

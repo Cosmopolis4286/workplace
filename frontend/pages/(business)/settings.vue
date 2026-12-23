@@ -173,6 +173,7 @@
       </p>
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
         <UserPreferencesCard @saved="showToast" />
+        <DataSaverCard />
         <LocationPreferenceCard @saved="showToast" />
         <LocalDataCard @cleared="showToast" />
         <AboutCard :email="user?.email" :role-label="roleLabel" />
@@ -201,6 +202,7 @@ import TwoFactorSettings from '~/components/settings/TwoFactorSettings.vue'
 import BnplSettingsSection from '~/components/settings/BnplSettingsSection.vue'
 import NotificationPreferencesCard from '~/components/settings/NotificationPreferencesCard.vue'
 import UserPreferencesCard from '~/components/settings/UserPreferencesCard.vue'
+import DataSaverCard from '~/components/settings/DataSaverCard.vue'
 import TelegramAlertsCard from '~/components/settings/TelegramAlertsCard.vue'
 import LocationPreferenceCard from '~/components/settings/LocationPreferenceCard.vue'
 import LocalDataCard from '~/components/settings/LocalDataCard.vue'

@@ -43,6 +43,8 @@
 
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { startAdaptiveInterval } from '~/utils/adaptiveInterval'
+import { useDataSaver } from '~/composables/core/useDataSaver'
 import { useWorkQueue, waitingLabel, itemSeverity, type WorkQueueItem, type WorkQueueSource } from '~/composables/dashboard/useWorkQueue'
 
 // hideWhenEmpty: un cliente sin nada en marcha no necesita una tarjeta vacía.
@@ -76,11 +78,12 @@ function severityText(item: WorkQueueItem) {
 
 // Se refresca cada 60 s (solo con la pestaña a la vista) para no mostrar
 // pendientes ya resueltos.
-let timer: ReturnType<typeof setInterval>
+let stopTimer: (() => void) | null = null
+const { intervalFactor } = useDataSaver()
 onMounted(() => {
   load().finally(() => { loaded.value = true })
-  timer = setInterval(() => { if (!document.hidden) load() }, 60_000)
+  stopTimer = startAdaptiveInterval(() => { if (!document.hidden) load() }, 60_000, intervalFactor)
 })
-onUnmounted(() => clearInterval(timer))
+onUnmounted(() => stopTimer?.())
 defineExpose({ load })
 </script>

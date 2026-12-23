@@ -1,5 +1,7 @@
 import { useRuntimeConfig } from 'nuxt/app'
 import { thumbQuery, type ThumbWidth } from '~/utils/assetThumb'
+import { saverThumbWidth } from '~/utils/dataSaver'
+import { useDataSaver } from '~/composables/core/useDataSaver'
 
 /**
  * 🔧 Utilidad centralizada para construir URLs de assets (avatars, uploads, etc.)
@@ -14,19 +16,25 @@ import { thumbQuery, type ThumbWidth } from '~/utils/assetThumb'
 export function useAssetUrl() {
   const config = useRuntimeConfig()
   const apiUrl = config.public.apiUrl as string
+  const { enabled: dataSaver } = useDataSaver()
 
   /**
    * Construye la URL completa de un asset
    * @param path - Path relativo del asset (ej: '/uploads/avatars/xxx.png') o URL absoluta
+   * @param opts.width - Ancho de miniatura (solo /uploads jpg/png/webp)
+   * @param opts.original - Con el modo ahorro de datos activo, las fotos se piden
+   *   en miniatura aunque no pidan ancho. `original: true` lo evita (enlaces para
+   *   ver la foto completa, metadatos para compartir).
    * @returns URL completa del asset o null si no hay path
    */
-  function getAssetUrl(path: string | null | undefined, opts?: { width?: ThumbWidth }): string | null {
+  function getAssetUrl(path: string | null | undefined, opts?: { width?: ThumbWidth; original?: boolean }): string | null {
     if (!path) return null
     // Si ya es URL absoluta, devolverla tal cual
     if (path.startsWith('http')) return path
     // Remover /api del apiUrl y concatenar el path
     const baseUrl = apiUrl.replace(/\/api$/, '')
-    return `${baseUrl}${path}${thumbQuery(path, opts?.width)}`
+    const width = dataSaver.value && !opts?.original ? saverThumbWidth(opts?.width) : opts?.width
+    return `${baseUrl}${path}${thumbQuery(path, width)}`
   }
 
   return {

@@ -1,3 +1,5 @@
+import { startAdaptiveInterval } from '../../utils/adaptiveInterval'
+import { useDataSaver } from '../core/useDataSaver'
 import { ref, computed } from 'vue'
 
 // ─── Config ───────────────────────────────────────────────────────────────────
@@ -224,9 +226,11 @@ export const usePermissions = () => {
   // expiró. Detecta overrides individuales en <=60s en vez de hasta 5 min.
   if (process.client && !_autoRefreshStarted) {
     _autoRefreshStarted = true
-    setInterval(() => {
+    // Con el modo ahorro de datos la comprobación se espacia (el servidor
+    // sigue validando cada petición; esto solo refresca lo que se muestra).
+    startAdaptiveInterval(() => {
       if (isAuthenticated.value) checkVersion()
-    }, REFRESH_INT)
+    }, REFRESH_INT, useDataSaver().intervalFactor)
   }
 
   return {
