@@ -4,6 +4,14 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Preventa por lotes con cadena de frío: backend (2026-12-23)
+- Nuevo módulo `preorder-lots` para vender por encargo un lote que se trae de otro lugar (p. ej. marisquería de Carúpano a Casacoima): el organizador abre un lote con fecha de corte, kilos mínimos, presentaciones con precio por kilo y, si hace falta, temperatura máxima; los compradores reservan kilos.
+- Estados del lote: abierto → confirmado → en camino → llegado → entregado (o cancelado). Al llegar la fecha de corte, un proceso por hora **confirma el lote si se juntó el mínimo y lo cancela si no**, avisando a cada comprador. Los pedidos pasan por reservado / confirmado / ajustado / reprogramado / entregado.
+- **Cadena de frío:** el organizador registra la temperatura en origen, carga, camino y llegada; las lecturas sobre el máximo quedan marcadas y avisan a los compradores, y un lote con frío no puede marcarse como llegado sin lectura de llegada. Los compradores ven la trazabilidad de su lote.
+- Ajuste de kilos finales por pedido, reprogramación de entrega y reclamos del comprador (temperatura, peso, dañado, tamaño) que el organizador acepta o rechaza con respuesta.
+- **Sin custodia de dinero:** el adelanto se calcula y se muestra, pero se paga directo al organizador (Pago Móvil/transferencia) y él solo lo marca como recibido. El precio por kilo queda fijo al reservar.
+- Organizar exige comercio y el módulo de compras habilitado por la administración (mismo control que Compra Agrupada); reservar y reclamar solo piden sesión. Migración nueva, solo tablas nuevas. La pantalla de este módulo viene en un cambio aparte.
+
 ### Invitaciones entre usuarios (2026-12-20)
 - Nueva página `/invitar` (con un aviso en el panel): cada usuario tiene un **código de invitación** de 8 caracteres y un enlace `/register?ref=CÓDIGO`; puede compartirlo por WhatsApp o copiarlo y ve cuántos entraron con él. Al registrarse alguien con ese código, quien invitó recibe un aviso.
 - El registro guarda el código del enlace (también si la persona navega antes de registrarse). Un código inválido o propio se ignora sin romper el registro; una persona solo puede haber sido invitada una vez. Sin recompensas por ahora: primero se mide cuánta gente trae cada uno.
