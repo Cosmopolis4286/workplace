@@ -401,3 +401,55 @@ El WebView de Android **no** soporta `navigator.share` ni las descargas con
 
 Después de `pnpm install` hay que correr `npx cap sync android` para que Android
 incluya los plugins `share` y `filesystem`. **No probado en dispositivo.**
+
+
+## 14. Build automático en GitHub Actions (APK + AAB firmados)
+
+El workflow `.github/workflows/android-release.yml` hace lo mismo que las
+secciones 3–9 sin tocar tu PC: `nuxt generate` → `cap add android` → íconos →
+`scripts/android-prepare.mjs` → `cap sync` → `gradlew assembleRelease
+bundleRelease` → verifica la firma → sube la **APK** y el **AAB** (Play Store)
+como artefactos del run (30 días).
+
+**Cómo correrlo:** Actions → *Android Release* → *Run workflow* (URL de la API,
+versionName opcional, minificar opcional), o `git tag android-v1.0.12 && git push
+origin android-v1.0.12`. No corre en pull requests: así los secretos de firma
+nunca se exponen a código de una rama ajena.
+
+**Una sola vez — secretos** (Settings → Secrets and variables → Actions):
+
+| Secreto | Valor |
+|---|---|
+| `ANDROID_KEYSTORE_BASE64` | `base64 -w0 workplace-release.keystore` |
+| `ANDROID_KEYSTORE_PASSWORD` | contraseña del keystore |
+| `ANDROID_KEY_PASSWORD` | contraseña de la clave |
+| `ANDROID_KEY_ALIAS` | opcional; por defecto `workplace` |
+| `GOOGLE_SERVICES_JSON_BASE64` | opcional: `base64 -w0 google-services.json` de Firebase (activa el push) |
+
+Sin keystore el run compila una APK de **depuración** y lo avisa (sirve para
+probar el flujo, no para repartir).
+
+**Versión:** `versionCode = número de run + 100` (siempre sube, requisito de
+Play); `versionName` = el input, o la etiqueta `android-vX`, o `1.0.<run>`.
+
+**`scripts/android-prepare.mjs`** aplica sobre el proyecto generado: el
+`AndroidManifest.xml` y las reglas ProGuard de `android-backup/`, la versión, el
+bloque de firma por variables de entorno y `google-services.json`. Falla con un
+mensaje claro si una actualización de Capacitor cambia la plantilla de
+`build.gradle` (tests en `test/unit/androidPrepare.test.ts`). También sirve en
+local: tras `npx cap add android`, `ANDROID_VERSION_CODE=… ANDROID_VERSION_NAME=…
+node scripts/android-prepare.mjs`.
+
+### Sacar el keystore del repositorio (pendiente de ti)
+`android-backup/workplace-release.keystore` está versionado. Las contraseñas no,
+pero un keystore no debe vivir en git. **No lo borres antes de guardarlo en dos
+sitios** (gestor de contraseñas + el secreto `ANDROID_KEYSTORE_BASE64`): si se
+pierde, no se puede actualizar la app ya publicada. Cuando esté a salvo:
+`git rm frontend/android-backup/workplace-release.keystore`. El archivo seguirá en
+el historial; si hubo contraseñas débiles, lo más seguro es publicar en Play con
+*Play App Signing* y una clave de subida nueva.
+
+### Pendiente de verificar
+El flujo se validó con `actionlint` y probando el parche contra la plantilla real
+de Capacitor 8, pero **no se ha ejecutado de punta a punta** (el entorno donde se
+escribió no tiene Android SDK). El primer run puede necesitar un ajuste.
