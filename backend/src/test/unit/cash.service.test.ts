@@ -86,6 +86,7 @@ describe('CashService', () => {
           commerceId,
           openedBy: 'Cajero Demo',
           openingAmount: 100,
+          openingAmountVes: 0,
           notes: undefined,
         },
       });
@@ -144,6 +145,65 @@ describe('CashService', () => {
       expect(result.expectedAmount).toBe(130);
       expect(result.difference).toEqual(money(-5)); // faltante de 5
       expect(result.status).toBe('CLOSED');
+    });
+
+    it('arquea los bolívares aparte: apertura + ventas en efectivo Bs vs lo contado', async () => {
+      mockPrismaService.cashSession.findFirst.mockResolvedValue({
+        ...openSession,
+        openingAmountVes: 1000,
+      });
+      mockPrismaService.order.aggregate.mockResolvedValue({
+        _sum: { total: 0 },
+        _count: 0,
+      });
+      mockPrismaService.cashMovement.groupBy.mockResolvedValue([]);
+      mockPrismaService.counterSale.groupBy.mockResolvedValue([
+        {
+          currency: 'VES',
+          paymentMethod: 'CASH',
+          _sum: { total: 2500 },
+          _count: 4,
+        },
+        {
+          currency: 'VES',
+          paymentMethod: 'PAGO_MOVIL',
+          _sum: { total: 900 },
+          _count: 1,
+        },
+      ]);
+      mockPrismaService.cashSession.update.mockImplementation(
+        ({ data }: any) => ({
+          id: openSession.id,
+          ...data,
+        })
+      );
+      const r = await service.close(commerceId, 'Cajero', {
+        countedAmount: 100,
+        countedAmountVes: 3400,
+      });
+      // esperado Bs = 1000 + 2500 (el Pago Móvil no es efectivo) = 3500
+      expect(Number(r.expectedAmountVes)).toBe(3500);
+      expect(Number(r.differenceVes)).toBe(-100);
+    });
+
+    it('sin contar bolívares no se guarda arqueo en Bs', async () => {
+      mockPrismaService.cashSession.findFirst.mockResolvedValue(openSession);
+      mockPrismaService.order.aggregate.mockResolvedValue({
+        _sum: { total: 0 },
+        _count: 0,
+      });
+      mockPrismaService.cashMovement.groupBy.mockResolvedValue([]);
+      mockPrismaService.cashSession.update.mockImplementation(
+        ({ data }: any) => ({
+          id: openSession.id,
+          ...data,
+        })
+      );
+      const r = await service.close(commerceId, 'Cajero', {
+        countedAmount: 100,
+      });
+      expect(r.countedAmountVes).toBeUndefined();
+      expect(r.differenceVes).toBeUndefined();
     });
 
     it('computes a positive difference (sobrante) when counted exceeds expected', async () => {
@@ -341,6 +401,43 @@ describe('CashService', () => {
       expect(Number(data.expectedAmount)).toBe(112);
       expect(Number(data.difference)).toBe(0);
       expect(data.closingNotes).toContain('+12.00');
+    });
+
+    it('applyLateCashSale en Bs ajusta el arqueo en Bs solo si ese cierre lo contó', async () => {
+      mockPrismaService.cashSession.update.mockResolvedValue({});
+      mockPrismaService.cashSession.findFirst.mockResolvedValue({
+        id: 's9',
+        expectedAmountVes: 3500,
+        countedAmountVes: 3600,
+        closingNotes: null,
+      });
+      await service.applyLateCashSale(
+        mockPrismaService as any,
+        commerceId,
+        new Date(),
+        100,
+        'VES'
+      );
+      const data = mockPrismaService.cashSession.update.mock.calls[0][0].data;
+      expect(Number(data.expectedAmountVes)).toBe(3600);
+      expect(Number(data.differenceVes)).toBe(0);
+      expect(data.expectedAmount).toBeUndefined();
+
+      mockPrismaService.cashSession.update.mockClear();
+      mockPrismaService.cashSession.findFirst.mockResolvedValue({
+        id: 's9',
+        expectedAmountVes: null,
+        countedAmountVes: null,
+      });
+      const r = await service.applyLateCashSale(
+        mockPrismaService as any,
+        commerceId,
+        new Date(),
+        100,
+        'VES'
+      );
+      expect(r).toBeNull();
+      expect(mockPrismaService.cashSession.update).not.toHaveBeenCalled();
     });
 
     it('applyLateCashSale no hace nada si la hora no cae en una sesión cerrada', async () => {

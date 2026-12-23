@@ -4,6 +4,12 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Caja en bolívares, cobro de fiados en cola y alerta de margen (2026-12-23)
+- **Arqueo en bolívares:** al abrir la caja puedes anotar los Bs del cajón y al cerrar contarlos. Se compara con lo esperado (Bs de apertura + ventas de mostrador en Bs cobradas en efectivo; el Pago Móvil no cuenta) y el cierre guarda el sobrante o faltante en Bs. Las ventas en Bs anotadas sin señal después del cierre también se suman. Es opcional: quien no maneja Bs no ve diferencia.
+- **Cobrar a los vencidos:** en Cuentas por cobrar, un botón abre una cola paso a paso con los clientes vencidos a quienes no se les recordó en los últimos 2 días (el atraso más largo primero). Cada paso abre tu WhatsApp con el mensaje listo y marca el recordatorio; puedes saltar clientes.
+- **Alerta de margen por reposición:** nuevo `GET /price-guard/margin-alerts` y aviso semanal (lunes) a los comercios cuyos precios ya no cubren el costo de reposición con su margen mínimo. En Compras → Reporte de Márgenes aparece la lista con el precio mínimo sugerido. No cambia precios solo.
+- Migración `20261223110000_cash_session_ves` (4 columnas nuevas en `cash_sessions`).
+
 ### Stock fraccionario: kilos y litros se ven y se cuentan bien (2026-12-23)
 - Un producto en **kg o L** ahora admite stock con decimales (12,5): al crearlo o editarlo se guarda como entero + parte ya vendida. Un producto por «unidad» sigue exigiendo enteros, con un mensaje que explica qué hacer.
 - Inventario, tarjetas del menú, reporte de stock (cantidad, valor y estado Agotado/Bajo/OK), packs, exportaciones y la lista de reposición muestran lo **realmente disponible** (antes 0,5 kg se veía como 1 o 0).

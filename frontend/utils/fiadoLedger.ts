@@ -37,3 +37,28 @@ export function wasRemindedRecently(
   if (!iso) return false
   return now - new Date(iso).getTime() < withinDays * DAY_MS
 }
+
+export interface QueueRowLike extends FiadoRowLike {
+  customer: { id: string; phone?: string | null } | null
+  lastRemindedAt?: string | null
+}
+
+/**
+ * Cola de cobro: clientes con fiado vencido a quienes aún no se les recordó
+ * hace poco, con el atraso más largo primero. WhatsApp no permite enviar en
+ * lote: la cola abre un chat a la vez, desde el WhatsApp del comercio.
+ */
+export function collectionQueue<T extends QueueRowLike>(
+  rows: readonly T[],
+  now: number = Date.now(),
+  withinDays = 2,
+): T[] {
+  return sortForCollection(
+    rows.filter(r =>
+      r.customer
+      && (r.maxDaysOverdue ?? 0) > 0
+      && r.balanceUsd > 0
+      && !wasRemindedRecently(r.lastRemindedAt, withinDays, now),
+    ),
+  )
+}

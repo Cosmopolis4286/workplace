@@ -144,6 +144,28 @@
     </div>
 
     <!-- ─── Reporte de Márgenes ───────────────────────────────────────────── -->
+    <div
+      v-if="activeTab === 'margins' && marginAlerts.length"
+      class="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4"
+    >
+      <p class="text-sm font-semibold text-amber-900">
+        {{ marginAlerts.length }} {{ marginAlerts.length === 1 ? 'producto tiene' : 'productos tienen' }} el precio por debajo de lo que cuesta reponerlo
+      </p>
+      <p class="text-xs text-amber-800 mt-0.5">
+        Con tu margen mínimo, estos precios ya no te dejan reponer con ganancia. Edita el precio en Inventario.
+      </p>
+      <ul class="mt-3 divide-y divide-amber-100 text-sm">
+        <li v-for="a in marginAlerts.slice(0, 10)" :key="a.productId" class="flex flex-wrap items-center justify-between gap-2 py-1.5">
+          <span class="font-medium text-gray-900 truncate">{{ a.name }}</span>
+          <span class="text-gray-700">
+            ${{ a.price.toFixed(2) }} → <strong>${{ a.minPrice.toFixed(2) }}</strong>
+            <span class="text-xs text-gray-500">(costo ${{ a.costUsd.toFixed(2) }}<template v-if="!a.usingReplacementCost">, sin compras</template>)</span>
+          </span>
+        </li>
+      </ul>
+      <p v-if="marginAlerts.length > 10" class="mt-2 text-xs text-amber-800">y {{ marginAlerts.length - 10 }} más.</p>
+    </div>
+
     <div v-if="activeTab === 'margins'" class="card">
       <div v-if="marginReportLoading" class="p-4 space-y-3">
         <div v-for="i in 3" :key="i" class="skeleton h-10 rounded" />
@@ -269,7 +291,7 @@ import { useSuppliers } from '~/composables/commerce/useSuppliers'
 
 const {
   purchases, loading, error, loadPurchases, deletePurchase, totalCount, currentPage,
-  restock, restockLoading, loadRestock,
+  restock, restockLoading, loadRestock, marginAlerts, loadMarginAlerts,
   marginReport, marginReportLoading, marginReportTotal, marginReportPage, marginReportTotalPages, loadMarginReport,
 } = usePurchases()
 // Selector "¿qué producto compraste?" necesita TODO el catálogo, no una
@@ -305,6 +327,7 @@ function onOpenMarginsTab() {
   if (!marginReportLoaded) {
     marginReportLoaded = true
     loadMarginReport()
+    loadMarginAlerts()
   }
 }
 
@@ -385,6 +408,8 @@ function exportMarginReport() {
 }
 
 onMounted(async () => {
+  // El aviso semanal de márgenes enlaza aquí con ?tab=margins.
+  if (route.query.tab === 'margins') onOpenMarginsTab()
   await Promise.all([loadHistory(1), loadRestock(), loadSuppliers(), fetchProductsForSelector().then(p => { products.value = p })])
 })
 </script>

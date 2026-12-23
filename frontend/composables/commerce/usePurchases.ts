@@ -85,7 +85,22 @@ export interface RestockRow {
   } | null
 }
 
+/** Producto cuyo precio ya no cubre el costo de reposición con el margen mínimo. */
+export interface MarginAlert {
+  productId: string
+  name: string
+  price: number
+  costUsd: number
+  /** true: costo = promedio de compras recientes; false: costo cargado a mano. */
+  usingReplacementCost: boolean
+  minMarginPct: number
+  marginPct: number | null
+  minPrice: number
+  gapUsd: number
+}
+
 const purchases = ref<Purchase[]>([])
+const marginAlerts = ref<MarginAlert[]>([])
 const restock = ref<RestockRow[]>([])
 const restockLoading = ref(false)
 const loading = ref(false)
@@ -175,6 +190,16 @@ export function usePurchases() {
     }
   }
 
+  // Productos con el precio por debajo del mínimo que cubre su costo de reposición.
+  async function loadMarginAlerts() {
+    try {
+      const res = await get<{ data: MarginAlert[] }>('/price-guard/margin-alerts')
+      marginAlerts.value = res.data ?? []
+    } catch {
+      marginAlerts.value = []
+    }
+  }
+
   // Reporte de Costos: todos los productos con compras registradas,
   // ordenados por mayor caída de margen (histórico vs. reposición).
   async function loadMarginReport(page = 1) {
@@ -205,6 +230,8 @@ export function usePurchases() {
     restock,
     restockLoading,
     loadRestock,
+    marginAlerts,
+    loadMarginAlerts,
     marginReport,
     marginReportLoading,
     marginReportTotal,

@@ -309,7 +309,7 @@ describe('ventas por fracción', () => {
 });
 
 describe('venta en efectivo anotada tarde', () => {
-  it('avisa a la caja solo si es efectivo en dólares', async () => {
+  it('avisa a la caja solo si es efectivo (USD o Bs)', async () => {
     const { service, cash } = build();
     await service.create('c1', 'u1', dto() as any);
     expect(cash.applyLateCashSale).toHaveBeenCalledTimes(1);
@@ -324,6 +324,8 @@ describe('venta en efectivo anotada tarde', () => {
         paymentMethod: 'ZELLE',
       }) as any
     );
+    expect(cash.applyLateCashSale).not.toHaveBeenCalled();
+    // Efectivo en Bs también avisa, con su moneda.
     await service.create(
       'c1',
       'u1',
@@ -332,7 +334,8 @@ describe('venta en efectivo anotada tarde', () => {
         currency: 'VES',
       }) as any
     );
-    expect(cash.applyLateCashSale).not.toHaveBeenCalled();
+    expect(cash.applyLateCashSale).toHaveBeenCalledTimes(1);
+    expect(cash.applyLateCashSale.mock.calls[0][4]).toBe('VES');
   });
 
   it('un reenvío no vuelve a sumar a la caja', async () => {

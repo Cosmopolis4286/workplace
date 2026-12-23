@@ -76,14 +76,19 @@ export class CounterSalesService {
         });
         await moveStock(tx, commerceId, stockLines(items), -1);
         await moveFractionalStock(tx, commerceId, fractionalLines(items));
-        // Efectivo en dólares anotado tarde: si ya cerró la caja donde se hizo,
-        // se suma a ese cierre (la sesión abierta lo cuenta sola por soldAt).
-        if (created.currency === 'USD' && created.paymentMethod === 'CASH') {
+        // Efectivo (en dólares o en bolívares) anotado tarde: si ya cerró la
+        // caja donde se hizo, se suma a ese cierre (la sesión abierta lo cuenta
+        // sola por soldAt).
+        if (
+          (created.currency === 'USD' || created.currency === 'VES') &&
+          created.paymentMethod === 'CASH'
+        ) {
           await this.cash.applyLateCashSale(
             tx,
             commerceId,
             created.soldAt,
-            created.total
+            created.total,
+            created.currency
           );
         }
         return created;
