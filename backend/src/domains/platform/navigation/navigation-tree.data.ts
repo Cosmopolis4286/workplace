@@ -355,6 +355,21 @@ export const NAVIGATION_TREE: NavSectionDef[] = [
           excludeRoles: [Role.SUPERADMIN, Role.ADMIN],
         },
       },
+      // Calculadoras de viaje, cotización y reposición: sin datos propios, viven
+      // en el módulo de Compras (mismo permiso y mismo techo de plan).
+      {
+        id: 'calculators',
+        to: '/calculators',
+        label: 'Calculadoras',
+        icon: 'pricing',
+        order: 6.5,
+        condition: {
+          permission: 'purchases:view',
+          requiresModule: true,
+          requiresCapability: 'HAS_COMMERCE',
+          excludeRoles: [Role.SUPERADMIN, Role.ADMIN],
+        },
+      },
       // Gastos y presupuestos del comercio (Expense.commerceId): antes solo
       // estaba como ruta protegida sin entrada de menú, por eso no aparecía.
       {

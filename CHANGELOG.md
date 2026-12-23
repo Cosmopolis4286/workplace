@@ -12,6 +12,13 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 - **Sin custodia de dinero:** el adelanto se calcula y se muestra, pero se paga directo al organizador (Pago Móvil/transferencia) y él solo lo marca como recibido. El precio por kilo queda fijo al reservar.
 - Organizar exige comercio y el módulo de compras habilitado por la administración (mismo control que Compra Agrupada); reservar y reclamar solo piden sesión. Migración nueva, solo tablas nuevas. La pantalla de este módulo viene en un cambio aparte.
 
+### Calculadoras del comerciante: viaje, cotización y reposición (2026-12-23)
+- Nueva página **Calculadoras** (menú del negocio, dentro del módulo de Compras) con tres herramientas que funcionan sin señal y recuerdan lo último escrito:
+  - **Viaje de compra:** con kilos, precio en origen, merma, flete, hielo, combustible y precio de venta calcula el **costo puesto por kilo**, la ganancia, el **precio mínimo para no perder**, el precio para el margen buscado y el **lote mínimo rentable** (cuántos kilos hay que juntar en encargos antes de salir). Muestra qué pasa si la merma empeora, el precio baja o se vende solo el 80 %.
+  - **Cotizar:** arma una cotización a partir de lo que te cuesta cada artículo, con margen, descuento y envío; muestra cuánto ganas y deja el mensaje listo para WhatsApp.
+  - **Reponer:** con stock, ventas por día, días de entrega y colchón calcula cuánto pedir (en cajas completas), en cuántos días hay que pedir y el costo, y arma el pedido para el proveedor. Puede cargar los productos «por reponer» de Compras.
+- Opcional: una tasa Bs/USD para ver los resultados también en bolívares. Todo en dólares. Sin migración.
+
 ### Invitaciones entre usuarios (2026-12-20)
 - Nueva página `/invitar` (con un aviso en el panel): cada usuario tiene un **código de invitación** de 8 caracteres y un enlace `/register?ref=CÓDIGO`; puede compartirlo por WhatsApp o copiarlo y ve cuántos entraron con él. Al registrarse alguien con ese código, quien invitó recibe un aviso.
 - El registro guarda el código del enlace (también si la persona navega antes de registrarse). Un código inválido o propio se ignora sin romper el registro; una persona solo puede haber sido invitada una vez. Sin recompensas por ahora: primero se mide cuánta gente trae cada uno.
