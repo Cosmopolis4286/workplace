@@ -23,6 +23,9 @@ export function isPublicRoute(path: string): boolean {
     path.startsWith('/servicio/') ||
     // El cliente abre el enlace del presupuesto y responde sin cuenta.
     path.startsWith('/presupuesto/') ||
+    // Reservar en un lote sin cuenta y seguir esa reserva con su enlace secreto.
+    path.startsWith('/lote/') ||
+    path.startsWith('/reserva/') ||
     path.startsWith('/pro/')
   )
 }

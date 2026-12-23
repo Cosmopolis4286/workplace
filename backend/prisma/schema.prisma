@@ -4142,8 +4142,14 @@ model PreorderOrder {
   id      String      @id @default(uuid())
   lotId   String
   lot     PreorderLot @relation(fields: [lotId], references: [id], onDelete: Cascade)
-  buyerId String
-  buyer   User        @relation(fields: [buyerId], references: [id], onDelete: Cascade)
+  // null = reserva sin cuenta (invitado): solo tiene nombre y teléfono, y se
+  // sigue con el enlace secreto `guestToken`. Los avisos de la app no le llegan:
+  // el organizador lo contacta por WhatsApp.
+  buyerId String?
+  buyer   User?       @relation(fields: [buyerId], references: [id], onDelete: Cascade)
+  guestName  String?
+  guestPhone String?
+  guestToken String?  @unique
 
   status PreorderOrderStatus @default(RESERVED)
   notes  String?
@@ -4159,6 +4165,7 @@ model PreorderOrder {
   updatedAt DateTime @updatedAt
 
   @@unique([lotId, buyerId])
+  @@unique([lotId, guestPhone])
   @@index([buyerId, status])
   @@map("preorder_orders")
 }

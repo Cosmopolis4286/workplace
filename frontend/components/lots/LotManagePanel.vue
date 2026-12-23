@@ -20,6 +20,7 @@
       <button v-for="a in actions" :key="a" class="text-sm !py-2 !px-3" :class="a === 'cancel' ? 'btn-secondary text-red-700' : 'btn-primary'" :disabled="busy" @click="act(a)">
         {{ ACTION_LABEL[a] }}
       </button>
+      <a v-if="lot.status === 'OPEN'" :href="shareHref" target="_blank" rel="noopener" class="btn-secondary text-sm !py-2 !px-3">Compartir por WhatsApp</a>
       <button class="btn-secondary text-sm !py-2 !px-3" @click="toggle">{{ open ? 'Ocultar detalle' : 'Ver pedidos y detalle' }}</button>
     </div>
 
@@ -67,8 +68,14 @@
             <li v-for="o in activeOrders" :key="o.id" class="rounded-xl border border-gray-200 p-3 text-sm space-y-2">
               <div class="flex items-start justify-between gap-2">
                 <div class="min-w-0">
-                  <p class="font-medium text-gray-900">{{ o.buyer?.firstName }} {{ o.buyer?.lastName }}</p>
-                  <p v-if="o.buyer?.phone" class="text-xs text-gray-500">{{ o.buyer.phone }}</p>
+                  <p class="font-medium text-gray-900">
+                    {{ o.buyer?.firstName }} {{ o.buyer?.lastName }}
+                    <span v-if="o.isGuest" class="ml-1 rounded-full bg-gray-100 px-1.5 py-0.5 text-[10px] font-medium text-gray-600">por enlace</span>
+                  </p>
+                  <p v-if="o.buyer?.phone" class="text-xs text-gray-500">
+                    {{ o.buyer.phone }}
+                    <a :href="contactHref(o)" target="_blank" rel="noopener" class="ml-1 font-semibold text-green-700 hover:underline">WhatsApp</a>
+                  </p>
                 </div>
                 <span class="rounded-full px-2 py-0.5 text-xs font-medium" :class="statusTone(o.status)">{{ ORDER_STATUS_LABEL[o.status] }}</span>
               </div>
@@ -116,6 +123,7 @@
 </template>
 
 <script setup lang="ts">
+import { guestContactText, lotShareText, lotUrl, whatsappTo } from '~/utils/lotShare'
 import { computed, reactive, ref } from 'vue'
 import { usePreorderLots, type Lot, type LotOrder } from '~/composables/commerce/usePreorderLots'
 import { getApiErrorMessage } from '~/composables/core/useApiErrors'
@@ -130,6 +138,13 @@ import { shortDate } from '~/utils/lotDate'
 import { parseNum } from '~/utils/tradeCalc'
 
 const props = defineProps<{ lot: Lot }>()
+
+// Compartir el enlace público del lote y escribirle a quien reservó sin cuenta.
+const shareHref = computed(() =>
+  whatsappTo('', lotShareText(props.lot, lotUrl(window.location.origin, props.lot.id))),
+)
+const contactHref = (o: { buyer?: { firstName: string; phone?: string | null } }) =>
+  whatsappTo(o.buyer?.phone, guestContactText(o.buyer?.firstName ?? '', props.lot.title))
 const emit = defineEmits<{ changed: [] }>()
 
 type Action = 'confirm' | 'depart' | 'arrive' | 'deliver' | 'cancel' | 'reschedule' | 'reading'

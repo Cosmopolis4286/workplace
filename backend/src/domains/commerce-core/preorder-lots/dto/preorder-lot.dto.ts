@@ -15,8 +15,9 @@ import {
   MaxLength,
   Min,
   ValidateNested,
+  MinLength,
 } from 'class-validator';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   ColdChainStage,
   PreorderClaimReason,
@@ -134,6 +135,19 @@ export class ReserveDto {
   @IsString()
   @MaxLength(300)
   notes?: string;
+}
+
+export class GuestReserveDto extends ReserveDto {
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @MinLength(2)
+  @MaxLength(80)
+  name: string;
+
+  @IsString()
+  @MinLength(7)
+  @MaxLength(25)
+  phone: string;
 }
 
 export class AdjustOrderDto {
