@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Inject,
   Injectable,
@@ -12,23 +13,29 @@ import {
   type NotificationsFacade,
 } from '../../engagement/notifications/notifications.facade';
 import { toNumber } from '../../../common/money/money';
+import { randomBytes } from 'crypto';
 import {
   AdjustOrderDto,
   CreateClaimDto,
   CreateLotDto,
   ReadingDto,
+  GuestReserveDto,
   ReserveDto,
   ResolveClaimDto,
 } from './dto/preorder-lot.dto';
 import {
   canTransition,
+  checkReservationItems,
   decideCutoff,
   depositAmount,
+  normalizePhone,
   orderTotal,
   tempOutOfRange,
 } from './preorder-lot.util';
 
 const MAX_OPEN_LOTS_PER_ORGANIZER = 5;
+// Tope de reservas sin cuenta por lote: sin él, cualquiera podría llenar el cupo.
+const MAX_GUEST_ORDERS_PER_LOT = 150;
 const MAX_CUTOFF_DAYS = 45;
 const DAY_MS = 86_400_000;
 const LINK = '/lotes';
@@ -56,11 +63,13 @@ export class PreorderLotsService {
 
   // Avisar nunca debe romper la operación.
   private notify(
-    userId: string,
+    userId: string | null,
     title: string,
     message: string,
     color = 'blue'
   ) {
+    // Una reserva sin cuenta no tiene a quién avisar dentro de la app.
+    if (!userId) return;
     Promise.resolve()
       .then(() =>
         this.notifications.createForUser(userId, {
@@ -92,6 +101,7 @@ export class PreorderLotsService {
       id: order.id,
       lotId: order.lotId,
       buyerId: order.buyerId,
+      isGuest: !order.buyerId,
       status: order.status,
       notes: order.notes,
       depositConfirmed: order.depositConfirmed,
@@ -331,7 +341,14 @@ export class PreorderLotsService {
       ...base,
       orders: orders.map((o) => ({
         ...this.shapeOrder(o, lot.depositPct),
-        buyer: o.buyer,
+        // Reserva sin cuenta: se muestra con el nombre y teléfono que dejó.
+        buyer: o.buyer ?? {
+          id: null,
+          firstName: o.guestName ?? 'Invitado',
+          lastName: '',
+          phone: o.guestPhone,
+        },
+        isGuest: !o.buyer,
         claims: o.claims,
       })),
     };
@@ -352,25 +369,8 @@ export class PreorderLotsService {
       throw new BadRequestException('Este lote ya no recibe reservas');
     }
 
-    const byId = new Map(lot.products.map((p) => [p.id, p]));
-    const seen = new Set<string>();
-    for (const item of dto.items) {
-      const product = byId.get(item.productId);
-      if (!product) {
-        throw new BadRequestException('Hay un producto que no es de este lote');
-      }
-      if (seen.has(item.productId)) {
-        throw new BadRequestException('Hay productos repetidos en el pedido');
-      }
-      seen.add(item.productId);
-      if (item.kg < Number(product.minOrderKg)) {
-        throw new BadRequestException(
-          `El mínimo de "${product.name}" es ${Number(product.minOrderKg)} kg`
-        );
-      }
-    }
+    const { byId, requested } = checkReservationItems(lot.products, dto.items);
 
-    const requested = dto.items.reduce((n, i) => n + i.kg, 0);
     if (lot.maxKg !== null) {
       const reservedAll = (await this.reservedKgByLot([lotId])).get(lotId) ?? 0;
       const mine = await this.prisma.preorderOrder.findUnique({
@@ -430,6 +430,213 @@ export class PreorderLotsService {
       where: { id: orderId },
       data: { status: 'CANCELLED' },
     });
+    return { cancelled: true };
+  }
+
+  // ── Reservas sin cuenta (enlace público) ─────────────────────────────────────
+
+  private organizerName(lot: {
+    organizer: { firstName: string; lastName: string };
+  }) {
+    return `${lot.organizer.firstName} ${lot.organizer.lastName}`.trim();
+  }
+
+  /** Lo que ve cualquiera con el enlace del lote: solo lotes abiertos, sin datos de contacto. */
+  async getPublicLot(lotId: string) {
+    const lot = await this.prisma.preorderLot.findUnique({
+      where: { id: lotId },
+      include: lotInclude,
+    });
+    if (!lot || lot.status !== 'OPEN') {
+      throw new NotFoundException('Este lote ya no está disponible');
+    }
+    const reserved = (await this.reservedKgByLot([lotId])).get(lotId) ?? 0;
+    const shaped = this.shapeLot(lot, reserved);
+    return {
+      id: shaped.id,
+      title: shaped.title,
+      description: shaped.description,
+      origin: shaped.origin,
+      pickupPoint: shaped.pickupPoint,
+      cutoffAt: shaped.cutoffAt,
+      deliveryAt: shaped.deliveryAt,
+      minKg: shaped.minKg,
+      maxKg: shaped.maxKg,
+      reservedKg: shaped.reservedKg,
+      depositPct: shaped.depositPct,
+      requiresColdChain: shaped.requiresColdChain,
+      maxTempC: shaped.maxTempC,
+      status: shaped.status,
+      products: shaped.products,
+      organizerName: this.organizerName(lot),
+      open: lot.cutoffAt.getTime() > Date.now(),
+    };
+  }
+
+  /**
+   * Reserva sin cuenta: nombre y teléfono. Devuelve un enlace secreto para ver
+   * o cancelar la reserva. Un mismo teléfono no puede reservar dos veces en el
+   * lote ni pisar la reserva de otra persona: sin su enlace solo se puede
+   * reservar de nuevo si la anterior se canceló.
+   */
+  async reserveAsGuest(lotId: string, dto: GuestReserveDto) {
+    const phone = normalizePhone(dto.phone);
+    if (!phone) {
+      throw new BadRequestException(
+        'Escribe un número de teléfono válido, con código de área'
+      );
+    }
+    const lot = await this.prisma.preorderLot.findUnique({
+      where: { id: lotId },
+      include: { products: true, organizer: { select: { id: true } } },
+    });
+    if (!lot || lot.status !== 'OPEN' || lot.cutoffAt.getTime() <= Date.now()) {
+      throw new BadRequestException('Este lote ya no recibe reservas');
+    }
+    const { byId, requested } = checkReservationItems(lot.products, dto.items);
+
+    const existing = await this.prisma.preorderOrder.findUnique({
+      where: { lotId_guestPhone: { lotId, guestPhone: phone } },
+    });
+    if (existing && existing.status !== 'CANCELLED') {
+      throw new ConflictException(
+        'Ya hay una reserva con este número. Usa el enlace que te dimos para verla o cancelarla.'
+      );
+    }
+    if (!existing) {
+      const guests = await this.prisma.preorderOrder.count({
+        where: { lotId, buyerId: null, status: { not: 'CANCELLED' } },
+      });
+      if (guests >= MAX_GUEST_ORDERS_PER_LOT) {
+        throw new BadRequestException(
+          'Este lote ya no recibe más reservas por enlace. Pídele al organizador que te reserve.'
+        );
+      }
+    }
+    if (lot.maxKg !== null) {
+      const reservedAll = (await this.reservedKgByLot([lotId])).get(lotId) ?? 0;
+      if (reservedAll + requested > Number(lot.maxKg)) {
+        throw new BadRequestException(
+          'Ya no queda cupo suficiente en este lote'
+        );
+      }
+    }
+
+    const token = randomBytes(18).toString('base64url');
+    const order = await this.prisma.$transaction(async (tx) => {
+      const saved = existing
+        ? await tx.preorderOrder.update({
+            where: { id: existing.id },
+            data: {
+              status: 'RESERVED',
+              guestName: dto.name,
+              guestToken: token,
+              notes: dto.notes?.trim(),
+              depositConfirmed: false,
+              depositConfirmedAt: null,
+            },
+          })
+        : await tx.preorderOrder.create({
+            data: {
+              lotId,
+              guestName: dto.name,
+              guestPhone: phone,
+              guestToken: token,
+              notes: dto.notes?.trim(),
+            },
+          });
+      await tx.preorderOrderItem.deleteMany({ where: { orderId: saved.id } });
+      await tx.preorderOrderItem.createMany({
+        data: dto.items.map((i) => ({
+          orderId: saved.id,
+          productId: i.productId,
+          requestedKg: i.kg,
+          unitPrice: byId.get(i.productId)!.pricePerKg,
+        })),
+      });
+      return tx.preorderOrder.findUniqueOrThrow({
+        where: { id: saved.id },
+        include: orderInclude,
+      });
+    });
+
+    this.notify(
+      lot.organizerId,
+      'Nueva reserva por enlace',
+      `${dto.name} reservó en "${lot.title}" (${requested} kg). Su teléfono: ${phone}.`,
+      'green'
+    );
+    return { token, order: this.shapeOrder(order, lot.depositPct) };
+  }
+
+  /** Seguimiento de una reserva sin cuenta con su enlace secreto. */
+  async getGuestOrder(token: string) {
+    const order = await this.prisma.preorderOrder.findUnique({
+      where: { guestToken: token },
+      include: {
+        ...orderInclude,
+        lot: {
+          include: {
+            organizer: {
+              select: { firstName: true, lastName: true, phone: true },
+            },
+          },
+        },
+      },
+    });
+    if (!order) throw new NotFoundException('Reserva no encontrada');
+    const { lot } = order;
+    const shaped = this.shapeOrder(order, lot.depositPct);
+    return {
+      order: {
+        id: shaped.id,
+        status: shaped.status,
+        guestName: order.guestName,
+        notes: shaped.notes,
+        depositConfirmed: shaped.depositConfirmed,
+        items: shaped.items,
+        total: shaped.total,
+        depositDue: shaped.depositDue,
+      },
+      lot: {
+        id: lot.id,
+        title: lot.title,
+        status: lot.status,
+        cancelReason: lot.cancelReason,
+        pickupPoint: lot.pickupPoint,
+        deliveryAt: lot.deliveryAt,
+        cutoffAt: lot.cutoffAt,
+        depositPct: lot.depositPct,
+        organizerName: this.organizerName(lot),
+        // Solo quien reservó lo ve: es a quien le paga el adelanto.
+        organizerPhone: lot.organizer.phone,
+        canCancel: lot.status === 'OPEN' && order.status !== 'CANCELLED',
+      },
+    };
+  }
+
+  async cancelGuestOrder(token: string) {
+    const order = await this.prisma.preorderOrder.findUnique({
+      where: { guestToken: token },
+      include: { lot: true },
+    });
+    if (!order) throw new NotFoundException('Reserva no encontrada');
+    if (order.status === 'CANCELLED') return { cancelled: true };
+    if (order.lot.status !== 'OPEN') {
+      throw new BadRequestException(
+        'El lote ya se confirmó: habla con el organizador para cancelar'
+      );
+    }
+    await this.prisma.preorderOrder.update({
+      where: { id: order.id },
+      data: { status: 'CANCELLED' },
+    });
+    this.notify(
+      order.lot.organizerId,
+      'Reserva cancelada',
+      `${order.guestName ?? 'Un invitado'} canceló su reserva en "${order.lot.title}".`,
+      'orange'
+    );
     return { cancelled: true };
   }
 
