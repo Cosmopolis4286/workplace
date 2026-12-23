@@ -15,6 +15,7 @@ import {
   CancelLotDto,
   CreateClaimDto,
   CreateLotDto,
+  GuestReserveDto,
   DepositDto,
   ReadingDto,
   ReserveDto,
@@ -199,5 +200,57 @@ export class PreorderLotsManageController {
     @Body() dto: ResolveClaimDto
   ) {
     return this.lots.resolveClaim(user.id, claimId, dto);
+  }
+}
+
+// Rutas públicas (sin sesión): quien recibe el enlace de un lote lo ve y reserva
+// con nombre y teléfono. El enlace secreto de la reserva es el único
+// «credencial»; se limita por IP para frenar el sondeo y el spam de reservas.
+@UseGuards(RateLimitGuard)
+@Controller('public/lots')
+export class PublicPreorderLotsController {
+  constructor(private readonly lots: PreorderLotsService) {}
+
+  @Get('orders/:token')
+  @RateLimit({
+    windowMs: 60_000,
+    maxRequests: 30,
+    keyGenerator: (req) => `lot-guest:view:${req.ip}`,
+  })
+  order(@Param('token') token: string) {
+    return this.lots.getGuestOrder(token);
+  }
+
+  @Post('orders/:token/cancel')
+  @RateLimit({
+    windowMs: 60_000,
+    maxRequests: 10,
+    keyGenerator: (req) => `lot-guest:cancel:${req.ip}`,
+  })
+  cancel(@Param('token') token: string) {
+    return this.lots.cancelGuestOrder(token);
+  }
+
+  @Get(':id')
+  @RateLimit({
+    windowMs: 60_000,
+    maxRequests: 60,
+    keyGenerator: (req) => `lot-guest:lot:${req.ip}`,
+  })
+  lot(@Param('id', ParseUUIDPipe) id: string) {
+    return this.lots.getPublicLot(id);
+  }
+
+  @Post(':id/reserve')
+  @RateLimit({
+    windowMs: 60_000,
+    maxRequests: 6,
+    keyGenerator: (req) => `lot-guest:reserve:${req.ip}`,
+  })
+  reserve(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: GuestReserveDto
+  ) {
+    return this.lots.reserveAsGuest(id, dto);
   }
 }

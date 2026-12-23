@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import {
   PreorderLotsController,
   PreorderLotsManageController,
+  PublicPreorderLotsController,
 } from './preorder-lots.controller';
 import { PreorderLotsService } from './preorder-lots.service';
 import { PreorderLotsScheduler } from './preorder-lots.scheduler';
@@ -10,7 +11,11 @@ import { NotificationsModule } from '../../engagement/notifications/notification
 
 @Module({
   imports: [PlansModule, NotificationsModule],
-  controllers: [PreorderLotsController, PreorderLotsManageController],
+  controllers: [
+    PreorderLotsController,
+    PreorderLotsManageController,
+    PublicPreorderLotsController,
+  ],
   providers: [PreorderLotsService, PreorderLotsScheduler],
 })
 export class PreorderLotsModule {}

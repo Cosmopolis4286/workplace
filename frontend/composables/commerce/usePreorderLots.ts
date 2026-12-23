@@ -49,7 +49,9 @@ export interface Claim {
 export interface LotOrder {
   id: string
   lotId: string
-  buyerId: string
+  // null = reservó sin cuenta (por enlace): se le contacta por su teléfono.
+  buyerId: string | null
+  isGuest?: boolean
   status: OrderStatus
   notes: string | null
   depositConfirmed: boolean
@@ -57,7 +59,7 @@ export interface LotOrder {
   total: number
   depositDue: number
   createdAt: string
-  buyer?: { id: string; firstName: string; lastName: string; phone?: string | null }
+  buyer?: { id: string | null; firstName: string; lastName: string; phone?: string | null }
   claims?: Claim[]
 }
 

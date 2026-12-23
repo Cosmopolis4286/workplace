@@ -11,6 +11,12 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 - **Menús nuevos:** sección **Comunidad** (Se busca, Invitar a tu gente) y cinco páginas de administración que existían sin entrada en el menú: Reportes de usuarios, Solicitudes de servicio, Categorías de servicio, Billeteras y Depósitos a billetera (estas dos solo con Pago Protegido activo).
 - Logo «W» en lugar de «iF», respeto de «reducir movimiento» y atajo oculto en móvil. Backend: `icon` y `group` opcionales por sección en `GET /navigation`.
 
+### Lotes: reservar sin cuenta con un enlace de WhatsApp (2026-12-23)
+- **Enlace público del lote:** el organizador comparte su lote abierto por WhatsApp (botón «Compartir por WhatsApp» en Lotes). Quien lo recibe lo abre sin instalar ni registrarse, elige kilos, deja su nombre y WhatsApp y reserva. No cobra nada: el adelanto se paga directo al organizador.
+- **Seguimiento con enlace secreto:** al reservar recibe un enlace propio (`/reserva/…`) para ver el estado, el total y el adelanto, escribirle al organizador por WhatsApp o cancelar mientras el lote esté abierto. El enlace es la única forma de verla: se le pide que lo guarde.
+- **Para el organizador:** las reservas por enlace aparecen en sus pedidos marcadas «por enlace», con un botón de WhatsApp para contactar a cada persona, y recibe un aviso por cada reserva o cancelación. Ajustar kilos, confirmar el adelanto y el resto del flujo funcionan igual; los avisos dentro de la app no le llegan a quien no tiene cuenta, por eso se le escribe por WhatsApp.
+- **Protecciones:** el mismo teléfono no puede reservar dos veces ni pisar una reserva ajena, máximo 150 reservas por enlace en un lote, límites por IP y solo se ven lotes abiertos.
+
 ### Vencimientos, mermas y cierre del día compartible (2026-12-23)
 - **Vencimientos:** al editar un producto puedes ponerle «Vence el». El inventario marca en naranja lo que vence en 3 días o menos y en rojo lo ya vencido (si aún queda stock), y cada mañana (7:30, hora de Caracas) llega un aviso con lo que hay que mover primero. Una fecha por producto: la del lote que vence antes.
 - **Mermas:** nueva pantalla `/mermas` (Inventario → «Vencimientos y mermas») con dos pestañas: lo que está por vencer, con el costo en riesgo, y el historial del mes por motivo. Registrar una merma baja el inventario sobre lo realmente disponible (también con decimales en kg o litros), guarda el costo al que estaba el producto y no deja perder más de lo que hay.

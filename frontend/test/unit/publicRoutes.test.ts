@@ -25,6 +25,12 @@ describe('isPublicRoute', () => {
     expect(isPublicRoute('/presupuestos')).toBe(false)
   })
 
+  it('allows reserving in a lot without an account, but not the lots dashboard', () => {
+    expect(isPublicRoute('/lote/abc')).toBe(true)
+    expect(isPublicRoute('/reserva/tok')).toBe(true)
+    expect(isPublicRoute('/lotes')).toBe(false)
+  })
+
   it('allows public professional pages by prefix', () => {
     expect(isPublicRoute('/pro/juan-perez')).toBe(true)
   })
