@@ -165,6 +165,20 @@ export const NAVIGATION_TREE: NavSectionDef[] = [
           requiresFeature: 'protectedPayments',
         },
       },
+      // Preventa por lotes: reservar kilos de lo que alguien trae de otro lugar
+      // (cadena de frío opcional). Reservar es de cualquiera con sesión y no
+      // mueve dinero; ORGANIZAR exige comercio y módulo y lo valida la API.
+      {
+        id: 'lots',
+        to: '/lotes',
+        label: 'Lotes',
+        icon: 'suppliers',
+        order: 7.5,
+        condition: {
+          permission: null,
+          excludeRoles: [Role.SUPERADMIN, Role.ADMIN],
+        },
+      },
       {
         id: 'my-orders',
         to: '/my-orders',

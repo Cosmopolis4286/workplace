@@ -4,6 +4,13 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Pantalla de Lotes: reservar, organizar y seguir la temperatura (2026-12-23)
+- Nueva página **Lotes** (menú «Mi Actividad») para la preventa por lotes:
+  - **Abiertos:** cada lote muestra el precio por kilo, una barra de cuánto falta para el mínimo del viaje, el tiempo que queda para reservar, el retiro y si lleva cadena de frío. Reservar abre un modal con el total y el adelanto, y avisa que el pago va directo al organizador.
+  - **Mis reservas:** estado del pedido, kilos (con lo ajustado tachado), total y adelanto, las temperaturas del viaje (en rojo si pasaron el máximo), cancelar mientras el lote está abierto y hacer reclamos cuando el lote llega; también ves la respuesta del organizador.
+  - **Mis lotes** (solo con comercio): publicar un lote (con enlace a la calculadora del viaje para fijar el mínimo), confirmar, marcar salida, llegada y entrega, cancelar con motivo, cambiar la fecha de entrega, anotar la temperatura por etapa, marcar el adelanto como recibido, ajustar los kilos de cada pedido y aceptar o rechazar reclamos. Las acciones que avisan a otros piden confirmación con el diálogo de la app.
+- La API de «Mis reservas» ahora devuelve también los reclamos del comprador. Sin migración.
+
 ### Preventa por lotes con cadena de frío: backend (2026-12-23)
 - Nuevo módulo `preorder-lots` para vender por encargo un lote que se trae de otro lugar (p. ej. marisquería de Carúpano a Casacoima): el organizador abre un lote con fecha de corte, kilos mínimos, presentaciones con precio por kilo y, si hace falta, temperatura máxima; los compradores reservan kilos.
 - Estados del lote: abierto → confirmado → en camino → llegado → entregado (o cancelado). Al llegar la fecha de corte, un proceso por hora **confirma el lote si se juntó el mínimo y lo cancela si no**, avisando a cada comprador. Los pedidos pasan por reservado / confirmado / ajustado / reprogramado / entregado.

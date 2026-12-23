@@ -258,7 +258,11 @@ export class PreorderLotsService {
   async listMyOrders(buyerId: string) {
     const orders = await this.prisma.preorderOrder.findMany({
       where: { buyerId },
-      include: { ...orderInclude, lot: { include: lotInclude } },
+      include: {
+        ...orderInclude,
+        lot: { include: lotInclude },
+        claims: { orderBy: { createdAt: 'desc' } },
+      },
       orderBy: { createdAt: 'desc' },
       take: 50,
     });
@@ -266,6 +270,7 @@ export class PreorderLotsService {
       data: orders.map((o) => ({
         ...this.shapeOrder(o, o.lot.depositPct),
         lot: this.shapeLot(o.lot, 0),
+        claims: o.claims,
       })),
     };
   }
