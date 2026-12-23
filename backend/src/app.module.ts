@@ -79,6 +79,7 @@ import { TodayModule } from './domains/engagement/today/today.module';
 import { AdminQueueModule } from './domains/platform/admin-queue/admin-queue.module';
 import { AiOrchestratorModule } from './domains/platform/ai-orchestrator/ai-orchestrator.module';
 import { GroupBuyingModule } from './domains/commerce-core/group-buying/group-buying.module';
+import { PreorderLotsModule } from './domains/commerce-core/preorder-lots/preorder-lots.module';
 import { MatchingModule } from './domains/commerce-core/matching/matching.module';
 import { EscrowModule } from './domains/money/escrow/escrow.module';
 import { PaymentsModule } from './domains/money/payments/payments.module';
@@ -178,6 +179,7 @@ import { appConfig } from './config/app-config';
     AiOrchestratorModule,
     ReputationModule,
     GroupBuyingModule,
+    PreorderLotsModule,
     MatchingModule,
     EscrowModule,
     PaymentsModule,
