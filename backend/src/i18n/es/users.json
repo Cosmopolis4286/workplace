@@ -7,6 +7,7 @@
     "one": "Solo puedes cambiar el nombre de usuario cada {cooldown} días. Podrás cambiarlo en {daysLeft} día.",
     "other": "Solo puedes cambiar el nombre de usuario cada {cooldown} días. Podrás cambiarlo en {daysLeft} días."
   },
+  "name_locked": "Tu nombre no se puede cambiar. Si tiene un error, pide la corrección a soporte desde «Reportar un problema».",
   "deleted": "Usuario eliminado correctamente",
   "current_password_incorrect": "La contraseña actual es incorrecta",
   "new_password_must_differ": "La nueva contraseña debe ser diferente a la actual",

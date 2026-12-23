@@ -4,6 +4,10 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### El usuario ya no puede cambiar su nombre (2026-12-23)
+- El formulario del perfil ya mostraba nombre y apellido de solo lectura, pero la API (`PATCH /auth/me`) seguía aceptando un cambio desde cualquier cliente. Ahora el backend lo rechaza (400): el nombre respalda la verificación de identidad (KYC), los recibos y la confianza entre compradores y vendedores. Reenviar el mismo nombre no cuenta como cambio (el formulario manda todos sus campos), y el panel de administración sigue pudiendo corregirlo.
+- En la pantalla se explica el porqué, con un candado, y se indica que un error se corrige pidiéndolo a soporte desde «Reportar un problema».
+
 ### Modo ahorro de datos (2026-12-23)
 - Nueva tarjeta **Ahorro de datos** en Configuración → Este dispositivo, con cuatro modos: *Automático* (se activa solo si el teléfono tiene el ahorro de datos encendido o la red es 2G o peor), *Solo con datos móviles*, *Siempre* y *Nunca*. Se aplica al instante, sin recargar, y sigue los cambios de red en caliente.
 - Con el ahorro activo, las fotos que pasan por `getAssetUrl` se piden en una miniatura más chica (el backend ya las reduce a WebP): las que iban en original bajan a 640 px y las de 960/640 px bajan un escalón. Los avatares y miniaturas ya chicas no cambian. Los enlaces «ver foto» y los metadatos para compartir siguen usando la foto completa.
