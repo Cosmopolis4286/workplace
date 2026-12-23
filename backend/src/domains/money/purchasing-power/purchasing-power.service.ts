@@ -7,9 +7,15 @@ import {
 } from '../../../common/money/money';
 
 // Índice analítico (variación %): basta number con 8 decimales.
-const toNumericCost = <T extends { unitCostUsd: MoneyInput }>(p: T) => ({
+const toNumericCost = <
+  T extends { unitCostUsd: MoneyInput; quantity: MoneyInput },
+>(
+  p: T
+) => ({
   ...p,
   unitCostUsd: toNumber(p.unitCostUsd, RATE_SCALE),
+  // La cantidad puede traer decimales (12,5 kg): la cesta se pondera con ellos.
+  quantity: toNumber(p.quantity, 3),
 });
 
 // Ventanas de comparación: "ahora" son los últimos WINDOW_DAYS días, "antes"

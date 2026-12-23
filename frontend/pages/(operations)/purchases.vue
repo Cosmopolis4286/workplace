@@ -79,7 +79,7 @@
           <p class="text-sm text-gray-500">
             {{ formatDate(purchase.purchasedAt) }}
             <span v-if="purchase.supplier"> · {{ purchase.supplier.name }}</span>
-            · {{ purchase.quantity }} unid.
+            · {{ formatQty(Number(purchase.quantity)) }} {{ purchase.product?.unit && purchase.product.unit !== 'unidad' ? purchase.product.unit : 'unid.' }}
           </p>
         </div>
         <div class="text-right flex-shrink-0">
@@ -261,6 +261,7 @@
       :is-open="showPurchaseModal"
       :product-id="pickedProductId"
       :product-name="pickedProductName"
+      :product-unit="pickedProductUnit"
       :initial-quantity="restockPrefill?.suggestedQty"
       :initial-supplier-id="restockPrefill?.lastPurchase?.supplierId ?? undefined"
       :initial-unit-cost="restockPrefill?.lastPurchase?.unitCost"
@@ -283,6 +284,7 @@ import PurchaseModal from '~/components/modals/PurchaseModal.vue'
 import { usePurchases, type Purchase, type RestockRow } from '~/composables/commerce/usePurchases'
 import { useAuth } from '~/composables/auth/useAuth'
 import { restockMessage, restockWhatsappUrl } from '~/utils/restock'
+import { formatQty } from '~/utils/stockQty'
 import { useMenu, type ProductSelectorItem } from '~/composables/catalog/useMenu'
 import { useDateFormat } from '~/composables/core/useDateFormat'
 import { useDataExport } from '~/composables/core/useDataExport'
@@ -337,6 +339,9 @@ const pickedProductId = ref('')
 // Pre-llenado de «Por reponer»; null cuando se registra una compra normal.
 const restockPrefill = ref<RestockRow | null>(null)
 
+const pickedProductUnit = computed(
+  () => products.value.find(p => p.id === pickedProductId.value)?.unit ?? 'unidad',
+)
 const pickedProductName = computed(
   () => products.value.find(p => p.id === pickedProductId.value)?.name ?? '',
 )
@@ -366,7 +371,7 @@ function openPurchaseModal() {
 async function confirmDelete(purchase: Purchase) {
   const ok = await confirm({
     title: 'Eliminar compra',
-    message: `Se eliminará la compra de ${purchase.quantity} unid. de "${purchase.product?.name ?? 'producto'}". Se devolverá esa cantidad al inventario (sin bajar de 0) y el costo de reposición se recalculará sin ella.`,
+    message: `Se eliminará la compra de ${formatQty(Number(purchase.quantity))} unid. de "${purchase.product?.name ?? 'producto'}". Se devolverá esa cantidad al inventario (sin bajar de 0) y el costo de reposición se recalculará sin ella.`,
     confirmText: 'Eliminar compra',
     variant: 'danger',
     onConfirm: async () => {

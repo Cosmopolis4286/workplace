@@ -289,9 +289,75 @@ describe('CashService', () => {
           sessionId: 'session-1',
           type: 'INCOME',
           amount: 30,
+          currency: 'USD',
           reason: 'Ajuste',
         },
       });
+    });
+  });
+
+  describe('movimientos en bolívares', () => {
+    const openVes = {
+      id: 'session-1',
+      commerceId,
+      openingAmount: 100,
+      openingAmountVes: 1000,
+      openedAt: new Date('2026-07-03T10:00:00Z'),
+    };
+
+    it('un ingreso y una salida en Bs entran al esperado en Bs, no al de dólares', async () => {
+      mockPrismaService.cashSession.findFirst.mockResolvedValue(openVes);
+      mockPrismaService.order.aggregate.mockResolvedValue({
+        _sum: { total: 0 },
+        _count: 0,
+      });
+      mockPrismaService.cashMovement.groupBy.mockResolvedValue([
+        { type: 'INCOME', currency: 'VES', _sum: { amount: 500 } },
+        { type: 'WITHDRAWAL', currency: 'VES', _sum: { amount: 200 } },
+        { type: 'WITHDRAWAL', currency: 'USD', _sum: { amount: 10 } },
+      ]);
+      mockPrismaService.cashSession.update.mockImplementation(
+        ({ data }: any) => ({ id: 'session-1', ...data })
+      );
+      const r = await service.close(commerceId, 'Cajero', {
+        countedAmount: 90,
+        countedAmountVes: 1300,
+      });
+      expect(r.expectedAmount).toBe(90); // 100 − 10 USD
+      expect(Number(r.expectedAmountVes)).toBe(1300); // 1000 + 500 − 200
+      expect(Number(r.differenceVes)).toBe(0);
+    });
+
+    it('guarda la moneda del movimiento', async () => {
+      mockPrismaService.cashSession.findFirst.mockResolvedValue(openVes);
+      mockPrismaService.cashMovement.create.mockResolvedValue({ id: 'm' });
+      await service.addMovement(commerceId, {
+        type: 'INCOME',
+        amount: 300,
+        currency: 'VES',
+        reason: 'Cambio',
+      });
+      expect(mockPrismaService.cashMovement.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ currency: 'VES', amount: 300 }),
+      });
+    });
+
+    it('una salida en Bs mayor a los Bs en caja se rechaza aunque haya dólares', async () => {
+      mockPrismaService.cashSession.findFirst.mockResolvedValue(openVes);
+      mockPrismaService.order.aggregate.mockResolvedValue({
+        _sum: { total: 0 },
+        _count: 0,
+      });
+      mockPrismaService.cashMovement.groupBy.mockResolvedValue([]);
+      await expect(
+        service.addMovement(commerceId, {
+          type: 'WITHDRAWAL',
+          amount: 1500, // hay 1000 Bs (y 100 USD)
+          currency: 'VES',
+          reason: 'Pago',
+        })
+      ).rejects.toThrow('Bs 1500.00');
+      expect(mockPrismaService.cashMovement.create).not.toHaveBeenCalled();
     });
   });
 

@@ -44,7 +44,8 @@
                 <div class="grid grid-cols-2 gap-4">
                   <div>
                     <label class="block text-sm font-medium text-gray-700 mb-1">Cantidad</label>
-                    <input v-model.number="form.quantity" type="number" min="1" required class="input-field">
+                    <input v-model.number="form.quantity" type="number" :min="wholeUnit ? 1 : 0.001" :step="wholeUnit ? 1 : 0.001" required class="input-field">
+                    <p v-if="productUnit && !wholeUnit" class="text-xs text-gray-400 mt-1">En {{ productUnit }}: admite decimales (12,5).</p>
                   </div>
 
                   <div>
@@ -98,6 +99,7 @@
 
 <script setup lang="ts">
 import { ref, computed, watch, onMounted } from 'vue'
+import { isWholeUnit } from '~/utils/stockQty'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
 import { useDefaultRate } from '~/composables/wallets/useDefaultRate'
 import { usePurchases } from '~/composables/commerce/usePurchases'
@@ -107,6 +109,8 @@ const props = defineProps<{
   isOpen: boolean
   productId: string
   productName?: string
+  // Unidad del producto: «unidad» exige enteros; kg o L admiten decimales.
+  productUnit?: string
   // Pre-llenado desde «Por reponer»: cantidad sugerida y datos de la última compra.
   initialQuantity?: number
   initialSupplierId?: string
@@ -146,6 +150,8 @@ function resetForm() {
     updateProductCost: false,
   }
 }
+
+const wholeUnit = computed(() => isWholeUnit(props.productUnit))
 
 // También al montarse: «Por reponer» lo monta ya abierto y el watch no se dispara.
 resetForm()

@@ -4,6 +4,12 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Correcciones: caja en bolívares completa y compras con decimales (2026-12-23)
+- **Movimientos de caja en bolívares:** ingresos y retiros manuales ahora se registran en dólares o en bolívares. Los de Bs entran al esperado en Bs (antes el arqueo en Bs los ignoraba y mostraba diferencias falsas) y una salida en Bs no puede superar los Bs que hay en caja.
+- **Compras con decimales:** un producto en kg, litros u otra medida admite compras de 12,5; el inventario sube sobre lo realmente disponible y anular la compra devuelve lo mismo. Los productos por unidad, paquete o caja siguen pidiendo enteros, con un mensaje que explica qué hacer. El historial muestra la cantidad con su unidad.
+- «Unidad» ya no es la única unidad entera: solo las medidas (kg, g, lb, L, ml, m...) admiten decimales en stock y compras.
+- Migración `20261223120000_fractional_purchases_ves_movements`: `purchases.quantity` pasa a decimal (3 decimales) y `cash_movements` gana `currency` (default USD, los movimientos viejos quedan en dólares).
+
 ### Caja en bolívares, cobro de fiados en cola y alerta de margen (2026-12-23)
 - **Arqueo en bolívares:** al abrir la caja puedes anotar los Bs del cajón y al cerrar contarlos. Se compara con lo esperado (Bs de apertura + ventas de mostrador en Bs cobradas en efectivo; el Pago Móvil no cuenta) y el cierre guarda el sobrante o faltante en Bs. Las ventas en Bs anotadas sin señal después del cierre también se suman. Es opcional: quien no maneja Bs no ve diferencia.
 - **Cobrar a los vencidos:** en Cuentas por cobrar, un botón abre una cola paso a paso con los clientes vencidos a quienes no se les recordó en los últimos 2 días (el atraso más largo primero). Cada paso abre tu WhatsApp con el mensaje listo y marca el recordatorio; puedes saltar clientes.

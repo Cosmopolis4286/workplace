@@ -1,5 +1,7 @@
 import {
   IsEnum,
+  IsIn,
+  IsOptional,
   IsNotEmpty,
   IsNumber,
   IsString,
@@ -24,4 +26,9 @@ export class CreateMovementDto {
   @IsNotEmpty()
   @MaxLength(200)
   reason: string;
+
+  // Moneda del efectivo: USD (por defecto) o VES. Cada una se arquea aparte.
+  @IsOptional()
+  @IsIn(['USD', 'VES'])
+  currency?: 'USD' | 'VES';
 }

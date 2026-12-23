@@ -238,15 +238,18 @@ export class CashService {
 
       // Una salida no puede ser mayor al efectivo que hay en caja: dejaría un
       // saldo negativo imposible y descuadraría el arqueo.
+      const currency = dto.currency ?? 'USD';
       if (dto.type === 'WITHDRAWAL') {
-        const { expectedAmount } = await this.getSummary(
+        const { expectedAmount, expectedAmountVes } = await this.getSummary(
           commerceId,
           session,
           tx
         );
-        if (dto.amount > expectedAmount) {
+        const inCash = currency === 'VES' ? expectedAmountVes : expectedAmount;
+        if (dto.amount > inCash) {
+          const unit = currency === 'VES' ? 'Bs ' : '';
           throw new BadRequestException(
-            `La salida (${dto.amount.toFixed(2)}) supera el efectivo en caja (${expectedAmount.toFixed(2)})`
+            `La salida (${unit}${dto.amount.toFixed(2)}) supera el efectivo en caja (${unit}${inCash.toFixed(2)})`
           );
         }
       }
@@ -257,6 +260,7 @@ export class CashService {
           sessionId: session.id,
           type: dto.type,
           amount: dto.amount,
+          currency,
           reason: dto.reason,
         },
       });
@@ -330,7 +334,7 @@ export class CashService {
         _count: true,
       }),
       client.cashMovement.groupBy({
-        by: ['type'],
+        by: ['type', 'currency'],
         where: { sessionId: session.id },
         _sum: { amount: true },
       }),
@@ -361,8 +365,15 @@ export class CashService {
       INCOME: toDecimal(0),
       WITHDRAWAL: toDecimal(0),
     };
-    for (const m of movements)
-      movementsByType[m.type] = toDecimal(m._sum.amount ?? 0);
+    const movementsVes: Record<CashMovementType, Prisma.Decimal> = {
+      INCOME: toDecimal(0),
+      WITHDRAWAL: toDecimal(0),
+    };
+    for (const m of movements) {
+      // Los movimientos viejos no traen moneda: eran en dólares.
+      const target = m.currency === 'VES' ? movementsVes : movementsByType;
+      target[m.type] = sum([target[m.type], m._sum.amount ?? 0]);
+    }
 
     const counterCash = counterSales.filter(
       (c) => c.currency === 'USD' && c.paymentMethod === 'CASH'
@@ -371,10 +382,14 @@ export class CashService {
     const counterCashCount = counterCash.reduce((n, c) => n + c._count, 0);
     const counterVes = counterSales.filter((c) => c.currency === 'VES');
     const counterVesCash = counterVes.filter((c) => c.paymentMethod === 'CASH');
-    const expectedAmountVes = sum([
-      session.openingAmountVes ?? 0,
-      ...counterVesCash.map((c) => c._sum.total ?? 0),
-    ]);
+    const expectedAmountVes = sub(
+      sum([
+        session.openingAmountVes ?? 0,
+        ...counterVesCash.map((c) => c._sum.total ?? 0),
+        movementsVes.INCOME,
+      ]),
+      movementsVes.WITHDRAWAL
+    );
     const cashSalesTotal = toNumber(
       sum([cashSales._sum.total ?? 0, counterCashTotal])
     );
@@ -397,9 +412,11 @@ export class CashService {
       },
       manualIncome: toNumber(movementsByType.INCOME),
       manualWithdrawals: toNumber(movementsByType.WITHDRAWAL),
+      manualIncomeVes: toNumber(movementsVes.INCOME),
+      manualWithdrawalsVes: toNumber(movementsVes.WITHDRAWAL),
       expectedAmount: toNumber(expectedAmount),
       // Efectivo esperado en bolívares: lo que había al abrir + ventas de
-      // mostrador en Bs cobradas en efectivo. Sin movimientos manuales en Bs.
+      // mostrador en Bs cobradas en efectivo ± movimientos manuales en Bs.
       expectedAmountVes: toNumber(expectedAmountVes),
       otherSales: [
         ...(otherSales ?? []).map((o) => ({

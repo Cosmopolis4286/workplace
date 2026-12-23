@@ -1,6 +1,5 @@
 import {
   IsBoolean,
-  IsInt,
   IsUUID,
   IsString,
   IsNumber,
@@ -19,9 +18,10 @@ export class CreatePurchaseDto {
   @IsUUID()
   supplierId?: string;
 
-  // Entero: el stock es entero (con decimales la base rechazaba la compra).
-  @IsInt()
-  @Min(1)
+  // Hasta 3 decimales (12,5 kg). Los productos por unidad solo admiten
+  // enteros: lo valida el servicio, que conoce la unidad.
+  @IsNumber({ maxDecimalPlaces: 3 })
+  @Min(0.001)
   @Max(1000000)
   quantity: number;
 
