@@ -19,14 +19,24 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
-            <!-- Android App Links: abrir enlaces de recuperación de contraseña
-                 y verificación de correo directamente en la app -->
+            <!-- Android App Links: contraseña, verificación de correo, invitaciones
+                 (/register?ref=) y lo que se comparte por WhatsApp (tienda, producto,
+                 perfil, servicio, presupuesto). Mantener igual que
+                 frontend/utils/deepLink.ts (lo comprueba un test).
+                 pathPattern "/p/.*" y no pathPrefix "/p": el prefijo es texto plano
+                 y capturaría también /pricing y /privacy. -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="playrke.com" android:pathPrefix="/reset-password" />
                 <data android:scheme="https" android:host="playrke.com" android:pathPrefix="/verify-email" />
+                <data android:scheme="https" android:host="playrke.com" android:pathPrefix="/register" />
+                <data android:scheme="https" android:host="playrke.com" android:pathPattern="/loja/.*" />
+                <data android:scheme="https" android:host="playrke.com" android:pathPattern="/p/.*" />
+                <data android:scheme="https" android:host="playrke.com" android:pathPattern="/pro/.*" />
+                <data android:scheme="https" android:host="playrke.com" android:pathPattern="/servicio/.*" />
+                <data android:scheme="https" android:host="playrke.com" android:pathPattern="/presupuesto/.*" />
             </intent-filter>
         </activity>
 

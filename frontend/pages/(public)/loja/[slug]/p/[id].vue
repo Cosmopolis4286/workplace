@@ -174,6 +174,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { shareLink } from '~/utils/nativeFile'
 import { StarIcon, ShareIcon, PencilSquareIcon } from '@heroicons/vue/24/outline'
 import CatalogOrderModal from '~/components/modals/CatalogOrderModal.vue'
 import { useApi, ApiError } from '~/composables/core/useApi'
@@ -296,16 +297,10 @@ function onOrderSuccess() {
 const productUrl = computed(() => `${config.public.siteUrl}/loja/${slug.value}/p/${id.value}`)
 async function share() {
   if (!product.value) return
-  try {
-    if (navigator.share) {
-      await navigator.share({ title: product.value.name, url: productUrl.value })
-      return
-    }
-    await navigator.clipboard.writeText(productUrl.value)
-    showToast('Enlace copiado')
-  } catch {
-    // El visitante canceló o el navegador no lo permite: no es un error.
-  }
+  // Hoja nativa en la APK/navegadores que la tienen; si no, copia el enlace.
+  // Cancelar la hoja no es un error.
+  const outcome = await shareLink({ title: product.value.name, url: productUrl.value })
+  if (outcome === 'copied') showToast('Enlace copiado')
 }
 
 useSeoMeta({

@@ -4,6 +4,11 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### APK: compartir, guardar archivos y enlaces que abren la app (2026-12-23)
+- **Compartir y descargar funcionaban solo en el navegador:** el WebView de Android no soporta `navigator.share` ni `<a download>`. Ahora todo pasa por `utils/nativeFile.ts`: en la app se abre la hoja de compartir del sistema (WhatsApp, Archivos, Drive) y en la web se descarga como siempre. Afecta al QR, el cartel y la imagen para el estado de la tienda, el botón «Compartir» de tienda y producto, los recibos PDF y las exportaciones CSV/JSON (gastos, ventas, reportes, inventario, compras, categorías). En la app el cartel no se imprime desde un iframe: se entrega la imagen.
+- **Deep links:** además de contraseña y verificación de correo, ahora abren la app los enlaces `/loja/*` (tienda y producto), `/p/*`, `/pro/*`, `/servicio/*`, `/presupuesto/*` y `/register?ref=` (invitaciones). Lista única en `utils/deepLink.ts`, validada contra el manifest por un test; el manejador solo acepta `https` y el dominio propio.
+- Plugins nuevos `@capacitor/share` y `@capacitor/filesystem`: hay que correr `npx cap sync android` y recompilar la APK. **No probado en dispositivo** (sin emulador en el entorno de desarrollo).
+
 ### Menú lateral renovado (2026-12-23)
 - **Buscar en el menú:** caja con atajo **Ctrl/⌘+K**; filtra por nombre o sección sin importar tildes, Enter abre el primer resultado y Esc limpia. En el rail contraído hay un botón de lupa, y el rail no se cierra mientras se escribe.
 - **Ruta activa más precisa:** `/users/123` enciende «Usuarios» (antes no se marcaba ninguno) y nunca se prenden dos ítems; barra roja lateral igual en claro y oscuro, anillo de foco con teclado y `aria-current`.

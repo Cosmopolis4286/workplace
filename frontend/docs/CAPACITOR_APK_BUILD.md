@@ -307,9 +307,13 @@ real con el backend de producción accesible (`playrke.com`).
 
 ## 12. Deep links (Android App Links)
 
-Los enlaces de `https://playrke.com/reset-password?token=...` y
-`https://playrke.com/verify-email?token=...` (enviados por correo) abren la
-app directamente en vez del navegador, gracias a:
+Los enlaces de `https://playrke.com` a `/reset-password`, `/verify-email`,
+`/register` (invitaciones `?ref=`), `/loja/*` (tienda y producto), `/p/*`
+(perfil), `/pro/*`, `/servicio/*` y `/presupuesto/*` abren la app directamente
+en vez del navegador. Así lo que se comparte por WhatsApp (tienda, producto,
+invitación) abre la app si está instalada. La lista vive en
+`frontend/utils/deepLink.ts` y un test comprueba que coincide con el manifest.
+Funciona gracias a:
 
 1. **Intent-filter** en `AndroidManifest.xml` (sección 9, también en
    `android-backup/AndroidManifest.xml`):
@@ -318,8 +322,9 @@ app directamente en vez del navegador, gracias a:
        <action android:name="android.intent.action.VIEW" />
        <category android:name="android.intent.category.DEFAULT" />
        <category android:name="android.intent.category.BROWSABLE" />
-       <data android:scheme="https" android:host="playrke.com" android:pathPrefix="/reset-password" />
-       <data android:scheme="https" android:host="playrke.com" android:pathPrefix="/verify-email" />
+       <!-- pathPrefix: /reset-password, /verify-email, /register · pathPattern "/x/.*": /loja, /p, /pro, /servicio, /presupuesto (copia completa en android-backup/AndroidManifest.xml) -->
+       <data android:scheme="https" android:host="playrke.com" android:pathPrefix="/register" />
+       <data android:scheme="https" android:host="playrke.com" android:pathPattern="/loja/.*" />
    </intent-filter>
    ```
 2. **`frontend/public/.well-known/assetlinks.json`** — verificación del
@@ -331,10 +336,15 @@ app directamente en vez del navegador, gracias a:
    - `debug.keystore` (debug, `~/.android/debug.keystore`, password `android`):
      `98:3B:F8:44:A9:A1:7D:83:1B:B0:22:5C:56:53:37:F2:43:63:7D:62:B1:0B:3B:64:2F:CD:7F:EB:26:85:0B:C1`
 
+   **Play App Signing:** si la app se publica en Play Store, Google re-firma
+   el APK con SU clave: hay que agregar a `assetlinks.json` el SHA-256 de
+   «Firma de la app» (Play Console → Integridad de la app), o los enlaces
+   dejarán de abrir la app en los teléfonos que la instalen desde Play.
+
    Si se regenera el keystore release o se firma con uno nuevo, hay que
    recalcular el fingerprint (`keytool -list -v -keystore ... | grep SHA256`)
    y actualizar `assetlinks.json`.
-3. **Listener `appUrlOpen`** en `frontend/plugins/capacitor-init.client.ts` —
+3. **Listener `appUrlOpen`** (valida host `https` y prefijo con `deepLinkTarget`) en `frontend/plugins/capacitor-init.client.ts` —
    cuando Android abre la app vía App Link, Capacitor emite la URL completa
    (`https://playrke.com/reset-password?token=...`); el listener extrae
    `pathname + search` y navega el SPA con `navigateTo()`.
@@ -372,3 +382,22 @@ Sin DSN, el código de Sentry permanece sin cargarse y el tamaño del APK no
 incluye el SDK nativo no inicializado (pero las dependencias del proyecto
 Gradle sí quedan instaladas tras `cap sync`, ya que Capacitor registra todos
 los plugins instalados independientemente de si se usan en runtime).
+
+
+## 13. Compartir y guardar archivos en la app
+
+El WebView de Android **no** soporta `navigator.share` ni las descargas con
+`<a download>`. Por eso todo lo que comparte o descarga pasa por
+`frontend/utils/nativeFile.ts`:
+
+- `shareLink({ title, url })` — hoja de compartir del sistema (app y navegadores
+  que la tienen); si no, copia el enlace.
+- `saveBlob(blob, nombre)` / `saveDataUrl(dataUrl, nombre)` — en la app escribe el
+  archivo en la caché (`@capacitor/filesystem`) y abre la hoja de compartir
+  (`@capacitor/share`) para guardarlo en Archivos/Drive o mandarlo por WhatsApp;
+  en la web descarga como siempre.
+- En la app el cartel QR no se imprime desde un iframe (el WebView no imprime):
+  se entrega la imagen.
+
+Después de `pnpm install` hay que correr `npx cap sync android` para que Android
+incluya los plugins `share` y `filesystem`. **No probado en dispositivo.**

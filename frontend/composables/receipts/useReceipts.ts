@@ -1,4 +1,5 @@
 import { ref } from 'vue'
+import { saveBlob } from '../../utils/nativeFile'
 import { useApi } from '../core/useApi'
 
 export interface Receipt {
@@ -42,21 +43,12 @@ export function useReceipts() {
   async function downloadPdf(receipt: Receipt) {
     loading.value = true
     error.value = null
-    let url: string | null = null
-    const a = document.createElement('a')
     try {
       const blob = await get<Blob>(`/receipts/${receipt.id}/pdf`, { parseAs: 'blob' })
-      url = URL.createObjectURL(blob)
-      a.href = url
-      a.download = `${receipt.receiptNumber}.pdf`
-      document.body.appendChild(a)
-      a.click()
+      await saveBlob(blob, `${receipt.receiptNumber}.pdf`, { title: `Comprobante ${receipt.receiptNumber}` })
     } catch (e: any) {
       error.value = e?.message ?? 'Error al descargar el comprobante'
     } finally {
-      // Always clean up anchor and blob URL regardless of success/failure
-      if (a.parentNode) document.body.removeChild(a)
-      if (url) setTimeout(() => URL.revokeObjectURL(url!), 150)
       loading.value = false
     }
   }
