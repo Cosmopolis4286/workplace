@@ -92,6 +92,8 @@ export class NavigationService {
     const sections = NAVIGATION_TREE.map((section) => ({
       id: section.id,
       label: section.label,
+      icon: section.icon,
+      group: section.group,
       flat: section.flat,
       order: section.order,
       items: section.items

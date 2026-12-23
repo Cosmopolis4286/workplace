@@ -4,6 +4,13 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Menú lateral renovado (2026-12-23)
+- **Buscar en el menú:** caja con atajo **Ctrl/⌘+K**; filtra por nombre o sección sin importar tildes, Enter abre el primer resultado y Esc limpia. En el rail contraído hay un botón de lupa, y el rail no se cierra mientras se escribe.
+- **Ruta activa más precisa:** `/users/123` enciende «Usuarios» (antes no se marcaba ninguno) y nunca se prenden dos ítems; barra roja lateral igual en claro y oscuro, anillo de foco con teclado y `aria-current`.
+- **Secciones con ícono** y las cuatro de administración bajo un solo título «Administración» (sus nombres pasan a Personas/Catálogo/Dinero/Sistema).
+- **Menús nuevos:** sección **Comunidad** (Se busca, Invitar a tu gente) y cinco páginas de administración que existían sin entrada en el menú: Reportes de usuarios, Solicitudes de servicio, Categorías de servicio, Billeteras y Depósitos a billetera (estas dos solo con Pago Protegido activo).
+- Logo «W» en lugar de «iF», respeto de «reducir movimiento» y atajo oculto en móvil. Backend: `icon` y `group` opcionales por sección en `GET /navigation`.
+
 ### Lotes: reservar sin cuenta con un enlace de WhatsApp (2026-12-23)
 - **Enlace público del lote:** el organizador comparte su lote abierto por WhatsApp (botón «Compartir por WhatsApp» en Lotes). Quien lo recibe lo abre sin instalar ni registrarse, elige kilos, deja su nombre y WhatsApp y reserva. No cobra nada: el adelanto se paga directo al organizador.
 - **Seguimiento con enlace secreto:** al reservar recibe un enlace propio (`/reserva/…`) para ver el estado, el total y el adelanto, escribirle al organizador por WhatsApp o cancelar mientras el lote esté abierto. El enlace es la única forma de verla: se le pide que lo guarde.

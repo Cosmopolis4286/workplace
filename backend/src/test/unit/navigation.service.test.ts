@@ -733,4 +733,81 @@ describe('NavigationService', () => {
       expect(routeCapabilities['/my-services']).toBeUndefined();
     });
   });
+
+  describe('Comunidad y administración', () => {
+    const idsOf = (res: any, sectionId: string): string[] =>
+      res.sections
+        .find((s: any) => s.id === sectionId)
+        ?.items.map((i: any) => i.id) ?? [];
+
+    it('Comunidad: "Se busca" la ve quien compra, "Invitar" toda cuenta; el admin solo ve Invitar', async () => {
+      for (const role of [Role.NORMAL, Role.PROFESIONAL]) {
+        const res = await service.buildNavigationForUser({ id: 'u1', role });
+        expect(idsOf(res, 'community')).toEqual(['wanted', 'invite']);
+      }
+      const admin = await service.buildNavigationForUser({
+        id: 'a1',
+        role: Role.ADMIN,
+      });
+      expect(idsOf(admin, 'community')).toEqual(['invite']);
+    });
+
+    it('Comunidad va entre Mi Actividad y Ventas, con ícono', async () => {
+      const res = await service.buildNavigationForUser({
+        id: 'u1',
+        role: Role.NORMAL,
+      });
+      const ids = res.sections.map((s) => s.id);
+      expect(ids.indexOf('community')).toBe(ids.indexOf('activity') + 1);
+      expect(res.sections.find((s) => s.id === 'community')?.icon).toBe(
+        'community'
+      );
+    });
+
+    it('las páginas de administración que no tenían entrada ya aparecen y solo para admins', async () => {
+      const admin = await service.buildNavigationForUser({
+        id: 'a1',
+        role: Role.ADMIN,
+      });
+      expect(idsOf(admin, 'administration-people')).toEqual(
+        expect.arrayContaining(['admin-reports', 'admin-service-requests'])
+      );
+      expect(idsOf(admin, 'administration-catalog')).toContain(
+        'admin-service-categories'
+      );
+      const normal = await service.buildNavigationForUser({
+        id: 'u1',
+        role: Role.NORMAL,
+      });
+      const all = normal.sections.flatMap((s) => s.items.map((i) => i.id));
+      expect(all).not.toContain('admin-reports');
+      expect(all).not.toContain('admin-service-requests');
+      expect(all).not.toContain('admin-service-categories');
+    });
+
+    it('las secciones de administración comparten el grupo "Administración"', async () => {
+      const admin = await service.buildNavigationForUser({
+        id: 'a1',
+        role: Role.SUPERADMIN,
+      });
+      const adminSections = admin.sections.filter((s) =>
+        s.id.startsWith('administration-')
+      );
+      expect(adminSections.length).toBeGreaterThan(0);
+      expect(adminSections.every((s) => s.group === 'Administración')).toBe(
+        true
+      );
+    });
+
+    it('el árbol no repite ids ni rutas', () => {
+      const { NAVIGATION_TREE } = jest.requireActual(
+        '../../domains/platform/navigation/navigation-tree.data'
+      );
+      const items = NAVIGATION_TREE.flatMap((s: any) => s.items);
+      const ids = items.map((i: any) => i.id);
+      const routes = items.map((i: any) => i.to);
+      expect(new Set(ids).size).toBe(ids.length);
+      expect(new Set(routes).size).toBe(routes.length);
+    });
+  });
 });

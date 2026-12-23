@@ -48,7 +48,11 @@ export type NavIconKey =
   | 'logs'
   | 'purchases'
   | 'suppliers'
-  | 'accounts';
+  | 'accounts'
+  // Comunidad: lo que une a vecinos y comercios
+  | 'community'
+  | 'wanted'
+  | 'invite';
 
 export interface NavNodeCondition {
   /** Permission key requerida (formato "modulo:accion"); null = sin requisito */
@@ -109,12 +113,17 @@ export type NavSectionId =
   | 'administration-money'
   | 'administration-system'
   | 'my-account'
-  | 'business';
+  | 'business'
+  | 'community';
 
 export interface NavSectionDef {
   id: NavSectionId;
   /** null solo para 'top' (sin header visible en el sidebar) */
   label: string | null;
+  /** Ícono de la sección: se ve en el rail contraído y junto al título. */
+  icon?: NavIconKey;
+  /** Agrupa secciones hermanas bajo un título común (p. ej. 'Administración'). */
+  group?: string;
   order: number;
   /** true = layout plano (top-level), false = grupo con header colapsable */
   flat: boolean;
@@ -132,6 +141,8 @@ export interface NavItemResponse {
 export interface NavSectionResponse {
   id: NavSectionId;
   label: string | null;
+  icon?: NavIconKey;
+  group?: string;
   flat: boolean;
   items: NavItemResponse[];
 }
