@@ -29,6 +29,16 @@ export class BusinessReportsController {
   // frontend (mismo criterio que AnalyticsService.resolveStrategy).
   // Estado de ingresos y gastos de un mes (AAAA-MM). Solo del propio usuario:
   // los admins ven a otros desde el resumen, no desde aquí.
+  // Cierre del día (AAAA-MM-DD): ventas por medio, gastos, mermas y caja.
+  @Get('day-close')
+  @RequirePermission('reports:view')
+  getDayClose(
+    @CurrentUser() user: { id: string },
+    @Query('date') date?: string
+  ) {
+    return this.reportsService.getDayClose(user.id, date);
+  }
+
   @Get('income-statement')
   @RequirePermission('reports:view')
   getIncomeStatement(

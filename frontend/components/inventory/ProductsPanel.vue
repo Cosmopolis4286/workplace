@@ -64,6 +64,11 @@
             <p class="text-lg font-bold text-gray-900">{{ money(product.price) }}</p>
             <p v-if="product.cost" class="text-xs text-gray-400">Costo: {{ money(product.cost) }}</p>
             <p
+              v-if="expiryById[product.id]"
+              class="mt-1 inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium"
+              :class="expiryById[product.id].cls"
+            >{{ expiryById[product.id].text }}</p>
+            <p
               v-if="marginAlerts[product.id]"
               class="mt-1 inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800"
               :title="`Reponerlo cuesta $${marginAlerts[product.id].costUsd.toFixed(2)}: con tu margen mínimo el precio debería ser al menos $${marginAlerts[product.id].minPrice.toFixed(2)}`"
@@ -156,6 +161,11 @@
             <td class="px-4 py-3 text-right text-gray-900 font-medium">
               {{ money(product.price) }}
               <p
+                v-if="expiryById[product.id]"
+                class="text-[11px] font-medium"
+                :class="expiryById[product.id].textCls"
+              >{{ expiryById[product.id].text }}</p>
+              <p
                 v-if="marginAlerts[product.id]"
                 class="text-[11px] font-medium text-amber-700"
                 :title="`Reponerlo cuesta $${marginAlerts[product.id].costUsd.toFixed(2)}`"
@@ -209,10 +219,12 @@
 </template>
 
 <script setup>
+import { computed } from 'vue'
 import { availableStock, formatQty, stockLevel } from '~/utils/stockQty'
+import { expiryLabel, expiryOf } from '~/utils/expiry'
 import { BeakerIcon, CubeIcon, PencilIcon, TrashIcon, EyeIcon, EyeSlashIcon } from '@heroicons/vue/24/outline'
 
-defineProps({
+const props = defineProps({
   products: { type: Array, default: () => [] },
   loading: Boolean,
   viewMode: String,
@@ -226,4 +238,18 @@ defineProps({
 })
 
 defineEmits(['create', 'recipe', 'edit', 'delete', 'toggle-status', 'adjust-stock'])
+
+// Etiqueta de vencimiento: solo si falta poco o ya venció y todavía queda stock.
+const expiryById = computed(() => {
+  const out = {}
+  for (const product of props.products) {
+    if (!product.expiresAt || availableStock(product) <= 0) continue
+    const e = expiryOf(product.expiresAt)
+    if (!e || e.state === 'OK') continue
+    out[product.id] = e.state === 'EXPIRED'
+      ? { text: expiryLabel(e.daysLeft), cls: 'bg-red-100 text-red-800', textCls: 'text-red-700' }
+      : { text: expiryLabel(e.daysLeft), cls: 'bg-orange-100 text-orange-800', textCls: 'text-orange-700' }
+  }
+  return out
+})
 </script>

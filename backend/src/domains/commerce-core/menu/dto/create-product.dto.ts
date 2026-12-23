@@ -12,6 +12,7 @@ import {
   Min,
   Max,
   MaxLength,
+  Matches,
 } from 'class-validator';
 
 export enum ProductStatusDto {
@@ -45,6 +46,11 @@ export class CreateProductDto {
   @IsOptional()
   @IsDateString()
   offerEndsAt?: string | null;
+
+  // Vence el (AAAA-MM-DD): el lote que vence primero. null lo quita.
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'La fecha debe ser AAAA-MM-DD' })
+  expiresAt?: string | null;
 
   // Destacado en la tienda pública (máximo 6 por tienda).
   @IsOptional()

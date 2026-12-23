@@ -32,6 +32,8 @@
 
       <!-- ─── Columna principal (2/3) ─────────────────────────────────────── -->
       <div class="lg:col-span-2 space-y-6">
+        <DayCloseCard v-if="!isPlatformAdmin && !isFreelancer" />
+
         <IncomeStatementCard v-if="!isPlatformAdmin" />
 
         <SalesReportCard
@@ -87,6 +89,7 @@ import PageHeader from '~/components/ui/PageHeader.vue'
 import HeaderActionButton from '~/components/ui/HeaderActionButton.vue'
 import SalesReportCard from '~/components/reports/SalesReportCard.vue'
 import IncomeStatementCard from '~/components/reports/IncomeStatementCard.vue'
+import DayCloseCard from '~/components/reports/DayCloseCard.vue'
 import ExpensesReportCard from '~/components/reports/ExpensesReportCard.vue'
 import EmployeesReportCard from '~/components/reports/EmployeesReportCard.vue'
 import FinancialHealthCard from '~/components/reports/FinancialHealthCard.vue'

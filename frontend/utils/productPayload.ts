@@ -23,6 +23,8 @@ export function toProductPayload(form: Record<string, any>): Record<string, any>
     if (!image) payload.image = null
     else if (/^https?:\/\//i.test(image)) payload.image = image
   }
+  // Fecha de vencimiento (AAAA-MM-DD): vacía la quita; sin la clave no se toca.
+  if (form.expiresAt !== undefined) payload.expiresAt = form.expiresAt || null
   payload.compareAtPrice = normalizeCompareAtPrice(form.compareAtPrice)
   // Sin oferta no hay fecha; con oferta, la API exige el fin (datetime-local → ISO).
   payload.offerEndsAt = payload.compareAtPrice === null ? null : fromLocalInput(form.offerEndsAt)

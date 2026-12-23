@@ -344,6 +344,7 @@ model Commerce {
   branches           Branch[]
   suppliers          Supplier[]
   purchases          Purchase[]
+  stockLosses        StockLoss[]
   accountReceivables AccountReceivable[]
   accountPayables    AccountPayable[]
   alertRules         AlertRule[]
@@ -806,6 +807,8 @@ model Product {
   compareAtPrice  Decimal?            @db.Decimal(20, 2)
   // Fin de la oferta: al vencer, `price` vuelve a `compareAtPrice` (ver OfferExpiryScheduler).
   offerEndsAt     DateTime?
+  // Vence el (día, hora de Caracas): el lote que vence primero. null = no perecedero.
+  expiresAt       DateTime?
   // Destacado por el dueño: sale primero en la franja "Destacados" de la tienda (máx. 6).
   isFeatured      Boolean             @default(false)
   cost            Decimal             @default(0) @db.Decimal(20, 8)
@@ -853,6 +856,7 @@ model Product {
   recipeItems     ProductRecipeItem[] @relation("RecipeDish")
   usedInRecipes   ProductRecipeItem[] @relation("RecipeIngredient")
   purchases       Purchase[]
+  stockLosses     StockLoss[]
   supplierQuotes  SupplierQuote[]
   categoryId      String
   category        Category            @relation(fields: [categoryId], references: [id], onDelete: Restrict)
@@ -867,6 +871,7 @@ model Product {
   @@index([commerceId])
   @@index([gtin])
   @@index([offerEndsAt])
+  @@index([commerceId, expiresAt])
   @@index([categoryId])
   @@index([subcategoryId])
   @@map("products")
@@ -5118,4 +5123,37 @@ model Quote {
 
   @@index([ownerId, createdAt(sort: Desc)])
   @@map("quotes")
+}
+
+// ─── Mermas ───────────────────────────────────────────────────────────────────
+// Producto que se pierde (vencido, dañado, se echó a perder). Baja el inventario
+// y queda el costo perdido, que el comerciante no veía en ninguna cuenta.
+
+enum StockLossReason {
+  EXPIRED
+  SPOILED
+  DAMAGED
+  OTHER
+}
+
+model StockLoss {
+  id          String          @id @default(uuid())
+  commerceId  String
+  commerce    Commerce        @relation(fields: [commerceId], references: [id], onDelete: Cascade)
+  // Si el producto se borra, la merma queda con el nombre que tenía.
+  productId   String?
+  product     Product?        @relation(fields: [productId], references: [id], onDelete: SetNull)
+  productName String
+  unit        String          @default("unidad")
+  quantity    Decimal         @db.Decimal(12, 3)
+  // Costo del producto (USD) al momento de la merma: no cambia si luego se edita.
+  unitCostUsd Decimal         @db.Decimal(20, 8)
+  reason      StockLossReason
+  note        String?
+  lostAt      DateTime        @default(now())
+  createdBy   String?
+  createdAt   DateTime        @default(now())
+
+  @@index([commerceId, lostAt(sort: Desc)])
+  @@map("stock_losses")
 }

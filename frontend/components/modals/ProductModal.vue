@@ -169,6 +169,12 @@
                   </div>
 
                   <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Vence el <span class="font-normal text-gray-400">(opcional)</span></label>
+                    <input v-model="form.expiresAt" type="date" class="input-field">
+                    <p class="text-xs text-gray-400 mt-1">Para lo perecedero: el lote que vence primero. Te avisamos antes.</p>
+                  </div>
+
+                  <div>
                     <label class="block text-sm font-medium text-gray-700 mb-1">Stock Mínimo</label>
                     <input
                       v-model.number="form.minStock"
@@ -406,6 +412,7 @@
 <script setup>
 import { ref, watch, computed, onMounted } from 'vue'
 import { availableStock, isWholeUnit } from '~/utils/stockQty'
+import { ymdFromIso } from '~/utils/expiry'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
 import { CameraIcon } from '@heroicons/vue/24/outline'
 import { useDefaultRate } from '~/composables/wallets/useDefaultRate'
@@ -465,6 +472,7 @@ const form = ref({
   price: 0,
   compareAtPrice: null,
   offerEndsAt: '',
+  expiresAt: '',
   cost: 0,
   stock: 0,
   minStock: 5,
@@ -494,6 +502,7 @@ const resetForm = () => {
     price: 0,
     compareAtPrice: null,
     offerEndsAt: '',
+    expiresAt: '',
     cost: 0,
     stock: 0,
     minStock: 5,
@@ -521,7 +530,8 @@ watch(() => props.product, (product) => {
       // sin tocar el stock borraría la parte ya vendida de la unidad en curso.
       stock: availableStock(product),
       compareAtPrice: product.compareAtPrice != null ? Number(product.compareAtPrice) : null,
-      offerEndsAt: toLocalInput(product.offerEndsAt)
+      offerEndsAt: toLocalInput(product.offerEndsAt),
+      expiresAt: ymdFromIso(product.expiresAt)
     }
   } else {
     resetForm()

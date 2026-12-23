@@ -13,6 +13,7 @@ import {
   offerDiscountPercent,
   startsNotifiableOffer,
 } from '../../../common/utils/offer.util';
+import { parseExpiry } from '../../operations/stock-losses/expiry.util';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { CommerceResolverService } from '../../../common/commerce-resolver/commerce-resolver.service';
 import { NotificationsService } from '../../engagement/notifications/notifications.service';
@@ -140,6 +141,15 @@ function parseGtinInput(raw: string | null | undefined) {
     );
   }
   return gtin;
+}
+
+/** Fecha de vencimiento del producto: undefined = no tocar, null = quitar. */
+function resolveExpiry(value: string | null | undefined) {
+  const parsed = parseExpiry(value);
+  if (value && !parsed) {
+    throw new BadRequestException('La fecha de vencimiento no es válida');
+  }
+  return parsed;
 }
 
 @Injectable()
@@ -410,8 +420,9 @@ export class MenuService {
       where: { categoryId: dto.categoryId },
     });
 
-    const { categoryId, gtin: rawGtin, ...rest } = dto;
+    const { categoryId, gtin: rawGtin, expiresAt: rawExpiry, ...rest } = dto;
     const gtin = parseGtinInput(rawGtin);
+    const expiresAt = resolveExpiry(rawExpiry);
     assertCompareAtPrice(dto.price, dto.compareAtPrice);
     const offerEndsAt = resolveOfferEnd(dto, null);
     if (dto.isFeatured) {
@@ -439,6 +450,7 @@ export class MenuService {
         ...initialStock,
         ...(gtin !== undefined ? { gtin } : {}),
         ...(offerEndsAt !== undefined ? { offerEndsAt } : {}),
+        ...(expiresAt !== undefined ? { expiresAt } : {}),
         tags: normalizeTags(dto.tags) ?? [],
         categoryId,
         commerceId,
@@ -574,8 +586,9 @@ export class MenuService {
       await this.assertOwnerCanPublish(commerceId);
     }
 
-    const { categoryId, gtin: rawGtin, ...rest } = dto;
+    const { categoryId, gtin: rawGtin, expiresAt: rawExpiry, ...rest } = dto;
     const gtin = parseGtinInput(rawGtin);
+    const expiresAt = resolveExpiry(rawExpiry);
     // Oferta: el precio anterior debe seguir siendo mayor que el precio. Si el
     // dueño sube el precio hasta alcanzarlo sin tocar la oferta, la oferta
     // terminó: se quita en vez de rechazar el cambio.
@@ -632,6 +645,7 @@ export class MenuService {
         ...(stockData ?? {}),
         ...(gtin !== undefined ? { gtin } : {}),
         ...(offerEndsAt !== undefined ? { offerEndsAt } : {}),
+        ...(expiresAt !== undefined ? { expiresAt } : {}),
         tags: normalizeTags(dto.tags),
         ...(categoryId ? { categoryId } : {}),
       },

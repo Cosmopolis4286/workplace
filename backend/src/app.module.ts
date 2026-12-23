@@ -81,6 +81,7 @@ import { AiOrchestratorModule } from './domains/platform/ai-orchestrator/ai-orch
 import { GroupBuyingModule } from './domains/commerce-core/group-buying/group-buying.module';
 import { PreorderLotsModule } from './domains/commerce-core/preorder-lots/preorder-lots.module';
 import { QuotesModule } from './domains/operations/quotes/quotes.module';
+import { StockLossesModule } from './domains/operations/stock-losses/stock-losses.module';
 import { MatchingModule } from './domains/commerce-core/matching/matching.module';
 import { EscrowModule } from './domains/money/escrow/escrow.module';
 import { PaymentsModule } from './domains/money/payments/payments.module';
@@ -182,6 +183,7 @@ import { appConfig } from './config/app-config';
     GroupBuyingModule,
     PreorderLotsModule,
     QuotesModule,
+    StockLossesModule,
     MatchingModule,
     EscrowModule,
     PaymentsModule,

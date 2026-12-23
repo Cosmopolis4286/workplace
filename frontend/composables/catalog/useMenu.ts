@@ -18,6 +18,8 @@ export interface Product {
   price: number
   // Precio anterior de una oferta (el backend lo serializa como texto).
   compareAtPrice?: number | string | null
+  // Vence el (instante ISO del día de Caracas); null = no perecedero.
+  expiresAt?: string | null
   cost: number
   stock: number
   // Parte ya vendida de la unidad en curso (0 ≤ x < 1); disponible = stock − stockFraction.
