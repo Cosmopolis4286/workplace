@@ -179,6 +179,19 @@ export const NAVIGATION_TREE: NavSectionDef[] = [
           excludeRoles: [Role.SUPERADMIN, Role.ADMIN],
         },
       },
+      // Presupuestos con enlace: cualquiera con sesión arma uno y lo comparte;
+      // el cliente responde sin cuenta. No mueve dinero.
+      {
+        id: 'quotes',
+        to: '/presupuestos',
+        label: 'Presupuestos',
+        icon: 'reports',
+        order: 7.6,
+        condition: {
+          permission: null,
+          excludeRoles: [Role.SUPERADMIN, Role.ADMIN],
+        },
+      },
       {
         id: 'my-orders',
         to: '/my-orders',

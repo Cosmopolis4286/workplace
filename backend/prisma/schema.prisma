@@ -159,6 +159,7 @@ model User {
 
   groupBuyingCampaigns GroupBuyingCampaign[]
   preorderLots         PreorderLot[]
+  quotes               Quote[]
   preorderOrders       PreorderOrder[]
   preorderClaims       PreorderClaim[]
   ConversationMessage  ConversationMessage[]
@@ -5079,4 +5080,42 @@ model Referral {
 
   @@index([referrerId, createdAt])
   @@map("referrals")
+}
+
+// ─── Presupuestos con enlace ──────────────────────────────────────────────────
+// Un comerciante o independiente arma un presupuesto y comparte un enlace; el
+// cliente lo ve sin cuenta y lo acepta o rechaza. No mueve dinero: aceptar es
+// una confirmación, el pago se acuerda entre las partes.
+
+enum QuoteStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  CANCELLED
+}
+
+model Quote {
+  id            String      @id @default(uuid())
+  // Parte secreta del enlace público: no se puede adivinar ni enumerar.
+  token         String      @unique
+  ownerId       String
+  owner         User        @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  clientName    String?
+  title         String
+  // [{ name, quantity, unitPrice }]
+  items         Json
+  total         Decimal     @db.Decimal(20, 2)
+  currency      String      @default("USD")
+  note          String?
+  validUntil    DateTime
+  status        QuoteStatus @default(PENDING)
+  respondedAt   DateTime?
+  // Lo que escribió quien respondió desde el enlace (sin cuenta).
+  responderName String?
+  responseNote  String?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  @@index([ownerId, createdAt(sort: Desc)])
+  @@map("quotes")
 }

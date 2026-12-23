@@ -78,6 +78,7 @@
           :status-label="statusLabel"
           :status-badge-class="statusBadgeClass"
           :money="money"
+          :margin-alerts="marginAlertById"
           @create="openCreateProduct"
           @recipe="recipeProduct = $event"
           @edit="openEditProduct"
@@ -173,6 +174,7 @@ import ProductModal from '~/components/modals/ProductModal.vue'
 import CategoryModal from '~/components/modals/CategoryModal.vue'
 import StockReportModal from '~/components/modals/StockReportModal.vue'
 import { useMenu } from '~/composables/catalog/useMenu'
+import { useApi } from '~/composables/core/useApi'
 import { useDataExport } from '~/composables/core/useDataExport'
 
 const {
@@ -279,7 +281,26 @@ function goToPage(page) {
 
 // ─── Lifecycle ───────────────────────────────────────────────────────────────
 
+// Productos cuyo precio ya no cubre reponerlos con el margen mínimo. Sin permiso
+// de compras o sin compras registradas la lista llega vacía y no se muestra nada.
+const { get: apiGet } = useApi()
+const marginAlertById = ref({})
+async function loadMarginAlerts() {
+  try {
+    const res = await apiGet('/price-guard/margin-alerts')
+    const byId = {}
+    for (const a of res?.data ?? []) {
+      // Con costo cargado a mano (sin compras) el dato puede estar viejo: no se marca.
+      if (a.usingReplacementCost) byId[a.productId] = { costUsd: a.costUsd, minPrice: a.minPrice }
+    }
+    marginAlertById.value = byId
+  } catch {
+    marginAlertById.value = {}
+  }
+}
+
 onMounted(() => {
+  loadMarginAlerts()
   loadRate().then(() => {
     try {
       if (localStorage.getItem('inventory.currency') === 'VES' && vesPerUsd.value) currency.value = 'VES'

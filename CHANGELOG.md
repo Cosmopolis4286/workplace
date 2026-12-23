@@ -4,6 +4,11 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Para emprendedores e independientes: estado de ingresos y gastos, presupuestos con enlace y margen en inventario (2026-12-23)
+- **Ingresos y gastos del mes:** en Reportes hay una tarjeta con lo que entró (pedidos, ventas de mostrador en $ y en Bs, servicios cerrados), lo que se compró y gastó, y lo que queda, mes por mes. Se envía por WhatsApp o se copia como resumen para quien lo pida (por ejemplo un microcrédito). Los Bs se convierten a la tasa de hoy y, si no hay tasa, se avisa en vez de inventar el total. Un independiente sin comercio ve solo sus servicios cerrados. Es un registro propio, no un documento oficial.
+- **Presupuestos con enlace:** nueva pantalla `/presupuestos`. Armas el presupuesto, lo mandas por WhatsApp y el cliente lo abre sin cuenta y lo acepta o rechaza; te llega un aviso. El total lo calcula el servidor, el enlace es un código largo imposible de adivinar, vence entre 1 y 30 días y solo se responde una vez. No mueve dinero: el pago se acuerda entre las partes.
+- **Margen en inventario:** los productos cuyo precio ya no cubre reponerlos con el margen mínimo muestran «Precio bajo · sube a …» en el inventario (misma regla del aviso semanal de márgenes).
+
 ### Correcciones: caja en bolívares completa y compras con decimales (2026-12-23)
 - **Movimientos de caja en bolívares:** ingresos y retiros manuales ahora se registran en dólares o en bolívares. Los de Bs entran al esperado en Bs (antes el arqueo en Bs los ignoraba y mostraba diferencias falsas) y una salida en Bs no puede superar los Bs que hay en caja.
 - **Compras con decimales:** un producto en kg, litros u otra medida admite compras de 12,5; el inventario sube sobre lo realmente disponible y anular la compra devuelve lo mismo. Los productos por unidad, paquete o caja siguen pidiendo enteros, con un mensaje que explica qué hacer. El historial muestra la cantidad con su unidad.

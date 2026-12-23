@@ -17,6 +17,10 @@ import {
   ServicesFacade,
 } from '../../commerce-core/services/services.facade';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { ExpenseStatus, OrderStatus } from '@prisma/client';
+import { caracasYmd } from '../../../common/utils/caracas-date.util';
+import { mul, sum, toNumber } from '../../../common/money/money';
+import { buildStatement, monthRange } from './income-statement.util';
 import { CommerceResolverService } from '../../../common/commerce-resolver/commerce-resolver.service';
 import { CapabilitiesService } from '../../../common/capabilities/capabilities.service';
 import {
@@ -73,6 +77,113 @@ export class BusinessReportsService {
     ]);
 
     return { isFreelancer: false, orders, expenses, employees };
+  }
+
+  /**
+   * Estado de ingresos y gastos de un mes (AAAA-MM, hora de Caracas): lo que
+   * entró, lo que se gastó y lo que quedó. Sirve para entender el mes y para
+   * mostrar ingresos al pedir un crédito. Un independiente sin comercio ve
+   * solo los servicios que cerró; el resto no le aplica.
+   */
+  async getIncomeStatement(userId: string, month?: string) {
+    const key = month ?? caracasYmd(new Date()).slice(0, 7);
+    const { from, to } = monthRange(key);
+    const inRange = { gte: from, lt: to };
+
+    const hasCommerce = await this.capabilities.has(userId, 'HAS_COMMERCE');
+    const servicesRows = await this.prisma.serviceRequest.findMany({
+      where: {
+        providerId: userId,
+        status: 'CLOSED',
+        price: { not: null },
+        statusUpdatedAt: inRange,
+      },
+      select: { price: true },
+      take: 5000,
+    });
+    const services = sum(servicesRows.map((r) => r.price ?? 0));
+
+    if (!hasCommerce) {
+      return {
+        month: key,
+        isFreelancer: true,
+        ...buildStatement({
+          orders: 0,
+          counterSalesUsd: 0,
+          counterSalesVes: 0,
+          vesPerUsd: null,
+          services,
+          purchases: 0,
+          expensesByCategory: [],
+        }),
+        vesPerUsd: null,
+      };
+    }
+
+    const commerceId = await this.commerceResolver.resolve(userId);
+    const [orders, counter, purchaseRows, expenses, rate] = await Promise.all([
+      this.prisma.order.aggregate({
+        where: {
+          commerceId,
+          status: OrderStatus.DELIVERED,
+          completedAt: inRange,
+        },
+        _sum: { total: true },
+      }),
+      this.prisma.counterSale.groupBy({
+        by: ['currency'],
+        where: { commerceId, soldAt: inRange },
+        _sum: { total: true },
+      }),
+      this.prisma.purchase.findMany({
+        where: { commerceId, purchasedAt: inRange },
+        select: { quantity: true, unitCostUsd: true },
+        take: 20000,
+      }),
+      this.prisma.expense.findMany({
+        where: {
+          commerceId,
+          status: { not: ExpenseStatus.CANCELLED },
+          date: inRange,
+        },
+        select: { amount: true, category: { select: { name: true } } },
+        take: 20000,
+      }),
+      this.prisma.exchangeRate.findUnique({
+        where: { code: 'VES' },
+        select: { rateToUsd: true, isActive: true },
+      }),
+    ]);
+
+    const byCategory = new Map<string, ReturnType<typeof sum>>();
+    for (const e of expenses) {
+      const name = e.category?.name ?? 'Sin categoría';
+      byCategory.set(name, sum([byCategory.get(name) ?? 0, e.amount]));
+    }
+    const totalOf = (currency: string) =>
+      counter.find((c) => c.currency === currency)?._sum.total ?? 0;
+    const vesPerUsd =
+      rate?.isActive && Number(rate.rateToUsd) > 0
+        ? toNumber(rate.rateToUsd, 8)
+        : null;
+
+    return {
+      month: key,
+      isFreelancer: false,
+      ...buildStatement({
+        orders: orders._sum.total ?? 0,
+        counterSalesUsd: totalOf('USD'),
+        counterSalesVes: totalOf('VES'),
+        vesPerUsd,
+        services,
+        purchases: sum(purchaseRows.map((p) => mul(p.quantity, p.unitCostUsd))),
+        expensesByCategory: [...byCategory].map(([name, total]) => ({
+          name,
+          total,
+        })),
+      }),
+      vesPerUsd,
+    };
   }
 
   // Solo admins (lo valida el controlador): el resumen de un usuario concreto,
