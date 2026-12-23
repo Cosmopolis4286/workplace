@@ -11,17 +11,25 @@
       <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div>
           <label class="block text-sm font-semibold text-gray-700 mb-2">Nombre</label>
-          <div class="w-full px-4 py-3 border-2 border-gray-100 rounded-xl bg-gray-50 text-gray-700">
+          <div class="w-full px-4 py-3 border-2 border-gray-100 rounded-xl bg-gray-50 text-gray-700 flex items-center justify-between gap-2">
             {{ profileForm.firstName || '—' }}
+            <LockClosedIcon class="h-4 w-4 text-gray-400 flex-shrink-0" aria-hidden="true" />
           </div>
         </div>
 
         <div>
           <label class="block text-sm font-semibold text-gray-700 mb-2">Apellido</label>
-          <div class="w-full px-4 py-3 border-2 border-gray-100 rounded-xl bg-gray-50 text-gray-700">
+          <div class="w-full px-4 py-3 border-2 border-gray-100 rounded-xl bg-gray-50 text-gray-700 flex items-center justify-between gap-2">
             {{ profileForm.lastName || '—' }}
+            <LockClosedIcon class="h-4 w-4 text-gray-400 flex-shrink-0" aria-hidden="true" />
           </div>
         </div>
+
+        <p class="md:col-span-2 -mt-3 text-xs text-gray-500" data-testid="name-locked-note">
+          Tu nombre no se puede cambiar: respalda la verificación de tu identidad y la confianza de quienes compran o contratan contigo.
+          Si tiene un error,
+          <NuxtLink to="/report-issue" class="font-semibold text-workplace-red underline">pide la corrección a soporte</NuxtLink>.
+        </p>
 
         <div>
           <label class="block text-sm font-semibold text-gray-700 mb-2">Correo Electrónico</label>
@@ -248,7 +256,7 @@
 
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
-import { UserCircleIcon } from '@heroicons/vue/24/outline'
+import { LockClosedIcon, UserCircleIcon } from '@heroicons/vue/24/outline'
 import SearchableSelect from '~/components/ui/SearchableSelect.vue'
 import { useAuth } from '~/composables/auth/useAuth'
 import { useConfirm } from '~/composables/ui/useConfirm'
@@ -330,8 +338,6 @@ const profileDirty = computed(() => {
   const u = user.value
   if (!u) return false
   return (
-    profileForm.value.firstName !== (u.firstName ?? '') ||
-    profileForm.value.lastName !== (u.lastName ?? '') ||
     profileForm.value.email !== (u.email ?? '') ||
     profileForm.value.phone !== (u.phone ?? '') ||
     profileForm.value.username !== (u.username ?? '') ||
@@ -492,8 +498,6 @@ async function saveProfile() {
   savingProfile.value = true
   try {
     await auth.saveProfile({
-      firstName: profileForm.value.firstName,
-      lastName: profileForm.value.lastName,
       email: profileForm.value.email,
       phone: profileForm.value.phone || undefined,
       username: profileForm.value.username || undefined,

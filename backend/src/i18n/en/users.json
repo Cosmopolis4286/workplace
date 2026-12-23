@@ -7,6 +7,7 @@
     "one": "You can only change your username every {cooldown} days. You can change it in {daysLeft} day.",
     "other": "You can only change your username every {cooldown} days. You can change it in {daysLeft} days."
   },
+  "name_locked": "Your name can't be changed. If it has a mistake, ask support to correct it from \"Report an issue\".",
   "deleted": "User deleted successfully",
   "current_password_incorrect": "Current password is incorrect",
   "new_password_must_differ": "New password must be different from the current one",
