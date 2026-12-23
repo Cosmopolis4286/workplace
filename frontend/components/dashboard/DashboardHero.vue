@@ -64,6 +64,8 @@ import {
   UserIcon,
   WrenchIcon,
 } from '@heroicons/vue/24/outline'
+import { startAdaptiveInterval } from '~/utils/adaptiveInterval'
+import { useDataSaver } from '~/composables/core/useDataSaver'
 import type { HeroConfig } from '~/config/dashboard.config'
 import { useExchangeRates } from '~/composables/wallets/useExchangeRates'
 
@@ -84,7 +86,8 @@ const props = defineProps<Props>()
 
 // ── Tasa de cambio en vivo ──────────────────────────────────────────────────
 const { defaultRate, fetchRates } = useExchangeRates()
-let ratesTimer: ReturnType<typeof setInterval>
+let stopRates: (() => void) | null = null
+const { intervalFactor } = useDataSaver()
 const RATES_POLL_MS = 60_000
 
 const lastUpdatedLabel = computed(() => {
@@ -155,12 +158,12 @@ onMounted(() => {
   clockTimer = setInterval(tick, 1000)
 
   fetchRates(false, true)
-  ratesTimer = setInterval(() => fetchRates(false, true), RATES_POLL_MS)
+  stopRates = startAdaptiveInterval(() => fetchRates(false, true), RATES_POLL_MS, intervalFactor)
 })
 
 onUnmounted(() => {
   clearInterval(clockTimer)
-  clearInterval(ratesTimer)
+  stopRates?.()
 })
 </script>
 

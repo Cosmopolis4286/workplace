@@ -4,6 +4,13 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Modo ahorro de datos (2026-12-23)
+- Nueva tarjeta **Ahorro de datos** en Configuración → Este dispositivo, con cuatro modos: *Automático* (se activa solo si el teléfono tiene el ahorro de datos encendido o la red es 2G o peor), *Solo con datos móviles*, *Siempre* y *Nunca*. Se aplica al instante, sin recargar, y sigue los cambios de red en caliente.
+- Con el ahorro activo, las fotos que pasan por `getAssetUrl` se piden en una miniatura más chica (el backend ya las reduce a WebP): las que iban en original bajan a 640 px y las de 960/640 px bajan un escalón. Los avatares y miniaturas ya chicas no cambian. Los enlaces «ver foto» y los metadatos para compartir siguen usando la foto completa.
+- Las actualizaciones pasivas en segundo plano (tasa del dólar, pendientes de trabajo, panel, versión de permisos) se espacian cuatro veces. No cambian los chats ni las entregas en curso, que son lo que el usuario está haciendo en ese momento.
+- Alcance: solo cubre las fotos que se piden con `getAssetUrl` (la mayoría: avatares, tiendas, servicios, productos); no cambia el peso de los textos ni de los scripts de la app.
+- Prueba: el alias `~` ahora también existe en vitest, para poder probar módulos que lo usan.
+
 ### Aviso de «versión nueva» en la app Android (2026-12-23)
 - La APK se reparte desde el sitio y hasta ahora nadie se enteraba de que había otra. Ahora la app compara su `versionCode` con el ajuste público `app.android` y, si hay una más nueva, muestra un aviso con el botón «Actualizar» (abre la APK en el navegador). Se puede descartar por versión; con un *mínimo compatible* el aviso no se descarta, pero no bloquea el uso.
 - El SUPERADMIN lo maneja en **Ajustes de la plataforma → App Android**, sin desplegar: con código 0 no avisa a nadie. El backend valida el ajuste (enteros, mínimo ≤ último, enlace https o ruta del sitio) y un valor dañado nunca llega a la app. El workflow de Android imprime en su resumen el código a escribir.

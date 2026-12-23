@@ -799,7 +799,7 @@ useSeoMeta({
     ? `${profile.value.firstName} ${profile.value.lastName} · ${profile.value.commerce.name} en WorkPlace`
     : `Perfil de ${profile.value?.firstName ?? ''} ${profile.value?.lastName ?? ''} en WorkPlace`.trim(),
   ogTitle: () => profile.value ? `${profile.value.firstName} ${profile.value.lastName}` : undefined,
-  ogImage: () => getAssetUrl(profile.value?.avatar) || getAssetUrl(profile.value?.coverImage) || undefined,
+  ogImage: () => getAssetUrl(profile.value?.avatar, { original: true }) || getAssetUrl(profile.value?.coverImage, { original: true }) || undefined,
   ogUrl: () => `${config.public.siteUrl}${props.canonicalPath || `/p/${username.value}`}`,
 })
 
