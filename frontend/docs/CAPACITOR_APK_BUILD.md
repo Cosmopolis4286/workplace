@@ -453,3 +453,29 @@ el historial; si hubo contraseñas débiles, lo más seguro es publicar en Play 
 El flujo se validó con `actionlint` y probando el parche contra la plantilla real
 de Capacitor 8, pero **no se ha ejecutado de punta a punta** (el entorno donde se
 escribió no tiene Android SDK). El primer run puede necesitar un ajuste.
+
+
+## 15. Aviso de «versión nueva» en la app
+
+La APK se reparte desde el sitio (no pasa por Play Store), así que la app no se
+entera sola de que hay otra. Flujo:
+
+1. Corres el workflow **Android Release** (sección 14). En el resumen del run
+   aparece el `versionCode` y el nombre de la versión.
+2. Subes la APK a `/downloads/workplace-manager.apk` (o a otro https).
+3. Entras como SUPERADMIN a **Ajustes de la plataforma → App Android** y escribes
+   el *último código de versión* y el nombre. Eso es todo: sin desplegar.
+4. Las apps instaladas con un código menor muestran un aviso con el botón
+   «Actualizar», que abre la APK en el navegador (el WebView no descarga). El
+   usuario puede descartarlo; vuelve a salir cuando haya otra versión.
+   Si pones un *mínimo compatible*, las apps por debajo de él ven el aviso sin
+   poder descartarlo (no se bloquea el uso de la app).
+
+El ajuste es `app.android` (público, auditado). Con código 0 —el valor por
+defecto— no se avisa a nadie. El enlace solo puede ser https o una ruta del propio
+sitio. Código: `utils/appUpdate.ts`, `composables/core/useAppUpdate.ts`,
+`components/layout/AppUpdateBanner.vue`.
+
+Usa `@capacitor/browser`: tras `pnpm install` corre `npx cap sync android`. En el
+teléfono, Android pedirá permitir «instalar apps desconocidas» al navegador la
+primera vez. **No probado en dispositivo.**

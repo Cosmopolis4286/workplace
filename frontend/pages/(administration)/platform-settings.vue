@@ -113,6 +113,43 @@
 
     <section class="card-premium space-y-4 p-6">
       <div>
+        <h2 class="font-semibold text-gray-900">App Android (aviso de versión nueva)</h2>
+        <p class="mt-1 text-sm text-gray-500">
+          Al publicar una APK nueva, escribe aquí su código de versión: la app instalada con un código menor muestra un
+          aviso con el botón «Actualizar». El código es el <code>versionCode</code> que imprime el workflow
+          «Android Release». Con 0 no se avisa a nadie.
+        </p>
+      </div>
+      <div class="grid gap-3 sm:grid-cols-2">
+        <label class="text-sm text-gray-700">
+          Último código de versión
+          <input v-model.number="androidRelease.latestVersionCode" type="number" min="0" step="1" class="input-field mt-1 w-full" :disabled="!isSuperAdmin || saving" />
+        </label>
+        <label class="text-sm text-gray-700">
+          Nombre que ve el usuario
+          <input v-model="androidRelease.latestVersionName" type="text" maxlength="40" placeholder="1.0.20" class="input-field mt-1 w-full" :disabled="!isSuperAdmin || saving" />
+        </label>
+        <label class="text-sm text-gray-700">
+          Mínimo compatible (obligatoria bajo este código)
+          <input v-model.number="androidRelease.minVersionCode" type="number" min="0" step="1" class="input-field mt-1 w-full" :disabled="!isSuperAdmin || saving" />
+        </label>
+        <label class="text-sm text-gray-700">
+          Enlace de descarga (https o ruta del sitio)
+          <input v-model="androidRelease.downloadUrl" type="text" maxlength="500" class="input-field mt-1 w-full" :disabled="!isSuperAdmin || saving" />
+        </label>
+      </div>
+      <div class="flex justify-end">
+        <button type="button" class="btn-primary text-sm" :disabled="!isSuperAdmin || saving || !androidReleaseValid" @click="saveAndroidRelease">
+          Guardar versión
+        </button>
+      </div>
+      <p v-if="isSuperAdmin && !androidReleaseValid" class="text-xs text-amber-700">
+        Revisa los datos: los códigos son enteros, el mínimo no puede superar al último y el enlace es https o empieza con «/».
+      </p>
+    </section>
+
+    <section class="card-premium space-y-4 p-6">
+      <div>
         <h2 class="font-semibold text-gray-900">Verificación de identidad de compradores</h2>
         <p class="mt-1 text-sm text-gray-500">
           Los compradores pueden pedir y pagar sin verificar su identidad hasta este monto (en dólares; los pagos
@@ -202,6 +239,22 @@ const publicContact = ref(true)
 const staffTwoFactor = ref(false)
 const reason = ref('')
 const buyerThreshold = ref(50)
+const androidRelease = reactive({
+  latestVersionCode: 0,
+  latestVersionName: '',
+  minVersionCode: 0,
+  downloadUrl: '/downloads/workplace-manager.apk',
+})
+// Misma regla que el backend: enteros, mínimo <= último, enlace https o ruta del sitio.
+const androidReleaseValid = computed(() => {
+  const { latestVersionCode: latest, minVersionCode: min, latestVersionName: name, downloadUrl } = androidRelease
+  return (
+    Number.isInteger(latest) && latest >= 0 &&
+    Number.isInteger(min) && min >= 0 && min <= latest &&
+    /^[0-9A-Za-z.+_-]{0,40}$/.test(name) &&
+    ((downloadUrl.startsWith('/') && !downloadUrl.startsWith('//')) || downloadUrl.startsWith('https://'))
+  )
+})
 // Si el servidor puede enviar SMS (Messangi activo). Sin eso, nadie llega a
 // «Teléfono verificado» y exigirlo bloquearía la operación.
 const phoneVerificationAvailable = ref(false)
@@ -227,6 +280,8 @@ async function load() {
     if (stored?.version === 1 && stored.operations) Object.assign(policy.operations, stored.operations)
     publicContact.value = settings['store.publicContact'] !== false
     staffTwoFactor.value = settings['security.staffTwoFactorRequired'] === true
+    const storedRelease = settings['app.android'] as Partial<typeof androidRelease> | undefined
+    if (storedRelease) Object.assign(androidRelease, storedRelease)
     if (typeof settings['kyc.buyerThresholdUsd'] === 'number') {
       buyerThreshold.value = settings['kyc.buyerThresholdUsd'] as number
     }
@@ -287,6 +342,26 @@ async function togglePublicContact() {
     publicContact.value = settings['store.publicContact'] !== false
   } catch (e) {
     error.value = getApiErrorMessage(e, 'No se pudo guardar el ajuste')
+  } finally {
+    saving.value = false
+  }
+}
+
+async function saveAndroidRelease() {
+  if (!isSuperAdmin.value || saving.value || !androidReleaseValid.value) return
+  saving.value = true
+  error.value = null
+  success.value = null
+  try {
+    const settings = await patch<Record<string, unknown>>('/platform-settings/app.android', {
+      value: { ...androidRelease },
+    })
+    Object.assign(androidRelease, settings['app.android'] as typeof androidRelease)
+    success.value = androidRelease.latestVersionCode > 0
+      ? `Versión ${androidRelease.latestVersionName || androidRelease.latestVersionCode} publicada: las apps con un código menor mostrarán el aviso.`
+      : 'Aviso de versión desactivado.'
+  } catch (e) {
+    error.value = getApiErrorMessage(e, 'No se pudo guardar la versión de la app')
   } finally {
     saving.value = false
   }

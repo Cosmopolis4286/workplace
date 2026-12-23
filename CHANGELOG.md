@@ -4,6 +4,11 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Aviso de «versión nueva» en la app Android (2026-12-23)
+- La APK se reparte desde el sitio y hasta ahora nadie se enteraba de que había otra. Ahora la app compara su `versionCode` con el ajuste público `app.android` y, si hay una más nueva, muestra un aviso con el botón «Actualizar» (abre la APK en el navegador). Se puede descartar por versión; con un *mínimo compatible* el aviso no se descarta, pero no bloquea el uso.
+- El SUPERADMIN lo maneja en **Ajustes de la plataforma → App Android**, sin desplegar: con código 0 no avisa a nadie. El backend valida el ajuste (enteros, mínimo ≤ último, enlace https o ruta del sitio) y un valor dañado nunca llega a la app. El workflow de Android imprime en su resumen el código a escribir.
+- Plugin nuevo `@capacitor/browser`: hay que correr `npx cap sync android` y recompilar. **No probado en dispositivo.**
+
 ### APK/AAB firmados desde GitHub Actions (2026-12-23)
 - Nuevo workflow manual **Android Release** (o etiqueta `android-v*`): compila la web, crea el proyecto Capacitor, aplica manifest/versión/firma y deja la **APK** y el **AAB** (Play Store) como artefactos, con la firma verificada. `versionCode` sube solo en cada run; el keystore y las contraseñas viajan como secretos del repositorio y el workflow no corre en pull requests.
 - `frontend/scripts/android-prepare.mjs` automatiza lo que antes se rehacía a mano tras `cap add android` (permisos y deep links, versión, firma, `google-services.json`), con tests.

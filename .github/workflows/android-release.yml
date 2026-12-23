@@ -82,6 +82,12 @@ jobs:
           echo "ANDROID_VERSION_NAME=$name" >> "$GITHUB_ENV"
           echo "ANDROID_VERSION_CODE=$code" >> "$GITHUB_ENV"
           echo "versionName=$name versionCode=$code"
+          {
+            echo "### App Android $name"
+            echo ""
+            echo "Para avisar a las apps instaladas: Ajustes de la plataforma → App Android →"
+            echo "**Último código de versión = \`$code\`**, nombre \`$name\`."
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Compilar la web (nuxt generate)
         working-directory: frontend
