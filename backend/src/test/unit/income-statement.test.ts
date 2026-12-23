@@ -170,6 +170,17 @@ describe('BusinessReportsService.getIncomeStatement', () => {
     });
   });
 
+  it('el cierre del día es solo para comercios y revisa la fecha', async () => {
+    capabilities.has.mockResolvedValue(false);
+    await expect(service.getDayClose('u1', '2026-12-23')).rejects.toThrow(
+      /para comercios/
+    );
+    capabilities.has.mockResolvedValue(true);
+    await expect(service.getDayClose('u1', 'ayer')).rejects.toThrow(
+      /Fecha inválida/
+    );
+  });
+
   it('un mes mal escrito se rechaza antes de consultar nada', async () => {
     await expect(service.getIncomeStatement('u1', '2026-99')).rejects.toThrow(
       /Mes inválido/

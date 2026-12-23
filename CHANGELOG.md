@@ -4,6 +4,11 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Vencimientos, mermas y cierre del día compartible (2026-12-23)
+- **Vencimientos:** al editar un producto puedes ponerle «Vence el». El inventario marca en naranja lo que vence en 3 días o menos y en rojo lo ya vencido (si aún queda stock), y cada mañana (7:30, hora de Caracas) llega un aviso con lo que hay que mover primero. Una fecha por producto: la del lote que vence antes.
+- **Mermas:** nueva pantalla `/mermas` (Inventario → «Vencimientos y mermas») con dos pestañas: lo que está por vencer, con el costo en riesgo, y el historial del mes por motivo. Registrar una merma baja el inventario sobre lo realmente disponible (también con decimales en kg o litros), guarda el costo al que estaba el producto y no deja perder más de lo que hay.
+- **Cierre del día:** en Reportes, una tarjeta con el resumen de cualquier día: ventas por medio de pago (dólares y bolívares por separado), compras, gastos, mermas y cómo cuadró la caja. Se envía por WhatsApp o se copia. «Queda del día» es ventas en $ menos compras y gastos de ese día; no incluye lo cobrado en Bs ni lo fiado.
+
 ### Para emprendedores e independientes: estado de ingresos y gastos, presupuestos con enlace y margen en inventario (2026-12-23)
 - **Ingresos y gastos del mes:** en Reportes hay una tarjeta con lo que entró (pedidos, ventas de mostrador en $ y en Bs, servicios cerrados), lo que se compró y gastó, y lo que queda, mes por mes. Se envía por WhatsApp o se copia como resumen para quien lo pida (por ejemplo un microcrédito). Los Bs se convierten a la tasa de hoy y, si no hay tasa, se avisa en vez de inventar el total. Un independiente sin comercio ve solo sus servicios cerrados. Es un registro propio, no un documento oficial.
 - **Presupuestos con enlace:** nueva pantalla `/presupuestos`. Armas el presupuesto, lo mandas por WhatsApp y el cliente lo abre sin cuenta y lo acepta o rechaza; te llega un aviso. El total lo calcula el servidor, el enlace es un código largo imposible de adivinar, vence entre 1 y 30 días y solo se responde una vez. No mueve dinero: el pago se acuerda entre las partes.

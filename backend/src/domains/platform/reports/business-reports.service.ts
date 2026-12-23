@@ -1,4 +1,9 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { Role } from '@prisma/client';
 import {
   ORDERS_FACADE,
@@ -21,6 +26,7 @@ import { ExpenseStatus, OrderStatus } from '@prisma/client';
 import { caracasYmd } from '../../../common/utils/caracas-date.util';
 import { mul, sum, toNumber } from '../../../common/money/money';
 import { buildStatement, monthRange } from './income-statement.util';
+import { buildDayClose, dayRange } from './day-close.util';
 import { CommerceResolverService } from '../../../common/commerce-resolver/commerce-resolver.service';
 import { CapabilitiesService } from '../../../common/capabilities/capabilities.service';
 import {
@@ -183,6 +189,88 @@ export class BusinessReportsService {
         })),
       }),
       vesPerUsd,
+    };
+  }
+
+  /**
+   * Cierre del día de un comercio (AAAA-MM-DD en hora de Caracas, hoy por
+   * defecto): ventas por medio de pago, compras, gastos, mermas y cómo cuadró
+   * la caja. Solo del propio comercio.
+   */
+  async getDayClose(userId: string, date?: string) {
+    if (!(await this.capabilities.has(userId, 'HAS_COMMERCE'))) {
+      throw new BadRequestException('El cierre del día es para comercios');
+    }
+    const { ymd, from, to } = dayRange(date ?? caracasYmd(new Date()));
+    const inRange = { gte: from, lt: to };
+    const commerceId = await this.commerceResolver.resolve(userId);
+    const [orders, counter, purchaseRows, expenses, losses, sessions] =
+      await Promise.all([
+        this.prisma.order.groupBy({
+          by: ['paymentMethod'],
+          where: {
+            commerceId,
+            status: OrderStatus.DELIVERED,
+            completedAt: inRange,
+          },
+          _sum: { total: true },
+          _count: true,
+        }),
+        this.prisma.counterSale.groupBy({
+          by: ['currency', 'paymentMethod'],
+          where: { commerceId, soldAt: inRange },
+          _sum: { total: true },
+          _count: true,
+        }),
+        this.prisma.purchase.findMany({
+          where: { commerceId, purchasedAt: inRange },
+          select: { quantity: true, unitCostUsd: true },
+          take: 20000,
+        }),
+        this.prisma.expense.aggregate({
+          where: {
+            commerceId,
+            status: { not: ExpenseStatus.CANCELLED },
+            date: inRange,
+          },
+          _sum: { amount: true },
+        }),
+        this.prisma.stockLoss.findMany({
+          where: { commerceId, lostAt: inRange },
+          select: { quantity: true, unitCostUsd: true },
+          take: 5000,
+        }),
+        this.prisma.cashSession.findMany({
+          where: { commerceId, status: 'CLOSED', closedAt: inRange },
+          select: { closedAt: true, difference: true, differenceVes: true },
+          orderBy: { closedAt: 'asc' },
+          take: 20,
+        }),
+      ]);
+    return {
+      date: ymd,
+      ...buildDayClose({
+        orders: orders.map((o) => ({
+          method: o.paymentMethod,
+          total: o._sum.total ?? 0,
+          count: o._count,
+        })),
+        counter: counter.map((c) => ({
+          currency: c.currency,
+          method: c.paymentMethod,
+          total: c._sum.total ?? 0,
+          count: c._count,
+        })),
+        purchases: sum(purchaseRows.map((p) => mul(p.quantity, p.unitCostUsd))),
+        expenses: expenses._sum.amount ?? 0,
+        lossesCostUsd: sum(losses.map((l) => mul(l.quantity, l.unitCostUsd))),
+        lossesCount: losses.length,
+        cashSessions: sessions.map((s) => ({
+          closedAt: s.closedAt as Date,
+          difference: s.difference,
+          differenceVes: s.differenceVes,
+        })),
+      }),
     };
   }
 

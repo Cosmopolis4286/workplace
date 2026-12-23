@@ -81,6 +81,19 @@ export const NAVIGATION_TREE: NavSectionDef[] = [
         },
       },
       {
+        id: 'losses',
+        to: '/mermas',
+        label: 'Vencimientos y mermas',
+        icon: 'inventory',
+        order: 2.5,
+        condition: {
+          permission: 'inventory:view',
+          requiresModule: true,
+          excludeRoles: [Role.NORMAL],
+          requiresCapability: 'HAS_COMMERCE',
+        },
+      },
+      {
         id: 'my-services',
         to: '/my-services',
         label: 'Servicios',
