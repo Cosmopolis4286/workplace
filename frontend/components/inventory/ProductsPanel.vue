@@ -36,7 +36,7 @@
         v-for="product in products"
         :key="product.id"
         class="border rounded-xl p-4 hover:shadow-md transition-all group relative"
-        :class="product.stock === 0 ? 'border-red-200 bg-red-50/30' : product.stock <= product.minStock ? 'border-yellow-200 bg-yellow-50/20' : 'border-gray-200'"
+        :class="stockLevel(product) === 'out' ? 'border-red-200 bg-red-50/30' : stockLevel(product) === 'low' ? 'border-yellow-200 bg-yellow-50/20' : 'border-gray-200'"
       >
         <!-- Status badge -->
         <div class="flex items-center justify-between mb-2">
@@ -69,20 +69,20 @@
             <div class="flex items-center gap-1">
               <button
                 @click.stop="$emit('adjust-stock', product, -1)"
-                :disabled="product.stock === 0 || savingStock[product.id]"
+                :disabled="availableStock(product) <= 0 || savingStock[product.id]"
                 class="w-6 h-6 flex items-center justify-center rounded border border-gray-300 text-gray-600 hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed text-sm font-bold transition-colors"
               >−</button>
               <span
-                :class="product.stock === 0 ? 'text-red-600' : product.stock <= product.minStock ? 'text-yellow-600' : 'text-gray-700'"
-                class="text-sm font-semibold w-8 text-center"
-              >{{ product.stock }}</span>
+                :class="stockLevel(product) === 'out' ? 'text-red-600' : stockLevel(product) === 'low' ? 'text-yellow-600' : 'text-gray-700'"
+                class="text-sm font-semibold min-w-8 text-center"
+              >{{ formatQty(availableStock(product)) }}</span>
               <button
                 @click.stop="$emit('adjust-stock', product, 1)"
                 :disabled="savingStock[product.id]"
                 class="w-6 h-6 flex items-center justify-center rounded border border-gray-300 text-gray-600 hover:bg-gray-100 disabled:opacity-40 text-sm font-bold transition-colors"
               >+</button>
             </div>
-            <p class="text-xs text-gray-400 mt-0.5">stock (mín {{ product.minStock }})</p>
+            <p class="text-xs text-gray-400 mt-0.5">{{ product.unit && product.unit !== 'unidad' ? product.unit : 'stock' }} (mín {{ product.minStock }})</p>
           </div>
         </div>
 
@@ -154,13 +154,13 @@
               <div class="flex items-center justify-center gap-1.5">
                 <button
                   @click="$emit('adjust-stock', product, -1)"
-                  :disabled="product.stock === 0 || savingStock[product.id]"
+                  :disabled="availableStock(product) <= 0 || savingStock[product.id]"
                   class="w-5 h-5 flex items-center justify-center rounded border text-gray-600 hover:bg-gray-100 disabled:opacity-40 text-xs font-bold"
                 >−</button>
                 <span
-                  :class="product.stock === 0 ? 'text-red-600' : product.stock <= product.minStock ? 'text-yellow-600' : 'text-gray-900'"
-                  class="w-8 text-center font-semibold"
-                >{{ product.stock }}</span>
+                  :class="stockLevel(product) === 'out' ? 'text-red-600' : stockLevel(product) === 'low' ? 'text-yellow-600' : 'text-gray-900'"
+                  class="min-w-8 text-center font-semibold"
+                >{{ formatQty(availableStock(product)) }}</span>
                 <button
                   @click="$emit('adjust-stock', product, 1)"
                   :disabled="savingStock[product.id]"
@@ -197,6 +197,7 @@
 </template>
 
 <script setup>
+import { availableStock, formatQty, stockLevel } from '~/utils/stockQty'
 import { BeakerIcon, CubeIcon, PencilIcon, TrashIcon, EyeIcon, EyeSlashIcon } from '@heroicons/vue/24/outline'
 
 defineProps({

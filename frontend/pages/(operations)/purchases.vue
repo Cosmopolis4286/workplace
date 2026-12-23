@@ -124,7 +124,7 @@
         <div class="flex-1 min-w-[10rem]">
           <p class="font-medium text-gray-900 truncate">{{ row.name }}</p>
           <p class="text-sm text-gray-500">
-            Quedan <span :class="row.stock === 0 ? 'font-semibold text-red-600' : 'font-semibold text-amber-700'">{{ row.stock }}</span> (mínimo {{ row.minStock }})
+            Quedan <span :class="row.stock === 0 ? 'font-semibold text-red-600' : 'font-semibold text-amber-700'">{{ formatQty(row.stock) }}</span> (mínimo {{ row.minStock }})
             · sugerido comprar {{ row.suggestedQty }}
           </p>
           <p v-if="row.lastPurchase" class="text-xs text-gray-400">

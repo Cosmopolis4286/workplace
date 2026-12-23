@@ -4,6 +4,13 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Stock fraccionario: kilos y litros se ven y se cuentan bien (2026-12-23)
+- Un producto en **kg o L** ahora admite stock con decimales (12,5): al crearlo o editarlo se guarda como entero + parte ya vendida. Un producto por «unidad» sigue exigiendo enteros, con un mensaje que explica qué hacer.
+- Inventario, tarjetas del menú, reporte de stock (cantidad, valor y estado Agotado/Bajo/OK), packs, exportaciones y la lista de reposición muestran lo **realmente disponible** (antes 0,5 kg se veía como 1 o 0).
+- Reposición compara lo disponible con el mínimo y sugiere cantidades enteras de compra.
+- Al fijar la cantidad a mano, o al quedar en 0, se descarta la parte vendida pendiente (antes al reponer quedaba restando de más). Al editar un producto sin tocar el stock ya no se pierde la parte vendida.
+- Sin migración. Pendiente: las compras se registran en unidades enteras; el catálogo del promotor aún muestra el entero.
+
 ### Pantalla de Lotes: reservar, organizar y seguir la temperatura (2026-12-23)
 - Nueva página **Lotes** (menú «Mi Actividad») para la preventa por lotes:
   - **Abiertos:** cada lote muestra el precio por kilo, una barra de cuánto falta para el mínimo del viaje, el tiempo que queda para reservar, el retiro y si lleva cadena de frío. Reservar abre un modal con el total y el adelanto, y avisa que el pago va directo al organizador.

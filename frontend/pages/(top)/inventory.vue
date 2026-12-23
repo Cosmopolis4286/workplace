@@ -156,6 +156,7 @@
 definePageMeta({ middleware: 'auth' })
 
 import { ref, computed, watch, onMounted } from 'vue'
+import { availableStock } from '~/utils/stockQty'
 import {
   CubeIcon,
   ArrowDownTrayIcon,
@@ -399,7 +400,7 @@ async function exportCSV() {
       Marca: p.brand ?? '—',
       Precio: p.price.toFixed(2),
       Costo: p.cost.toFixed(2),
-      Stock: p.stock,
+      Stock: availableStock(p),
       'Stock Mín': p.minStock,
       'Stock Máx': p.maxStock,
       Estado: statusLabel(p.status),

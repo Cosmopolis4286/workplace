@@ -20,6 +20,8 @@ export interface Product {
   compareAtPrice?: number | string | null
   cost: number
   stock: number
+  // Parte ya vendida de la unidad en curso (0 ≤ x < 1); disponible = stock − stockFraction.
+  stockFraction?: number | string | null
   minStock: number
   maxStock: number
   unit: string
@@ -46,6 +48,7 @@ export interface ProductSelectorItem {
   name: string
   price: number
   stock: number
+  stockFraction?: number | string | null
   image?: string
   unit: string
   status: ProductStatus

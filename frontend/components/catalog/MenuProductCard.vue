@@ -64,7 +64,7 @@
             <div class="text-xs text-gray-500">{{ product.bundleItems?.length ?? 0 }} productos</div>
           </template>
           <template v-else>
-            <div class="text-xs text-gray-500">Stock: {{ product.stock }}</div>
+            <div class="text-xs text-gray-500">Stock: {{ formatStock(product) }}</div>
             <div class="text-xs text-gray-400">Costo: ${{ product.cost }}</div>
           </template>
         </div>
@@ -140,6 +140,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted } from 'vue'
+import { availableStock, formatStock } from '~/utils/stockQty'
 import { PencilIcon, TrashIcon, MegaphoneIcon, DocumentDuplicateIcon } from '@heroicons/vue/24/outline'
 import { useDefaultRate } from '~/composables/wallets/useDefaultRate'
 import type { Product } from '~/composables/catalog/useMenu'
@@ -177,7 +178,7 @@ function getStatusText(status: string): string {
 
 const stockPercentage = computed(() => {
   if (!props.product.maxStock) return 100
-  return Math.min((props.product.stock / props.product.maxStock) * 100, 100)
+  return Math.min((availableStock(props.product) / props.product.maxStock) * 100, 100)
 })
 
 const stockColor = computed(() => {

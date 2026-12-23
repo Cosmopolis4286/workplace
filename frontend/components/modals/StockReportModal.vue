@@ -114,21 +114,21 @@
                       <td class="px-4 py-3 text-gray-900 font-medium">{{ product.name }}</td>
                       <td class="px-4 py-3 text-gray-600">{{ product.category?.name ?? '—' }}</td>
                       <td class="px-4 py-3 text-right text-gray-900">${{ product.price.toFixed(2) }}</td>
-                      <td class="px-4 py-3 text-right font-bold text-gray-900">{{ product.stock }}</td>
+                      <td class="px-4 py-3 text-right font-bold text-gray-900">{{ formatStock(product) }}</td>
                       <td class="px-4 py-3 text-right text-gray-600">{{ product.minStock }}/{{ product.maxStock }}</td>
-                      <td class="px-4 py-3 text-right font-bold text-green-600">${{ (product.price * product.stock).toFixed(2) }}</td>
+                      <td class="px-4 py-3 text-right font-bold text-green-600">${{ (product.price * availableStock(product)).toFixed(2) }}</td>
                       <td class="px-4 py-3 text-center">
                         <span
                           :class="[
                             'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium',
-                            product.stock === 0
+                            stockLevel(product) === 'out'
                               ? 'bg-red-100 text-red-800'
-                              : product.stock <= product.minStock
+                              : stockLevel(product) === 'low'
                               ? 'bg-yellow-100 text-yellow-800'
                               : 'bg-green-100 text-green-800'
                           ]"
                         >
-                          {{ product.stock === 0 ? 'Agotado' : product.stock <= product.minStock ? 'Bajo' : 'OK' }}
+                          {{ stockLevel(product) === 'out' ? 'Agotado' : stockLevel(product) === 'low' ? 'Bajo' : 'OK' }}
                         </span>
                       </td>
                     </tr>
@@ -168,6 +168,7 @@
 
 <script setup>
 import { ref, watch } from 'vue'
+import { availableStock, formatStock, stockLevel } from '~/utils/stockQty'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
 import { useMenu } from '~/composables/catalog/useMenu'
 import { useDataExport } from '~/composables/core/useDataExport'
@@ -207,10 +208,10 @@ function exportReport() {
     'Producto': p.name,
     'Categoría': p.category?.name ?? '—',
     'Precio': `$${p.price.toFixed(2)}`,
-    'Stock': p.stock,
+    'Stock': availableStock(p),
     'Mínimo': p.minStock,
     'Máximo': p.maxStock,
-    'Valor': `$${(p.price * p.stock).toFixed(2)}`,
+    'Valor': `$${(p.price * availableStock(p)).toFixed(2)}`,
   }))
   downloadCSV('reporte-stock', rows)
 }

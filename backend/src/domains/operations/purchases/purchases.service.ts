@@ -18,6 +18,7 @@ import {
 } from '../../../common/utils/caracas-date.util';
 import { CreatePurchaseDto } from './dto/create-purchase.dto';
 import { needsRestock, suggestRestockQty } from './restock.util';
+import { stockAvailable } from '../../../common/utils/stock-fraction.util';
 import { QueryPurchasesDto } from './dto/query-purchases.dto';
 import { AlertType, Prisma, ProductStatus } from '@prisma/client';
 import {
@@ -347,12 +348,18 @@ export class PurchasesService {
         id: true,
         name: true,
         stock: true,
+        stockFraction: true,
         minStock: true,
         maxStock: true,
       },
       take: 2000,
     });
+    // Se compara lo realmente disponible (12,5 kg), no el entero de la columna.
     const low = candidates
+      .map((c) => ({
+        ...c,
+        stock: stockAvailable(c.stock, c.stockFraction),
+      }))
       .filter(needsRestock)
       .sort((a, b) => a.stock - a.minStock - (b.stock - b.minStock))
       .slice(0, 50);

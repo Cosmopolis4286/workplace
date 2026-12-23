@@ -10,7 +10,8 @@ export function suggestRestockQty(p: {
 }): number {
   const min = Math.max(0, p.minStock);
   const target = p.maxStock > 0 ? Math.min(min * 2, p.maxStock) : min * 2;
-  return Math.max(1, target - Math.max(0, p.stock));
+  // Entero: las compras se registran en unidades enteras aunque el stock sea 12,5 kg.
+  return Math.max(1, Math.ceil(target - Math.max(0, p.stock)));
 }
 
 /** Hay que reponer: tiene mínimo definido y el stock llegó a él. */
