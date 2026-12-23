@@ -479,3 +479,55 @@ describe('PreorderLotsService', () => {
     });
   });
 });
+
+describe('PreorderLotsService.listMyOrders', () => {
+  it('incluye los reclamos del comprador en cada pedido', async () => {
+    const prisma: any = {
+      preorderOrder: {
+        findMany: jest.fn().mockResolvedValue([
+          {
+            id: 'o1',
+            lotId: 'l1',
+            buyerId: 'b1',
+            status: 'DELIVERED',
+            notes: null,
+            depositConfirmed: false,
+            createdAt: new Date(),
+            items: [],
+            claims: [{ id: 'c1', reason: 'TEMPERATURE', status: 'OPEN' }],
+            lot: {
+              id: 'l1',
+              title: 'L',
+              description: null,
+              origin: 'X',
+              pickupPoint: null,
+              cutoffAt: new Date(),
+              deliveryAt: new Date(),
+              minKg: 10,
+              maxKg: null,
+              depositPct: 0,
+              requiresColdChain: false,
+              maxTempC: null,
+              status: 'ARRIVED',
+              cancelReason: null,
+              departedAt: null,
+              arrivedAt: null,
+              organizer: { id: 'org' },
+              products: [],
+            },
+          },
+        ]),
+      },
+    };
+    const service = new PreorderLotsService(prisma, {
+      createForUser: jest.fn(),
+    } as any);
+    const res = await service.listMyOrders('b1');
+    expect(res.data[0].claims).toEqual([
+      { id: 'c1', reason: 'TEMPERATURE', status: 'OPEN' },
+    ]);
+    expect(prisma.preorderOrder.findMany.mock.calls[0][0].where).toEqual({
+      buyerId: 'b1',
+    });
+  });
+});
