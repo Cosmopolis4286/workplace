@@ -20,6 +20,11 @@ describe('isPublicRoute', () => {
     expect(isPublicRoute('/loja/mi-tienda')).toBe(true)
   })
 
+  it('allows the public quote link so the client can answer without an account', () => {
+    expect(isPublicRoute('/presupuesto/abc123')).toBe(true)
+    expect(isPublicRoute('/presupuestos')).toBe(false)
+  })
+
   it('allows public professional pages by prefix', () => {
     expect(isPublicRoute('/pro/juan-perez')).toBe(true)
   })

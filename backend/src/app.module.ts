@@ -80,6 +80,7 @@ import { AdminQueueModule } from './domains/platform/admin-queue/admin-queue.mod
 import { AiOrchestratorModule } from './domains/platform/ai-orchestrator/ai-orchestrator.module';
 import { GroupBuyingModule } from './domains/commerce-core/group-buying/group-buying.module';
 import { PreorderLotsModule } from './domains/commerce-core/preorder-lots/preorder-lots.module';
+import { QuotesModule } from './domains/operations/quotes/quotes.module';
 import { MatchingModule } from './domains/commerce-core/matching/matching.module';
 import { EscrowModule } from './domains/money/escrow/escrow.module';
 import { PaymentsModule } from './domains/money/payments/payments.module';
@@ -180,6 +181,7 @@ import { appConfig } from './config/app-config';
     ReputationModule,
     GroupBuyingModule,
     PreorderLotsModule,
+    QuotesModule,
     MatchingModule,
     EscrowModule,
     PaymentsModule,

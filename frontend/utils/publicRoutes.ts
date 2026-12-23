@@ -21,6 +21,8 @@ export function isPublicRoute(path: string): boolean {
     path.startsWith('/p/') ||
     path.startsWith('/loja/') ||
     path.startsWith('/servicio/') ||
+    // El cliente abre el enlace del presupuesto y responde sin cuenta.
+    path.startsWith('/presupuesto/') ||
     path.startsWith('/pro/')
   )
 }

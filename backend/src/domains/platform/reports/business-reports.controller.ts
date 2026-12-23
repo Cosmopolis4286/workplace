@@ -27,6 +27,17 @@ export class BusinessReportsController {
   // tienen un Commerce propio que resolver: se les devuelve el agregado de
   // plataforma en el mismo endpoint en vez de duplicar la ruta para el
   // frontend (mismo criterio que AnalyticsService.resolveStrategy).
+  // Estado de ingresos y gastos de un mes (AAAA-MM). Solo del propio usuario:
+  // los admins ven a otros desde el resumen, no desde aquí.
+  @Get('income-statement')
+  @RequirePermission('reports:view')
+  getIncomeStatement(
+    @CurrentUser() user: { id: string },
+    @Query('month') month?: string
+  ) {
+    return this.reportsService.getIncomeStatement(user.id, month);
+  }
+
   @Get('summary')
   @RequirePermission('reports:view')
   getSummary(

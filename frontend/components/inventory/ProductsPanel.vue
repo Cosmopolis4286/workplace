@@ -63,6 +63,11 @@
           <div>
             <p class="text-lg font-bold text-gray-900">{{ money(product.price) }}</p>
             <p v-if="product.cost" class="text-xs text-gray-400">Costo: {{ money(product.cost) }}</p>
+            <p
+              v-if="marginAlerts[product.id]"
+              class="mt-1 inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800"
+              :title="`Reponerlo cuesta $${marginAlerts[product.id].costUsd.toFixed(2)}: con tu margen mínimo el precio debería ser al menos $${marginAlerts[product.id].minPrice.toFixed(2)}`"
+            >Precio bajo · sube a {{ money(marginAlerts[product.id].minPrice) }}</p>
           </div>
           <div class="text-right">
             <!-- Inline stock adjust -->
@@ -148,7 +153,14 @@
               </div>
               <span v-else class="text-gray-400">—</span>
             </td>
-            <td class="px-4 py-3 text-right text-gray-900 font-medium">{{ money(product.price) }}</td>
+            <td class="px-4 py-3 text-right text-gray-900 font-medium">
+              {{ money(product.price) }}
+              <p
+                v-if="marginAlerts[product.id]"
+                class="text-[11px] font-medium text-amber-700"
+                :title="`Reponerlo cuesta $${marginAlerts[product.id].costUsd.toFixed(2)}`"
+              >Precio bajo · sube a {{ money(marginAlerts[product.id].minPrice) }}</p>
+            </td>
             <td class="px-4 py-3 text-right text-gray-500">{{ money(product.cost) }}</td>
             <td class="px-4 py-3">
               <div class="flex items-center justify-center gap-1.5">
@@ -209,6 +221,8 @@ defineProps({
   statusLabel: { type: Function, required: true },
   statusBadgeClass: { type: Function, required: true },
   money: { type: Function, default: (n) => `$${Number(n).toFixed(2)}` },
+  // productId → { costUsd, minPrice }: precio que ya no cubre reponer con el margen mínimo.
+  marginAlerts: { type: Object, default: () => ({}) },
 })
 
 defineEmits(['create', 'recipe', 'edit', 'delete', 'toggle-status', 'adjust-stock'])
