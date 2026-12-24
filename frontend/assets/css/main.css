@@ -20,6 +20,13 @@
 }
 
 @layer components {
+  /* Alto de pantalla real en móvil: 100vh cuenta la barra del navegador y el
+     contenido "salta"; dvh la descuenta. Los navegadores sin dvh usan vh. */
+  .min-h-app {
+    min-height: 100vh;
+    min-height: 100dvh;
+  }
+
   /* Acción secundaria compacta de Mi tienda (y de sus tarjetas): un solo estilo. */
   .store-action {
     @apply inline-flex items-center justify-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-semibold text-gray-700 transition-colors hover:border-workplace-red hover:text-workplace-red disabled:cursor-not-allowed disabled:opacity-60;

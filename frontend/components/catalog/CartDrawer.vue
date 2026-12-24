@@ -229,7 +229,7 @@
     >
       <div
         v-if="successToast"
-        class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[500] bg-green-600 text-white text-sm font-semibold px-5 py-3 rounded-2xl shadow-xl flex items-center gap-2 whitespace-nowrap"
+        class="fixed bottom-24 lg:bottom-6 left-1/2 -translate-x-1/2 z-[500] bg-green-600 text-white text-sm font-semibold px-5 py-3 rounded-2xl shadow-xl flex items-center gap-2 whitespace-nowrap"
       >
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/>

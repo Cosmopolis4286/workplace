@@ -4,6 +4,13 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Barra de navegación inferior en el celular (2026-12-24)
+- En pantallas chicas (<1024 px: celular y tablet vertical) aparece una **barra fija abajo** con los destinos que más se usan, al alcance del pulgar: *Inicio · Buscar · Pedidos · Perfil · Más*. «Más» abre el menú lateral completo. Antes el único menú era el cajón que se abre desde la hamburguesa de arriba a la izquierda.
+- Los destinos salen del mismo menú que el sidebar (`/navigation`), así que nunca ofrece una pantalla que no te corresponda: el comprador ve sus compras (`/my-orders`), el comercio sus pedidos y su dashboard. Marca el destino activo, respeta la zona segura de la barra de gestos, tiene botones de 56 px y se **esconde mientras escribes** (con el teclado abierto), y también en el asistente de IA.
+- **Altura de pantalla real:** las pantallas usaban `100vh`, que en el celular cuenta la barra del navegador y hace que el contenido «salte». Ahora usan `100dvh` (con `100vh` de respaldo).
+- El contenido deja espacio libre debajo para que la barra no tape nada, y los avisos flotantes (carrito, instalar la app) suben por encima de ella.
+- Solo frontend. Probado en un navegador con viewport de teléfono, **no probado en la app Android**.
+
 ### Seguridad, avisos y privacidad al mismo nivel (2026-12-23)
 - **Configuración** ahora separa tres temas en pestañas propias: *Avisos* (antes «Cuenta y avisos»), *Seguridad* y *Privacidad*. Los enlaces antiguos siguen funcionando: `?activar=2fa` y `#two-factor` abren Seguridad y bajan a la tarjeta del 2FA.
 - **Seguridad:** un resumen de cuánta protección tiene la cuenta (correo verificado, teléfono verificado, verificación en dos pasos) con porcentaje, qué falta, por qué importa y el botón para resolverlo. Aparece en Configuración → Seguridad y arriba de Mi perfil → Seguridad. Ahí mismo, **Alertas de seguridad**: hasta ahora el backend guardaba los eventos raros de la cuenta (sesión renovada desde otra red o dispositivo, intento de reutilizar una sesión cerrada…) pero ninguna pantalla los mostraba. Se traducen a lenguaje simple, se resaltan las que piden atención (últimos 30 días) y hay un botón «Cerrar todas mis sesiones».

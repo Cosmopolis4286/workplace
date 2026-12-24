@@ -1,5 +1,5 @@
 <template>
-  <div class="min-h-screen bg-gradient-to-br from-gray-50 via-white to-red-50">
+  <div class="min-h-app bg-gradient-to-br from-gray-50 via-white to-red-50">
     <!-- Header público -->
     <header class="bg-white/95 backdrop-blur-lg shadow-sm border-b border-gray-200 sticky top-0 z-40">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
