@@ -42,3 +42,12 @@ describe('rutas prerenderizadas', () => {
     expect(config).toMatch(/routes:\s*\['\/200\.html'\]/)
   })
 })
+
+describe('tamaño del CSS', () => {
+  it('el safelist de Tailwind no fuerza los gradientes from-/via-/to- (sumaban ~510 KB)', () => {
+    const tw = readFileSync(resolve(__dirname, '../../tailwind.config.js'), 'utf8')
+    const safelist = tw.slice(tw.indexOf('safelist:'), tw.indexOf('theme:'))
+    expect(safelist).not.toMatch(/from\|to\|via|from\|via\|to/)
+  })
+})
+
