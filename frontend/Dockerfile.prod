@@ -28,8 +28,11 @@ COPY frontend/ ./
 # Build args para runtimeConfig (build-time defaults)
 ARG APP_ENV
 ARG API_URL
+# URL pública: queda grabada en el HTML prerenderizado (canonical, og:url, JSON-LD)
+ARG NUXT_PUBLIC_SITE_URL
 ENV APP_ENV=${APP_ENV:-production}
 ENV API_URL=${API_URL:-/api}
+ENV NUXT_PUBLIC_SITE_URL=${NUXT_PUBLIC_SITE_URL}
 # NOTA: USE_DEMO se lee del .env del servidor en runtime via plugins/runtime-config.server.ts
 
 # Construir Nuxt con memoria extendida

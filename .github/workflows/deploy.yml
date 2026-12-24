@@ -217,6 +217,7 @@ jobs:
         build-args: |
           APP_ENV=production
           API_URL=${{ vars.API_URL || '/api' }}
+          NUXT_PUBLIC_SITE_URL=${{ vars.SITE_URL || 'https://workplace-manager.app' }}
           # NOTA: USE_DEMO se lee del .env del servidor en runtime
 
   # ═══════════════════════════════════════════════════════════════════════════

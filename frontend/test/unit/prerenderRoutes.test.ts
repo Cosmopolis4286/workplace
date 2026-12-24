@@ -1,0 +1,33 @@
+import { readFileSync, existsSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { describe, expect, it } from 'vitest'
+
+const config = readFileSync(resolve(__dirname, '../../nuxt.config.ts'), 'utf8')
+const rules = [...config.matchAll(/'(\/[^']*)':\s*\{([^}]*)\}/g)].map(([, route, body]) => ({ route, body }))
+const prerendered = rules.filter((r) => /prerender:\s*true/.test(r.body)).map((r) => r.route)
+
+// Página de Nuxt que corresponde a una ruta (sin rutas dinámicas).
+const pageFile = (route: string) => {
+  const name = route === '/' ? 'index' : route.slice(1)
+  return ['(public)', '(business)', '(auth)', '(top)'].map((g) => resolve(__dirname, `../../pages/${g}/${name}.vue`)).find(existsSync)
+}
+
+describe('rutas prerenderizadas', () => {
+  it('la app sigue siendo SPA por defecto y solo se prerenderizan las públicas', () => {
+    expect(rules.find((r) => r.route === '/**')?.body).toMatch(/ssr:\s*false/)
+    expect(prerendered.sort()).toEqual(['/', '/download', '/privacy', '/support', '/terms'])
+  })
+
+  it.each(prerendered)('%s es una página pública con layout fijo y sin datos de sesión', (route) => {
+    const file = pageFile(route)
+    expect(file, `no se encontró la página de ${route}`).toBeTruthy()
+    const src = readFileSync(file!, 'utf8')
+    // Si el layout dependiera de la sesión, el HTML prerenderizado no coincidiría al hidratar.
+    expect(src).not.toMatch(/isAuthenticated|useAuth\(/)
+    expect(src).not.toMatch(/middleware:\s*['"[]/)
+  })
+
+  it('el CSS no se incrusta en el HTML (pesaba ~700 KB en cada ruta)', () => {
+    expect(config).toMatch(/inlineStyles:\s*false/)
+  })
+})
