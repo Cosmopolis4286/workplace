@@ -176,6 +176,7 @@ import StockReportModal from '~/components/modals/StockReportModal.vue'
 import { useMenu } from '~/composables/catalog/useMenu'
 import { useApi } from '~/composables/core/useApi'
 import { useDataExport } from '~/composables/core/useDataExport'
+import { usePageRefresh } from '~/composables/ui/usePageRefresh'
 
 const {
   products,
@@ -260,8 +261,10 @@ const headerStats = computed(() => [
 // ─── Server-side filters (con debounce en búsqueda) ───────────────────────────
 
 let searchDebounce = null
+usePageRefresh(() => Promise.all([fetchWithFilters(1), loadStats()]))
+
 function fetchWithFilters(page = 1) {
-  loadProducts({
+  return loadProducts({
     search: search.value.trim() || undefined,
     categoryId: filterCategory.value || undefined,
     status: filterStatus.value || undefined,

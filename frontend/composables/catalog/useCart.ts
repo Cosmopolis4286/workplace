@@ -1,5 +1,6 @@
 import { ref, computed, watch } from 'vue'
 import type { CatalogProduct } from '~/composables/catalog/useCatalog'
+import { haptic } from '../../utils/haptics'
 import {
   SEARCH_CART_KEY,
   parseSearchCart,
@@ -73,6 +74,7 @@ const groupedByCommerce = computed<CartGroup[]>(() => {
 
 // ─── Actions ─────────────────────────────────────────────────────────────────
 function addItem(product: CatalogProduct, qty = 1) {
+  haptic('tap')
   const existing = items.value.find(i => i.product.id === product.id)
   if (existing) {
     existing.quantity = Math.min(existing.quantity + qty, 99)

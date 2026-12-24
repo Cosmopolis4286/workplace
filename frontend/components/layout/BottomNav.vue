@@ -15,7 +15,7 @@
           class="bn-tab"
           :class="isDark ? 'text-gray-400' : 'text-gray-500'"
           :aria-expanded="menuOpen"
-          @click="$emit('open-menu')"
+          @click="onMenu"
         >
           <component :is="ICONS[item.icon]" class="h-6 w-6" aria-hidden="true" />
           <span class="bn-label">{{ item.label }}</span>
@@ -26,6 +26,7 @@
           class="bn-tab"
           :class="item.id === activeId ? 'text-workplace-red' : isDark ? 'text-gray-400' : 'text-gray-500'"
           :aria-current="item.id === activeId ? 'page' : undefined"
+          @click="haptic('tap')"
         >
           <component :is="ICONS[item.icon]" class="h-6 w-6" aria-hidden="true" />
           <span class="bn-label" :class="item.id === activeId ? 'font-bold' : 'font-medium'">{{ item.label }}</span>
@@ -45,12 +46,17 @@ import {
   UserCircleIcon,
 } from '@heroicons/vue/24/outline'
 import { useNavigation } from '~/composables/core/useNavigation'
+import { haptic } from '~/utils/haptics'
 import { activeBottomNavId, bottomNavHiddenOn, buildBottomNav, type BottomNavIcon } from '~/utils/bottomNav'
 
 // Barra fija inferior solo en pantallas chicas (<lg): los destinos que más se
 // usan al alcance del pulgar; «Más» abre el menú completo.
 defineProps<{ menuOpen?: boolean }>()
-defineEmits<{ 'open-menu': [] }>()
+const emit = defineEmits<{ 'open-menu': [] }>()
+function onMenu() {
+  haptic('tap')
+  emit('open-menu')
+}
 
 const ICONS: Record<BottomNavIcon, unknown> = {
   home: HomeIcon,

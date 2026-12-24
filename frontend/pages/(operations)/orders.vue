@@ -174,6 +174,7 @@ import {
 import { usePlans } from '~/composables/commerce/usePlans'
 import { useReceipts } from '~/composables/receipts/useReceipts'
 import { useKyc } from '~/composables/kyc/useKyc'
+import { usePageRefresh } from '~/composables/ui/usePageRefresh'
 
 definePageMeta({ middleware: 'auth' })
 
@@ -210,8 +211,11 @@ function setStatusFilter(val: OrderStatus | undefined) {
   applyFilters()
 }
 
+// Tirar para refrescar: vuelve a pedir la primera página con los filtros actuales.
+usePageRefresh(() => applyFilters())
+
 function applyFilters() {
-  loadOrders({ status: activeStatusFilter.value, search: searchQuery.value || undefined, page: 1 })
+  return loadOrders({ status: activeStatusFilter.value, search: searchQuery.value || undefined, page: 1 })
 }
 
 function goPage(page: number) {

@@ -1,14 +1,5 @@
 <template>
   <div>
-    <!-- Pull-to-refresh indicator (mobile) -->
-    <div
-      v-if="isPulling || isRefreshing"
-      class="flex items-center justify-center overflow-hidden transition-all"
-      :style="{ height: `${isRefreshing ? 40 : pullDistance}px` }"
-    >
-      <ArrowPathIcon class="h-5 w-5 text-red-500" :class="{ 'animate-spin': isRefreshing }" />
-    </div>
-
     <PageHeader
       title="Gestión de Delivery"
       description="Control de entregas y repartidores"
@@ -128,6 +119,7 @@ import {
 } from '~/composables/delivery/useDelivery'
 import { useKyc } from '~/composables/kyc/useKyc'
 import { useConfirm } from '~/composables/ui/useConfirm'
+import { usePageRefresh } from '~/composables/ui/usePageRefresh'
 
 definePageMeta({ middleware: 'auth' })
 
@@ -175,7 +167,7 @@ async function refreshAll() {
   ])
 }
 
-const { isRefreshing, pullDistance, isPulling } = usePullToRefresh(refreshAll)
+usePageRefresh(refreshAll)
 
 const changingStatusId = ref<string | null>(null)
 async function changeStatus(id: string, status: DeliveryStatus) {
