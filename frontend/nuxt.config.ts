@@ -75,7 +75,22 @@ export default defineNuxtConfig({
     '~/plugins/auth.client.ts',
   ],
 
-  ssr: false,
+  // La app es una SPA (detrás de login, empaquetada en Capacitor). Solo las
+  // páginas públicas e invariables se prerenderizan al compilar, para que
+  // rastreadores y vistas previas (WhatsApp, Facebook) vean título, metaetiquetas
+  // y contenido sin ejecutar JavaScript. Tiendas, productos, perfiles y
+  // servicios los resuelve `server/middleware/*-seo.ts` por cada rastreador.
+  ssr: true,
+  // El CSS va como archivo (cacheable). Incrustado pesaba ~700 KB en el HTML de cada ruta.
+  features: { inlineStyles: false },
+  routeRules: {
+    '/**': { ssr: false },
+    '/': { ssr: true, prerender: true },
+    '/privacy': { ssr: true, prerender: true },
+    '/terms': { ssr: true, prerender: true },
+    '/support': { ssr: true, prerender: true },
+    '/download': { ssr: true, prerender: true },
+  },
   // Pantalla de carga inicial (antes del JS), mismo diseño que PageLoader.vue.
   spaLoadingTemplate: 'spa-loading-template.html',
 

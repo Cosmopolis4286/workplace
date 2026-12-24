@@ -62,13 +62,16 @@
           </div>
 
           <!-- Live stat (dato real de la plataforma, actualizado por WebSocket) -->
-          <div v-if="liveStat" class="flex items-center gap-2.5 pt-1">
-            <span class="w-1.5 h-1.5 bg-green-500 rounded-full animate-pulse"></span>
-            <p class="text-sm text-gray-500">
-              <span class="font-black text-gray-900 tabular-nums">{{ liveStatDisplay }}</span>
-              {{ liveStat.label }}
-            </p>
-          </div>
+          <!-- Solo en el cliente: el HTML prerenderizado no debe fijar una cifra «en vivo». -->
+          <ClientOnly>
+            <div v-if="liveStat" class="flex items-center gap-2.5 pt-1">
+              <span class="w-1.5 h-1.5 bg-green-500 rounded-full animate-pulse"></span>
+              <p class="text-sm text-gray-500">
+                <span class="font-black text-gray-900 tabular-nums">{{ liveStatDisplay }}</span>
+                {{ liveStat.label }}
+              </p>
+            </div>
+          </ClientOnly>
         </div>
 
         <!-- Stats panel (mock dashboard preview) -->
@@ -201,6 +204,11 @@ const animatedValue = ref(0)
 let rafId: number | null = null
 
 function animateTo(target: number) {
+  // Prerenderizado/SSR: no hay requestAnimationFrame; se muestra el valor final.
+  if (!import.meta.client) {
+    animatedValue.value = target
+    return
+  }
   if (rafId) cancelAnimationFrame(rafId)
   const start = animatedValue.value
   const startTime = performance.now()

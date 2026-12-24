@@ -4,6 +4,16 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Prerenderizado de las páginas públicas estáticas (2026-12-24)
+- **Qué cambia.** La portada (`/`), `/privacy`, `/terms`, `/support` y `/download` se generan como HTML al compilar. Antes todas las rutas llegaban vacías y la portada ponía título y metaetiquetas con JavaScript, que los rastreadores de vistas previas (WhatsApp, Facebook) no ejecutan. Ahora el HTML ya trae título, `<h1>`, `og:*`, `canonical` y JSON-LD. El resto de la app sigue siendo SPA (`'/**': { ssr: false }`), incluido el APK de Capacitor.
+- **No cambia** el SEO de tiendas, productos, perfiles y servicios: lo siguen resolviendo `server/middleware/*-seo.ts` para cada rastreador, y el sitemap.
+- **CSS como archivo.** Al activar SSR, Nuxt incrustaba ~700 KB de CSS en el HTML de *todas* las rutas (también las de SPA), perdiendo el caché. `features.inlineStyles: false` lo evita: la portada pesa ~57 KB y el shell de la SPA ~8 KB.
+- **URL pública.** El `canonical`/`og:url` de la portada quedan grabados en la compilación, así que `Dockerfile.prod` acepta `NUXT_PUBLIC_SITE_URL` y `deploy.yml` lo pasa desde la variable de repositorio `SITE_URL` (si no existe usa `https://workplace-manager.app`). **Conviene definir `SITE_URL` en GitHub con el dominio real.**
+- Arreglos: `LandingHero` llamaba a `requestAnimationFrame` al montar (500 en el servidor) y mostraba una cifra «en vivo» por defecto en el HTML; ahora esa cifra solo se pinta en el cliente.
+- Se dejó **fuera `/pricing`**: muestra el layout de la app o el público según la sesión, y prerenderizarla rompería la hidratación.
+- Comprobado con una compilación real: sin avisos de hidratación en español en las 5 páginas. Con el idioma en inglés, el HTML sale en español y Vue corrige el texto al cargar (un destello breve).
+- Prueba nueva `prerenderRoutes.test.ts`: solo las 5 rutas públicas, sin dependencia de sesión, CSS sin incrustar.
+
 ### Contraste de color AA y controles táctiles restantes (2026-12-24)
 - **Texto legible (WCAG AA, 4,5:1).** `text-gray-400` sobre blanco medía 2,5:1 (unos 40 textos por pantalla: fechas, subtítulos, etiquetas) y los avisos de color (`text-green-600` sobre `bg-green-100`, etc.) quedaban entre 2,7 y 3,5. En vez de tocar ~1.100 clases, los colores de texto afectados pasan por variables CSS (`frontend/tailwind.a11y.cjs`): sobre fondo claro usan un tono más oscuro de la misma familia (gris 400 → 500, verde/naranja/ámbar/celeste → 700; gris medio sobre gris claro y colores sobre su propio fondo suave, un escalón más); en modo oscuro y sobre superficies oscuras vuelven al tono original. Las plantillas no cambian. Los placeholders grises siguen el mismo criterio.
 - **Rojo de marca**: `#ea1d2c` → `#e61a29` (4,45:1 → 4,62:1 sobre blanco; el cambio es imperceptible).
