@@ -106,7 +106,7 @@ const visible = computed(() => !typing.value && !bottomNavHiddenOn(route.path))
   transition: color 0.15s;
 }
 .bn-label {
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   line-height: 1;
 }
 </style>

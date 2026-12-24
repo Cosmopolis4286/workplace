@@ -4,6 +4,15 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Accesibilidad móvil: zoom, tamaño táctil y letra legible (2026-12-24)
+- **Zoom permitido.** La app bloqueaba el zoom de pantalla (`user-scalable=no`), lo que impide a quien ve poco ampliar el contenido (y Google Play lo observa). Ahora se puede pellizcar para ampliar. Para que iOS no «salte» al enfocar un campo, en pantallas táctiles los campos de texto usan letra de 16 px.
+- **Botones fáciles de tocar (44 px).** Una auditoría en un navegador a 390 px encontró unos 100 controles más chicos que 44 px en 7 pantallas. Subí los más repetidos: el botón de la lupa, los enlaces del pie (28 px), los `−` / `+` del inventario (24 px → 44 px), las pestañas de Configuración, los filtros de pedidos, los botones de periodo del dashboard, el corazón de favoritos, los botones de cerrar de la búsqueda, los botones `btn-primary` / `btn-secondary` y los campos `input-field` en pantallas táctiles. Resultado de la misma auditoría: **de ~100 a 33 controles chicos** (quedan los secundarios, ver abajo).
+- **Nombres para lectores de pantalla.** La campana de notificaciones no tenía nombre en **ninguna** pantalla; ahora dice «Notificaciones, N sin leer». También los `−` / `+` («Quitar / Agregar una unidad») y los botones de cerrar. El botón del menú pasa de «Toggle sidebar» a «Abrir o cerrar el menú».
+- **Letra más legible en teléfonos** (menos de 640 px): el texto de 12 px sube a 13 px, y el de 9–11 px (unas 300 ocurrencias) a 12 px. No toca tablets ni escritorio.
+- **«Reducir movimiento».** Quien lo activa en su sistema ya no ve animaciones decorativas ni transiciones; los indicadores de carga (`animate-spin`) se conservan.
+- Arreglado de paso: a 320 px la pantalla de búsqueda se desbordaba hacia un lado (ya ocurría antes); el selector de orden ahora se encoge.
+- Solo frontend. Probado en un navegador, **no en la app Android**.
+
 ### Vibración suave y «tirar para refrescar» en el celular (2026-12-24)
 - **Tirar para refrescar** (solo móvil): en las pantallas con datos que cambian —dashboard, pedidos del comercio, mis pedidos, solicitudes de servicio, billetera, inventario y delivery— jalas la pantalla hacia abajo desde arriba y se recargan. Un círculo con una flecha indica el progreso. Es el mismo gesto para toda la app: cada pantalla solo dice cómo recargarse y, si una no lo dice, el gesto no hace nada (no promete refrescar lo que no sabe).
 - El gesto **no se activa** si el dedo está en un campo de texto, un modal, un mapa, un panel con su propio scroll, la barra inferior o el menú lateral, si la página ya está desplazada, o si el movimiento es hacia arriba o de lado. Antes solo existía en Delivery, enganchado a toda la página (un tirón dentro de un modal podía recargar la lista).

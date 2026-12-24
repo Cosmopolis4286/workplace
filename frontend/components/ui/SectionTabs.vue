@@ -18,7 +18,7 @@
         role="tab"
         :aria-selected="modelValue === tab.id"
         :tabindex="modelValue === tab.id ? 0 : -1"
-        class="flex flex-shrink-0 items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-workplace-red"
+        class="flex min-h-[44px] flex-shrink-0 items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-workplace-red"
         :class="modelValue === tab.id
           ? (tab.danger ? 'bg-red-600 text-white shadow-sm' : 'bg-workplace-red text-white shadow-sm')
           : (tab.danger ? 'text-red-600 hover:bg-red-50' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900')"

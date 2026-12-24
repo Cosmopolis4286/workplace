@@ -15,7 +15,7 @@
             <div v-if="job.category" class="absolute top-3 left-3">
               <span class="text-xs font-bold px-2.5 py-1 rounded-full text-white shadow" :style="{ backgroundColor: job.category.color || '#10B981' }">{{ job.category.name }}</span>
             </div>
-            <button class="absolute top-3 right-3 w-8 h-8 rounded-xl bg-black/30 backdrop-blur-sm text-white flex items-center justify-center hover:bg-black/50 transition-colors" @click="$emit('close')">
+            <button aria-label="Cerrar" class="absolute top-1 right-1 sm:top-3 sm:right-3 w-11 h-11 sm:w-8 sm:h-8 rounded-xl bg-black/30 backdrop-blur-sm text-white flex items-center justify-center hover:bg-black/50 transition-colors" @click="$emit('close')">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"/></svg>
             </button>
           </div>

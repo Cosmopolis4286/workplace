@@ -3,7 +3,7 @@
     <button
       v-for="chip in statusChips"
       :key="chip.value ?? 'all'"
-      class="flex-shrink-0 px-3 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap"
+      class="flex-shrink-0 min-h-[44px] px-3 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap"
       :class="modelValue === chip.value
         ? 'bg-red-600 text-white shadow-sm'
         : 'text-gray-500 hover:bg-gray-50'"

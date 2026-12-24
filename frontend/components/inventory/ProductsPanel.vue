@@ -80,7 +80,8 @@
               <button
                 @click.stop="$emit('adjust-stock', product, -1)"
                 :disabled="availableStock(product) <= 0 || savingStock[product.id]"
-                class="w-6 h-6 flex items-center justify-center rounded border border-gray-300 text-gray-600 hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed text-sm font-bold transition-colors"
+                aria-label="Quitar una unidad"
+                class="w-11 h-11 sm:w-6 sm:h-6 flex items-center justify-center rounded border border-gray-300 text-gray-600 hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed text-sm font-bold transition-colors"
               >−</button>
               <span
                 :class="stockLevel(product) === 'out' ? 'text-red-600' : stockLevel(product) === 'low' ? 'text-yellow-600' : 'text-gray-700'"
@@ -89,7 +90,8 @@
               <button
                 @click.stop="$emit('adjust-stock', product, 1)"
                 :disabled="savingStock[product.id]"
-                class="w-6 h-6 flex items-center justify-center rounded border border-gray-300 text-gray-600 hover:bg-gray-100 disabled:opacity-40 text-sm font-bold transition-colors"
+                aria-label="Agregar una unidad"
+                class="w-11 h-11 sm:w-6 sm:h-6 flex items-center justify-center rounded border border-gray-300 text-gray-600 hover:bg-gray-100 disabled:opacity-40 text-sm font-bold transition-colors"
               >+</button>
             </div>
             <p class="text-xs text-gray-400 mt-0.5">{{ product.unit && product.unit !== 'unidad' ? product.unit : 'stock' }} (mín {{ product.minStock }})</p>
@@ -177,7 +179,7 @@
                 <button
                   @click="$emit('adjust-stock', product, -1)"
                   :disabled="availableStock(product) <= 0 || savingStock[product.id]"
-                  class="w-5 h-5 flex items-center justify-center rounded border text-gray-600 hover:bg-gray-100 disabled:opacity-40 text-xs font-bold"
+                  class="w-11 h-11 sm:w-5 sm:h-5 flex items-center justify-center rounded border text-gray-600 hover:bg-gray-100 disabled:opacity-40 text-xs font-bold"
                 >−</button>
                 <span
                   :class="stockLevel(product) === 'out' ? 'text-red-600' : stockLevel(product) === 'low' ? 'text-yellow-600' : 'text-gray-900'"
@@ -186,7 +188,7 @@
                 <button
                   @click="$emit('adjust-stock', product, 1)"
                   :disabled="savingStock[product.id]"
-                  class="w-5 h-5 flex items-center justify-center rounded border text-gray-600 hover:bg-gray-100 disabled:opacity-40 text-xs font-bold"
+                  class="w-11 h-11 sm:w-5 sm:h-5 flex items-center justify-center rounded border text-gray-600 hover:bg-gray-100 disabled:opacity-40 text-xs font-bold"
                 >+</button>
               </div>
             </td>
