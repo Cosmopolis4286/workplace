@@ -4,6 +4,12 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### CSS 3,5 veces más liviano (2026-12-24)
+- El CSS de la app pesaba **700 KB (52 KB comprimido)** y lo descarga todo visitante antes de ver nada. Unas 3.000 de sus 5.000 reglas (~510 KB) eran gradientes `from-` / `via-` / `to-` de todos los tonos y opacidades, forzados por el `safelist` de `tailwind.config.js`. Ninguna clase de gradiente se arma con variables (todas aparecen completas en el código y en los datos de `useQuickAccess`), así que Tailwind ya las genera cuando se usan.
+- Ahora pesa **200 KB (28 KB comprimido)**: ~70 % menos. Se mantienen los demás patrones del safelist (componentes `card`, `btn`, `badge`, `nav`, animaciones).
+- Comprobado: las 112 clases de gradiente que usa el código siguen en el CSS, y 8 pantallas a 390 px (portada, login, dashboard, pedidos, inventario, perfil, búsqueda, precios) salen **idénticas píxel a píxel** antes y después (solo cambia el reloj del dashboard).
+- Prueba nueva que impide reintroducir el patrón en el safelist.
+
 ### Arreglo: la APK y el service worker abrían la portada en rutas internas (2026-12-24)
 - **Qué pasaba** (regresión del prerenderizado de #329): al ser `index.html` la portada, la APK de Capacitor —que responde `index.html` a cualquier ruta sin archivo— abría la portada al entrar por un enlace profundo, recargar o tocar una notificación en `/dashboard`, `/orders`, etc., aunque hubiera sesión. El service worker de la web usaba `/` como respaldo de navegación y tenía el mismo riesgo.
 - **Arreglo:** en `nuxt generate` (APK) no se prerenderiza nada y `index.html` vuelve a ser el shell de la SPA (se detecta por el comando o con `NUXT_STATIC_BUILD=1`, que el workflow de Android también fija). En la web, el respaldo del service worker pasa a `/200.html`, un shell que ahora se genera como archivo.

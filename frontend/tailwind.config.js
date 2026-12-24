@@ -15,8 +15,8 @@ module.exports = {
   ],
 
   safelist: [
-    // Gradientes y colores dinámicos
-    { pattern: /(from|to|via)-(workplace-red|red|green|orange|yellow)(\/\d+)?/ },
+    // (Los gradientes `from-/via-/to-` ya no se fuerzan: ninguna clase se arma con variables;
+    // forzar todos los tonos y opacidades sumaba ~510 KB de CSS.)
     // Animaciones personalizadas
     { pattern: /animate-(float|pulse|bounce|pulse-glow|bounce-slow)/ },
     // Sombras, tarjetas, botones, badges, nav
