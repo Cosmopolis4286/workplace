@@ -1,8 +1,10 @@
 import { BadRequestException } from '@nestjs/common';
 import {
   DEFAULT_ANDROID_APP_RELEASE,
+  DEFAULT_ANDROID_OTA_BUNDLE,
   PlatformSettingsService,
   validateAndroidAppRelease,
+  validateAndroidOtaBundle,
 } from '../../domains/platform/platform-settings/platform-settings.service';
 
 const valid = {
@@ -114,5 +116,70 @@ describe('ajuste app.android', () => {
     ]);
     const pub = await service.getAll(true);
     expect(pub['app.android']).toEqual(DEFAULT_ANDROID_APP_RELEASE);
+  });
+});
+
+describe('validateAndroidOtaBundle', () => {
+  const ota = {
+    enabled: true,
+    version: '1.0.20-ota.7',
+    url: 'https://playrke.com/ota/bundle-1.0.20.zip',
+    checksum: 'a'.repeat(64),
+    minVersionCode: 100,
+    rolloutPercent: 25,
+  };
+
+  it('acepta el estado inicial apagado y un paquete completo (https o ruta del sitio)', () => {
+    expect(validateAndroidOtaBundle(DEFAULT_ANDROID_OTA_BUNDLE)).toBe(true);
+    expect(validateAndroidOtaBundle(ota)).toBe(true);
+    expect(validateAndroidOtaBundle({ ...ota, url: '/ota/bundle.zip' })).toBe(
+      true
+    );
+  });
+
+  it('exige versión, enlace y suma SHA-256 cuando está encendido', () => {
+    for (const bad of [
+      { ...ota, version: '' },
+      { ...ota, url: '' },
+      { ...ota, checksum: '' },
+      { ...ota, checksum: 'A'.repeat(64) },
+      { ...ota, checksum: 'a'.repeat(63) },
+      { ...ota, version: '1.0 <b>' },
+    ]) {
+      expect(validateAndroidOtaBundle(bad)).toBe(false);
+    }
+  });
+
+  it('rechaza enlaces que no son https ni ruta del sitio', () => {
+    for (const bad of [
+      'http://playrke.com/a.zip',
+      'javascript:alert(1)',
+      '//evil.com/a.zip',
+      'data:application/zip;base64,AA',
+    ]) {
+      expect(validateAndroidOtaBundle({ ...ota, url: bad })).toBe(false);
+    }
+  });
+
+  it('rechaza porcentajes fuera de 0–100, códigos inválidos y valores que no son objeto', () => {
+    for (const bad of [-1, 101, 12.5, '25', null]) {
+      expect(validateAndroidOtaBundle({ ...ota, rolloutPercent: bad })).toBe(
+        false
+      );
+    }
+    expect(validateAndroidOtaBundle({ ...ota, minVersionCode: -1 })).toBe(
+      false
+    );
+    expect(validateAndroidOtaBundle({ ...ota, enabled: 'si' })).toBe(false);
+    for (const bad of [null, undefined, 'x', 5, [], [ota]]) {
+      expect(validateAndroidOtaBundle(bad)).toBe(false);
+    }
+  });
+
+  it('apagado con valores sueltos pero sin vaciar sigue exigiendo que sean válidos', () => {
+    expect(
+      validateAndroidOtaBundle({ ...ota, enabled: false, checksum: 'zz' })
+    ).toBe(false);
+    expect(validateAndroidOtaBundle({ ...ota, enabled: false })).toBe(true);
   });
 });

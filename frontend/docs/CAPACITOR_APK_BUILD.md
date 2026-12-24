@@ -481,6 +481,52 @@ teléfono, Android pedirá permitir «instalar apps desconocidas» al navegador 
 primera vez. **No probado en dispositivo.**
 
 
+## 17. Actualización en vivo del frontend (sin reinstalar la APK)
+
+Sirve para corregir la **web** de la app ya instalada (HTML/CSS/JS) sin esperar a
+que cada usuario instale una APK nueva. **No** cambia código nativo: si el cambio
+toca plugins de Capacitor, manifest o permisos, sigue haciendo falta una APK nueva
+(sección 15). Usa el plugin `@capgo/capacitor-updater` en **modo manual y
+autoalojado**: no hay servicio de terceros, y las estadísticas del plugin están
+desactivadas (`statsUrl: ''` en `capacitor.config.ts`).
+
+**Google Play:** la política de Dispositivos y Red permite actualizar JavaScript que
+corre en un WebView, pero prohíbe descargar código nativo (`.dex`, `.jar`, `.so`) y
+pide que sean cambios menores que no alteren la función principal de la app.
+Revisa la política vigente en Play Console antes de depender de esto para algo grande.
+
+Flujo:
+
+1. Corres **Android Release** (sección 14). Además de la APK, el run sube un
+   artefacto `ota-<versión>-ota.<n>` con `bundle-….zip` (la web ya compilada) y su
+   suma SHA-256; el resumen del run las lista.
+2. Subes el `.zip` a un https (o lo dejas en `frontend/public/ota/` y despliegas).
+3. SUPERADMIN → **Ajustes de la plataforma → App Android (actualización en vivo)**:
+   versión, enlace, SHA-256, APK mínima y porcentaje. Se guarda en `app.ota`
+   (público, auditado). Empieza con **10 %**, mira Sentry y sube a 100 %.
+4. Cada teléfono, ~8 s después de abrir la app, consulta `app.ota`; si le toca
+   (APK ≥ mínima, dentro del porcentaje, versión distinta y no fallida antes),
+   descarga el `.zip`, el plugin verifica la suma y queda **listo para el siguiente
+   arranque**. Nunca recarga la app en medio del uso.
+5. **Reversión automática:** si el paquete nuevo no llega a llamar a
+   `notifyAppReady()` en 10 s (`appReadyTimeout`), el plugin vuelve solo al
+   anterior y esa versión no se reintenta en ese teléfono.
+
+Frenar una publicación mala: desactiva el interruptor o baja el porcentaje a 0
+(solo frena a quien aún no la recibió); para los que ya la instalaron, publica de
+nuevo el paquete anterior con un nombre de versión nuevo.
+
+El despliegue gradual es por teléfono (un número 0–99 sorteado una vez y guardado),
+no por usuario. Un paquete solo cambia la web: el `versionCode` mínimo existe para no
+mandar JavaScript que use plugins nativos que una APK antigua no tiene. Al instalar
+una APK nueva se descartan los paquetes descargados (`resetWhenUpdate`).
+
+Código: `utils/otaUpdate.ts`, `plugins/ota-update.client.ts`, ajuste `app.ota` en el
+backend (`platform-settings.service.ts`). Tras `pnpm install`, `npx cap sync android`.
+**No probado en un teléfono real**: antes de usarlo en producción, instala una APK
+con el plugin, publica un paquete al 100 % y confirma que se activa y que uno roto
+revierte.
+
 ## 16. Tokens de sesión en almacenamiento seguro
 
 En la web los tokens viven en cookies httpOnly. En la app no hay cookies de

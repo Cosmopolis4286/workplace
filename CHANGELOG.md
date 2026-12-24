@@ -4,6 +4,9 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Actualización en vivo del frontend de la APK (2026-12-24)
+- **Autoalojada.** El SUPERADMIN publica un paquete `.zip` de la web en Ajustes de la plataforma (`app.ota`: versión, enlace, SHA-256, APK mínima, porcentaje de despliegue) y las APK instaladas lo descargan, verifican y activan en el siguiente arranque, sin reinstalar. Reversión automática si el paquete no arranca; solo cambia HTML/CSS/JS, nunca código nativo. Usa `@capgo/capacitor-updater` en modo manual y con estadísticas desactivadas (sin servicio de terceros). El workflow Android Release ahora genera el paquete y su SHA-256. No probado en un teléfono real. Ver `CAPACITOR_APK_BUILD.md` §17.
+
 ### Imágenes: miniaturas y carga perezosa (2026-12-24)
 - **Miniaturas en vez de originales.** El backend ya generaba miniaturas WebP (`?w=96|160|320|640|960`), pero ~30 imágenes de la app pedían el archivo original: hasta los avatares de 40 px (lista de pedidos, solicitudes, reseñas, seguidores, encabezado) y las fotos de las tarjetas de productos y servicios. Ahora cada una pide el ancho que necesita (160 px para avatares, 320–640 para tarjetas, 960 para portadas y detalle). Para las URL que ya llegan resueltas (tarjetas del catálogo, menú y carrito) hay un ayudante nuevo, `withThumb`.
 - **Carga perezosa.** 21 imágenes de listas, tarjetas, widgets y modales ahora llevan `loading="lazy" decoding="async"` (antes solo 12 de 68): las que están fuera de pantalla no se descargan hasta acercarse. Se dejaron sin cambios las de portada (`fetchpriority="high"`), cabecera y barra lateral, vistas previas y códigos QR. El ahorro por modo de ahorro de datos se mantiene.

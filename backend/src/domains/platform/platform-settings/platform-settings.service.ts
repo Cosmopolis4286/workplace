@@ -110,6 +110,69 @@ export function validateAndroidAppRelease(
   );
 }
 
+/**
+ * Actualización en vivo del frontend de la app Android (sin reinstalar la APK).
+ * La app instalada descarga un paquete .zip con la web ya compilada, comprueba su
+ * suma SHA-256 y lo activa en el siguiente arranque; si el paquete nuevo no llega a
+ * arrancar, vuelve solo al anterior. Solo cambia HTML/CSS/JS, nunca código nativo.
+ * - enabled: interruptor general. Apagado = la app no busca actualizaciones.
+ * - version: identificador del paquete (distinto en cada publicación).
+ * - url: https absoluto o ruta del propio sitio al .zip.
+ * - checksum: SHA-256 del .zip en hexadecimal (64 caracteres).
+ * - minVersionCode: versionCode mínimo de la APK que puede recibir este paquete
+ *   (por debajo faltarían plugins nativos que la web nueva usa).
+ * - rolloutPercent: 0–100, porcentaje de teléfonos que lo reciben (despliegue gradual).
+ */
+export interface AndroidOtaBundle {
+  enabled: boolean;
+  version: string;
+  url: string;
+  checksum: string;
+  minVersionCode: number;
+  rolloutPercent: number;
+}
+
+export const DEFAULT_ANDROID_OTA_BUNDLE: AndroidOtaBundle = {
+  enabled: false,
+  version: '',
+  url: '',
+  checksum: '',
+  minVersionCode: 0,
+  rolloutPercent: 100,
+};
+
+export function validateAndroidOtaBundle(
+  value: unknown
+): value is AndroidOtaBundle {
+  if (!isPlainObject(value)) return false;
+  const { enabled, version, url, checksum, minVersionCode, rolloutPercent } =
+    value;
+  if (typeof enabled !== 'boolean') return false;
+  if (!isVersionCode(minVersionCode)) return false;
+  if (
+    typeof rolloutPercent !== 'number' ||
+    !Number.isInteger(rolloutPercent) ||
+    rolloutPercent < 0 ||
+    rolloutPercent > 100
+  ) {
+    return false;
+  }
+  if (
+    typeof version !== 'string' ||
+    typeof url !== 'string' ||
+    typeof checksum !== 'string'
+  ) {
+    return false;
+  }
+  // Apagado: se admiten campos vacíos (estado inicial) pero nunca valores peligrosos.
+  if (!enabled && version === '' && url === '' && checksum === '') return true;
+  return (
+    /^[0-9A-Za-z.+_-]{1,40}$/.test(version) &&
+    isSafeDownloadUrl(url) &&
+    /^[0-9a-f]{64}$/.test(checksum)
+  );
+}
+
 export const PLATFORM_SETTINGS = {
   'store.publicContact': { type: 'boolean', default: true, public: true },
   'identity.kycPolicy': {
@@ -129,6 +192,11 @@ export const PLATFORM_SETTINGS = {
   'app.android': {
     type: 'object',
     default: DEFAULT_ANDROID_APP_RELEASE,
+    public: true,
+  },
+  'app.ota': {
+    type: 'object',
+    default: DEFAULT_ANDROID_OTA_BUNDLE,
     public: true,
   },
   'security.staffTwoFactorRequired': {
@@ -281,6 +349,9 @@ export class PlatformSettingsService {
         if (key === 'app.android' && !validateAndroidAppRelease(value)) {
           return [key, DEFAULT_ANDROID_APP_RELEASE];
         }
+        if (key === 'app.ota' && !validateAndroidOtaBundle(value)) {
+          return [key, DEFAULT_ANDROID_OTA_BUNDLE];
+        }
         return [key, value];
       });
     return Object.fromEntries(entries) as Record<PlatformSettingKey, unknown>;
@@ -313,6 +384,12 @@ export class PlatformSettingsService {
       if (!validateAndroidAppRelease(value)) {
         throw new BadRequestException(
           'La versión de la app no es válida: los códigos son enteros, el mínimo no supera al último y el enlace es https o una ruta del sitio'
+        );
+      }
+    } else if (key === 'app.ota') {
+      if (!validateAndroidOtaBundle(value)) {
+        throw new BadRequestException(
+          'La actualización en vivo no es válida: la suma es un SHA-256 de 64 caracteres en hexadecimal, el enlace es https o una ruta del sitio y el porcentaje va de 0 a 100'
         );
       }
     } else if (typeof value !== def.type) {
@@ -358,7 +435,9 @@ export class PlatformSettingsService {
           ? 'Política progresiva KYC actualizada'
           : key === 'app.android'
             ? 'Versión de la app Android actualizada'
-            : `Ajuste de plataforma actualizado: ${key}`,
+            : key === 'app.ota'
+              ? 'Actualización en vivo de la app Android actualizada'
+              : `Ajuste de plataforma actualizado: ${key}`,
       details: {
         key,
         previousValue: previous?.value ?? def.default,

@@ -50,6 +50,18 @@ const config: CapacitorConfig = {
     iosScheme: 'https'
   },
   plugins: {
+    // Actualización en vivo del frontend (ver plugins/ota-update.client.ts). Modo manual:
+    // la app decide cuándo consultar y descarga SOLO desde el enlace que publica el
+    // superadmin; no se usa ningún servicio de terceros.
+    CapacitorUpdater: {
+      autoUpdate: false,
+      // Un paquete nuevo tiene este tiempo para llamar a notifyAppReady; si no, se revierte.
+      appReadyTimeout: 10000,
+      // Al instalar una APK nueva se descartan los paquetes descargados (la APK trae el suyo).
+      resetWhenUpdate: true,
+      // El plugin envía estadísticas a plugin.capgo.app por defecto: aquí se desactivan.
+      statsUrl: '',
+    },
     SplashScreen: {
       launchShowDuration: 3000,
       launchAutoHide: false,
