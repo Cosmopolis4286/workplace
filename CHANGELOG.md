@@ -4,6 +4,12 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Vibración suave y «tirar para refrescar» en el celular (2026-12-24)
+- **Tirar para refrescar** (solo móvil): en las pantallas con datos que cambian —dashboard, pedidos del comercio, mis pedidos, solicitudes de servicio, billetera, inventario y delivery— jalas la pantalla hacia abajo desde arriba y se recargan. Un círculo con una flecha indica el progreso. Es el mismo gesto para toda la app: cada pantalla solo dice cómo recargarse y, si una no lo dice, el gesto no hace nada (no promete refrescar lo que no sabe).
+- El gesto **no se activa** si el dedo está en un campo de texto, un modal, un mapa, un panel con su propio scroll, la barra inferior o el menú lateral, si la página ya está desplazada, o si el movimiento es hacia arriba o de lado. Antes solo existía en Delivery, enganchado a toda la página (un tirón dentro de un modal podía recargar la lista).
+- **Vibración suave** (app del teléfono): un toque ligero al tocar la barra inferior y al agregar al carrito, y un patrón de éxito / advertencia / error cuando aparece un aviso de ese tipo; también al pasar el umbral al tirar y al terminar de refrescar. No hace nada en el navegador, respeta «reducir movimiento» del sistema y se apaga en **Configuración → Este dispositivo → Vibración**.
+- Solo frontend. Probado en un navegador con eventos táctiles simulados; **la vibración no se probó en un teléfono** (el navegador no la tiene) y tampoco el gesto en la app Android.
+
 ### Tablas que en el celular se vuelven tarjetas (2026-12-24)
 - Las listas en tabla (inventario en vista de tabla, reporte de márgenes de compras, reporte de stock, usuarios, estados de cuenta, auditoría, solicitudes de servicio, permisos por usuario y el panel del piloto) obligaban a deslizar de lado en el teléfono para ver las columnas. Ahora, en pantallas menores a 768 px, **cada fila es una tarjeta**: la primera celda es el título y cada dato lleva el nombre de su columna («Precio: $5»). En escritorio no cambia nada.
 - Se logra sin reescribir ninguna tabla: una clase (`table-stack`) y una directiva (`v-stack-table`) que copia el encabezado de cada columna a sus celdas; se re-etiqueta sola cuando cambian las filas. El encabezado queda disponible para lectores de pantalla. Las filas de «sin resultados» y las columnas de botones se respetan.

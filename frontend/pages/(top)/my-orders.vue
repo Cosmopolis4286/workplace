@@ -77,6 +77,7 @@ import CustomerDeliveriesView from '~/components/my-orders/CustomerDeliveriesVie
 import FoodOrdersView, { type FoodOrder, type MyOrdersStats } from '~/components/my-orders/FoodOrdersView.vue'
 import { useApi } from '~/composables/core/useApi'
 import { getApiErrorMessage } from '~/composables/core/useApiErrors'
+import { usePageRefresh } from '~/composables/ui/usePageRefresh'
 
 // ─── Toggle de origen ───────────────────────────────────────────────────────────
 // ?tab=deliveries abre directo las entregas (enlace desde el seguimiento).
@@ -151,6 +152,8 @@ async function fetchStats() {
     // non-critical
   }
 }
+
+usePageRefresh(() => Promise.all([fetchOrders(), fetchStats()]))
 
 onMounted(() => {
   fetchOrders()

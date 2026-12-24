@@ -295,6 +295,7 @@ import MyServiceRequestsWidget from '~/components/dashboard/widgets/MyServiceReq
 import ProviderServiceRequestsWidget from '~/components/dashboard/widgets/ProviderServiceRequestsWidget.vue'
 import MyActivitySummaryWidget from '~/components/dashboard/widgets/MyActivitySummaryWidget.vue'
 import OrderDetailModal from '~/components/modals/OrderDetailModal.vue'
+import { usePageRefresh } from '~/composables/ui/usePageRefresh'
 
 // Dashboard data
 const {
@@ -485,6 +486,15 @@ const isFreelancerAccount = computed(() => user.value?.role === 'PROFESIONAL' &&
 // de mostrar datos vacíos/erróneos (ver BusinessHealthWidget para el caso
 // que sí tiene una vista de plataforma propia).
 const isPlatformAdmin = computed(() => userRole.value === 'SUPERADMIN' || userRole.value === 'ADMIN')
+
+// Tirar para refrescar: recarga todo el dashboard (aunque la pestaña esté en segundo plano no aplica: es un gesto).
+usePageRefresh(async () => {
+  await Promise.all([
+    loadDashboard(selectedPeriod.value),
+    userRole.value === 'NORMAL' ? loadCustomerData() : null,
+    isFreelancerAccount.value ? loadFreelancerData() : null,
+  ])
+})
 
 onMounted(async () => {
   loadLayout()

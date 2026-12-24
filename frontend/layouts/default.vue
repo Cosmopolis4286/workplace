@@ -48,6 +48,7 @@
     </div>
 
     <BottomNav :menu-open="sidebarOpen" @open-menu="setSidebar(true)" />
+    <PullToRefreshIndicator :is-pulling="isPulling" :is-refreshing="isRefreshing" :pull-distance="pullDistance" />
 
     <!-- Carrito: el icono de la cabecera lo abre desde cualquier página -->
     <CartDrawer />
@@ -59,12 +60,22 @@ import { isPublicRoute } from '~/utils/publicRoutes'
 import OfflineBanner from '~/components/layout/OfflineBanner.vue'
 import AppUpdateBanner from '~/components/layout/AppUpdateBanner.vue'
 import BottomNav from '~/components/layout/BottomNav.vue'
+import PullToRefreshIndicator from '~/components/layout/PullToRefreshIndicator.vue'
+import { activePageRefresh } from '~/composables/ui/usePageRefresh'
+import { usePullToRefresh } from '~/composables/ui/useTouchGestures'
 
 const { isDark } = useColorMode()
 const { isAuthenticated, ensureSessionVerified } = useAuth()
 const route = useRoute()
 
 const sidebarOpen = ref(false)
+
+// «Tirar para refrescar»: solo con una pantalla que sepa recargarse
+// (usePageRefresh) y con el menú lateral cerrado.
+const { isPulling, isRefreshing, pullDistance } = usePullToRefresh(
+  async () => { await activePageRefresh.value?.() },
+  { enabled: () => isAuthenticated.value && !!activePageRefresh.value && !sidebarOpen.value },
+)
 const sidebarExpanded = ref(false)
 const sessionChecked = ref(false)
 

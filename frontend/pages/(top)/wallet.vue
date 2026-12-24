@@ -159,6 +159,7 @@ import {
 } from '~/composables/wallets/useWalletWithdrawals'
 import { DIRECT_PAYMENT_METHOD_LABELS, formatPaymentAmount } from '~/composables/payments/useDirectPayments'
 import { useDateFormat } from '~/composables/core/useDateFormat'
+import { usePageRefresh } from '~/composables/ui/usePageRefresh'
 
 definePageMeta({ layout: 'default', middleware: ['auth'] })
 
@@ -275,6 +276,7 @@ async function reload() {
 }
 async function handleCreate() { await createMyWallet('USD'); await fetchMyTransactions() }
 
+usePageRefresh(reload)
 onMounted(reload)
 </script>
 

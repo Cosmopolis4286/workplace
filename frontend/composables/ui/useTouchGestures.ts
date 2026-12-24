@@ -1,3 +1,6 @@
+import { canStartPull, isMostlyVertical, pullDistance as pullDistanceFor, TRIGGER_DISTANCE } from '../../utils/pullToRefresh'
+import { haptic } from '../../utils/haptics'
+
 interface TouchPoint {
   x: number
   y: number
@@ -111,70 +114,92 @@ export const useTouchGestures = (element: Ref<HTMLElement | null>) => {
   }
 }
 
-// Hook para pull-to-refresh
-export const usePullToRefresh = (onRefresh: () => Promise<void>) => {
+// Hook para pull-to-refresh. Lo usa el layout (una sola vez, para toda la app):
+// las pantallas dicen cómo recargarse con usePageRefresh().
+export const usePullToRefresh = (
+  onRefresh: () => Promise<void>,
+  options: { enabled?: () => boolean } = {},
+) => {
   const isRefreshing = ref(false)
   const pullDistance = ref(0)
   const isPulling = ref(false)
-  
-  const startY = ref(0)
-  const currentY = ref(0)
-  
-  const maxPullDistance = 80
-  const triggerDistance = 60
+
+  let startX = 0
+  let startY = 0
+  let armed = false // el gesto cumplió las condiciones para empezar
+  let crossed = false // ya pasó el umbral (para vibrar una sola vez)
+
+  const reset = () => {
+    pullDistance.value = 0
+    isPulling.value = false
+    armed = false
+    crossed = false
+  }
 
   const handleTouchStart = (e: TouchEvent) => {
-    if (window.scrollY === 0) {
-      startY.value = e.touches[0].clientY
-      isPulling.value = true
-    }
+    if (isRefreshing.value || options.enabled?.() === false || e.touches.length !== 1) return
+    armed = canStartPull(e.target, window.scrollY)
+    if (!armed) return
+    startX = e.touches[0].clientX
+    startY = e.touches[0].clientY
   }
 
   const handleTouchMove = (e: TouchEvent) => {
-    if (!isPulling.value || isRefreshing.value) return
-    
-    currentY.value = e.touches[0].clientY
-    const distance = currentY.value - startY.value
-    
-    if (distance > 0) {
-      e.preventDefault()
-      pullDistance.value = Math.min(distance * 0.5, maxPullDistance)
+    if (!armed || isRefreshing.value) return
+    const dx = e.touches[0].clientX - startX
+    const dy = e.touches[0].clientY - startY
+    // Hacia arriba o más de lado que vertical: no es un tirón, se suelta el gesto.
+    if (dy <= 0 || !isMostlyVertical(dx, dy)) {
+      if (isPulling.value) reset()
+      else armed = dy > 0
+      return
+    }
+    // Ya se movió la página (p. ej. el navegador empezó su scroll): no interferir.
+    if (window.scrollY > 0) { reset(); return }
+    isPulling.value = true
+    if (e.cancelable) e.preventDefault()
+    pullDistance.value = pullDistanceFor(dy)
+    if (!crossed && pullDistance.value >= TRIGGER_DISTANCE) {
+      crossed = true
+      haptic('select')
+    } else if (crossed && pullDistance.value < TRIGGER_DISTANCE) {
+      crossed = false
     }
   }
 
   const handleTouchEnd = async () => {
-    if (!isPulling.value) return
-    
-    if (pullDistance.value >= triggerDistance && !isRefreshing.value) {
-      isRefreshing.value = true
-      try {
-        await onRefresh()
-      } finally {
-        isRefreshing.value = false
-      }
+    if (!isPulling.value) { armed = false; return }
+    const shouldRefresh = pullDistance.value >= TRIGGER_DISTANCE
+    reset()
+    if (!shouldRefresh) return
+    isRefreshing.value = true
+    try {
+      await onRefresh()
+      haptic('success')
+    } catch {
+      haptic('error')
+    } finally {
+      isRefreshing.value = false
     }
-    
-    pullDistance.value = 0
-    isPulling.value = false
-    startY.value = 0
-    currentY.value = 0
   }
 
   onMounted(() => {
-    document.addEventListener('touchstart', handleTouchStart, { passive: false })
+    document.addEventListener('touchstart', handleTouchStart, { passive: true })
     document.addEventListener('touchmove', handleTouchMove, { passive: false })
     document.addEventListener('touchend', handleTouchEnd)
+    document.addEventListener('touchcancel', reset)
   })
 
   onUnmounted(() => {
     document.removeEventListener('touchstart', handleTouchStart)
     document.removeEventListener('touchmove', handleTouchMove)
     document.removeEventListener('touchend', handleTouchEnd)
+    document.removeEventListener('touchcancel', reset)
   })
 
   return {
     isRefreshing: readonly(isRefreshing),
     pullDistance: readonly(pullDistance),
-    isPulling: readonly(isPulling)
+    isPulling: readonly(isPulling),
   }
 }

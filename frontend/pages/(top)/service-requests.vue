@@ -132,6 +132,7 @@ import { useDateFormat } from '~/composables/core/useDateFormat'
 import { useServiceRequestMessages } from '~/composables/services/useServiceRequestMessages'
 import { useServiceRequestsUnreadBadge } from '~/composables/services/useServiceRequestsUnreadBadge'
 import { REQUEST_FILTERS, filterCount, statusParam } from '~/utils/serviceRequestFilters'
+import { usePageRefresh } from '~/composables/ui/usePageRefresh'
 
 definePageMeta({ middleware: 'auth' })
 
@@ -280,6 +281,8 @@ function buildQuery(pageNumber: number) {
   if (serviceFilter.value) q.set('serviceId', serviceFilter.value)
   return q.toString()
 }
+
+usePageRefresh(() => fetchRequests())
 
 async function fetchRequests() {
   const requestId = ++fetchRequestId
