@@ -4,6 +4,12 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Carga más rápida de JavaScript (2026-12-24)
+- **Sentry ya no frena el arranque.** El plugin esperaba (`await`) a descargar ~450 KB (dos fragmentos) antes de montar la app. Ahora se carga en segundo plano cuando el navegador está libre; los errores que ocurran mientras tanto se guardan y se envían al iniciar. Comprobado: errores lanzados a partir de 0,5 s llegan a Sentry (antes de eso la app ni había arrancado, igual que antes).
+- **Se quita el prefetch de ~66 fragmentos (1,3 MB).** Nuxt añadía un `<link rel="prefetch">` por cada pantalla de la app en todas las páginas, aunque el usuario no las abra: en datos móviles compite con lo que se está viendo y gasta plan. Cada pantalla se descarga al visitarla; el service worker sigue precacheando todo para uso sin conexión.
+- Medido con Chrome a 1,6 Mbps / 150 ms (3G rápido), Sentry activado, en una compilación real: el formulario de `/login` aparece en **5,5 s en vez de 12,1 s**, y se descargan **1,3 MB en vez de 2,2 MB** en los primeros 6 s. La portada prerenderizada se ve igual de rápido (~0,25 s).
+- Prueba nueva `jsLoading.test.ts`. Quedan el JavaScript de entrada (477 KB / 164 KB comprimido) y el precache completo del service worker en la primera visita, que no se tocaron.
+
 ### Fuente Inter alojada en la app (2026-12-24)
 - La tipografía se pedía a Google Fonts con un `@import` en `main.css`. Eso **bloquea el dibujado** de la página hasta que responde otro servidor, **no funciona sin internet** (APK y PWA caían a la fuente del sistema) y le avisa a Google de cada visita.
 - Ahora Inter va dentro de la app: fuente variable (pesos 100–900) en dos archivos, `latin` (47 KB) y `latin-ext` (83 KB), con `unicode-range`: el navegador solo baja el de latín (suficiente para español, inglés y portugués) y el otro únicamente si aparece un carácter extendido. Se sirve desde el mismo origen, con `font-display: swap`, y el service worker la precachea.
