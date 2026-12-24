@@ -30,4 +30,15 @@ describe('rutas prerenderizadas', () => {
   it('el CSS no se incrusta en el HTML (pesaba ~700 KB en cada ruta)', () => {
     expect(config).toMatch(/inlineStyles:\s*false/)
   })
+
+  it('la compilación estática (APK) no prerenderiza ni usa SSR: index.html debe ser el shell', () => {
+    expect(config).toMatch(/const isStaticBuild = process\.argv\.includes\('generate'\)/)
+    expect(config).toMatch(/ssr:\s*!isStaticBuild/)
+    expect(config).toMatch(/routeRules:\s*isStaticBuild \? \{\} :/)
+  })
+
+  it('el service worker de la web usa un shell propio (/200.html), no la portada', () => {
+    expect(config).toMatch(/navigateFallback:\s*isStaticBuild \? '\/' : '\/200\.html'/)
+    expect(config).toMatch(/routes:\s*\['\/200\.html'\]/)
+  })
 })

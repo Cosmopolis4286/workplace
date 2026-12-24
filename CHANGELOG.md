@@ -4,6 +4,12 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Arreglo: la APK y el service worker abrían la portada en rutas internas (2026-12-24)
+- **Qué pasaba** (regresión del prerenderizado de #329): al ser `index.html` la portada, la APK de Capacitor —que responde `index.html` a cualquier ruta sin archivo— abría la portada al entrar por un enlace profundo, recargar o tocar una notificación en `/dashboard`, `/orders`, etc., aunque hubiera sesión. El service worker de la web usaba `/` como respaldo de navegación y tenía el mismo riesgo.
+- **Arreglo:** en `nuxt generate` (APK) no se prerenderiza nada y `index.html` vuelve a ser el shell de la SPA (se detecta por el comando o con `NUXT_STATIC_BUILD=1`, que el workflow de Android también fija). En la web, el respaldo del service worker pasa a `/200.html`, un shell que ahora se genera como archivo.
+- Comprobado con `nuxt generate` y un servidor que imita a Capacitor: `/dashboard` y `/orders` con sesión se quedan en su ruta; antes terminaban en `/`. La web (`nuxt build`) conserva la portada prerenderizada y el service worker no la usa como respaldo.
+- Prueba ampliada en `prerenderRoutes.test.ts`.
+
 ### Prerenderizado de las páginas públicas estáticas (2026-12-24)
 - **Qué cambia.** La portada (`/`), `/privacy`, `/terms`, `/support` y `/download` se generan como HTML al compilar. Antes todas las rutas llegaban vacías y la portada ponía título y metaetiquetas con JavaScript, que los rastreadores de vistas previas (WhatsApp, Facebook) no ejecutan. Ahora el HTML ya trae título, `<h1>`, `og:*`, `canonical` y JSON-LD. El resto de la app sigue siendo SPA (`'/**': { ssr: false }`), incluido el APK de Capacitor.
 - **No cambia** el SEO de tiendas, productos, perfiles y servicios: lo siguen resolviendo `server/middleware/*-seo.ts` para cada rastreador, y el sitemap.

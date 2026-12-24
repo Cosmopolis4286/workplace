@@ -93,6 +93,8 @@ jobs:
         working-directory: frontend
         env:
           NUXT_PUBLIC_API_URL: ${{ env.API_URL }}
+          # index.html debe ser el shell de la SPA (sin prerenderizar la portada)
+          NUXT_STATIC_BUILD: '1'
         run: pnpm exec nuxt generate
 
       - name: Crear el proyecto Android

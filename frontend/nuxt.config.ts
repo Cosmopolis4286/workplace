@@ -6,6 +6,11 @@ import { loadFrontendConfig } from './config/env'
 // ../.env.dev por encima de Windows, la terminal y frontend/.env.
 const publicRuntimeConfig = loadFrontendConfig()
 
+// `nuxt generate` (APK de Capacitor): no hay servidor que devuelva el shell de la
+// SPA para rutas como /dashboard; Capacitor responde con index.html. Ahí index.html
+// debe ser el shell vacío, no la portada prerenderizada.
+const isStaticBuild = process.argv.includes('generate') || process.env.NUXT_STATIC_BUILD === '1'
+
 export default defineNuxtConfig({
   compatibilityDate: '2024-04-03',
 
@@ -80,10 +85,10 @@ export default defineNuxtConfig({
   // rastreadores y vistas previas (WhatsApp, Facebook) vean título, metaetiquetas
   // y contenido sin ejecutar JavaScript. Tiendas, productos, perfiles y
   // servicios los resuelve `server/middleware/*-seo.ts` por cada rastreador.
-  ssr: true,
+  ssr: !isStaticBuild,
   // El CSS va como archivo (cacheable). Incrustado pesaba ~700 KB en el HTML de cada ruta.
   features: { inlineStyles: false },
-  routeRules: {
+  routeRules: isStaticBuild ? {} : {
     '/**': { ssr: false },
     '/': { ssr: true, prerender: true },
     '/privacy': { ssr: true, prerender: true },
@@ -91,6 +96,9 @@ export default defineNuxtConfig({
     '/support': { ssr: true, prerender: true },
     '/download': { ssr: true, prerender: true },
   },
+  // Shell de la SPA como archivo: el service worker lo usa como respaldo de
+  // navegación (antes era `/`, que ahora es la portada prerenderizada).
+  nitro: isStaticBuild ? {} : { prerender: { routes: ['/200.html'] } },
   // Pantalla de carga inicial (antes del JS), mismo diseño que PageLoader.vue.
   spaLoadingTemplate: 'spa-loading-template.html',
 
@@ -129,7 +137,7 @@ export default defineNuxtConfig({
     // precache; antes lo superaba country-state-city (~8,7 MB), ya eliminado.
     showMaximumFileSizeToCacheInBytesWarning: true,
     workbox: {
-      navigateFallback: '/',
+      navigateFallback: isStaticBuild ? '/' : '/200.html',
       globPatterns: ['**/*.{js,css,html,png,svg,ico}'],
       maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
       // Lecturas públicas del directorio y del catálogo de servicios: se
