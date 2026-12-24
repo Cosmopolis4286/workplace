@@ -182,3 +182,7 @@ frontend/node_modules/@capacitor/
 
 # El repo usa pnpm (pnpm-lock.yaml)
 package-lock.json
+
+# Paquetes de actualización en vivo (se suben a mano, no se versionan)
+frontend/public/ota/*.zip
+frontend/public/ota/*.sha256

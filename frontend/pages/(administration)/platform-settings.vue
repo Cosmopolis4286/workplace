@@ -150,6 +150,58 @@
 
     <section class="card-premium space-y-4 p-6">
       <div>
+        <h2 class="font-semibold text-gray-900">App Android (actualización en vivo)</h2>
+        <p class="mt-1 text-sm text-gray-500">
+          Corrige la web de la app instalada sin reinstalar la APK: el teléfono descarga un paquete, comprueba su suma
+          SHA-256 y lo activa en el <strong>siguiente arranque</strong>. Si el paquete nuevo no llega a arrancar, vuelve solo
+          al anterior. El workflow «Android Release» genera el paquete y te da estos datos. No cambia código nativo: eso
+          sigue necesitando una APK nueva.
+        </p>
+      </div>
+      <label class="flex items-center gap-2 text-sm font-medium text-gray-800">
+        <input v-model="androidOta.enabled" type="checkbox" class="h-4 w-4 rounded border-gray-300" :disabled="!isSuperAdmin || saving" />
+        Activar actualizaciones en vivo
+      </label>
+      <div class="grid gap-3 sm:grid-cols-2">
+        <label class="text-sm text-gray-700">
+          Versión del paquete
+          <input v-model="androidOta.version" type="text" maxlength="40" placeholder="1.0.20-ota.7" class="input-field mt-1 w-full" :disabled="!isSuperAdmin || saving" />
+        </label>
+        <label class="text-sm text-gray-700">
+          Enlace del .zip (https o ruta del sitio)
+          <input v-model="androidOta.url" type="text" maxlength="500" placeholder="/ota/bundle-1.0.20-ota.7.zip" class="input-field mt-1 w-full" :disabled="!isSuperAdmin || saving" />
+        </label>
+        <label class="text-sm text-gray-700 sm:col-span-2">
+          Suma SHA-256 del .zip (64 caracteres)
+          <input v-model="androidOta.checksum" type="text" maxlength="64" class="input-field mt-1 w-full font-mono text-xs" :disabled="!isSuperAdmin || saving" />
+        </label>
+        <label class="text-sm text-gray-700">
+          APK mínima que lo recibe (versionCode)
+          <input v-model.number="androidOta.minVersionCode" type="number" min="0" step="1" class="input-field mt-1 w-full" :disabled="!isSuperAdmin || saving" />
+        </label>
+        <label class="text-sm text-gray-700">
+          Porcentaje de teléfonos que lo reciben
+          <input v-model.number="androidOta.rolloutPercent" type="number" min="0" max="100" step="1" class="input-field mt-1 w-full" :disabled="!isSuperAdmin || saving" />
+        </label>
+      </div>
+      <p class="text-xs text-gray-500">
+        Recomendado: publica primero con 10 %, mira Sentry unas horas y sube a 100 %. Desactivar el interruptor o bajar el
+        porcentaje solo frena a quien aún no lo recibió. Para revertir una publicación mala en los teléfonos que ya la
+        instalaron, vuelve a publicar el paquete anterior con un nombre de versión nuevo; si el paquete malo ni siquiera
+        arranca, el teléfono vuelve solo al anterior.
+      </p>
+      <div class="flex justify-end">
+        <button type="button" class="btn-primary text-sm" :disabled="!isSuperAdmin || saving || !androidOtaValid" @click="saveAndroidOta">
+          Guardar actualización en vivo
+        </button>
+      </div>
+      <p v-if="isSuperAdmin && !androidOtaValid" class="text-xs text-amber-700">
+        Revisa los datos: con la función activa hacen falta versión, enlace (https o «/») y una suma SHA-256 de 64 caracteres en minúsculas; el porcentaje va de 0 a 100.
+      </p>
+    </section>
+
+    <section class="card-premium space-y-4 p-6">
+      <div>
         <h2 class="font-semibold text-gray-900">Verificación de identidad de compradores</h2>
         <p class="mt-1 text-sm text-gray-500">
           Los compradores pueden pedir y pagar sin verificar su identidad hasta este monto (en dólares; los pagos
@@ -255,6 +307,26 @@ const androidReleaseValid = computed(() => {
     ((downloadUrl.startsWith('/') && !downloadUrl.startsWith('//')) || downloadUrl.startsWith('https://'))
   )
 })
+const androidOta = reactive({
+  enabled: false,
+  version: '',
+  url: '',
+  checksum: '',
+  minVersionCode: 0,
+  rolloutPercent: 100,
+})
+// Misma regla que el backend (validateAndroidOtaBundle).
+const androidOtaValid = computed(() => {
+  const { enabled, version, url, checksum, minVersionCode, rolloutPercent } = androidOta
+  if (!Number.isInteger(minVersionCode) || minVersionCode < 0) return false
+  if (!Number.isInteger(rolloutPercent) || rolloutPercent < 0 || rolloutPercent > 100) return false
+  if (!enabled && !version && !url && !checksum) return true
+  return (
+    /^[0-9A-Za-z.+_-]{1,40}$/.test(version) &&
+    ((url.startsWith('/') && !url.startsWith('//')) || url.startsWith('https://')) &&
+    /^[0-9a-f]{64}$/.test(checksum)
+  )
+})
 // Si el servidor puede enviar SMS (Messangi activo). Sin eso, nadie llega a
 // «Teléfono verificado» y exigirlo bloquearía la operación.
 const phoneVerificationAvailable = ref(false)
@@ -282,6 +354,8 @@ async function load() {
     staffTwoFactor.value = settings['security.staffTwoFactorRequired'] === true
     const storedRelease = settings['app.android'] as Partial<typeof androidRelease> | undefined
     if (storedRelease) Object.assign(androidRelease, storedRelease)
+    const storedOta = settings['app.ota'] as Partial<typeof androidOta> | undefined
+    if (storedOta) Object.assign(androidOta, storedOta)
     if (typeof settings['kyc.buyerThresholdUsd'] === 'number') {
       buyerThreshold.value = settings['kyc.buyerThresholdUsd'] as number
     }
@@ -362,6 +436,26 @@ async function saveAndroidRelease() {
       : 'Aviso de versión desactivado.'
   } catch (e) {
     error.value = getApiErrorMessage(e, 'No se pudo guardar la versión de la app')
+  } finally {
+    saving.value = false
+  }
+}
+
+async function saveAndroidOta() {
+  if (!isSuperAdmin.value || saving.value || !androidOtaValid.value) return
+  saving.value = true
+  error.value = null
+  success.value = null
+  try {
+    const settings = await patch<Record<string, unknown>>('/platform-settings/app.ota', {
+      value: { ...androidOta, checksum: androidOta.checksum.trim(), version: androidOta.version.trim(), url: androidOta.url.trim() },
+    })
+    Object.assign(androidOta, settings['app.ota'] as typeof androidOta)
+    success.value = androidOta.enabled
+      ? `Paquete ${androidOta.version} publicado para el ${androidOta.rolloutPercent} % de los teléfonos: lo activan en su siguiente arranque.`
+      : 'Actualización en vivo desactivada.'
+  } catch (e) {
+    error.value = getApiErrorMessage(e, 'No se pudo guardar la actualización en vivo')
   } finally {
     saving.value = false
   }

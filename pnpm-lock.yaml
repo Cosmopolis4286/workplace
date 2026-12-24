@@ -299,6 +299,9 @@ importers:
       '@capacitor/status-bar':
         specifier: ^8.0.1
         version: 8.0.4(@capacitor/core@8.6.0)
+      '@capgo/capacitor-updater':
+        specifier: ^8.54.10
+        version: 8.54.10(@capacitor/core@8.6.0)
       '@headlessui/vue':
         specifier: ^1.7.23
         version: 1.7.23(vue@3.5.44(typescript@5.9.3))
@@ -1174,6 +1177,11 @@ packages:
 
   '@capacitor/synapse@1.0.4':
     resolution: {integrity: sha512-/C1FUo8/OkKuAT4nCIu/34ny9siNHr9qtFezu4kxm6GY1wNFxrCFWjfYx5C1tUhVGz3fxBABegupkpjXvjCHrw==}
+
+  '@capgo/capacitor-updater@8.54.10':
+    resolution: {integrity: sha512-gRGGkfkFFqhV/w/c/w6p+Ol7ynvKjmOycgmo8vOtCZ1U2M50q8AE6VvBVilQWE1efsICF6qqwyDx99/n/ujEEg==}
+    peerDependencies:
+      '@capacitor/core': ^8.0.0
 
   '@clack/core@1.5.1':
     resolution: {integrity: sha512-iHTrHA8MtVuLl2TfZySmcKv1qO2PoyC9Z7pfSDozEuV5vtY3/wcOPKJXlqJ5Oq2Cx5DDGQGAMVx6HZfRRoVEbQ==}
@@ -10803,6 +10811,10 @@ snapshots:
       '@capacitor/core': 8.6.0
 
   '@capacitor/synapse@1.0.4': {}
+
+  '@capgo/capacitor-updater@8.54.10(@capacitor/core@8.6.0)':
+    dependencies:
+      '@capacitor/core': 8.6.0
 
   '@clack/core@1.5.1':
     dependencies:

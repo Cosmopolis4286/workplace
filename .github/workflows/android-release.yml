@@ -97,6 +97,41 @@ jobs:
           NUXT_STATIC_BUILD: '1'
         run: pnpm exec nuxt generate
 
+      # Paquete de actualización en vivo: la misma web que va dentro de la APK, en un
+      # .zip con index.html en la raíz. Las apps ya instaladas lo pueden descargar sin
+      # reinstalar (ver frontend/docs/CAPACITOR_APK_BUILD.md, sección 17). Solo web:
+      # si el cambio toca plugins nativos, hace falta una APK nueva.
+      - name: Empaquetar la actualización en vivo
+        working-directory: frontend
+        run: |
+          ota="${ANDROID_VERSION_NAME}-ota.${GITHUB_RUN_NUMBER}"
+          mkdir -p "$RUNNER_TEMP/ota"
+          zip="$RUNNER_TEMP/ota/bundle-${ota}.zip"
+          (cd .output/public && zip -qr "$zip" .)
+          sum="$(sha256sum "$zip" | cut -d' ' -f1)"
+          echo "OTA_VERSION=$ota" >> "$GITHUB_ENV"
+          echo "OTA_ZIP=bundle-${ota}.zip" >> "$GITHUB_ENV"
+          {
+            echo ""
+            echo "### Actualización en vivo (opcional)"
+            echo "Descarga el artefacto \`ota-$ota\`, súbelo a un https (o a \`frontend/public/ota/\`) y en"
+            echo "Ajustes de la plataforma → App Android (actualización en vivo) escribe:"
+            echo ""
+            echo "- Versión: \`$ota\`"
+            echo "- Enlace: la URL donde dejaste \`bundle-${ota}.zip\`"
+            echo "- SHA-256: \`$sum\`"
+            echo "- APK mínima (versionCode): \`$ANDROID_VERSION_CODE\` si la web nueva usa plugins de esta APK; si no, el de la APK más antigua que la soporte"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "$sum  bundle-${ota}.zip" > "$RUNNER_TEMP/ota/bundle-${ota}.zip.sha256"
+
+      - name: Subir el paquete de actualización en vivo
+        uses: actions/upload-artifact@v7
+        with:
+          name: ota-${{ env.OTA_VERSION }}
+          if-no-files-found: error
+          retention-days: 30
+          path: ${{ runner.temp }}/ota/*
+
       - name: Crear el proyecto Android
         working-directory: frontend
         run: |
