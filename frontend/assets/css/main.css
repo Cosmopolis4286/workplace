@@ -20,6 +20,75 @@
 }
 
 @layer components {
+  /* Tabla que en pantallas chicas se vuelve una lista de tarjetas.
+     Uso: <table class="table-stack" v-stack-table> — la directiva copia el
+     encabezado de cada columna a las celdas (data-label), ver utils/stackTable.ts.
+     La primera celda hace de título de la tarjeta; el <thead> queda oculto a la
+     vista pero disponible para lectores de pantalla. */
+  @media (max-width: 767.98px) {
+    .table-stack,
+    .table-stack tbody {
+      display: block;
+      width: 100%;
+    }
+    .table-stack thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+    }
+    .table-stack tbody > tr {
+      display: block;
+      margin: 0.75rem;
+      padding: 0.25rem 0;
+      border: 1px solid rgb(0 0 0 / 0.08);
+      border-radius: 1rem;
+      background: rgb(255 255 255 / 0.6);
+    }
+    .table-stack tbody > tr > td {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      width: auto;
+      padding: 0.4rem 1rem;
+      text-align: right;
+    }
+    .table-stack tbody > tr > td[data-label]:not([data-label=""])::before {
+      content: attr(data-label);
+      flex-shrink: 0;
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: rgb(107 114 128);
+      text-align: left;
+    }
+    /* La primera celda es el título de la tarjeta: sin etiqueta, a la izquierda. */
+    .table-stack tbody > tr > td:first-child {
+      justify-content: flex-start;
+      padding-top: 0.6rem;
+      padding-bottom: 0.6rem;
+      text-align: left;
+      border-bottom: 1px solid rgb(0 0 0 / 0.06);
+    }
+    .table-stack tbody > tr > td:first-child::before {
+      display: none;
+    }
+    /* Estado vacío / «cargando»: una celda que abarca toda la fila, tal cual. */
+    .table-stack tbody > tr > td[colspan] {
+      display: table-cell;
+      text-align: center;
+    }
+    .table-stack tbody > tr > td[colspan]::before {
+      display: none;
+    }
+    /* Botones de acción (columna sin título o «Acciones»): a la derecha, juntos. */
+    .table-stack tbody > tr > td[data-label=""] {
+      justify-content: flex-end;
+    }
+  }
+
   /* Alto de pantalla real en móvil: 100vh cuenta la barra del navegador y el
      contenido "salta"; dvh la descuenta. Los navegadores sin dvh usan vh. */
   .min-h-app {

@@ -4,6 +4,12 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Tablas que en el celular se vuelven tarjetas (2026-12-24)
+- Las listas en tabla (inventario en vista de tabla, reporte de márgenes de compras, reporte de stock, usuarios, estados de cuenta, auditoría, solicitudes de servicio, permisos por usuario y el panel del piloto) obligaban a deslizar de lado en el teléfono para ver las columnas. Ahora, en pantallas menores a 768 px, **cada fila es una tarjeta**: la primera celda es el título y cada dato lleva el nombre de su columna («Precio: $5»). En escritorio no cambia nada.
+- Se logra sin reescribir ninguna tabla: una clase (`table-stack`) y una directiva (`v-stack-table`) que copia el encabezado de cada columna a sus celdas; se re-etiqueta sola cuando cambian las filas. El encabezado queda disponible para lectores de pantalla. Las filas de «sin resultados» y las columnas de botones se respetan.
+- Dejé como tabla a propósito las matrices (permisos por rol, comparación de planes), donde una tarjeta perdería el sentido, y la cotización pública, que solo tiene 4 columnas y cabe en el teléfono.
+- Solo frontend. Probado en un navegador con viewport de teléfono, **no probado en la app Android**.
+
 ### Barra de navegación inferior en el celular (2026-12-24)
 - En pantallas chicas (<1024 px: celular y tablet vertical) aparece una **barra fija abajo** con los destinos que más se usan, al alcance del pulgar: *Inicio · Buscar · Pedidos · Perfil · Más*. «Más» abre el menú lateral completo. Antes el único menú era el cajón que se abre desde la hamburguesa de arriba a la izquierda.
 - Los destinos salen del mismo menú que el sidebar (`/navigation`), así que nunca ofrece una pantalla que no te corresponda: el comprador ve sus compras (`/my-orders`), el comercio sus pedidos y su dashboard. Marca el destino activo, respeta la zona segura de la barra de gestos, tiene botones de 56 px y se **esconde mientras escribes** (con el teclado abierto), y también en el asistente de IA.

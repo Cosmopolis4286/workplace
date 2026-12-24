@@ -62,7 +62,7 @@
       <div v-if="loading" class="card p-6 animate-pulse h-24" />
       <div v-else-if="statements.length === 0" class="card p-10 text-center text-sm text-gray-500">Sin estados de cuenta.</div>
       <div v-else class="card overflow-x-auto">
-        <table class="w-full text-sm">
+        <table class="w-full text-sm table-stack" v-stack-table>
           <thead class="text-left text-xs text-gray-500 border-b border-gray-100">
             <tr>
               <th class="p-3">Vendedor</th>
