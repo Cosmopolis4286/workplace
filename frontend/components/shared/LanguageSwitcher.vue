@@ -4,7 +4,7 @@
       v-for="lang in availableLocales"
       :key="lang.code"
       type="button"
-      class="px-2 py-1 rounded-md font-semibold transition-colors duration-150"
+      class="px-3 py-1 min-w-[44px] min-h-[44px] sm:min-h-0 rounded-md font-semibold transition-colors duration-150"
       :class="locale === lang.code ? 'bg-workplace-red/10 text-workplace-red' : 'text-gray-400 hover:text-gray-600'"
       @click="setLocale(lang.code)"
     >

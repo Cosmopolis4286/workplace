@@ -23,7 +23,7 @@
           type="button"
           :disabled="uploadingAvatar"
           @click="$emit('upload-avatar')"
-          class="absolute bottom-0 right-0 h-9 w-9 rounded-full bg-white border-2 border-gray-200 shadow-md flex items-center justify-center hover:bg-gray-50 transition-colors disabled:opacity-60"
+          class="absolute bottom-0 right-0 h-11 w-11 sm:h-9 sm:w-9 rounded-full bg-white border-2 border-gray-200 shadow-md flex items-center justify-center hover:bg-gray-50 transition-colors disabled:opacity-60"
           title="Cambiar foto"
         >
           <span v-if="uploadingAvatar" class="h-4 w-4 border-2 border-workplace-red border-t-transparent rounded-full animate-spin" />
@@ -37,7 +37,7 @@
       </span>
       <NuxtLink
         to="/verification"
-        class="mt-2 inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold transition-colors"
+        class="mt-2 inline-flex items-center gap-1 px-3 py-1 min-h-[44px] sm:min-h-0 rounded-full text-xs font-semibold transition-colors"
         :class="kycBadge.class"
       >
         <component :is="kycBadge.icon" class="h-3.5 w-3.5" />
@@ -46,7 +46,7 @@
       <div v-if="user?.username && user?.role === 'PROFESIONAL'" class="mt-3">
         <NuxtLink
           :to="`/p/${user.username}`"
-          class="inline-flex items-center gap-1.5 text-sm text-workplace-red hover:underline font-medium"
+          class="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-0 text-sm text-workplace-red hover:underline font-medium"
         >
           <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/>

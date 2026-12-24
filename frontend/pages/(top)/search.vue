@@ -35,7 +35,7 @@
       <button
         type="button"
         :aria-pressed="pQuery.openNow"
-        class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors"
+        class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 min-h-[44px] sm:min-h-0 text-xs font-semibold transition-colors"
         :class="pQuery.openNow ? 'border-green-600 bg-green-50 text-green-800' : 'border-gray-200 bg-white text-gray-600 hover:border-gray-300'"
         @click="pToggleOpenNow"
       >

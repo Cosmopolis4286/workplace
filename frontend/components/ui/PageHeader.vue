@@ -30,7 +30,7 @@
                 <NuxtLink
                   v-if="item.to"
                   :to="item.to"
-                  class="text-sm text-gray-500 hover:text-workplace-red transition-colors duration-200 font-medium"
+                  class="inline-flex items-center min-h-[44px] sm:min-h-0 text-sm text-gray-500 hover:text-workplace-red transition-colors duration-200 font-medium"
                 >
                   {{ item.label }}
                 </NuxtLink>
@@ -104,7 +104,7 @@ defineProps({
 
 <style scoped>
 .gradient-text {
-  background: linear-gradient(135deg, #ea1d2c 0%, #dc2626 50%, #b91c1c 100%);
+  background: linear-gradient(135deg, #e61a29 0%, #dc2626 50%, #b91c1c 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;

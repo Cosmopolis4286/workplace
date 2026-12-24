@@ -4,7 +4,7 @@
 }
 
 .from-workplace-red {
-  --tw-gradient-from: #ea1d2c;
+  --tw-gradient-from: #e61a29;
   --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to, rgba(234, 29, 44, 0));
 }
 

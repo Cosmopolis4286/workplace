@@ -8,7 +8,7 @@
           <template v-else>Nada esperando por ti</template>
         </p>
       </div>
-      <button class="text-xs font-semibold text-gray-500 hover:text-gray-800" :disabled="loading" @click="load">
+      <button class="inline-flex items-center min-h-[44px] sm:min-h-0 text-xs font-semibold text-gray-500 hover:text-gray-800" :disabled="loading" @click="load">
         {{ loading ? 'Actualizando…' : 'Actualizar' }}
       </button>
     </div>

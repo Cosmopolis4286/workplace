@@ -45,9 +45,9 @@
         <div class="flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-gray-400 max-w-md mx-auto w-full">
           <p>{{ t('auth.layout.copyright', { year: currentYear, appName: t('common.appName') }) }}</p>
           <div class="flex items-center space-x-4">
-            <NuxtLink to="/privacy" class="hover:text-gray-600 transition-colors duration-150">{{ t('auth.layout.privacy') }}</NuxtLink>
-            <NuxtLink to="/terms" class="hover:text-gray-600 transition-colors duration-150">{{ t('auth.layout.terms') }}</NuxtLink>
-            <NuxtLink to="/support" class="hover:text-gray-600 transition-colors duration-150">{{ t('auth.layout.support') }}</NuxtLink>
+            <NuxtLink to="/privacy" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 hover:text-gray-600 transition-colors duration-150">{{ t('auth.layout.privacy') }}</NuxtLink>
+            <NuxtLink to="/terms" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 hover:text-gray-600 transition-colors duration-150">{{ t('auth.layout.terms') }}</NuxtLink>
+            <NuxtLink to="/support" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 hover:text-gray-600 transition-colors duration-150">{{ t('auth.layout.support') }}</NuxtLink>
           </div>
         </div>
       </div>

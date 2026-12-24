@@ -15,7 +15,7 @@
       </div>
       <div class="flex min-w-0 items-center gap-2 lg:hidden">
         <button
-          class="flex items-center gap-1.5 text-xs font-bold border border-gray-200 rounded-xl px-3 py-2 bg-white text-gray-700 whitespace-nowrap"
+          class="flex items-center gap-1.5 min-h-[44px] sm:min-h-0 text-xs font-bold border border-gray-200 rounded-xl px-3 py-2 bg-white text-gray-700 whitespace-nowrap"
           @click="$emit('open-filters')"
         >
           <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -23,7 +23,7 @@
           </svg>
           Filtros
         </button>
-        <select :value="selectedSort" class="min-w-0 max-w-[10rem] truncate text-xs font-medium border border-gray-200 rounded-xl px-3 py-2 bg-white text-gray-700 outline-none" @change="$emit('apply-sort', ($event.target as HTMLSelectElement).value)">
+        <select :value="selectedSort" class="min-w-0 max-w-[10rem] truncate min-h-[44px] sm:min-h-0 text-xs font-medium border border-gray-200 rounded-xl px-3 py-2 bg-white text-gray-700 outline-none" @change="$emit('apply-sort', ($event.target as HTMLSelectElement).value)">
           <option v-for="opt in sortOptions" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
         </select>
       </div>

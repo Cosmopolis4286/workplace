@@ -6,7 +6,7 @@
         :key="opt.value"
         role="tab"
         :aria-selected="modelValue === opt.value"
-        class="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold whitespace-nowrap border transition-colors"
+        class="flex items-center gap-2 px-4 py-2 min-h-[44px] sm:min-h-0 rounded-xl text-sm font-bold whitespace-nowrap border transition-colors"
         :class="modelValue === opt.value
           ? 'bg-red-600 border-red-600 text-white shadow-sm'
           : 'bg-white border-gray-200 text-gray-600 hover:border-red-200 hover:text-red-600'"

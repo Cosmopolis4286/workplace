@@ -11,11 +11,11 @@
         <!-- Toggle mensual / anual -->
         <div class="inline-flex items-center gap-1 bg-white border border-gray-200 rounded-2xl p-1.5 shadow-sm">
           <button
-            :class="['px-5 py-2.5 rounded-xl text-sm font-semibold transition-all duration-200', !annual ? 'bg-red-600 text-white shadow-sm' : 'text-gray-500 hover:text-gray-700']"
+            :class="['px-5 py-2.5 min-h-[44px] sm:min-h-0 rounded-xl text-sm font-semibold transition-all duration-200', !annual ? 'bg-red-600 text-white shadow-sm' : 'text-gray-500 hover:text-gray-700']"
             @click="annual = false"
           >Mensual</button>
           <button
-            :class="['px-5 py-2.5 rounded-xl text-sm font-semibold transition-all duration-200 flex items-center gap-2', annual ? 'bg-red-600 text-white shadow-sm' : 'text-gray-500 hover:text-gray-700']"
+            :class="['px-5 py-2.5 min-h-[44px] sm:min-h-0 rounded-xl text-sm font-semibold transition-all duration-200 flex items-center gap-2', annual ? 'bg-red-600 text-white shadow-sm' : 'text-gray-500 hover:text-gray-700']"
             @click="annual = true"
           >
             Anual
