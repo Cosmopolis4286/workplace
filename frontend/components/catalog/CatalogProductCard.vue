@@ -177,7 +177,7 @@
             <!-- Si no está en carrito: botón añadir -->
             <button
               v-else
-              class="flex flex-1 min-w-0 items-center justify-center gap-1.5 h-8 text-xs font-bold text-white bg-red-600 rounded-xl px-2
+              class="flex flex-1 min-w-0 items-center justify-center gap-1.5 h-11 sm:h-8 text-xs font-bold text-white bg-red-600 rounded-xl px-2
                      hover:bg-red-700 transition-all duration-200 active:scale-95 shadow-sm shadow-red-200"
               :class="{ 'scale-95': addedFlash }"
               @click.stop="handleAdd"
@@ -191,7 +191,7 @@
           </template>
           <!-- Ver detalle -->
           <button
-            class="flex items-center justify-center w-8 h-8 flex-shrink-0 text-gray-400 border border-gray-200 rounded-xl hover:bg-gray-50 hover:text-gray-600 transition-all duration-200 active:scale-95"
+            class="flex items-center justify-center w-11 h-11 sm:w-8 sm:h-8 flex-shrink-0 text-gray-400 border border-gray-200 rounded-xl hover:bg-gray-50 hover:text-gray-600 transition-all duration-200 active:scale-95"
             :class="{ 'flex-1 w-auto gap-1.5 text-xs font-semibold': isOwner }"
             title="Ver detalle"
             aria-label="Ver detalle"

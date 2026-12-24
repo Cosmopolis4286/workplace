@@ -16,7 +16,7 @@
       </div>
 
       <button
-        class="text-xs font-medium text-indigo-600 hover:text-indigo-800"
+        class="inline-flex items-center min-h-[44px] sm:min-h-0 text-xs font-medium text-indigo-600 hover:text-indigo-800"
         @click="expanded = !expanded"
       >
         {{ expanded ? 'Ocultar detalle' : 'Ver detalle' }}
@@ -64,7 +64,7 @@
       </div>
 
       <button
-        class="text-xs font-medium text-indigo-600 hover:text-indigo-800"
+        class="inline-flex items-center min-h-[44px] sm:min-h-0 text-xs font-medium text-indigo-600 hover:text-indigo-800"
         @click="expanded = !expanded"
       >
         {{ expanded ? 'Ocultar detalle' : 'Ver detalle' }}

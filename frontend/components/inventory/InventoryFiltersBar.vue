@@ -30,7 +30,7 @@
       <button
         @click="$emit('update:viewMode', 'grid')"
         :class="viewMode === 'grid' ? 'bg-gray-100 text-gray-900' : 'text-gray-500 hover:bg-gray-50'"
-        class="px-3 py-2 transition-colors"
+        class="px-3 py-2 min-w-[44px] min-h-[44px] sm:min-h-0 transition-colors"
         title="Vista cuadrícula"
       >
         <Squares2X2Icon class="h-4 w-4" />
@@ -38,7 +38,7 @@
       <button
         @click="$emit('update:viewMode', 'table')"
         :class="viewMode === 'table' ? 'bg-gray-100 text-gray-900' : 'text-gray-500 hover:bg-gray-50'"
-        class="px-3 py-2 border-l transition-colors"
+        class="px-3 py-2 min-w-[44px] min-h-[44px] sm:min-h-0 border-l transition-colors"
         title="Vista tabla"
       >
         <TableCellsIcon class="h-4 w-4" />

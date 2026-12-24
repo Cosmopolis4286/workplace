@@ -1,6 +1,6 @@
 <template>
   <!-- Barra fina arriba: siempre que se cambia de página. -->
-  <NuxtLoadingIndicator color="#ea1d2c" :height="3" :throttle="150" />
+  <NuxtLoadingIndicator color="#e61a29" :height="3" :throttle="150" />
 
   <!-- Pantalla de carga: solo si el cambio de página tarda (evita parpadeos
        en navegaciones rápidas). Cubre el hueco en que la URL ya cambió pero
@@ -77,7 +77,7 @@ onBeforeUnmount(() => {
 <style scoped>
 .page-loader__ring {
   border: 3px solid rgba(234, 29, 44, 0.15);
-  border-top-color: #ea1d2c;
+  border-top-color: #e61a29;
   animation: page-loader-spin 0.9s linear infinite;
 }
 .page-loader__pulse {

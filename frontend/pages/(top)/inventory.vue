@@ -42,13 +42,13 @@
           <div class="inline-flex rounded-lg border border-gray-200 overflow-hidden">
             <button
               type="button"
-              class="px-3 py-1"
+              class="px-3 py-2.5 sm:py-1 min-h-[44px] sm:min-h-0"
               :class="currency === 'USD' ? 'bg-primary-600 text-white' : 'bg-white text-gray-600'"
               @click="currency = 'USD'"
             >USD</button>
             <button
               type="button"
-              class="px-3 py-1 disabled:opacity-40 disabled:cursor-not-allowed"
+              class="px-3 py-2.5 sm:py-1 min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 disabled:opacity-40 disabled:cursor-not-allowed"
               :class="currency === 'VES' ? 'bg-primary-600 text-white' : 'bg-white text-gray-600'"
               :disabled="!vesPerUsd"
               :title="vesPerUsd ? `Tasa: ${vesPerUsd} Bs/USD` : 'Tasa no disponible'"

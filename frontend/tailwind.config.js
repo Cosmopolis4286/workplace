@@ -1,4 +1,6 @@
 /** @type {import('tailwindcss').Config} */
+const a11y = require('./tailwind.a11y.cjs')
+
 module.exports = {
   darkMode: 'class',
   content: [
@@ -37,7 +39,7 @@ module.exports = {
           800: '#9a3412', 900: '#7c2d12',
         },
         workplace: {
-          red: '#ea1d2c', darkRed: '#c41e3a', orange: '#ff6900',
+          red: '#e61a29', darkRed: '#c41e3a', orange: '#ff6900',
           yellow: '#ffb800', green: '#00d27a', gray: '#717171', lightGray: '#f5f5f5',
         },
       },
@@ -53,8 +55,11 @@ module.exports = {
         'glow-lg': '0 0 40px rgba(234, 29, 44, 0.4)',
       },
       backdropBlur: { xs: '2px' },
+      // Contraste AA del texto: ver tailwind.a11y.cjs
+      textColor: a11y.textColor,
+      placeholderColor: a11y.placeholderColor,
     },
   },
 
-  plugins: [],
+  plugins: [a11y.plugin],
 }

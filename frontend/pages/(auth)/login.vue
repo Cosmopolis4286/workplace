@@ -56,7 +56,7 @@
         <div class="flex justify-end">
           <NuxtLink
             to="/recover-password"
-            class="text-xs font-semibold text-workplace-red hover:text-red-700 hover:underline transition-colors duration-150"
+            class="inline-flex items-center min-h-[44px] sm:min-h-0 text-xs font-semibold text-workplace-red hover:text-red-700 hover:underline transition-colors duration-150"
           >
             {{ t('auth.login.forgotPassword') }}
           </NuxtLink>

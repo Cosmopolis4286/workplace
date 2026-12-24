@@ -40,7 +40,7 @@
           type="button"
           tabindex="-1"
           @click="showPassword = !showPassword"
-          class="text-gray-400 hover:text-gray-600 transition-colors duration-150 focus:outline-none focus:text-workplace-red rounded"
+          class="inline-flex items-center justify-center min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 -mr-3 sm:mr-0 text-gray-400 hover:text-gray-600 transition-colors duration-150 focus:outline-none focus:text-workplace-red rounded"
           :aria-label="showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'"
         >
           <EyeSlashIcon v-if="showPassword" class="h-[18px] w-[18px]" />

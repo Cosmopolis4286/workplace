@@ -9,7 +9,7 @@
         @change="query = $event.target.value"
         @blur="query = ''"
       />
-      <ComboboxButton class="absolute inset-y-0 right-0 flex items-center pr-3">
+      <ComboboxButton aria-label="Mostrar opciones" class="absolute inset-y-0 right-0 flex items-center justify-end min-w-[44px] pr-3">
         <ChevronUpDownIcon class="h-4 w-4 text-gray-400" />
       </ComboboxButton>
     </div>

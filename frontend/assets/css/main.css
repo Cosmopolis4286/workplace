@@ -330,7 +330,7 @@
 }
 
 .from-workplace-red {
-  --tw-gradient-from: #ea1d2c !important;
+  --tw-gradient-from: #e61a29 !important;
   --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to, rgba(234, 29, 44, 0)) !important;
 }
 
@@ -352,30 +352,30 @@
 }
 
 .bg-workplace-red {
-  background-color: #ea1d2c !important;
+  background-color: #e61a29 !important;
 }
 
 .text-workplace-red {
-  color: #ea1d2c !important;
+  color: #e61a29 !important;
 }
 
 .border-workplace-red {
-  border-color: #ea1d2c !important;
+  border-color: #e61a29 !important;
 }
 
 /* ── Tienda personalizada ───────────────────────────────────────────────────
    La tienda pública toma el color de marca de --brand / --brand-dark (ver
    utils/storeTheme.ts). Sin variables (rojo por defecto) no cambia nada. */
-.store-themed .bg-workplace-red { background-color: var(--brand, #ea1d2c) !important; }
+.store-themed .bg-workplace-red { background-color: var(--brand, #e61a29) !important; }
 .store-themed .hover\:bg-red-700:hover { background-color: var(--brand-dark, #b91c1c) !important; }
 .store-themed .text-workplace-red,
-.store-themed .hover\:text-workplace-red:hover { color: var(--brand, #ea1d2c) !important; }
+.store-themed .hover\:text-workplace-red:hover { color: var(--brand, #e61a29) !important; }
 .store-themed .text-red-600 { color: var(--brand, #dc2626); }
 .store-themed .border-workplace-red,
-.store-themed .hover\:border-workplace-red:hover { border-color: var(--brand, #ea1d2c) !important; }
-.store-themed .from-workplace-red\/80 { --tw-gradient-from: color-mix(in srgb, var(--brand, #ea1d2c) 80%, transparent) var(--tw-gradient-from-position); --tw-gradient-to: transparent var(--tw-gradient-to-position); --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to); }
+.store-themed .hover\:border-workplace-red:hover { border-color: var(--brand, #e61a29) !important; }
+.store-themed .from-workplace-red\/80 { --tw-gradient-from: color-mix(in srgb, var(--brand, #e61a29) 80%, transparent) var(--tw-gradient-from-position); --tw-gradient-to: transparent var(--tw-gradient-to-position); --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to); }
 .store-themed .to-red-800 { --tw-gradient-to: var(--brand-dark, #991b1b) var(--tw-gradient-to-position); }
-.store-themed .from-workplace-red { --tw-gradient-from: var(--brand, #ea1d2c) var(--tw-gradient-from-position); --tw-gradient-to: transparent var(--tw-gradient-to-position); --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to); }
+.store-themed .from-workplace-red { --tw-gradient-from: var(--brand, #e61a29) var(--tw-gradient-from-position); --tw-gradient-to: transparent var(--tw-gradient-to-position); --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to); }
 .store-themed .to-red-700 { --tw-gradient-to: var(--brand-dark, #b91c1c) var(--tw-gradient-to-position); }
 .store-themed .focus\:ring-red-200:focus { --tw-ring-color: color-mix(in srgb, var(--brand, #dc2626) 25%, white); }
 
