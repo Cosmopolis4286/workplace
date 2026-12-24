@@ -15,7 +15,7 @@
     >
       <div class="flex items-center justify-between mb-1">
         <h2 class="text-sm font-black text-gray-900">Filtros</h2>
-        <button class="w-8 h-8 flex items-center justify-center rounded-xl bg-gray-100 text-gray-500" @click="open = false">
+        <button class="w-11 h-11 sm:w-8 sm:h-8 flex items-center justify-center rounded-xl bg-gray-100 text-gray-500" aria-label="Cerrar" @click="open = false">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"/>
           </svg>

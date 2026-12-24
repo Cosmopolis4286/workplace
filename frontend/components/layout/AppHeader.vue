@@ -21,7 +21,7 @@
                   ? 'text-gray-400 hover:text-workplace-red hover:bg-white/10'
                   : 'text-gray-400 hover:text-workplace-red hover:bg-red-50'
             ]"
-            aria-label="Toggle sidebar"
+            aria-label="Abrir o cerrar el menú"
           >
             <Bars3Icon class="h-6 w-6 hidden lg:block" />
             <Transition mode="out-in" enter-active-class="transition duration-200" enter-from-class="opacity-0 rotate-90" enter-to-class="opacity-100 rotate-0" leave-active-class="transition duration-200" leave-from-class="opacity-100 rotate-0" leave-to-class="opacity-0 -rotate-90">

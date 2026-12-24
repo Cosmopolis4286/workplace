@@ -47,7 +47,7 @@
 
     <!-- Botón lupa (mobile, sin espacio en el header) -->
     <button
-      class="md:hidden p-2.5 rounded-xl transition-colors"
+      class="md:hidden p-3 rounded-xl transition-colors"
       :class="isDark ? 'text-gray-400 hover:text-workplace-red hover:bg-white/10' : 'text-gray-400 hover:text-workplace-red hover:bg-red-50'"
       aria-label="Buscar"
       @click="overlayOpen = true"

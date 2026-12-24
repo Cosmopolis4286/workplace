@@ -85,7 +85,7 @@
               v-for="p in (['7d', '30d', '90d'] as DashboardPeriod[])"
               :key="p"
               @click="handlePeriodChange(p)"
-              class="px-2.5 sm:px-3 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap"
+              class="px-2.5 sm:px-3 py-3 sm:py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap"
               :class="selectedPeriod === p
                 ? 'bg-white text-gray-900 shadow-sm'
                 : 'text-gray-500 hover:text-gray-700'"
@@ -96,7 +96,7 @@
           <!-- Botón personalizar -->
           <button
             @click="showCustomizePanel = !showCustomizePanel"
-            class="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-semibold rounded-lg border transition-colors flex-shrink-0 whitespace-nowrap"
+            class="flex items-center gap-1.5 px-2.5 sm:px-3 py-3.5 sm:py-1.5 text-xs font-semibold rounded-lg border transition-colors flex-shrink-0 whitespace-nowrap"
             :class="showCustomizePanel
               ? 'bg-indigo-100 border-indigo-300 text-indigo-700'
               : 'bg-white border-gray-200 text-gray-500 hover:text-gray-700 hover:border-gray-300'"

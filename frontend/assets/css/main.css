@@ -378,3 +378,54 @@
 .store-themed .from-workplace-red { --tw-gradient-from: var(--brand, #ea1d2c) var(--tw-gradient-from-position); --tw-gradient-to: transparent var(--tw-gradient-to-position); --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to); }
 .store-themed .to-red-700 { --tw-gradient-to: var(--brand-dark, #b91c1c) var(--tw-gradient-to-position); }
 .store-themed .focus\:ring-red-200:focus { --tw-ring-color: color-mix(in srgb, var(--brand, #dc2626) 25%, white); }
+
+/* ─── Accesibilidad móvil ─────────────────────────────────────────────────────
+   Va al final y sin @layer: debe ganar a las utilidades de Tailwind. */
+
+@media (pointer: coarse) {
+  /* iOS hace zoom al enfocar un campo con letra menor a 16 px; como el viewport
+     ya permite el zoom del usuario, se evita ese salto con campos de 16 px. */
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):not([type='color']),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+  /* Botones de la plataforma: objetivo táctil mínimo de 44 px (WCAG 2.5.5). */
+  .btn-primary,
+  .btn-secondary {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  /* Campos de formulario de la plataforma. */
+  .input-field {
+    min-height: 44px;
+  }
+}
+
+/* Teléfonos (por debajo del breakpoint `sm`, para no pisar `sm:text-sm`): la letra
+   de 12 px (`text-xs`) sube a 13 px, y las de 9–11 px (`text-[10px]`…) a 12 px. */
+@media (max-width: 639.98px) {
+  .text-xs {
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
+  }
+  .text-\[9px\],
+  .text-\[10px\],
+  .text-\[11px\] {
+    font-size: 0.75rem;
+  }
+}
+
+/* «Reducir movimiento» del sistema: sin animaciones decorativas ni transiciones.
+   Los indicadores de carga (`animate-spin`) se conservan: sin movimiento no se
+   sabría que algo está cargando. */
+@media (prefers-reduced-motion: reduce) {
+  *:not(.animate-spin),
+  *:not(.animate-spin)::before,
+  *:not(.animate-spin)::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

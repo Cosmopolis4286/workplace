@@ -2,7 +2,10 @@
   <div class="relative" ref="panelRef">
     <!-- Bell button -->
     <button
+      type="button"
       @click="togglePanel"
+      :aria-label="unreadCount > 0 ? `Notificaciones, ${unreadCount} sin leer` : 'Notificaciones'"
+      aria-haspopup="true"
       class="relative p-3 text-gray-400 hover:text-workplace-red hover:bg-red-50 rounded-xl transition-all duration-300 transform hover:scale-110 active:scale-95"
     >
       <BellIcon class="h-6 w-6" :class="{ 'animate-bounce': hasNewNotification }" />

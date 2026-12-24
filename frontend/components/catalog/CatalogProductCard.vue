@@ -51,7 +51,7 @@
 
       <!-- Botón favorito -->
       <button
-        class="absolute bottom-2 left-2 w-7 h-7 flex items-center justify-center rounded-full bg-white/90 backdrop-blur-sm shadow-sm hover:bg-white transition-all duration-200 active:scale-90"
+        class="absolute bottom-1 left-1 w-11 h-11 sm:bottom-2 sm:left-2 sm:w-7 sm:h-7 flex items-center justify-center rounded-full bg-white/90 backdrop-blur-sm shadow-sm hover:bg-white transition-all duration-200 active:scale-90"
         :title="isFavorite ? 'Quitar de favoritos' : 'Agregar a favoritos'"
         @click.stop="$emit('toggle-favorite', product.id)"
       >
