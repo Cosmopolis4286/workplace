@@ -2,13 +2,13 @@
   <!-- Mientras se confirma la sesión, no renderizamos nada: evita el "flash"
        de sidebar/header de backoffice (con datos de un usuario potencialmente
        caducado) antes de saber si hay sesión real. -->
-  <div v-if="!sessionChecked" class="min-h-screen" />
+  <div v-if="!sessionChecked" class="min-h-app" />
 
   <!-- Sin sesión real: este layout es solo para el backoffice autenticado.
        Si una página pública lo usa por error u omisión (p.ej. /pricing para
        visitantes anónimos), no mostramos sidebar/header de usuario — solo
        el contenido de la página, igual que el layout 'public'. -->
-  <div v-else-if="!isAuthenticated" class="min-h-screen">
+  <div v-else-if="!isAuthenticated" class="min-h-app">
     <!-- /search es pública (solo lectura): el visitante ve una barra mínima con
          entrar/registrarse y el carrito, no el backoffice. -->
     <template v-if="route.path === '/search'">
@@ -25,7 +25,7 @@
 
   <div
     v-else
-    class="min-h-screen transition-colors duration-300"
+    class="min-h-app transition-colors duration-300"
     :class="isDark
       ? 'bg-gray-950 text-white'
       : 'bg-gradient-to-br from-gray-50 via-white to-red-50 text-gray-900'"
@@ -38,13 +38,16 @@
       <AppHeader @toggle-sidebar="toggleSidebar" :sidebar-open="sidebarOpen" />
       <AppUpdateBanner />
       <OfflineBanner />
-      <main class="py-8">
+      <!-- pb-24: deja libre la barra inferior (solo móvil). -->
+      <main class="py-8 pb-24 lg:pb-8">
         <div class="px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
           <slot />
         </div>
       </main>
       <AppFooter />
     </div>
+
+    <BottomNav :menu-open="sidebarOpen" @open-menu="setSidebar(true)" />
 
     <!-- Carrito: el icono de la cabecera lo abre desde cualquier página -->
     <CartDrawer />
@@ -55,6 +58,7 @@
 import { isPublicRoute } from '~/utils/publicRoutes'
 import OfflineBanner from '~/components/layout/OfflineBanner.vue'
 import AppUpdateBanner from '~/components/layout/AppUpdateBanner.vue'
+import BottomNav from '~/components/layout/BottomNav.vue'
 
 const { isDark } = useColorMode()
 const { isAuthenticated, ensureSessionVerified } = useAuth()

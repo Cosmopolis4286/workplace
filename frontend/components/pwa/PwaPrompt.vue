@@ -1,5 +1,5 @@
 <template>
-  <div class="fixed bottom-4 inset-x-4 z-[600] flex flex-col gap-2 sm:left-auto sm:right-4 sm:w-96">
+  <div class="fixed bottom-20 lg:bottom-4 inset-x-4 z-[600] flex flex-col gap-2 sm:left-auto sm:right-4 sm:w-96">
     <Transition
       enter-active-class="transition ease-out duration-200"
       enter-from-class="opacity-0 translate-y-2"
