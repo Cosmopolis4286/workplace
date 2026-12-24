@@ -106,6 +106,17 @@ export default defineNuxtConfig({
     appManifest: false,
   },
 
+  hooks: {
+    // Nuxt añade <link rel="prefetch"> para ~66 fragmentos de JavaScript (1,3 MB) en
+    // cada página, también los de pantallas que el usuario quizá nunca abra. En datos
+    // móviles compiten con lo que sí se está viendo y gastan plan. Cada pantalla se
+    // descarga cuando se visita (y el service worker ya precachea todo para uso sin
+    // conexión).
+    'build:manifest': (manifest) => {
+      for (const key in manifest) manifest[key].prefetch = false
+    },
+  },
+
   runtimeConfig: {
     public: publicRuntimeConfig,
   },
