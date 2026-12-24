@@ -44,7 +44,7 @@
     <!-- Tabla -->
     <div v-else class="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
       <div class="overflow-x-auto">
-        <table class="w-full text-sm">
+        <table class="w-full text-sm table-stack" v-stack-table>
           <thead class="bg-gray-50 border-b border-gray-100">
             <tr>
               <th class="px-4 py-3 text-left font-semibold text-gray-500 text-xs uppercase tracking-wider">Servicio</th>

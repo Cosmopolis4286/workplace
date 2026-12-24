@@ -1,7 +1,7 @@
 <template>
   <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
     <div class="overflow-x-auto">
-      <table class="w-full text-sm">
+      <table class="w-full text-sm table-stack" v-stack-table>
         <thead class="bg-gray-50 border-b border-gray-100">
           <tr>
             <!-- Checkbox de selección global -->

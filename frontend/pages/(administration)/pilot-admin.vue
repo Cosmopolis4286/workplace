@@ -80,7 +80,7 @@
           Todavía no hay solicitudes en este período{{ data.locality ? ` para ${data.locality}` : '' }}.
         </p>
         <div class="overflow-x-auto">
-          <table class="w-full text-sm">
+          <table class="w-full text-sm table-stack" v-stack-table>
             <thead>
               <tr class="text-left text-xs text-gray-500">
                 <th class="py-1 pr-3 font-semibold">Semana del</th>
@@ -129,7 +129,7 @@
           El historial empieza a guardarse cada domingo; aún no hay semanas cerradas{{ data.locality ? ` para ${data.locality}` : '' }}.
         </p>
         <div v-else class="overflow-x-auto">
-          <table class="w-full text-sm">
+          <table class="w-full text-sm table-stack" v-stack-table>
             <thead>
               <tr class="text-left text-xs text-gray-500">
                 <th class="py-1 pr-3 font-semibold">Semana del</th>

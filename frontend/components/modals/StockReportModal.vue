@@ -93,7 +93,7 @@
 
               <!-- Table -->
               <div v-else class="overflow-x-auto">
-                <table class="w-full text-sm">
+                <table class="w-full text-sm table-stack" v-stack-table>
                   <thead class="bg-gray-50 border-b">
                     <tr>
                       <th class="px-4 py-3 text-left font-medium text-gray-900">Producto</th>
