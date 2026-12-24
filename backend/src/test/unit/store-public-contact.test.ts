@@ -2,6 +2,7 @@ import { BadRequestException } from '@nestjs/common';
 import { CatalogService } from '../../domains/commerce-core/catalog/catalog.service';
 import {
   DEFAULT_ANDROID_APP_RELEASE,
+  DEFAULT_ANDROID_OTA_BUNDLE,
   DEFAULT_KYC_PROGRESSIVE_POLICY,
   PlatformSettingsService,
 } from '../../domains/platform/platform-settings/platform-settings.service';
@@ -113,6 +114,7 @@ describe('PlatformSettingsService', () => {
       'kyc.buyerThresholdUsd': 50,
       'groupBuying.enabled': false,
       'app.android': DEFAULT_ANDROID_APP_RELEASE,
+      'app.ota': DEFAULT_ANDROID_OTA_BUNDLE,
       'security.staffTwoFactorRequired': false,
     });
   });
