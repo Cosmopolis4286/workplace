@@ -6,7 +6,7 @@
       <Transition enter-active-class="duration-300 ease-out" enter-from-class="opacity-0 scale-95 translate-y-4" enter-to-class="opacity-100 scale-100 translate-y-0">
         <div v-if="service" class="relative bg-white rounded-3xl shadow-2xl w-full max-w-md max-h-[90vh] overflow-y-auto">
           <div class="relative aspect-video bg-blue-50 rounded-t-3xl overflow-hidden">
-            <img v-if="service.images?.[0]" :src="imageSrc(service.images[0])" :alt="service.name" class="w-full h-full object-cover" />
+            <img loading="lazy" decoding="async" v-if="service.images?.[0]" :src="imageSrc(service.images[0])" :alt="service.name" class="w-full h-full object-cover" />
             <div v-else class="w-full h-full bg-gradient-to-br from-blue-100 to-indigo-100 flex items-center justify-center">
               <svg class="w-16 h-16 text-blue-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1"
@@ -36,7 +36,7 @@
               <!-- Proveedor -->
               <div class="flex items-center gap-2 w-full">
                 <div class="w-8 h-8 rounded-full overflow-hidden bg-blue-100 flex-shrink-0">
-                  <img v-if="service.user.avatar" :src="avatarSrc(service.user.avatar)" :alt="service.user.firstName" class="w-full h-full object-cover" />
+                  <img loading="lazy" decoding="async" v-if="service.user.avatar" :src="avatarSrc(service.user.avatar)" :alt="service.user.firstName" class="w-full h-full object-cover" />
                   <span v-else class="w-full h-full flex items-center justify-center text-xs font-bold text-blue-600">
                     {{ service.user.firstName[0] }}{{ service.user.lastName[0] }}
                   </span>
@@ -126,7 +126,7 @@ defineEmits<{
 
 const { getAssetUrl } = useAssetUrl()
 const { formatNumber } = useDateFormat()
-function avatarSrc(avatar: string) { return getAssetUrl(avatar) ?? '' }
+function avatarSrc(avatar: string) { return getAssetUrl(avatar, { width: 160 }) ?? '' }
 function imageSrc(image: string) { return getAssetUrl(image) ?? '' }
 function formatPrice(price: number): string {
   return new Intl.NumberFormat('es-CO', { minimumFractionDigits: 0 }).format(price)

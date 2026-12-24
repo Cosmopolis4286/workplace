@@ -9,7 +9,7 @@
           <!-- Header -->
           <div class="flex items-start justify-between px-5 py-4 border-b border-gray-100">
             <div class="flex items-center gap-3 min-w-0">
-              <img
+              <img loading="lazy" decoding="async"
                 v-if="contactAvatarUrl"
                 :src="contactAvatarUrl"
                 class="h-9 w-9 rounded-full object-cover flex-shrink-0 ring-1 ring-inset ring-gray-100"
@@ -683,7 +683,7 @@ function statusLabel(status: string) {
 }
 
 const contactAvatarUrl = computed(() =>
-  getAssetUrl(props.isProvider ? props.req.clientAvatar : props.req.providerAvatar)
+  getAssetUrl(props.isProvider ? props.req.clientAvatar : props.req.providerAvatar, { width: 160 })
 )
 
 // Media de la solicitud (fotos/videos) es privada: se sirve solo tras auth vía

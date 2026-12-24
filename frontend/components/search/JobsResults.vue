@@ -108,7 +108,7 @@
           <!-- Empleador -->
           <div class="flex items-center gap-2 mb-3">
             <div class="w-7 h-7 rounded-full overflow-hidden bg-emerald-100 flex-shrink-0">
-              <img v-if="job.employer.avatar" :src="avatarSrc(job.employer.avatar)" :alt="job.employer.firstName" class="w-full h-full object-cover" />
+              <img loading="lazy" decoding="async" v-if="job.employer.avatar" :src="avatarSrc(job.employer.avatar)" :alt="job.employer.firstName" class="w-full h-full object-cover" />
               <span v-else class="w-full h-full flex items-center justify-center text-[10px] font-bold text-emerald-600">
                 {{ job.employer.firstName[0] }}{{ job.employer.lastName[0] }}
               </span>
@@ -208,7 +208,7 @@ defineEmits<{
 }>()
 
 const { getAssetUrl } = useAssetUrl()
-function avatarSrc(avatar: string) { return getAssetUrl(avatar) ?? '' }
+function avatarSrc(avatar: string) { return getAssetUrl(avatar, { width: 160 }) ?? '' }
 function formatPrice(price: number): string {
   return new Intl.NumberFormat('es-CO', { minimumFractionDigits: 0 }).format(price)
 }

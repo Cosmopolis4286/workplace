@@ -9,9 +9,9 @@
   >
     <!-- Imagen -->
     <div class="relative aspect-[4/3] bg-gray-100 overflow-hidden flex-shrink-0">
-      <img
+      <img loading="lazy" decoding="async"
         v-if="product.image && !imgError"
-        :src="product.image"
+        :src="withThumb(product.image, 640)"
         :alt="product.name"
         class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
         @error="imgError = true"
@@ -219,6 +219,7 @@
 
 <script setup lang="ts">
 import { ref, computed } from 'vue'
+import { withThumb } from '~/utils/assetThumb'
 import type { CatalogProduct } from '~/composables/catalog/useCatalog'
 import { useExchangeRates } from '~/composables/wallets/useExchangeRates'
 import { useCart } from '~/composables/catalog/useCart'

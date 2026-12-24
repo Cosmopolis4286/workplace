@@ -124,7 +124,7 @@ const reviews = ref<ProfileReview[]>([])
 const stats = ref<ReviewStats>({ averageRating: null, reviewsCount: 0 })
 
 function avatarOf(review: ProfileReview) {
-  return getAssetUrl(review.author.avatar) ?? undefined
+  return getAssetUrl(review.author.avatar, { width: 160 }) ?? undefined
 }
 
 // ─── Respuestas del dueño ────────────────────────────────────────────────────

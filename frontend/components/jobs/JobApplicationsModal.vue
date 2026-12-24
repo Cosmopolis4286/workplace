@@ -26,7 +26,7 @@
             <div class="flex items-start justify-between gap-3">
               <div class="flex items-center gap-2.5 min-w-0">
                 <div class="w-9 h-9 rounded-full overflow-hidden bg-emerald-100 flex-shrink-0">
-                  <img v-if="a.applicant.avatar" :src="avatarSrc(a.applicant.avatar)" :alt="a.applicant.firstName" class="w-full h-full object-cover">
+                  <img loading="lazy" decoding="async" v-if="a.applicant.avatar" :src="avatarSrc(a.applicant.avatar)" :alt="a.applicant.firstName" class="w-full h-full object-cover">
                   <span v-else class="w-full h-full flex items-center justify-center text-xs font-bold text-emerald-600">
                     {{ a.applicant.firstName[0] }}{{ a.applicant.lastName[0] }}
                   </span>
@@ -99,7 +99,7 @@ const loadError = ref('')
 const actionError = ref('')
 const updatingId = ref('')
 
-function avatarSrc(avatar: string) { return getAssetUrl(avatar) ?? '' }
+function avatarSrc(avatar: string) { return getAssetUrl(avatar, { width: 160 }) ?? '' }
 
 async function load() {
   if (!props.job) return
