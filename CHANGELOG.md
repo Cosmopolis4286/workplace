@@ -4,6 +4,13 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Fuente Inter alojada en la app (2026-12-24)
+- La tipografía se pedía a Google Fonts con un `@import` en `main.css`. Eso **bloquea el dibujado** de la página hasta que responde otro servidor, **no funciona sin internet** (APK y PWA caían a la fuente del sistema) y le avisa a Google de cada visita.
+- Ahora Inter va dentro de la app: fuente variable (pesos 100–900) en dos archivos, `latin` (47 KB) y `latin-ext` (83 KB), con `unicode-range`: el navegador solo baja el de latín (suficiente para español, inglés y portugués) y el otro únicamente si aparece un carácter extendido. Se sirve desde el mismo origen, con `font-display: swap`, y el service worker la precachea.
+- Se quitaron `fonts.googleapis.com` y `fonts.gstatic.com` de la política de seguridad de contenido (`traefik/dynamic/middlewares.yml`).
+- Comprobado con una compilación real: Inter carga desde `/_nuxt/…woff2`, sin ninguna petición a Google.
+- Licencia OFL incluida en `assets/fonts/Inter-LICENSE.txt`. Prueba nueva `localFont.test.ts`.
+
 ### CSS 3,5 veces más liviano (2026-12-24)
 - El CSS de la app pesaba **700 KB (52 KB comprimido)** y lo descarga todo visitante antes de ver nada. Unas 3.000 de sus 5.000 reglas (~510 KB) eran gradientes `from-` / `via-` / `to-` de todos los tonos y opacidades, forzados por el `safelist` de `tailwind.config.js`. Ninguna clase de gradiente se arma con variables (todas aparecen completas en el código y en los datos de `useQuickAccess`), así que Tailwind ya las genera cuando se usan.
 - Ahora pesa **200 KB (28 KB comprimido)**: ~70 % menos. Se mantienen los demás patrones del safelist (componentes `card`, `btn`, `badge`, `nav`, animaciones).

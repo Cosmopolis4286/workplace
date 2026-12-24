@@ -138,7 +138,7 @@ export default defineNuxtConfig({
     showMaximumFileSizeToCacheInBytesWarning: true,
     workbox: {
       navigateFallback: isStaticBuild ? '/' : '/200.html',
-      globPatterns: ['**/*.{js,css,html,png,svg,ico}'],
+      globPatterns: ['**/*.{js,css,html,png,svg,ico,woff2}'],
       maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
       // Lecturas públicas del directorio y del catálogo de servicios: se
       // muestra la última copia al instante y se refresca en segundo plano, así
