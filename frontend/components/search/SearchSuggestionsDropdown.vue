@@ -76,7 +76,7 @@
           @click="$emit('select', s)"
         >
           <div class="h-10 w-10 rounded-lg overflow-hidden flex-shrink-0 flex items-center justify-center" :class="isDark ? 'bg-gray-700' : 'bg-gray-100'">
-            <img v-if="s.image" :src="resolveImage(s.image)" alt="" class="h-full w-full object-cover">
+            <img loading="lazy" decoding="async" v-if="s.image" :src="resolveImage(s.image)" alt="" class="h-full w-full object-cover">
             <component :is="TAB_ICONS[group.tab]" v-else class="h-4 w-4" :class="isDark ? 'text-gray-500' : 'text-gray-400'" />
           </div>
 
@@ -206,7 +206,7 @@ function isItemHighlighted(suggestion) {
 }
 
 function resolveImage(image) {
-  return getAssetUrl(image)
+  return getAssetUrl(image, { width: 160 })
 }
 
 function formatPrice(value) {

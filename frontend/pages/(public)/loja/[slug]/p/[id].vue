@@ -257,7 +257,7 @@ const price = computed(() => Number(product.value?.price ?? 0))
 const oldPrice = computed(() => previousPrice(product.value?.price, product.value?.compareAtPrice))
 const offPercent = computed(() => discountPercent(product.value?.price, product.value?.compareAtPrice))
 const currency = computed(() => store.value?.settings?.currency ?? product.value?.commerce.settings?.currency ?? 'USD')
-const imageSrc = computed(() => getAssetUrl(product.value?.image))
+const imageSrc = computed(() => getAssetUrl(product.value?.image, { width: 960 }))
 const delivery = computed(() => {
   const st = store.value?.settings
   if (!st) return null

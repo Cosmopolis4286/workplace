@@ -4,6 +4,12 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Imágenes: miniaturas y carga perezosa (2026-12-24)
+- **Miniaturas en vez de originales.** El backend ya generaba miniaturas WebP (`?w=96|160|320|640|960`), pero ~30 imágenes de la app pedían el archivo original: hasta los avatares de 40 px (lista de pedidos, solicitudes, reseñas, seguidores, encabezado) y las fotos de las tarjetas de productos y servicios. Ahora cada una pide el ancho que necesita (160 px para avatares, 320–640 para tarjetas, 960 para portadas y detalle). Para las URL que ya llegan resueltas (tarjetas del catálogo, menú y carrito) hay un ayudante nuevo, `withThumb`.
+- **Carga perezosa.** 21 imágenes de listas, tarjetas, widgets y modales ahora llevan `loading="lazy" decoding="async"` (antes solo 12 de 68): las que están fuera de pantalla no se descargan hasta acercarse. Se dejaron sin cambios las de portada (`fetchpriority="high"`), cabecera y barra lateral, vistas previas y códigos QR. El ahorro por modo de ahorro de datos se mantiene.
+- Comprobado en un navegador con 24 productos simulados: todas las fotos se piden con `?w=640` y al cargar `/search` se descargan 20 de 24 (el resto al bajar). **No medí el ahorro en bytes** con fotos reales (la sandbox no tiene las de producción); una foto de cámara de 1–4 MB pasa a una miniatura de decenas de KB.
+- Prueba nueva `withThumb.test.ts`.
+
 ### Carga más rápida de JavaScript (2026-12-24)
 - **Sentry ya no frena el arranque.** El plugin esperaba (`await`) a descargar ~450 KB (dos fragmentos) antes de montar la app. Ahora se carga en segundo plano cuando el navegador está libre; los errores que ocurran mientras tanto se guardan y se envían al iniciar. Comprobado: errores lanzados a partir de 0,5 s llegan a Sentry (antes de eso la app ni había arrancado, igual que antes).
 - **Se quita el prefetch de ~66 fragmentos (1,3 MB).** Nuxt añadía un `<link rel="prefetch">` por cada pantalla de la app en todas las páginas, aunque el usuario no las abra: en datos móviles compite con lo que se está viendo y gasta plan. Cada pantalla se descarga al visitarla; el service worker sigue precacheando todo para uso sin conexión.

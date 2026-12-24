@@ -149,7 +149,7 @@ const { get } = useApi()
 const { isAuthenticated } = useAuth()
 const { getAssetUrl } = useAssetUrl()
 const layout = computed(() => (isAuthenticated.value ? 'default' : 'public'))
-const assetSrc = (p: string) => getAssetUrl(p) ?? ''
+const assetSrc = (p: string) => getAssetUrl(p, { width: 320 }) ?? ''
 
 const tabs = [
   { key: 'negocios', label: 'Negocios' },

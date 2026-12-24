@@ -93,7 +93,7 @@
           @click="$emit('open-detail', req)"
         >
           <!-- Avatar -->
-          <img
+          <img loading="lazy" decoding="async"
             v-if="contactAvatarUrl(req)"
             :src="contactAvatarUrl(req)!"
             class="h-10 w-10 rounded-full object-cover flex-shrink-0 ring-1 ring-gray-100"

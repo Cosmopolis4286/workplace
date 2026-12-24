@@ -86,7 +86,7 @@
       >
         <!-- Imagen -->
         <div class="relative aspect-video bg-blue-50 overflow-hidden">
-          <img v-if="srv.images?.[0]" :src="imageSrc(srv.images[0])" :alt="srv.name" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+          <img loading="lazy" decoding="async" v-if="srv.images?.[0]" :src="imageSrc(srv.images[0])" :alt="srv.name" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
           <div v-else class="w-full h-full bg-gradient-to-br from-blue-100 to-indigo-100 flex items-center justify-center">
             <svg class="w-12 h-12 text-blue-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
@@ -114,7 +114,7 @@
           <!-- Proveedor -->
           <div class="flex items-center gap-2 mb-3">
             <div class="w-6 h-6 rounded-full overflow-hidden bg-blue-100 flex-shrink-0">
-              <img v-if="srv.user.avatar" :src="avatarSrc(srv.user.avatar)" :alt="srv.user.firstName" class="w-full h-full object-cover" />
+              <img loading="lazy" decoding="async" v-if="srv.user.avatar" :src="avatarSrc(srv.user.avatar)" :alt="srv.user.firstName" class="w-full h-full object-cover" />
               <span v-else class="w-full h-full flex items-center justify-center text-[10px] font-bold text-blue-600">
                 {{ srv.user.firstName[0] }}{{ srv.user.lastName[0] }}
               </span>
@@ -231,8 +231,8 @@ defineEmits<{
 
 const { getAssetUrl } = useAssetUrl()
 const { formatNumber } = useDateFormat()
-function avatarSrc(avatar: string) { return getAssetUrl(avatar) ?? '' }
-function imageSrc(image: string) { return getAssetUrl(image) ?? '' }
+function avatarSrc(avatar: string) { return getAssetUrl(avatar, { width: 160 }) ?? '' }
+function imageSrc(image: string) { return getAssetUrl(image, { width: 640 }) ?? '' }
 function formatPrice(price: number): string {
   return new Intl.NumberFormat('es-CO', { minimumFractionDigits: 0 }).format(price)
 }

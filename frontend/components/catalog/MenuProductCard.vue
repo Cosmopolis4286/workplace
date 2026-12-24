@@ -16,8 +16,8 @@
     </label>
 
     <div class="aspect-square bg-gray-100 rounded-lg mb-4 overflow-hidden relative">
-      <img
-        :src="product.image"
+      <img loading="lazy" decoding="async"
+        :src="withThumb(product.image, 640)"
         :alt="product.name"
         class="w-full h-full object-cover"
         @error="handleImageError"
@@ -140,6 +140,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted } from 'vue'
+import { withThumb } from '~/utils/assetThumb'
 import { availableStock, formatStock } from '~/utils/stockQty'
 import { PencilIcon, TrashIcon, MegaphoneIcon, DocumentDuplicateIcon } from '@heroicons/vue/24/outline'
 import { useDefaultRate } from '~/composables/wallets/useDefaultRate'

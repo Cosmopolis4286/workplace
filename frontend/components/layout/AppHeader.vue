@@ -264,7 +264,7 @@ const userInitials = computed(() => {
 
 const avatarUrl = computed(() => {
   const { getAssetUrl } = useAssetUrl()
-  return getAssetUrl(user.value?.avatar)
+  return getAssetUrl(user.value?.avatar, { width: 160 })
 })
 
 const userEmail = computed(() => user.value?.email ?? '')

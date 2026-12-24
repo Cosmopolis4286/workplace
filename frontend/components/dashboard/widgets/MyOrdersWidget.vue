@@ -46,9 +46,9 @@
         class="flex items-center justify-between p-3 rounded-xl hover:bg-gray-50 transition-colors"
       >
         <div class="flex items-center gap-3 min-w-0">
-          <img
+          <img loading="lazy" decoding="async"
             v-if="getAssetUrl(order.commerce?.avatar)"
-            :src="getAssetUrl(order.commerce?.avatar)!"
+            :src="getAssetUrl(order.commerce?.avatar, { width: 160 })!"
             class="w-10 h-10 rounded-lg object-cover flex-shrink-0 ring-1 ring-gray-100"
           />
           <div v-else class="w-10 h-10 rounded-lg flex items-center justify-center font-bold text-xs flex-shrink-0" :class="avatarClass(order.status)">

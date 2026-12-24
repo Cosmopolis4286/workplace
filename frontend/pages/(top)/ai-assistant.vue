@@ -85,7 +85,7 @@
 
             <div class="flex items-center gap-2 mb-3">
               <div class="w-6 h-6 rounded-full overflow-hidden bg-red-100 flex-shrink-0">
-                <img v-if="srv.user.avatar" :src="avatarSrc(srv.user.avatar)" :alt="srv.user.firstName" class="w-full h-full object-cover" />
+                <img loading="lazy" decoding="async" v-if="srv.user.avatar" :src="avatarSrc(srv.user.avatar)" :alt="srv.user.firstName" class="w-full h-full object-cover" />
                 <span v-else class="w-full h-full flex items-center justify-center text-[10px] font-bold text-workplace-red">
                   {{ srv.user.firstName[0] }}{{ srv.user.lastName[0] }}
                 </span>
@@ -144,7 +144,7 @@ const { searching, error, lastSearch, searchNeed } = useAiNeeds()
 const { getAssetUrl } = useAssetUrl()
 const toast = useToast()
 
-function avatarSrc(avatar: string) { return getAssetUrl(avatar) ?? '' }
+function avatarSrc(avatar: string) { return getAssetUrl(avatar, { width: 160 }) ?? '' }
 
 const categoryId = ref('')
 const budgetMax = ref<number | null>(null)

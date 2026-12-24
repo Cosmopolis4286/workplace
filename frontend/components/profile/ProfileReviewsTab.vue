@@ -44,7 +44,7 @@
         />
         <div class="flex flex-wrap items-center gap-2 mt-3">
           <div v-for="(photo, i) in reviewForm.photos" :key="photo" class="relative h-16 w-16">
-            <img :src="photoSrc(photo, 160)" alt="Foto de tu reseña" class="h-16 w-16 rounded-lg object-cover border border-gray-200">
+            <img loading="lazy" decoding="async" :src="photoSrc(photo, 160)" alt="Foto de tu reseña" class="h-16 w-16 rounded-lg object-cover border border-gray-200">
             <button
               type="button"
               class="absolute -top-1.5 -right-1.5 h-5 w-5 rounded-full bg-gray-900 text-white text-xs leading-5 text-center"

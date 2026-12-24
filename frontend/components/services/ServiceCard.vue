@@ -2,7 +2,7 @@
   <div class="card p-5 flex flex-col gap-3 hover:shadow-md transition-shadow">
     <!-- Image -->
     <div v-if="mainImage" class="-mx-5 -mt-5 mb-1 h-40 bg-gray-100 rounded-t-2xl overflow-hidden">
-      <img
+      <img loading="lazy" decoding="async"
         :src="mainImage"
         :alt="service.name"
         class="w-full h-full object-cover"
@@ -172,7 +172,7 @@ const props = defineProps<{
 }>()
 
 const { getAssetUrl } = useAssetUrl()
-const mainImage = computed(() => getAssetUrl(props.service.images?.[0]))
+const mainImage = computed(() => getAssetUrl(props.service.images?.[0], { width: 640 }))
 
 defineEmits<{
   'toggle-status': [service: Service]

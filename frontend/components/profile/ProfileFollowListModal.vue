@@ -15,7 +15,7 @@
             <div v-if="loading" class="p-4 text-center text-gray-400 text-sm">Cargando...</div>
             <div v-for="u in users" :key="u.id" class="flex items-center gap-3 px-5 py-3 hover:bg-gray-50">
               <div class="h-9 w-9 rounded-full overflow-hidden flex-shrink-0 bg-gradient-to-br from-workplace-red to-red-700 flex items-center justify-center">
-                <img v-if="u.avatar" loading="lazy" decoding="async" :src="getAssetUrl(u.avatar) ?? ''" class="h-full w-full object-cover">
+                <img v-if="u.avatar" loading="lazy" decoding="async" :src="getAssetUrl(u.avatar, { width: 160 }) ?? ''" class="h-full w-full object-cover">
                 <span v-else class="text-white text-sm font-bold">{{ u.firstName[0] }}</span>
               </div>
               <div class="flex-1 min-w-0">

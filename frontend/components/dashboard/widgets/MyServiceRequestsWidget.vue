@@ -45,9 +45,9 @@
         :to="`/service-requests?open=${req.id}`"
         class="flex items-center gap-3 p-3 rounded-xl hover:bg-gray-50 transition-colors"
       >
-        <img
+        <img loading="lazy" decoding="async"
           v-if="getAssetUrl(req.providerAvatar)"
-          :src="getAssetUrl(req.providerAvatar)!"
+          :src="getAssetUrl(req.providerAvatar, { width: 160 })!"
           class="w-11 h-11 rounded-xl object-cover flex-shrink-0 ring-1 ring-gray-100"
         />
         <div v-else class="w-11 h-11 bg-purple-100 rounded-xl flex items-center justify-center text-purple-700 font-bold text-sm flex-shrink-0">

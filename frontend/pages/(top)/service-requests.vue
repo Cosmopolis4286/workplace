@@ -148,7 +148,7 @@ const isNormal = computed(() => user.value?.role === 'NORMAL')
 const viewMode = ref<'requests' | 'inquiries'>(route.query.view === 'inquiries' ? 'inquiries' : 'requests')
 
 function contactAvatarUrl(req: ServiceRequest): string | null {
-  return getAssetUrl(viewAs.value === 'provider' ? req.clientAvatar : req.providerAvatar)
+  return getAssetUrl(viewAs.value === 'provider' ? req.clientAvatar : req.providerAvatar, { width: 160 })
 }
 
 const filters = REQUEST_FILTERS

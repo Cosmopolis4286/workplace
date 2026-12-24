@@ -23,7 +23,7 @@
       <div class="h-16 w-16 rounded-xl overflow-hidden bg-gray-100 flex-shrink-0">
         <img loading="lazy" decoding="async"
           v-if="srv.images?.[0]"
-          :src="getAssetUrl(srv.images[0]) ?? undefined"
+          :src="getAssetUrl(srv.images[0], { width: 320 }) ?? undefined"
           :alt="srv.name"
           class="h-full w-full object-cover"
         >

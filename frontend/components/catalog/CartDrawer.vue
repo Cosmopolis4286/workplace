@@ -105,9 +105,9 @@
               >
                 <!-- Image -->
                 <div class="w-16 h-16 rounded-xl overflow-hidden bg-gray-200 flex-shrink-0">
-                  <img
+                  <img loading="lazy" decoding="async"
                     v-if="item.product.image"
-                    :src="item.product.image"
+                    :src="withThumb(item.product.image, 160)"
                     :alt="item.product.name"
                     class="w-full h-full object-cover"
                   />
@@ -242,6 +242,7 @@
 
 <script setup lang="ts">
 import { ref } from 'vue'
+import { withThumb } from '~/utils/assetThumb'
 import { useCart } from '~/composables/catalog/useCart'
 
 const {

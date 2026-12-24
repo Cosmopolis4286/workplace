@@ -118,7 +118,7 @@ async function copyLink() {
 }
 
 const layout = computed(() => (isAuthenticated.value ? 'default' : 'public'))
-const imageSrc = computed(() => getAssetUrl(service.value?.images?.[0]))
+const imageSrc = computed(() => getAssetUrl(service.value?.images?.[0], { width: 960 }))
 const isOwn = computed(() => !!user.value && service.value?.user.id === user.value.id)
 const providerName = computed(() =>
   service.value ? `${service.value.user.firstName} ${service.value.user.lastName}`.trim() : ''

@@ -424,8 +424,8 @@ async function toggleFollow() {
 }
 
 // Logo y portada propios de la tienda; sin ellos, los del perfil del dueño.
-const coverSrc = computed(() => getAssetUrl(store.value?.storeBanner || store.value?.user?.coverImage))
-const avatarSrc = computed(() => getAssetUrl(store.value?.storeLogo || store.value?.user?.avatar))
+const coverSrc = computed(() => getAssetUrl(store.value?.storeBanner || store.value?.user?.coverImage, { width: 960 }))
+const avatarSrc = computed(() => getAssetUrl(store.value?.storeLogo || store.value?.user?.avatar, { width: 320 }))
 const themeStyle = computed(() => brandStyle(store.value?.brandColor))
 const initials = computed(() => (store.value?.name ?? '?').trim().charAt(0).toUpperCase())
 
