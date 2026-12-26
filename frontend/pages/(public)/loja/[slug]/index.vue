@@ -326,7 +326,7 @@ interface PublicStore {
   catalogGrouping?: string | null
   storeLogo?: string | null
   storeBanner?: string | null
-  settings: { avgPrepTime: number | null; avgDeliveryTime: number | null; deliveryFee: number | null; freeDeliveryMinimum: number | null; currency?: string | null; deliveryZones?: { name: string; fee: number }[]; pickupEnabled?: boolean } | null
+  settings: { avgPrepTime: number | null; avgDeliveryTime: number | null; deliveryFee: number | null; freeDeliveryMinimum: number | null; currency?: string | null; deliveryZones?: { name: string; fee: number }[]; pickupEnabled?: boolean; platformDelivery?: boolean } | null
   isPublic?: boolean
   followersCount?: number
   isFollowing?: boolean

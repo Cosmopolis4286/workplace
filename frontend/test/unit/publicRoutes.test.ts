@@ -12,6 +12,10 @@ describe('isPublicRoute', () => {
     expect(isPublicRoute('/search')).toBe(true)
   })
 
+  it('allows the food network directory for guests', () => {
+    expect(isPublicRoute('/comida')).toBe(true)
+  })
+
   it('allows public profile pages by prefix', () => {
     expect(isPublicRoute('/p/juanperez')).toBe(true)
   })

@@ -46,4 +46,12 @@ describe('buildDeliveryChips', () => {
     expect(texts({ avgDeliveryTime: 30, deliveryZones: [] })).toEqual(['Retiro en el local'])
     expect(texts({ pickupEnabled: false, deliveryZones: [] })).toEqual([])
   })
+
+  it('marca el reparto de WorkPlace cuando el comercio no tiene repartidor propio', () => {
+    expect(texts({
+      deliveryZones: [{ name: 'Centro', fee: 2 }],
+      platformDelivery: true,
+      pickupEnabled: false,
+    })).toEqual(['Envío $2.00', 'Reparto por WorkPlace'])
+  })
 })

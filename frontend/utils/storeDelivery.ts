@@ -8,6 +8,7 @@ export interface StoreDeliverySettings {
   freeDeliveryMinimum?: number | null
   deliveryZones?: readonly { readonly name: string; readonly fee: number }[] | null
   pickupEnabled?: boolean
+  platformDelivery?: boolean
 }
 
 export interface DeliveryChip {
@@ -43,6 +44,9 @@ export function buildDeliveryChips(
     chips.push({ key: 'delivery', icon: '🛵', text })
     if (freeFrom > 0 && max > 0) {
       chips.push({ key: 'free', icon: '🎁', text: `Envío gratis desde ${money(freeFrom)}` })
+    }
+    if (settings.platformDelivery) {
+      chips.push({ key: 'platform', icon: '✅', text: 'Reparto por WorkPlace' })
     }
     if (eta > 0) chips.push({ key: 'eta', icon: '⏱', text: `Entrega ~${eta} min` })
   }

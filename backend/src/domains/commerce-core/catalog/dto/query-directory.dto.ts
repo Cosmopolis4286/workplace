@@ -19,6 +19,11 @@ export class QueryDirectoryDto {
   @MaxLength(60)
   type?: string;
 
+  // '1' = solo negocios que venden comida preparada (red de comida).
+  @IsOptional()
+  @Matches(/^1$/)
+  food?: string;
+
   @IsOptional()
   @Matches(/^\d{1,4}$/)
   page?: string;

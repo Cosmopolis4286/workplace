@@ -17,6 +17,7 @@ import { CatalogService } from './catalog.service';
 import { SponsoredPlacementsService } from './sponsored-placements.service';
 import { StockNoticesService } from './stock-notices.service';
 import { WantedService } from './wanted.service';
+import { PlatformDeliveryService } from './platform-delivery.service';
 import { CreateWantedDto, RespondWantedDto } from './dto/wanted.dto';
 import { CreateStockNoticeDto } from './dto/create-stock-notice.dto';
 import { PurchaseSponsoredPlacementDto } from './dto/purchase-sponsored-placement.dto';
@@ -50,7 +51,8 @@ export class CatalogController {
     private readonly commerceResolver: CommerceResolverService,
     private readonly sponsored: SponsoredPlacementsService,
     private readonly stockNotices: StockNoticesService,
-    private readonly wanted: WantedService
+    private readonly wanted: WantedService,
+    private readonly platformDelivery: PlatformDeliveryService
   ) {}
 
   @Get('categories')
@@ -277,11 +279,32 @@ export class CatalogController {
     const commerceId = await this.commerceResolver.find(user.id);
     if (!commerceId)
       return { data: [], total: 0, page: 1, limit: 50, totalPages: 0 };
-    return this.catalogService.getOrdersForCommerce(commerceId, {
-      status,
-      page: page ? parseInt(page) : 1,
-      limit: limit ? parseInt(limit) : 50,
-    });
+    const [orders, platformDeliveryEnabled] = await Promise.all([
+      this.catalogService.getOrdersForCommerce(commerceId, {
+        status,
+        page: page ? parseInt(page) : 1,
+        limit: limit ? parseInt(limit) : 50,
+      }),
+      this.platformDelivery.isEnabled(commerceId),
+    ]);
+    return {
+      ...(await this.platformDelivery.attach(orders)),
+      platformDeliveryEnabled,
+    };
+  }
+
+  // Pide un repartidor de la plataforma para un pedido a domicilio (comercios
+  // con «Repartidores de WorkPlace» activado).
+  @Post('orders/:id/request-delivery')
+  @UseGuards(JwtAuthGuard, PermissionsGuard, CapabilityGuard)
+  @RequireCapability('HAS_COMMERCE')
+  @RequirePermission('catalog:manage_orders')
+  async requestDelivery(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: any
+  ) {
+    const commerceId = await this.commerceResolver.resolve(user.id);
+    return this.platformDelivery.requestForOrder(id, commerceId);
   }
 
   @Patch('orders/:id/status')
@@ -367,16 +390,18 @@ export class CatalogController {
 
   @Get('orders/sent')
   @UseGuards(JwtAuthGuard)
-  getOrdersSent(
+  async getOrdersSent(
     @CurrentUser() user: any,
     @Query('status') status?: string,
     @Query('page') page?: string,
     @Query('limit') limit?: string
   ) {
-    return this.catalogService.getOrdersSentByRequester(user.id, {
-      status,
-      page: page ? parseInt(page) : 1,
-      limit: limit ? parseInt(limit) : 50,
-    });
+    return this.platformDelivery.attach(
+      await this.catalogService.getOrdersSentByRequester(user.id, {
+        status,
+        page: page ? parseInt(page) : 1,
+        limit: limit ? parseInt(limit) : 50,
+      })
+    );
   }
 }

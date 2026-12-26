@@ -61,6 +61,8 @@ export interface CommerceSettings {
   // Zonas de entrega del catálogo público, en la moneda del comercio.
   deliveryZones?: { name: string; fee: number }[]
   pickupEnabled?: boolean
+  // Pide los repartos a los repartidores aprobados de la plataforma.
+  platformDelivery?: boolean
   notifyNewOrders: boolean
   notifyLowStock: boolean
   notifyDailyReports: boolean

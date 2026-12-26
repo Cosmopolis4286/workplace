@@ -44,6 +44,19 @@
           </div>
           <p class="text-xs text-gray-500 truncate">{{ itemsSummary(mo) }}</p>
           <p v-if="mo.address" class="text-xs text-gray-400 mt-0.5">📍 {{ mo.address }}{{ mo.city ? `, ${mo.city}` : '' }}</p>
+          <!-- Reparto de la plataforma: visible siempre (en el móvil no hay hover). -->
+          <div v-if="mo.deliveryType === 'HOME_DELIVERY' && mo.status !== 'CLOSED' && mo.status !== 'CANCELLED' && (platformDeliveryEnabled || mo.platformDelivery)" class="mt-2">
+            <p v-if="mo.platformDelivery && mo.platformDelivery.status !== 'CANCELLED'" class="text-xs text-gray-700">
+              🛵 {{ mo.platformDelivery.label }}<template v-if="mo.platformDelivery.driverName"> · {{ mo.platformDelivery.driverName }}</template>
+            </p>
+            <button
+              v-else
+              class="text-xs px-2.5 py-1 rounded-lg font-semibold bg-orange-500 hover:bg-orange-600 text-white disabled:opacity-50"
+              :disabled="requestingId === mo.id"
+              title="Un repartidor aprobado de WorkPlace toma el envío; gana la tarifa de la zona"
+              @click="requestDelivery(mo)"
+            >{{ requestingId === mo.id ? 'Pidiendo…' : mo.platformDelivery ? 'Pedir repartidor otra vez' : '🛵 Pedir repartidor' }}</button>
+          </div>
           <ConversationChat
             v-if="chatOrderId === mo.id && currentUserId"
             class="mt-3"
@@ -144,10 +157,10 @@ const { user: authUser } = useAuth()
 const currentUserId = computed(() => authUser.value?.id ?? '')
 const chatOrderId = ref<string | null>(null)
 
-type MktOrderStatus = 'PENDING' | 'SEEN' | 'CONTACTED' | 'CLOSED'
+type MktOrderStatus = 'PENDING' | 'SEEN' | 'CONTACTED' | 'CLOSED' | 'CANCELLED'
 type MktDeliveryType = 'HOME_DELIVERY' | 'PICKUP' | 'DIGITAL'
 interface MktOrderItem { productId: string; productName: string; unitPrice: number; quantity: number; isBundle: boolean }
-interface MktOrder { id: string; delivery?: { id: string; status: string } | null; requesterId?: string | null; pickupWindow?: string | null; commerceCompletedAt?: string | null; items: MktOrderItem[]; deliveryType: MktDeliveryType; address?: string; city?: string; buyerName: string; buyerPhone: string; buyerEmail?: string; notes?: string; totalEstimate?: number; deliveryZone?: string | null; deliveryFee?: number | string | null; status: MktOrderStatus; createdAt: string }
+interface MktOrder { id: string; delivery?: { id: string; status: string } | null; requesterId?: string | null; pickupWindow?: string | null; commerceCompletedAt?: string | null; items: MktOrderItem[]; deliveryType: MktDeliveryType; address?: string; city?: string; buyerName: string; buyerPhone: string; buyerEmail?: string; notes?: string; totalEstimate?: number; deliveryZone?: string | null; deliveryFee?: number | string | null; status: MktOrderStatus; createdAt: string; platformDelivery?: { status: string; label: string; driverName: string | null } | null }
 
 function itemsSummary(order: MktOrder): string {
   if (!order.items?.length) return ''
@@ -156,9 +169,9 @@ function itemsSummary(order: MktOrder): string {
   return `${totalQty} productos (${order.items.length} tipos)`
 }
 
-const MKT_STATUS_LABELS: Record<MktOrderStatus, string>  = { PENDING: 'Pendiente', SEEN: 'Visto', CONTACTED: 'Contactado', CLOSED: 'Cerrado' }
-const MKT_STATUS_CLASSES: Record<MktOrderStatus, string>  = { PENDING: 'bg-orange-100 text-orange-700', SEEN: 'bg-blue-100 text-blue-700', CONTACTED: 'bg-green-100 text-green-700', CLOSED: 'bg-gray-100 text-gray-500' }
-const MKT_NEXT_STATUS: Record<MktOrderStatus, MktOrderStatus[]> = { PENDING: ['SEEN', 'CONTACTED'], SEEN: ['CONTACTED'], CONTACTED: [], CLOSED: [] }
+const MKT_STATUS_LABELS: Record<MktOrderStatus, string>  = { PENDING: 'Pendiente', SEEN: 'Visto', CONTACTED: 'Contactado', CLOSED: 'Cerrado', CANCELLED: 'Cancelado' }
+const MKT_STATUS_CLASSES: Record<MktOrderStatus, string>  = { PENDING: 'bg-orange-100 text-orange-700', SEEN: 'bg-blue-100 text-blue-700', CONTACTED: 'bg-green-100 text-green-700', CLOSED: 'bg-gray-100 text-gray-500', CANCELLED: 'bg-red-100 text-red-600' }
+const MKT_NEXT_STATUS: Record<MktOrderStatus, MktOrderStatus[]> = { PENDING: ['SEEN', 'CONTACTED'], SEEN: ['CONTACTED'], CONTACTED: [], CLOSED: [], CANCELLED: [] }
 const MKT_DELIVERY_LABELS: Record<MktDeliveryType, string> = { HOME_DELIVERY: '🛵 Domicilio', PICKUP: '🏪 Recoger', DIGITAL: '💻 Digital' }
 
 const { formatDateTimeShort } = useDateFormat()
@@ -176,9 +189,27 @@ async function load() {
     const params = new URLSearchParams({ page: String(page.value), limit: '50' })
     if (statusFilter.value) params.set('status', statusFilter.value)
     const { get } = useApi()
-    const res = await get<{ data: MktOrder[]; totalPages: number }>(`/catalog/orders/mine?${params}`)
+    const res = await get<{ data: MktOrder[]; totalPages: number; platformDeliveryEnabled?: boolean }>(`/catalog/orders/mine?${params}`)
     orders.value = res.data; totalPages.value = res.totalPages
+    platformDeliveryEnabled.value = res.platformDeliveryEnabled === true
   } catch { } finally { loading.value = false }
+}
+
+const platformDeliveryEnabled = ref(false)
+const requestingId = ref<string | null>(null)
+async function requestDelivery(mo: MktOrder) {
+  if (requestingId.value) return
+  requestingId.value = mo.id
+  try {
+    const { post } = useApi()
+    const res = await post<{ data: MktOrder['platformDelivery'] }>(`/catalog/orders/${mo.id}/request-delivery`, {})
+    mo.platformDelivery = res.data
+    useToast().success('Repartidor solicitado', 'Avisamos a los repartidores disponibles. Te llega un aviso cuando alguien lo tome.')
+  } catch (err) {
+    useToast().error('No se pudo pedir el repartidor', getApiErrorMessage(err, 'Intenta de nuevo'))
+  } finally {
+    requestingId.value = null
+  }
 }
 
 const updatingId = ref<string | null>(null)

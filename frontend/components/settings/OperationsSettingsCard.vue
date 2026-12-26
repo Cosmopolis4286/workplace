@@ -53,6 +53,16 @@
           Ofrezco retiro en el local
         </label>
       </div>
+      <!-- Sin repartidor propio: la plataforma consigue uno con la tarifa de la zona. -->
+      <label class="flex items-start gap-2 rounded-xl border border-gray-200 p-3 text-sm text-gray-700 cursor-pointer">
+        <input v-model="form.platformDelivery" type="checkbox" class="mt-0.5 rounded border-gray-300 text-orange-600 focus:ring-orange-500">
+        <span>
+          <strong>No tengo repartidor: usar los de WorkPlace</strong>
+          <span class="block text-xs text-gray-500 mt-0.5">
+            Cuando el pedido esté por salir, pides un repartidor con un toque y lo toma uno aprobado. Lo que cobra es la tarifa de la zona (ya va en el pedido del cliente); si el envío es gratis, la cubres tú. Necesitas al menos una zona con tarifa.
+          </span>
+        </span>
+      </label>
       <div class="p-4 bg-orange-50 rounded-xl border border-orange-100">
         <p class="text-xs font-semibold text-orange-700 mb-2">Resumen de operaciones</p>
         <div class="grid grid-cols-2 gap-2 text-xs text-orange-600">
@@ -97,6 +107,7 @@ const emit = defineEmits<{
     freeDeliveryMinimum: number
     deliveryZones: { name: string; fee: number }[]
     pickupEnabled: boolean
+    platformDelivery: boolean
   }]
 }>()
 
@@ -106,6 +117,7 @@ const form = ref({
   freeDeliveryMinimum: 0,
   deliveryZones: [] as { name: string; fee: number }[],
   pickupEnabled: true,
+  platformDelivery: false,
 })
 
 watch(() => props.settings, (s) => {
@@ -116,6 +128,7 @@ watch(() => props.settings, (s) => {
     freeDeliveryMinimum: Number(s.freeDeliveryMinimum ?? 0),
     deliveryZones: (s.deliveryZones ?? []).map(z => ({ ...z })),
     pickupEnabled: s.pickupEnabled ?? true,
+    platformDelivery: s.platformDelivery ?? false,
   }
 }, { immediate: true })
 

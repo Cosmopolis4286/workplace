@@ -532,6 +532,10 @@ model CommerceSettings {
   deliveryZones       Json    @default("[]")
   // Ofrece retiro en el local (sin costo de envío).
   pickupEnabled       Boolean @default(true)
+  // Sin repartidor propio: el comercio pide el reparto a los repartidores
+  // aprobados de la plataforma (Ride FREIGHT). La tarifa de cada zona es lo que
+  // gana el repartidor y ya va incluida en el pedido del comprador.
+  platformDelivery    Boolean @default(false)
 
   // Notifications
   notifyNewOrders       Boolean @default(true)
@@ -2759,6 +2763,9 @@ model CatalogOrder {
   // el pago directo cobra totalEstimate + deliveryFee.
   deliveryZone    String?
   deliveryFee     Decimal?  @db.Decimal(20, 2)
+  // Envío de la plataforma pedido por el comercio (Ride.id): sin FK para no atar
+  // el pedido al ciclo de vida del viaje. Null = aún no se pidió repartidor.
+  deliveryRideId  String?
   // Solo retiro en local: franja en que el comprador pasará (ver CATALOG_PICKUP_WINDOWS). null = cuando el comercio le avise.
   pickupWindow    String?
 
