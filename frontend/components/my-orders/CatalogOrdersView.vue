@@ -73,6 +73,12 @@
                   {{ formatDate(order.createdAt) }}
                 </span>
               </div>
+              <NuxtLink
+                v-if="order.delivery && !['DELIVERED', 'CANCELLED', 'FAILED'].includes(order.delivery.status)"
+                :to="`/delivery-tracking/${order.delivery.id}`"
+                class="mt-1.5 inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:text-blue-700"
+                @click.stop
+              >🛵 Seguir mi entrega</NuxtLink>
             </div>
           </div>
         </template>
@@ -240,6 +246,7 @@ interface CatalogOrderItem {
 }
 
 interface CatalogOrder {
+  delivery?: { id: string; status: string } | null
   id: string
   commerceName: string
   items: CatalogOrderItem[]

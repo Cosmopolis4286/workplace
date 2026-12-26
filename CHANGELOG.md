@@ -4,6 +4,12 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Pedido del catálogo → entrega (2026-12-26)
+- **«Crear entrega» en cada pedido a domicilio.** El comercio ya no reescribe número, dirección y total a mano: la entrega nace del pedido con la dirección, el total (productos + envío), la zona y el detalle de productos, y vinculada a la cuenta del comprador (chat y seguimiento; el teléfono del comprador sigue sin llegar al comercio). Con pago protegido, la nota avisa al repartidor que no cobre.
+- Un pedido tiene a lo sumo una entrega (índice único; dos clics a la vez dan 409). Nuevo `Delivery.catalogOrderId` (migración incluida) y `POST /delivery/from-catalog-order/:orderId`.
+- El comercio ve «Ver entrega» en el pedido, y el comprador «Seguir mi entrega» en Mis pedidos.
+- Pendiente: cancelar la entrega si se cancela el pedido, y cerrar el pedido al entregarse.
+
 ### Entregas: avisos al repartidor y al cliente, reasignación segura (2026-12-26)
 - **El cliente por fin recibe los avisos de su entrega.** `notifyCustomerDeliveryStatus` pasaba el id de un usuario donde se esperaba el de un comercio; la FK fallaba y el error se tragaba en silencio. Ahora usa `createForUser`.
 - **El repartidor recibe «Nueva entrega» (y «reasignada»)** en su cuenta, con enlace a Mis entregas. El cliente con cuenta se entera también al crear/asignar.

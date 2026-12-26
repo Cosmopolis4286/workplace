@@ -111,6 +111,7 @@ describe('DeliveryService — driver invitations & assignability', () => {
         count: jest.fn().mockResolvedValue(0),
         findMany: jest.fn().mockResolvedValue([]),
       },
+      catalogOrder: { findUnique: jest.fn() },
       user: {
         findUnique: jest.fn(),
       },
@@ -850,6 +851,135 @@ describe('DeliveryService — driver invitations & assignability', () => {
       } as any);
       const [args] = mockPrismaService.delivery.update.mock.calls[0];
       expect(args.data).toEqual({ notes: 'tocar timbre' });
+    });
+  });
+
+  describe('entrega a partir de un pedido del catálogo', () => {
+    const order = (o: Partial<any> = {}) => ({
+      id: 'abcdef12-0000-0000-0000-000000000000',
+      commerceId: 'commerce-1',
+      deliveryType: 'HOME_DELIVERY',
+      status: 'CONTACTED',
+      address: 'Calle 5, casa 3',
+      city: 'Casacoima',
+      buyerName: 'Ana',
+      buyerPhone: '0412-0000000',
+      notes: 'tocar timbre',
+      totalEstimate: 20,
+      deliveryFee: 2.5,
+      deliveryZone: 'Centro',
+      escrowStatus: 'NONE',
+      requesterId: 'buyer-1',
+      items: [
+        { productName: 'Pan', quantity: 2 },
+        { productName: 'Leche', quantity: 1 },
+      ],
+      delivery: null,
+      ...o,
+    });
+
+    beforeEach(() => {
+      mockPrismaService.delivery.create.mockImplementation(({ data }: any) =>
+        Promise.resolve({ id: 'del-new', ...data })
+      );
+    });
+
+    it('copia dirección, total, detalle y vincula al comprador por su cuenta (sin pasarle su teléfono al comercio)', async () => {
+      mockPrismaService.catalogOrder.findUnique.mockResolvedValue(order());
+      await service.createFromCatalogOrder(
+        'u1',
+        'abcdef12-0000-0000-0000-000000000000'
+      );
+      const { data } = mockPrismaService.delivery.create.mock.calls[0][0];
+      expect(data).toMatchObject({
+        orderNumber: 'C-ABCDEF12',
+        customerName: 'Ana',
+        deliveryAddress: 'Calle 5, casa 3, Casacoima',
+        total: 22.5,
+        deliveryFee: 2.5,
+        customerUserId: 'buyer-1',
+        catalogOrderId: 'abcdef12-0000-0000-0000-000000000000',
+        status: 'PENDING',
+      });
+      expect(data.customerPhone).toBeUndefined();
+      expect(data.notes).toContain('2× Pan, 1× Leche');
+      expect(data.notes).toContain('Zona: Centro');
+      expect(data.notes).toContain('tocar timbre');
+      expect(data.deliveryCode).toMatch(/^\d{4}$/);
+    });
+
+    it('con pago protegido avisa al repartidor que no cobre', async () => {
+      mockPrismaService.catalogOrder.findUnique.mockResolvedValue(
+        order({ escrowStatus: 'HELD' })
+      );
+      await service.createFromCatalogOrder(
+        'u1',
+        'abcdef12-0000-0000-0000-000000000000'
+      );
+      expect(
+        mockPrismaService.delivery.create.mock.calls[0][0].data.notes
+      ).toContain('no cobrar');
+    });
+
+    it('con repartidor, nace asignada', async () => {
+      mockPrismaService.catalogOrder.findUnique.mockResolvedValue(order());
+      mockPrismaService.driver.findUnique.mockResolvedValue(baseDriver());
+      const res = await service.createFromCatalogOrder(
+        'u1',
+        'abcdef12-0000-0000-0000-000000000000',
+        'driver-1'
+      );
+      expect(res.status).toBe('ASSIGNED');
+    });
+
+    it('no acepta pedidos de otro comercio, de retiro, cerrados ni sin dirección', async () => {
+      const id = 'abcdef12-0000-0000-0000-000000000000';
+      mockPrismaService.catalogOrder.findUnique.mockResolvedValueOnce(
+        order({ commerceId: 'otro' })
+      );
+      await expect(
+        service.createFromCatalogOrder('u1', id)
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      mockPrismaService.catalogOrder.findUnique.mockResolvedValueOnce(
+        order({ deliveryType: 'PICKUP' })
+      );
+      await expect(service.createFromCatalogOrder('u1', id)).rejects.toThrow(
+        'entrega a domicilio'
+      );
+      mockPrismaService.catalogOrder.findUnique.mockResolvedValueOnce(
+        order({ status: 'CANCELLED' })
+      );
+      await expect(service.createFromCatalogOrder('u1', id)).rejects.toThrow(
+        'cerrado o cancelado'
+      );
+      mockPrismaService.catalogOrder.findUnique.mockResolvedValueOnce(
+        order({ address: ' ', city: null })
+      );
+      await expect(service.createFromCatalogOrder('u1', id)).rejects.toThrow(
+        'dirección'
+      );
+      mockPrismaService.catalogOrder.findUnique.mockResolvedValueOnce(null);
+      await expect(
+        service.createFromCatalogOrder('u1', id)
+      ).rejects.toBeInstanceOf(NotFoundException);
+      expect(mockPrismaService.delivery.create).not.toHaveBeenCalled();
+    });
+
+    it('un pedido no genera dos entregas (ya existe, o dos clics a la vez)', async () => {
+      const id = 'abcdef12-0000-0000-0000-000000000000';
+      mockPrismaService.catalogOrder.findUnique.mockResolvedValueOnce(
+        order({ delivery: { id: 'del-1' } })
+      );
+      await expect(service.createFromCatalogOrder('u1', id)).rejects.toThrow(
+        'ya tiene una entrega'
+      );
+      mockPrismaService.catalogOrder.findUnique.mockResolvedValueOnce(order());
+      mockPrismaService.delivery.create.mockRejectedValueOnce({
+        code: 'P2002',
+      });
+      await expect(service.createFromCatalogOrder('u1', id)).rejects.toThrow(
+        'ya tiene una entrega'
+      );
     });
   });
 

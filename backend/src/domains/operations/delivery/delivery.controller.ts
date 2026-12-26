@@ -8,6 +8,7 @@ import {
   Delete,
   Body,
   Param,
+  ParseUUIDPipe,
   Query,
   UseGuards,
   HttpCode,
@@ -28,7 +29,7 @@ import { CreateDeliveryDto } from './dto/create-delivery.dto';
 import { UpdateDeliveryDto } from './dto/update-delivery.dto';
 import { QueryDeliveriesDto } from './dto/query-delivery.dto';
 import { DeliveryStatus, DriverStatus } from '@prisma/client';
-import { IsEnum, IsString } from 'class-validator';
+import { IsEnum, IsOptional, IsString, IsUUID } from 'class-validator';
 
 class UpdateDeliveryStatusDto {
   @IsEnum(DeliveryStatus)
@@ -38,6 +39,13 @@ class UpdateDeliveryStatusDto {
 class UpdateDriverStatusDto {
   @IsEnum(DriverStatus)
   status: DriverStatus;
+}
+
+class CreateFromCatalogOrderDto {
+  @IsOptional()
+  @IsString()
+  @IsUUID()
+  driverId?: string;
 }
 
 class AssignDriverDto {
@@ -126,6 +134,23 @@ export class DeliveryController {
   @RequirePermission('delivery:create')
   create(@CurrentUser() user: { id: string }, @Body() dto: CreateDeliveryDto) {
     return this.deliveryService.createDelivery(user.id, dto);
+  }
+
+  // Genera la entrega de un pedido del catálogo con entrega a domicilio.
+  @Post('from-catalog-order/:orderId')
+  @RequireKycOperation('delivery.create')
+  @UseGuards(EmailVerifiedGuard, KycApprovedGuard)
+  @RequirePermission('delivery:create')
+  createFromCatalogOrder(
+    @CurrentUser() user: { id: string },
+    @Param('orderId', ParseUUIDPipe) orderId: string,
+    @Body() dto: CreateFromCatalogOrderDto
+  ) {
+    return this.deliveryService.createFromCatalogOrder(
+      user.id,
+      orderId,
+      dto.driverId
+    );
   }
 
   @Put(':id')
