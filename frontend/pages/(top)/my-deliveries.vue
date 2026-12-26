@@ -20,6 +20,9 @@
       <p v-if="Number(cash.netPending) > 0">Debes entregar <strong>${{ Number(cash.netPending).toFixed(2) }}</strong> al comercio.</p>
       <p v-else-if="Number(cash.netPending) < 0">El comercio te debe <strong>${{ Math.abs(Number(cash.netPending)).toFixed(2) }}</strong>.</p>
       <p v-else>No debes entregar nada: el efectivo cubre justo tu ganancia.</p>
+      <a :href="settlementWhatsappUrl" target="_blank" rel="noopener" class="inline-block pt-1 font-medium text-green-700 underline">
+        Enviar este resumen al comercio por WhatsApp
+      </a>
     </div>
 
     <div v-if="loading" class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -73,6 +76,7 @@
 </template>
 
 <script setup lang="ts">
+import { deliveryWhatsappUrl, driverSettlementText } from '~/utils/deliveryWhatsapp'
 import { TruckIcon } from '@heroicons/vue/24/outline'
 import DriverDeliveryActions from '~/components/delivery/DriverDeliveryActions.vue'
 import ConversationChat from '~/components/conversations/ConversationChat.vue'
@@ -110,6 +114,20 @@ function hasCoords(lat?: number | null, lng?: number | null): boolean {
 }
 
 // Efectivo por rendir (solo informativo: lo cierra el comercio).
+const settlementWhatsappUrl = computed(() =>
+  cash.value
+    ? deliveryWhatsappUrl(
+        null,
+        driverSettlementText({
+          driverName: user.value?.firstName,
+          deliveriesCount: cash.value.deliveriesCount,
+          cashCollected: Number(cash.value.cashPending),
+          earnings: Number(cash.value.earnings),
+          net: Number(cash.value.netPending),
+        }),
+      )
+    : '#',
+)
 const cash = ref<{ cashPending: string; earnings: string; netPending: string; deliveriesCount: number; cashCount: number } | null>(null)
 async function fetchCash() {
   try {

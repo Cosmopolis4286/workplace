@@ -9,6 +9,15 @@
         💬 Escríbele a {{ delivery.customerName }} por el chat
       </span>
     </div>
+    <!-- Avisos rápidos por WhatsApp: abre el chat con el texto listo -->
+    <div v-if="whatsappReady && !['DELIVERED', 'CANCELLED', 'FAILED'].includes(delivery.status)" class="flex flex-wrap gap-2">
+      <a :href="waLink('onTheWay')" target="_blank" rel="noopener" class="rounded-lg border border-green-200 bg-green-50 px-3 py-1.5 text-xs font-medium text-green-700 hover:bg-green-100">
+        🛵 Avisar: voy en camino
+      </a>
+      <a :href="waLink('arrived')" target="_blank" rel="noopener" class="rounded-lg border border-green-200 bg-green-50 px-3 py-1.5 text-xs font-medium text-green-700 hover:bg-green-100">
+        📍 Avisar: ya llegué
+      </a>
+    </div>
     <p class="text-sm text-gray-600">
       {{ delivery.deliveryAddress }}
       <span v-if="delivery.notes" class="block text-xs text-gray-400 mt-0.5">Nota: {{ delivery.notes }}</span>
@@ -67,7 +76,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import {
   DELIVERY_COLLECTION_LABELS,
   DELIVERY_STATUS_CLASSES,
@@ -79,11 +88,29 @@ import {
 import { useDriverDeliveries, type DriverStatusUpdate } from '~/composables/delivery/useDriverDeliveries'
 import { formatPaymentAmount } from '~/composables/payments/useDirectPayments'
 import { getApiErrorMessage } from '~/composables/core/useApiErrors'
+import { useAuth } from '~/composables/auth/useAuth'
+import { toWhatsappNumber } from '~/utils/fiadoReminder'
+import { deliveryWhatsappUrl, driverToCustomerText } from '~/utils/deliveryWhatsapp'
 
 const props = defineProps<{ delivery: Delivery }>()
 const emit = defineEmits<{ updated: [Delivery] }>()
 
 const { updateStatus } = useDriverDeliveries()
+const { user: authUser } = useAuth()
+
+// WhatsApp al cliente con el aviso listo; solo si su teléfono sirve.
+const whatsappReady = computed(() => !!toWhatsappNumber(props.delivery.customerPhone))
+function waLink(kind: 'onTheWay' | 'arrived') {
+  return deliveryWhatsappUrl(
+    props.delivery.customerPhone,
+    driverToCustomerText({
+      customerName: props.delivery.customerName,
+      orderNumber: props.delivery.orderNumber,
+      kind,
+      driverName: authUser.value?.firstName,
+    }),
+  )
+}
 const mode = ref<'deliver' | 'fail' | null>(null)
 const code = ref('')
 const method = ref<DeliveryCollectionMethod | null>(null)
