@@ -94,6 +94,19 @@
             :disabled="updatingId === mo.id"
             @click="updateStatus(mo.id, ns)"
           >{{ MKT_STATUS_LABELS[ns] }}</button>
+          <NuxtLink
+            v-if="mo.delivery"
+            to="/delivery"
+            class="text-xs px-2 py-1 rounded-lg font-medium bg-purple-100 hover:bg-purple-200 text-purple-700 text-center transition-colors"
+            title="Esta entrega ya está en el módulo de Entregas"
+          >Ver entrega</NuxtLink>
+          <button
+            v-else-if="mo.deliveryType === 'HOME_DELIVERY' && mo.address && ['PENDING', 'SEEN', 'CONTACTED'].includes(mo.status)"
+            class="text-xs px-2 py-1 rounded-lg font-medium bg-purple-100 hover:bg-purple-200 text-purple-700 transition-colors disabled:opacity-50"
+            :disabled="creatingDeliveryId === mo.id"
+            title="Genera la entrega con la dirección y el total del pedido, lista para asignar a un repartidor"
+            @click="createDelivery(mo)"
+          >{{ creatingDeliveryId === mo.id ? 'Creando…' : 'Crear entrega' }}</button>
           <button
             class="text-xs px-2 py-1 rounded-lg font-medium bg-blue-100 hover:bg-blue-200 text-blue-700 transition-colors"
             @click="chatOrderId = chatOrderId === mo.id ? null : mo.id"
@@ -147,7 +160,7 @@ const chatOrderId = ref<string | null>(null)
 type MktOrderStatus = 'PENDING' | 'SEEN' | 'CONTACTED' | 'CLOSED' | 'CANCELLED'
 type MktDeliveryType = 'HOME_DELIVERY' | 'PICKUP' | 'DIGITAL'
 interface MktOrderItem { productId: string; productName: string; unitPrice: number; quantity: number; isBundle: boolean }
-interface MktOrder { id: string; requesterId?: string | null; pickupWindow?: string | null; commerceCompletedAt?: string | null; items: MktOrderItem[]; deliveryType: MktDeliveryType; address?: string; city?: string; buyerName: string; buyerPhone: string; buyerEmail?: string; notes?: string; totalEstimate?: number; deliveryZone?: string | null; deliveryFee?: number | string | null; status: MktOrderStatus; createdAt: string; platformDelivery?: { status: string; label: string; driverName: string | null } | null }
+interface MktOrder { id: string; delivery?: { id: string; status: string } | null; requesterId?: string | null; pickupWindow?: string | null; commerceCompletedAt?: string | null; items: MktOrderItem[]; deliveryType: MktDeliveryType; address?: string; city?: string; buyerName: string; buyerPhone: string; buyerEmail?: string; notes?: string; totalEstimate?: number; deliveryZone?: string | null; deliveryFee?: number | string | null; status: MktOrderStatus; createdAt: string; platformDelivery?: { status: string; label: string; driverName: string | null } | null }
 
 function itemsSummary(order: MktOrder): string {
   if (!order.items?.length) return ''
@@ -231,6 +244,24 @@ async function markDelivered(id: string) {
     }
   } finally {
     updatingId.value = null
+  }
+}
+
+// Genera la entrega del pedido (dirección, total y detalle ya copiados); el
+// comercio solo le asigna repartidor desde Entregas.
+const creatingDeliveryId = ref<string | null>(null)
+async function createDelivery(mo: MktOrder) {
+  if (creatingDeliveryId.value) return
+  creatingDeliveryId.value = mo.id
+  try {
+    const { post } = useApi()
+    const created = await post<{ id: string; status: string }>(`/delivery/from-catalog-order/${mo.id}`, {})
+    mo.delivery = { id: created.id, status: created.status }
+    useToast().success('Entrega creada', 'Asígnale un repartidor desde Entregas.')
+  } catch (err) {
+    useToast().error('No se pudo crear la entrega', getApiErrorMessage(err, 'Inténtalo de nuevo'))
+  } finally {
+    creatingDeliveryId.value = null
   }
 }
 

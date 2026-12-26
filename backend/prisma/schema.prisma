@@ -1115,6 +1115,12 @@ model Delivery {
   // corta la emisión WS y evita exponer ubicación fuera de ese período.
   trackingActive Boolean @default(false)
 
+  // Pedido del catálogo del que nace esta entrega (null = cargada a mano).
+  // @unique: un pedido tiene a lo sumo una entrega. SetNull: borrar el pedido
+  // no borra el historial de la entrega.
+  catalogOrderId String?       @unique
+  catalogOrder   CatalogOrder? @relation(fields: [catalogOrderId], references: [id], onDelete: SetNull)
+
   // Prueba de entrega: código de 4 dígitos que el cliente le da al
   // repartidor. Sin él, el repartidor no puede marcarla entregada (el
   // comercio sí, desde su panel).
@@ -2736,6 +2742,9 @@ model CatalogOrder {
   // Cuándo se le pidió al comprador que reseñe la tienda (una sola vez por
   // pedido; ver ReviewReminderScheduler).
   reviewReminderSentAt DateTime?
+
+  // Entrega que el comercio generó a partir de este pedido (a domicilio).
+  delivery Delivery?
 
   createdAt DateTime @default(now())
 

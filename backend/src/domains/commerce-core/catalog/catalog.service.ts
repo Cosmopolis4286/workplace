@@ -2374,6 +2374,7 @@ export class CatalogService {
         orderBy: { createdAt: 'desc' },
         skip,
         take: limit,
+        include: { delivery: { select: { id: true, status: true } } },
       }),
       this.prisma.catalogOrder.count({ where }),
     ]);
@@ -2412,6 +2413,7 @@ export class CatalogService {
         orderBy: { createdAt: 'desc' },
         skip,
         take: limit,
+        include: { delivery: { select: { id: true, status: true } } },
       }),
       this.prisma.catalogOrder.count({ where }),
     ]);

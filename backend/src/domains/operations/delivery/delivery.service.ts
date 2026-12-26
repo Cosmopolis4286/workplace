@@ -10,6 +10,11 @@ import { I18nService } from 'nestjs-i18n';
 import { v4 as uuidv4 } from 'uuid';
 import { randomInt } from 'crypto';
 import { round } from '../../../common/money/money';
+import {
+  caracasDateTime,
+  caracasDayStart,
+  caracasYmdOf,
+} from '../../../common/utils/caracas-date.util';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { CommerceResolverService } from '../../../common/commerce-resolver/commerce-resolver.service';
 import { NotificationsService } from '../../engagement/notifications/notifications.service';
@@ -38,11 +43,19 @@ import { TrackingGateway } from './tracking/tracking.gateway';
 const DRIVER_INVITATION_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 días
 const LEGACY_DRIVER_GRACE_MS = 30 * 24 * 60 * 60 * 1000; // 30 días
 
+// Los días se cuentan en hora de Caracas (UTC-4): el servidor corre en UTC y
+// con `getDate()` el «hoy» de las estadísticas cambiaba a las 8 pm de Caracas.
 function startOfDay(d: Date) {
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0, 0);
+  return caracasDayStart(d);
 }
 function endOfDay(d: Date) {
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59, 999);
+  return new Date(caracasDayStart(d, 1).getTime() - 1);
+}
+/** Inicio del día de Caracas de lo que mandó el cliente (YYYY-MM-DD o ISO). */
+function startOfRequestedDay(value: string): Date {
+  const ymd = caracasYmdOf(value);
+  if (!ymd) throw new BadRequestException('Fecha inválida');
+  return caracasDateTime(ymd);
 }
 
 // Avances que puede hacer el repartidor desde su app (nunca hacia atrás ni
@@ -161,6 +174,52 @@ export class DeliveryService {
     if (delivery.commerceId !== commerceId)
       throw new ForbiddenException(this.i18n.t('common.errors.access_denied'));
     return delivery;
+  }
+
+  // Aviso de asignación: al repartidor (a su cuenta) y al cliente con cuenta.
+  // Nunca frena ni hace fallar la operación.
+  private notifyAssignment(
+    delivery: {
+      id: string;
+      orderNumber: string;
+      deliveryAddress: string;
+      customerUserId: string | null;
+    },
+    driverId: string,
+    commerceId: string
+  ) {
+    void (async () => {
+      const [driver, commerce] = await Promise.all([
+        this.prisma.driver.findUnique({
+          where: { id: driverId },
+          select: { userId: true },
+        }),
+        this.prisma.commerce.findUnique({
+          where: { id: commerceId },
+          select: { name: true },
+        }),
+      ]);
+      const commerceName = commerce?.name ?? 'el comercio';
+      if (driver?.userId) {
+        await this.notifications.notifyDriverAssigned(driver.userId, {
+          deliveryId: delivery.id,
+          orderNumber: delivery.orderNumber,
+          commerceName,
+          address: delivery.deliveryAddress,
+        });
+      }
+      if (delivery.customerUserId) {
+        await this.notifications.notifyCustomerDeliveryStatus(
+          delivery.customerUserId,
+          {
+            deliveryId: delivery.id,
+            orderNumber: delivery.orderNumber,
+            commerceName,
+            status: DeliveryStatus.ASSIGNED,
+          }
+        );
+      }
+    })().catch(() => null);
   }
 
   // ─── Stats ────────────────────────────────────────────────────────────────
@@ -556,12 +615,11 @@ export class DeliveryService {
     if (dateFrom || dateTo) {
       where.createdAt = {};
       if (dateFrom)
-        (where.createdAt as Record<string, unknown>).gte = startOfDay(
-          new Date(dateFrom)
-        );
+        (where.createdAt as Record<string, unknown>).gte =
+          startOfRequestedDay(dateFrom);
       if (dateTo)
         (where.createdAt as Record<string, unknown>).lte = endOfDay(
-          new Date(dateTo)
+          startOfRequestedDay(dateTo)
         );
     }
 
@@ -621,17 +679,127 @@ export class DeliveryService {
   async createDelivery(userId: string, dto: CreateDeliveryDto) {
     const commerceId = await this.getCommerceId(userId);
 
-    // Una entrega nace PENDIENTE o ASIGNADA: el resto de estados se alcanzan
-    // avanzando la entrega (fechas, reputación y avisos dependen de eso).
+    // El comercio identifica al cliente por el correo de su cuenta (nadie
+    // conoce un id interno). Con cuenta, el cliente sigue la entrega, recibe
+    // los avisos y habla con el repartidor por chat en vez de por teléfono.
+    // Un customerUserId crudo se ignora: apuntar a cualquier cuenta ajena
+    // permitiría espiar su seguimiento y llenarla de avisos.
+    const { customerEmail, customerUserId: _ignored, ...data } = dto;
+    void _ignored;
+    // Se valida antes de resolver el correo para no consultar usuarios si la
+    // entrega ni siquiera puede nacer.
+    this.assertCreatableStatus(dto.status);
+    const customerUserId = customerEmail
+      ? await this.resolveCustomerUserId(customerEmail)
+      : undefined;
+    return this.createDeliveryRecord(commerceId, data, customerUserId);
+  }
+
+  // Una entrega nace PENDIENTE o ASIGNADA: el resto de estados se alcanzan
+  // avanzando la entrega (fechas, reputación y avisos dependen de eso).
+  private assertCreatableStatus(status?: DeliveryStatus) {
     if (
-      dto.status &&
-      dto.status !== DeliveryStatus.PENDING &&
-      dto.status !== DeliveryStatus.ASSIGNED
+      status &&
+      status !== DeliveryStatus.PENDING &&
+      status !== DeliveryStatus.ASSIGNED
     ) {
       throw new BadRequestException(
         'Una entrega nueva solo puede crearse como pendiente o asignada'
       );
     }
+  }
+
+  /**
+   * Una entrega a partir de un pedido del catálogo (a domicilio): copia la
+   * dirección, el total y el detalle del pedido, y la vincula al comprador por
+   * su cuenta (el chat reemplaza al teléfono, que el comercio no recibe).
+   * Un pedido tiene a lo sumo una entrega.
+   */
+  async createFromCatalogOrder(
+    userId: string,
+    catalogOrderId: string,
+    driverId?: string
+  ) {
+    const commerceId = await this.getCommerceId(userId);
+    const order = await this.prisma.catalogOrder.findUnique({
+      where: { id: catalogOrderId },
+      include: {
+        items: true,
+        delivery: { select: { id: true } },
+      },
+    });
+    if (!order) throw new NotFoundException('Pedido no encontrado');
+    if (order.commerceId !== commerceId) {
+      throw new ForbiddenException(this.i18n.t('common.errors.access_denied'));
+    }
+    if (order.deliveryType !== 'HOME_DELIVERY') {
+      throw new BadRequestException(
+        'Solo los pedidos con entrega a domicilio generan una entrega'
+      );
+    }
+    if (order.status === 'CANCELLED' || order.status === 'CLOSED') {
+      throw new BadRequestException(
+        'El pedido ya está cerrado o cancelado: no se puede generar una entrega'
+      );
+    }
+    if (order.delivery) {
+      throw new ConflictException(
+        'Este pedido ya tiene una entrega. Búscala en Entregas.'
+      );
+    }
+    const address = [order.address, order.city]
+      .map((v) => v?.trim())
+      .filter(Boolean)
+      .join(', ');
+    if (!address) {
+      throw new BadRequestException(
+        'El pedido no trae dirección de entrega: pídesela al comprador por el chat'
+      );
+    }
+
+    const fee = Number(order.deliveryFee ?? 0);
+    const total = Number(round(Number(order.totalEstimate ?? 0) + fee));
+    const lines = order.items
+      .map((i) => `${i.quantity}× ${i.productName}`)
+      .join(', ');
+    const notes = [
+      // Con pago protegido el comprador ya pagó a la plataforma: el
+      // repartidor no debe cobrar de nuevo.
+      order.escrowStatus !== 'NONE'
+        ? 'Pagado por la plataforma (pago protegido): no cobrar.'
+        : null,
+      order.deliveryZone ? `Zona: ${order.deliveryZone}` : null,
+      lines ? `Pedido: ${lines}` : null,
+      order.notes?.trim() ? `Nota del comprador: ${order.notes.trim()}` : null,
+    ]
+      .filter(Boolean)
+      .join(' · ')
+      .slice(0, 500);
+
+    return this.createDeliveryRecord(
+      commerceId,
+      {
+        orderNumber: `C-${order.id.slice(0, 8).toUpperCase()}`,
+        customerName: order.buyerName,
+        deliveryAddress: address.slice(0, 255),
+        notes: notes || undefined,
+        total,
+        deliveryFee: fee,
+        driverId,
+      },
+      order.requesterId ?? undefined,
+      order.id
+    );
+  }
+
+  private async createDeliveryRecord(
+    commerceId: string,
+    dto: Omit<CreateDeliveryDto, 'customerEmail' | 'customerUserId'>,
+    customerUserId?: string,
+    catalogOrderId?: string
+  ) {
+    this.assertCreatableStatus(dto.status);
+    const data = dto;
 
     if (dto.driverId) {
       const driver = await this.prisma.driver.findUnique({
@@ -648,44 +816,44 @@ export class DeliveryService {
       await this.assertDriverAssignable(dto.driverId);
     }
 
-    // El comercio identifica al cliente por el correo de su cuenta (nadie
-    // conoce un id interno). Con cuenta, el cliente sigue la entrega, recibe
-    // los avisos y habla con el repartidor por chat en vez de por teléfono.
-    // Un customerUserId crudo se ignora: apuntar a cualquier cuenta ajena
-    // permitiría espiar su seguimiento y llenarla de avisos.
-    const { customerEmail, customerUserId: _ignored, ...data } = dto;
-    void _ignored;
-    const customerUserId = customerEmail
-      ? await this.resolveCustomerUserId(customerEmail)
-      : undefined;
-
     // Con repartidor, la entrega nace ASIGNADA: si quedara PENDIENTE el
     // repartidor no podría avanzarla desde su app.
     const status =
       dto.status ??
       (dto.driverId ? DeliveryStatus.ASSIGNED : DeliveryStatus.PENDING);
 
-    const delivery = await this.prisma.delivery.create({
-      data: {
-        ...data,
-        ...(customerUserId ? { customerUserId } : {}),
-        commerceId,
-        status,
-        deliveryCode: generateDeliveryCode(),
-      },
-      include: {
-        driver: {
-          select: {
-            id: true,
-            name: true,
-            vehicleType: true,
-            vehicleModel: true,
-            phone: true,
-            status: true,
+    const delivery = await this.prisma.delivery
+      .create({
+        data: {
+          ...data,
+          ...(customerUserId ? { customerUserId } : {}),
+          ...(catalogOrderId ? { catalogOrderId } : {}),
+          commerceId,
+          status,
+          deliveryCode: generateDeliveryCode(),
+        },
+        include: {
+          driver: {
+            select: {
+              id: true,
+              name: true,
+              vehicleType: true,
+              vehicleModel: true,
+              phone: true,
+              status: true,
+            },
           },
         },
-      },
-    });
+      })
+      .catch((e: { code?: string }) => {
+        // Dos clics a la vez sobre el mismo pedido: el índice único deja pasar uno.
+        if (catalogOrderId && e?.code === 'P2002') {
+          throw new ConflictException(
+            'Este pedido ya tiene una entrega. Búscala en Entregas.'
+          );
+        }
+        throw e;
+      });
 
     if (dto.driverId && status === DeliveryStatus.ASSIGNED) {
       await this.prisma.driver.update({
@@ -701,6 +869,7 @@ export class DeliveryService {
         status,
         trackingActive
       );
+      this.notifyAssignment(delivery, dto.driverId, commerceId);
     }
 
     return delivery;
@@ -1037,16 +1206,43 @@ export class DeliveryService {
       throw new BadRequestException(this.i18n.t('delivery.driver.not_active'));
     await this.assertDriverAssignable(driverId);
 
-    // Reasignando, el repartidor anterior queda libre.
-    const previousDriverId =
-      current.driverId && current.driverId !== driverId
-        ? current.driverId
-        : null;
-
-    const [delivery] = await Promise.all([
-      this.prisma.delivery.update({
+    // Reasignar al mismo repartidor no hace nada: antes devolvía una entrega ya
+    // en camino a «asignada» y reiniciaba su seguimiento.
+    if (current.driverId === driverId) {
+      return this.prisma.delivery.findUniqueOrThrow({
         where: { id: deliveryId },
-        data: { driverId, status: DeliveryStatus.ASSIGNED },
+        include: {
+          driver: {
+            select: {
+              id: true,
+              name: true,
+              vehicleType: true,
+              vehicleModel: true,
+              phone: true,
+              status: true,
+            },
+          },
+        },
+      });
+    }
+
+    // Reasignando, el repartidor anterior queda libre.
+    const previousDriverId = current.driverId;
+
+    // Compuerta atómica: solo asigna quien ve el estado que leyó. Si otra
+    // petición la cerró o cambió mientras tanto, no la «resucita».
+    const claimed = await this.prisma.delivery.updateMany({
+      where: { id: deliveryId, status: current.status },
+      data: { driverId, status: DeliveryStatus.ASSIGNED },
+    });
+    if (claimed.count !== 1) {
+      throw new ConflictException(
+        'La entrega cambió mientras la asignabas. Recárgala e inténtalo de nuevo.'
+      );
+    }
+    const [delivery] = await Promise.all([
+      this.prisma.delivery.findUniqueOrThrow({
+        where: { id: deliveryId },
         include: {
           driver: {
             select: {
@@ -1067,6 +1263,23 @@ export class DeliveryService {
     ]);
     if (previousDriverId) {
       await this.releaseDriver(previousDriverId, deliveryId);
+      void this.prisma.driver
+        .findUnique({
+          where: { id: previousDriverId },
+          select: { userId: true },
+        })
+        .then(async (previous) => {
+          if (!previous?.userId) return;
+          const commerce = await this.prisma.commerce.findUnique({
+            where: { id: commerceId },
+            select: { name: true },
+          });
+          await this.notifications.notifyDriverUnassigned(previous.userId, {
+            orderNumber: delivery.orderNumber,
+            commerceName: commerce?.name ?? 'el comercio',
+          });
+        })
+        .catch(() => null);
     }
 
     const trackingActive = await this.tracking.syncTrackingActive(
@@ -1078,6 +1291,7 @@ export class DeliveryService {
       DeliveryStatus.ASSIGNED,
       trackingActive
     );
+    this.notifyAssignment(delivery, driverId, commerceId);
 
     return delivery;
   }
