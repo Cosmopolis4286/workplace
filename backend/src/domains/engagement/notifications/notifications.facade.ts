@@ -6,7 +6,11 @@ import type { CreateNotificationDto } from './dto/create-notification.dto';
  * solo los avisos que otros dominios necesitan.
  */
 export interface NotificationsFacade {
-  createForUser(userId: string, dto: CreateNotificationDto): Promise<unknown>;
+  createForUser(
+    userId: string,
+    dto: CreateNotificationDto,
+    options?: { telegram?: boolean }
+  ): Promise<unknown>;
   notifyDepositReviewed(
     userId: string,
     amount: number,

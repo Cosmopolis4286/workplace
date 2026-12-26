@@ -72,13 +72,18 @@ export class PreorderLotsService {
     if (!userId) return;
     Promise.resolve()
       .then(() =>
-        this.notifications.createForUser(userId, {
-          type: NotificationType.ACTIVITY,
-          title,
-          message,
-          color,
-          link: LINK,
-        })
+        this.notifications.createForUser(
+          userId,
+          {
+            type: NotificationType.ACTIVITY,
+            title,
+            message,
+            color,
+            link: LINK,
+          },
+          // Con poca señal el push puede no llegar: copia por Telegram.
+          { telegram: true }
+        )
       )
       .catch(() => undefined);
   }

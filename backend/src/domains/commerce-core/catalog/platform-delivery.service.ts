@@ -137,12 +137,16 @@ export class PlatformDeliveryService {
     });
     await Promise.allSettled(
       profiles.map((p) =>
-        this.notifications.createForUser(p.userId, {
-          type: 'ACTIVITY',
-          title: 'Envío de comida disponible',
-          message: `${commerceName}${city ? ` → ${city}` : ''} · ganas ${pay.toFixed(2)}`,
-          link: '/rides',
-        })
+        this.notifications.createForUser(
+          p.userId,
+          {
+            type: 'ACTIVITY',
+            title: 'Envío de comida disponible',
+            message: `${commerceName}${city ? ` → ${city}` : ''} · ganas ${pay.toFixed(2)}`,
+            link: '/rides',
+          },
+          { telegram: true }
+        )
       )
     );
   }

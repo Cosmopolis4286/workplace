@@ -2480,12 +2480,17 @@ export class CatalogService {
       },
     });
     if (ride.driverId) {
-      await this.notifications.createForUser(ride.driverId, {
-        type: 'ACTIVITY',
-        title: 'Envío cancelado',
-        message: 'El local canceló el pedido: ya no hace falta que lo lleves.',
-        link: '/rides',
-      });
+      await this.notifications.createForUser(
+        ride.driverId,
+        {
+          type: 'ACTIVITY',
+          title: 'Envío cancelado',
+          message:
+            'El local canceló el pedido: ya no hace falta que lo lleves.',
+          link: '/rides',
+        },
+        { telegram: true }
+      );
     }
   }
 
