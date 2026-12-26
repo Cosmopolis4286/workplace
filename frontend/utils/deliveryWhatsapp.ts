@@ -75,3 +75,20 @@ export function driverSettlementText(opts: {
   if (opts.net < 0) return `${base} Tú me debes ${money(Math.abs(opts.net))}. ¿Cuándo te lo puedo cobrar?`
   return `${base} Queda todo justo: no hay nada que entregar. ¿Cerramos la rendición?`
 }
+
+/**
+ * El comercio le avisa al repartidor que tiene una entrega asignada. No lleva
+ * el teléfono del cliente: el repartidor lo ve en «Mis entregas».
+ */
+export function commerceToDriverText(opts: {
+  driverName: string
+  commerceName?: string | null
+  orderNumber: string
+  address: string
+  note?: string | null
+}) {
+  const name = firstName(opts.driverName)
+  const from = opts.commerceName?.trim() ? ` de ${opts.commerceName.trim()}` : ''
+  const note = opts.note?.trim() ? ` Nota: ${opts.note.trim()}.` : ''
+  return `Hola ${name}, tienes una entrega nueva${from}: pedido ${opts.orderNumber} a ${opts.address.trim()}.${note} Ábrela en «Mis entregas» de WorkPlace y avísame cuando salgas.`
+}

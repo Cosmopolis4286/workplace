@@ -4,6 +4,11 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Avisar al repartidor de una asignación por WhatsApp (2026-12-26)
+- En la lista de entregas, bajo el nombre del repartidor asignado, **«Avisarle por WhatsApp»** abre su chat con el mensaje listo: pedido, dirección de entrega y nota, y que la abra en «Mis entregas». Útil para el repartidor que no tiene la app abierta ni Telegram vinculado.
+- **No lleva el teléfono del cliente** (el repartidor lo ve en la app) y solo aparece con entrega activa y teléfono válido del repartidor.
+- Sale del WhatsApp del comercio (`wa.me`): sin API ni costo.
+
 ### Pedir desde Telegram (2026-12-26)
 - **La búsqueda del bot numera los productos** y dice «responde con su número para pedir». Con el número el bot guía el pedido: cantidad → cómo lo recibes (retiro o cada zona de envío, con su costo) → dirección si es a domicilio → resumen con el total → **SI** para confirmar o **NO / cancelar** para salir.
 - **Crea el pedido con el mismo `createOrder` de la web**: aplican las mismas reglas (stock, zonas y envío gratis, límites de pedidos abiertos, bloqueo de compradores, Pago Protegido) y los errores se muestran tal cual al usuario.

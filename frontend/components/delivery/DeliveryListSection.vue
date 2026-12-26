@@ -45,6 +45,13 @@
             <div>
               <p class="text-sm font-semibold text-gray-900">{{ delivery.driver?.name ?? 'Sin asignar' }}</p>
               <p class="text-xs text-gray-400">{{ VEHICLE_LABELS[delivery.driver?.vehicleType ?? 'MOTORCYCLE'] }}</p>
+              <a
+                v-if="driverWhatsappUrl(delivery) && !['DELIVERED','CANCELLED','FAILED'].includes(delivery.status)"
+                :href="driverWhatsappUrl(delivery)!"
+                target="_blank"
+                rel="noopener"
+                class="text-xs font-medium text-green-600 hover:text-green-700"
+              >Avisarle por WhatsApp</a>
             </div>
           </div>
           <span class="badge" :class="DELIVERY_STATUS_CLASSES[delivery.status]">
@@ -143,7 +150,7 @@
 
 <script setup lang="ts">
 import { toWhatsappNumber } from '~/utils/fiadoReminder'
-import { commerceToCustomerText, deliveryWhatsappUrl } from '~/utils/deliveryWhatsapp'
+import { commerceToCustomerText, commerceToDriverText, deliveryWhatsappUrl } from '~/utils/deliveryWhatsapp'
 import {
   TruckIcon, MapPinIcon, ClockIcon, PlusIcon, UserPlusIcon,
   PencilIcon, TrashIcon, XCircleIcon, UserIcon,
@@ -165,6 +172,21 @@ function customerWhatsappUrl(delivery: Delivery): string | null {
       status: delivery.status,
       driverName: delivery.driver?.name,
       deliveryCode: delivery.deliveryCode,
+    }),
+  )
+}
+
+// WhatsApp al repartidor asignado (si tiene teléfono válido) con la entrega lista.
+function driverWhatsappUrl(delivery: Delivery): string | null {
+  const driver = delivery.driver
+  if (!driver || !toWhatsappNumber(driver.phone)) return null
+  return deliveryWhatsappUrl(
+    driver.phone,
+    commerceToDriverText({
+      driverName: driver.name,
+      orderNumber: delivery.orderNumber,
+      address: delivery.deliveryAddress,
+      note: delivery.notes,
     }),
   )
 }

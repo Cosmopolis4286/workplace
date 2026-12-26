@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   commerceToCustomerText,
+  commerceToDriverText,
   deliveryWhatsappUrl,
   driverSettlementText,
   driverToCustomerText,
@@ -63,5 +64,28 @@ describe('repartidor → comercio (rendición)', () => {
 
   it('si queda justo, propone cerrar', () => {
     expect(driverSettlementText({ ...o, net: 0 })).toContain('Queda todo justo')
+  })
+})
+
+describe('comercio → repartidor (asignación)', () => {
+  it('avisa la entrega con pedido, dirección y nota, sin teléfono del cliente', () => {
+    const t = commerceToDriverText({
+      driverName: 'Luis Pérez',
+      commerceName: 'Bodega Sol',
+      orderNumber: 'A-12',
+      address: ' Calle 5, casa azul ',
+      note: 'tocar el portón',
+    })
+    expect(t).toBe(
+      'Hola Luis, tienes una entrega nueva de Bodega Sol: pedido A-12 a Calle 5, casa azul. Nota: tocar el portón. Ábrela en «Mis entregas» de WorkPlace y avísame cuando salgas.'
+    )
+    expect(t).not.toMatch(/\d{7,}/)
+  })
+
+  it('sin comercio ni nota no deja huecos', () => {
+    const t = commerceToDriverText({ driverName: 'Ana', orderNumber: 'X1', address: 'Plaza' })
+    expect(t).toBe(
+      'Hola Ana, tienes una entrega nueva: pedido X1 a Plaza. Ábrela en «Mis entregas» de WorkPlace y avísame cuando salgas.'
+    )
   })
 })
