@@ -4,6 +4,13 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### WhatsApp en las entregas (2026-12-26)
+- **Comercio → cliente:** el botón de la lista de entregas ahora dice «Avisar por WhatsApp» y abre el chat con el texto listo según el estado (preparando, con repartidor, en camino con el nombre del repartidor) y el código de entrega, que el cliente le da al repartidor.
+- **Repartidor → cliente:** en cada entrega activa, «Avisar: voy en camino» y «Avisar: ya llegué» abren WhatsApp con el mensaje armado (solo si el teléfono del cliente sirve).
+- **Repartidor → comercio:** en «Mis entregas», «Enviar este resumen al comercio por WhatsApp» arma el resumen de la rendición (entregas, efectivo, ganancia y neto) y deja elegir el contacto.
+- Todo sale del propio WhatsApp de quien toca el botón (enlaces `wa.me`): sin API de pago, sin plantillas y sin que la app escriba por nadie. No guarda conversaciones.
+- Pendiente: avisar al repartidor de una asignación por WhatsApp, y el bot oficial de WhatsApp Business si el volumen lo justifica.
+
 ### Buscar por Telegram (2026-12-26)
 - **Escríbele al bot lo que buscas** («pollo», «plomero», «moto mensajero») y responde con hasta 3 resultados de productos, servicios y empleos —los mismos de `/search`, con el mismo orden y presupuesto detectado— más un enlace a la web para ver todo y pedir.
 - Solo lee datos públicos: **no crea pedidos** ni pide cuenta. Consultas de menos de 2 letras se rechazan y se recortan a 80 caracteres; el webhook sigue protegido por su secreto y el límite de frecuencia.

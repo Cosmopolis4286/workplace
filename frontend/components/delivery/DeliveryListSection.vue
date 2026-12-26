@@ -73,12 +73,12 @@
             <UserIcon class="h-3.5 w-3.5 text-gray-400 flex-shrink-0" />
             <span>{{ delivery.customerName }}</span>
             <a
-              v-if="whatsappLink(delivery.customerPhone) && !['DELIVERED','CANCELLED','FAILED'].includes(delivery.status)"
-              :href="whatsappLink(delivery.customerPhone)!"
+              v-if="customerWhatsappUrl(delivery) && !['DELIVERED','CANCELLED','FAILED'].includes(delivery.status)"
+              :href="customerWhatsappUrl(delivery)!"
               target="_blank"
               rel="noopener"
               class="ml-auto text-green-600 hover:text-green-700 font-medium"
-            >WhatsApp</a>
+            >Avisar por WhatsApp</a>
           </div>
           <div class="flex items-center justify-between">
             <span class="flex items-center gap-1">
@@ -142,6 +142,8 @@
 </template>
 
 <script setup lang="ts">
+import { toWhatsappNumber } from '~/utils/fiadoReminder'
+import { commerceToCustomerText, deliveryWhatsappUrl } from '~/utils/deliveryWhatsapp'
 import {
   TruckIcon, MapPinIcon, ClockIcon, PlusIcon, UserPlusIcon,
   PencilIcon, TrashIcon, XCircleIcon, UserIcon,
@@ -151,12 +153,20 @@ import {
   type Delivery, type DeliveryStatus,
 } from '~/composables/delivery/useDelivery'
 
-// Enlace de WhatsApp desde el teléfono del cliente; 0412… se asume Venezuela (58).
-function whatsappLink(phone?: string | null): string | null {
-  if (!phone) return null
-  let digits = phone.replace(/\D/g, '')
-  if (digits.startsWith('0')) digits = `58${digits.slice(1)}`
-  return digits.length >= 10 ? `https://wa.me/${digits}` : null
+// WhatsApp al cliente con el aviso según el estado (y el código si lo hay);
+// 0412… se asume Venezuela (58). Null si el teléfono no sirve.
+function customerWhatsappUrl(delivery: Delivery): string | null {
+  if (!toWhatsappNumber(delivery.customerPhone)) return null
+  return deliveryWhatsappUrl(
+    delivery.customerPhone,
+    commerceToCustomerText({
+      customerName: delivery.customerName,
+      orderNumber: delivery.orderNumber,
+      status: delivery.status,
+      driverName: delivery.driver?.name,
+      deliveryCode: delivery.deliveryCode,
+    }),
+  )
 }
 
 defineProps<{
