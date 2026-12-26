@@ -4,6 +4,10 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Avisos de lotes y de reparto también por Telegram (2026-12-26)
+- **Reservas de lote y envíos de comida llegan al Telegram vinculado.** Antes solo se veían dentro de la app (y el push), así que con poca señal el organizador no se enteraba de una reserva ni el repartidor de un envío disponible o cancelado. Ahora llevan también la copia por Telegram, sin correo, y respetan las preferencias del usuario (se puede apagar el canal).
+- Nueva opción `telegram` en el aviso interno: copia solo por Telegram, para lo que pide acción y no justifica un email.
+
 ### Rendición de cuentas del repartidor (2026-12-26)
 - **Efectivo por rendir.** Hasta ahora se guardaba lo que el repartidor cobraba en la puerta, pero nadie lo conciliaba. Nueva sección «Rendición de repartidores» en Entregas: por cada repartidor, cuánto efectivo debe entregarte (solo el efectivo pasa por sus manos; transferencia y «ya pagado» se muestran aparte), con avisos de entregas cerradas por el comercio sin cobro declarado o con un monto distinto del total.
 - **Registrar la rendición** cierra de una vez las entregas pendientes del repartidor: guarda lo esperado, lo recibido y la diferencia (con motivo obligatorio si no cuadra). Si los números cambiaron mientras el comercio revisaba, se rechaza (409) en vez de registrar sobre datos viejos; dos rendiciones a la vez no cierran la misma entrega dos veces.

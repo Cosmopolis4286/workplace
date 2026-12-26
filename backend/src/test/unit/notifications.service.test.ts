@@ -129,6 +129,20 @@ describe('NotificationsService', () => {
       );
     });
 
+    it('con la opción telegram copia solo por Telegram, sin correo', async () => {
+      mockPrismaService.notification.create.mockResolvedValue({ id: 'n3' });
+      await service.createForUser(
+        'u1',
+        { type: 'ACTIVITY', title: 'Nueva reserva', message: '5 kg' } as any,
+        { telegram: true }
+      );
+      expect(mockTelegram.notifyUser).toHaveBeenCalledWith(
+        'u1',
+        '<b>Nueva reserva</b>\n5 kg'
+      );
+      expect(mockMailService.sendNotificationEmail).not.toHaveBeenCalled();
+    });
+
     it('no manda por Telegram los avisos informativos', async () => {
       mockTelegram.notifyUser.mockClear();
       mockPrismaService.notification.create.mockResolvedValue({ id: 'n2' });
