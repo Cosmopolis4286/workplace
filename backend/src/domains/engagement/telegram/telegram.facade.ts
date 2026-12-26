@@ -14,3 +14,11 @@ export interface TelegramBotFacade {
   /** El primer manejador que devuelva texto responde; null = no es para mí. */
   registerTextHandler(handler: TelegramTextHandler): void;
 }
+
+/** Envío de mensajes a un chat o canal (para tareas programadas de otros dominios). */
+export const TELEGRAM_SENDER_FACADE = Symbol('TELEGRAM_SENDER_FACADE');
+
+export interface TelegramSenderFacade {
+  /** true si Telegram aceptó el mensaje; nunca lanza. */
+  postMessage(chatId: string, text: string): Promise<boolean>;
+}

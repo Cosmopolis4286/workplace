@@ -4,6 +4,13 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Canal de ofertas de la zona en Telegram (2026-12-26)
+- **Resumen diario** (8:00 hora de Caracas) en un canal de Telegram: hasta 8 ofertas reales (mayor descuento primero, con comercio, precio, «antes», % y fecha fin) y hasta 5 lotes abiertos con fecha de reserva y entrega, con enlaces a la búsqueda y a los lotes.
+- **Apagado por defecto:** solo funciona si se define `TELEGRAM_CHANNEL_ID` (`@canal` o id numérico) y el bot es administrador del canal. Sin canal no consulta ni publica nada.
+- **Solo datos públicos y vigentes:** comercios públicos y activos, productos disponibles a la venta, ofertas no vencidas (`price < compareAtPrice`), lotes abiertos con fecha de corte futura. Si no hay nada que mostrar, no publica.
+- **Sin duplicados:** candado en Redis por día de Caracas (`SET NX`), así que varias instancias o la pasada de respaldo (14:00 UTC) no repiten; si Telegram rechaza el mensaje, se libera el candado para reintentar.
+- Nuevo `TELEGRAM_SENDER_FACADE` (`postMessage`) para que otros dominios publiquen en un chat sin imports cruzados.
+
 ### Pedir desde Telegram (2026-12-26)
 - **La búsqueda del bot numera los productos** y dice «responde con su número para pedir». Con el número el bot guía el pedido: cantidad → cómo lo recibes (retiro o cada zona de envío, con su costo) → dirección si es a domicilio → resumen con el total → **SI** para confirmar o **NO / cancelar** para salir.
 - **Crea el pedido con el mismo `createOrder` de la web**: aplican las mismas reglas (stock, zonas y envío gratis, límites de pedidos abiertos, bloqueo de compradores, Pago Protegido) y los errores se muestran tal cual al usuario.
