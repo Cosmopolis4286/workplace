@@ -4,6 +4,12 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Avisos de entregas también por Telegram (2026-12-26)
+- **Cliente con cuenta:** cada paso de su entrega (repartidor asignado, en camino, entregada, cancelada, fallida) le llega también por Telegram si lo vinculó, con el enlace de seguimiento. «Va a recoger» se queda solo en la app, para no hacer ruido.
+- **Repartidor:** la asignación, la reasignación y el cierre de rendición también por Telegram, con enlace a «Mis entregas». Antes solo llegaban a la app y el push, y con mala señal podían perderse.
+- Respeta las preferencias de cada quien: si apagó Telegram, no se manda. Los avisos que no son de entregas siguen igual (sin enlace extra).
+- Los clientes que solo existen como ficha del comercio ya recibían su aviso por Telegram con el código de entrega; eso no cambia.
+
 ### Pedir desde Telegram (2026-12-26)
 - **La búsqueda del bot numera los productos** y dice «responde con su número para pedir». Con el número el bot guía el pedido: cantidad → cómo lo recibes (retiro o cada zona de envío, con su costo) → dirección si es a domicilio → resumen con el total → **SI** para confirmar o **NO / cancelar** para salir.
 - **Crea el pedido con el mismo `createOrder` de la web**: aplican las mismas reglas (stock, zonas y envío gratis, límites de pedidos abiertos, bloqueo de compradores, Pago Protegido) y los errores se muestran tal cual al usuario.
