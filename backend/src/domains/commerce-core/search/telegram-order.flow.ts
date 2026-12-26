@@ -1,6 +1,10 @@
 import { HttpException, Inject, Injectable, Logger } from '@nestjs/common';
 import { ProductStatus } from '@prisma/client';
 import { appConfig } from '../../../config/app-config';
+import type {
+  TelegramButton,
+  TelegramReply,
+} from '../../engagement/telegram/telegram.facade';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { RedisService } from '../../../redis/redis.service';
 import {
@@ -21,6 +25,17 @@ const draftKey = (chatId: string) => `telegram:order:${chatId}`;
 const esc = (s: string): string =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const money = (n: number) => `$${n.toFixed(2)}`;
+
+const CANCEL_BUTTON: TelegramButton = { text: '❌ Cancelar', data: 'o:no' };
+const withButtons = (
+  text: string,
+  buttons: TelegramButton[][]
+): TelegramReply => ({
+  text,
+  buttons,
+});
+/** Id de producto válido para ir en un botón (callback_data ≤ 64 bytes). */
+const PRODUCT_ID = /^[\w-]{1,50}$/;
 
 interface DeliveryOption {
   label: string;
@@ -63,7 +78,7 @@ export class TelegramOrderFlow {
   ) {}
 
   /** Devuelve la respuesta si el mensaje es parte de un pedido; null si no. */
-  async handle(chatId: string, rawText: string): Promise<string | null> {
+  async handle(chatId: string, rawText: string): Promise<TelegramReply | null> {
     const text = rawText.trim();
     const lower = text.toLowerCase();
     const draft = await this.loadDraft(chatId);
@@ -82,7 +97,7 @@ export class TelegramOrderFlow {
 
   // ─── Paso 0: elegir un resultado ──────────────────────────────────────────
 
-  private async start(chatId: string, n: number): Promise<string> {
+  private async start(chatId: string, n: number): Promise<TelegramReply> {
     const raw = await this.redis.get(searchListKey(chatId));
     const ids: string[] = raw ? JSON.parse(raw) : [];
     if (!ids.length) {
@@ -92,7 +107,14 @@ export class TelegramOrderFlow {
     if (!productId) {
       return `Elige un número del 1 al ${ids.length}, o escribe otra búsqueda.`;
     }
+    return this.startProduct(chatId, productId);
+  }
 
+  /** Inicia el pedido de un producto (por número o por botón). */
+  private async startProduct(
+    chatId: string,
+    productId: string
+  ): Promise<TelegramReply> {
     const user = await this.prisma.user.findFirst({
       where: { telegramChatId: chatId },
       select: {
@@ -155,7 +177,53 @@ export class TelegramOrderFlow {
       price: Number(product.price),
     };
     await this.saveDraft(chatId, draft);
-    return `🛒 <b>${esc(product.name)}</b> — ${esc(product.commerce.name)} · ${money(draft.price)}\n\n¿Cuántas unidades quieres? (1 a ${MAX_QTY})\nEscribe <b>cancelar</b> para salir.`;
+    return withButtons(
+      `🛒 <b>${esc(product.name)}</b> — ${esc(product.commerce.name)} · ${money(draft.price)}\n\n¿Cuántas unidades quieres? Toca una o escribe el número (1 a ${MAX_QTY}).`,
+      [
+        [1, 2, 3, 5].map((n) => ({ text: String(n), data: `o:q:${n}` })),
+        [CANCEL_BUTTON],
+      ]
+    );
+  }
+
+  // ─── Botones ──────────────────────────────────────────────────────────────
+
+  /**
+   * Un botón tocado. Cada uno equivale a escribir lo mismo, y solo vale en el
+   * paso para el que se mostró: un botón viejo no puede saltarse pasos ni
+   * confirmar un pedido que ya no está en curso.
+   */
+  async handleCallback(
+    chatId: string,
+    data: string
+  ): Promise<TelegramReply | null> {
+    const [ns, kind, arg] = data.split(':');
+    if (ns !== 'o') return null;
+    const stale =
+      'Ese paso ya pasó. Escribe lo que buscas para empezar de nuevo.';
+
+    if (kind === 'p') {
+      if (!arg || !PRODUCT_ID.test(arg)) return stale;
+      return this.startProduct(chatId, arg);
+    }
+
+    const draft = await this.loadDraft(chatId);
+    if (kind === 'no') {
+      if (!draft) return stale;
+      await this.redis.del(draftKey(chatId));
+      return '❌ Pedido cancelado. Escribe lo que buscas cuando quieras.';
+    }
+    if (!draft) return stale;
+    if (kind === 'q' && draft.step === 'qty') {
+      return this.stepQty(chatId, draft, arg ?? '');
+    }
+    if (kind === 'd' && draft.step === 'delivery') {
+      return this.stepDelivery(chatId, draft, String(Number(arg) + 1));
+    }
+    if (kind === 'ok' && draft.step === 'confirm') {
+      return this.stepConfirm(chatId, draft, 'si');
+    }
+    return stale;
   }
 
   // ─── Pasos siguientes ─────────────────────────────────────────────────────
@@ -164,7 +232,7 @@ export class TelegramOrderFlow {
     chatId: string,
     draft: Draft,
     text: string
-  ): Promise<string> {
+  ): Promise<TelegramReply> {
     switch (draft.step) {
       case 'qty':
         return this.stepQty(chatId, draft, text);
@@ -207,7 +275,21 @@ export class TelegramOrderFlow {
       (o, i) =>
         `${i + 1}. ${esc(o.label)}${o.fee > 0 ? ` (+${money(o.fee)})` : ''}`
     );
-    return `${qty} × ${esc(draft.title)} = ${money(subtotal)}\n\n¿Cómo lo recibes?\n${lines.join('\n')}\n\nResponde con el número.`;
+    return withButtons(
+      `${qty} × ${esc(draft.title)} = ${money(subtotal)}\n\n¿Cómo lo recibes?\n${lines.join('\n')}\n\nToca una opción o responde con el número.`,
+      [
+        ...options.map((o, i) => [
+          {
+            text: `${i + 1}. ${o.label}${o.fee > 0 ? ` (+${money(o.fee)})` : ''}`.slice(
+              0,
+              60
+            ),
+            data: `o:d:${i}`,
+          },
+        ]),
+        [CANCEL_BUTTON],
+      ]
+    );
   }
 
   /** Mismas reglas de envío que la web (resolveCatalogDelivery) para cada opción. */
@@ -269,7 +351,10 @@ export class TelegramOrderFlow {
     }
     if (chosen.deliveryType === 'HOME_DELIVERY') {
       await this.saveDraft(chatId, { ...draft, step: 'address', chosen });
-      return '📍 ¿A qué dirección lo llevamos? Escribe la calle, casa o un punto de referencia.';
+      return withButtons(
+        '📍 ¿A qué dirección lo llevamos? Escribe la calle, casa o un punto de referencia.',
+        [[CANCEL_BUTTON]]
+      );
     }
     const next: Draft = { ...draft, step: 'confirm', chosen };
     await this.saveDraft(chatId, next);
@@ -285,7 +370,7 @@ export class TelegramOrderFlow {
     return this.summary(next);
   }
 
-  private summary(d: Draft): string {
+  private summary(d: Draft): TelegramReply {
     const subtotal = d.price * (d.qty ?? 1);
     const fee = d.chosen?.fee ?? 0;
     const lines = [
@@ -299,9 +384,11 @@ export class TelegramOrderFlow {
     if (d.address) lines.push(`Dirección: ${esc(d.address)}`);
     lines.push(
       '\nEl pago lo acuerdas con el comercio.',
-      'Responde <b>SI</b> para confirmar o <b>NO</b> para cancelar.'
+      'Toca un botón, o responde <b>SI</b> para confirmar o <b>NO</b> para cancelar.'
     );
-    return lines.join('\n');
+    return withButtons(lines.join('\n'), [
+      [{ text: '✅ Confirmar pedido', data: 'o:ok' }, CANCEL_BUTTON],
+    ]);
   }
 
   private async stepConfirm(chatId: string, draft: Draft, text: string) {

@@ -4,6 +4,12 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Botones en el bot de Telegram (2026-12-26)
+- **Buscar y pedir con toques:** cada producto de la búsqueda trae su botón «🛒 Pedir N»; luego cantidad (1, 2, 3, 5), forma de entrega (retiro o cada zona con su costo) y **✅ Confirmar pedido / ❌ Cancelar**. Escribir el número, la cantidad o «SI» sigue funcionando igual.
+- **Los botones no se pueden usar mal:** cada uno solo vale en el paso para el que se mostró (uno viejo no salta pasos ni confirma un pedido que ya no está en curso), el botón de producto lleva el id del producto (no depende de la última búsqueda), y al tocar uno se quitan los botones del mensaje, así que un segundo toque no duplica nada. Los datos de los botones se validan (`[\w:.-]`, ≤ 64) antes de llegar a un manejador.
+- El webhook atiende `callback_query` con el mismo secreto y límite de frecuencia; Telegram ofrece `registerCallbackHandler` en `TELEGRAM_BOT_FACADE` para que cualquier dominio pueda mostrar botones sin imports cruzados.
+- Pendiente: botones para elegir entre más resultados, y pedir servicios.
+
 ### Pedir desde Telegram (2026-12-26)
 - **La búsqueda del bot numera los productos** y dice «responde con su número para pedir». Con el número el bot guía el pedido: cantidad → cómo lo recibes (retiro o cada zona de envío, con su costo) → dirección si es a domicilio → resumen con el total → **SI** para confirmar o **NO / cancelar** para salir.
 - **Crea el pedido con el mismo `createOrder` de la web**: aplican las mismas reglas (stock, zonas y envío gratis, límites de pedidos abiertos, bloqueo de compradores, Pago Protegido) y los errores se muestran tal cual al usuario.

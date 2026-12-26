@@ -115,6 +115,32 @@ export class TelegramController {
       throw new UnauthorizedException();
     }
 
+    // Botón en línea tocado: se responde al instante, se quitan los botones
+    // del mensaje (no se tocan dos veces) y se atiende como un mensaje más.
+    const callback = body?.callback_query;
+    if (callback) {
+      const chatId = callback.message?.chat?.id;
+      await this.telegram.answerCallbackQuery(String(callback.id ?? ''));
+      if (
+        chatId == null ||
+        !TelegramService.isValidCallbackData(callback.data)
+      ) {
+        return { ok: true };
+      }
+      if (typeof callback.message?.message_id === 'number') {
+        await this.telegram.clearButtons(
+          String(chatId),
+          callback.message.message_id
+        );
+      }
+      const reply = await this.telegram.handleCallback(
+        String(chatId),
+        callback.data
+      );
+      if (reply) await this.telegram.sendReply(String(chatId), reply);
+      return { ok: true };
+    }
+
     const message = body?.message;
     if (!message) return { ok: true };
 
@@ -132,7 +158,7 @@ export class TelegramController {
       );
     } else if (text && !text.startsWith('/')) {
       const reply = await this.telegram.handleText(chatId, text);
-      if (reply) await this.telegram.sendMessage(chatId, reply);
+      if (reply) await this.telegram.sendReply(chatId, reply);
     }
 
     return { ok: true };
