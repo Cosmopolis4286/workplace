@@ -6,7 +6,7 @@ import {
 import { DeliveryCollection, DeliveryStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { CommerceResolverService } from '../../../common/commerce-resolver/commerce-resolver.service';
-import { NotificationsService } from '../../engagement/notifications/notifications.service';
+import { DeliveryService } from './delivery.service';
 import { round, sum } from '../../../common/money/money';
 
 /**
@@ -70,7 +70,7 @@ export class DriverSettlementsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly commerceResolver: CommerceResolverService,
-    private readonly notifications: NotificationsService
+    private readonly deliveries: DeliveryService
   ) {}
 
   /** Por cada repartidor, lo entregado que todavía no se ha rendido. */
@@ -204,32 +204,9 @@ export class DriverSettlementsService {
       return created;
     });
 
-    this.notifyDriver(settlement).catch(() => null);
+    // El aviso vive en DeliveryService (dueño de las notificaciones del dominio).
+    this.deliveries.notifyDriverSettlement(settlement).catch(() => null);
     return settlement;
-  }
-
-  private async notifyDriver(s: {
-    driverId: string;
-    cashReceived: Prisma.Decimal;
-    difference: Prisma.Decimal;
-    commerceId: string;
-  }) {
-    const [driver, commerce] = await Promise.all([
-      this.prisma.driver.findUnique({
-        where: { id: s.driverId },
-        select: { userId: true },
-      }),
-      this.prisma.commerce.findUnique({
-        where: { id: s.commerceId },
-        select: { name: true },
-      }),
-    ]);
-    if (!driver?.userId) return;
-    await this.notifications.notifyDriverSettlement(driver.userId, {
-      commerceName: commerce?.name ?? 'el comercio',
-      cashReceived: s.cashReceived.toFixed(2),
-      difference: s.difference.toFixed(2),
-    });
   }
 
   /** Lo que el repartidor lleva encima sin rendir (para su propia pantalla). */

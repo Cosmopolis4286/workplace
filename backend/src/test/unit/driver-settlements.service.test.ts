@@ -67,11 +67,13 @@ describe('rendición del repartidor — cálculo', () => {
 describe('DriverSettlementsService', () => {
   let service: DriverSettlementsService;
   let prisma: any;
-  let notifications: any;
+  let deliveries: any;
   const flush = () => new Promise((r) => setImmediate(r));
 
   beforeEach(() => {
-    notifications = { notifyDriverSettlement: jest.fn().mockResolvedValue({}) };
+    deliveries = {
+      notifyDriverSettlement: jest.fn().mockResolvedValue(undefined),
+    };
     prisma = {
       driver: {
         findFirst: jest.fn().mockResolvedValue({ id: 'drv-1' }),
@@ -102,7 +104,7 @@ describe('DriverSettlementsService', () => {
     service = new DriverSettlementsService(
       prisma,
       { resolve: jest.fn().mockResolvedValue('commerce-1') } as any,
-      notifications
+      deliveries
     );
   });
 
@@ -123,9 +125,8 @@ describe('DriverSettlementsService', () => {
       data: { settlementId: 's1' },
     });
     await flush();
-    expect(notifications.notifyDriverSettlement).toHaveBeenCalledWith(
-      'u-drv',
-      expect.objectContaining({ difference: '0.00' })
+    expect(deliveries.notifyDriverSettlement).toHaveBeenCalledWith(
+      expect.objectContaining({ driverId: 'drv-1', commerceId: 'commerce-1' })
     );
   });
 
@@ -140,10 +141,8 @@ describe('DriverSettlementsService', () => {
     );
     expect(s.difference.toString()).toBe('-3');
     await flush();
-    expect(notifications.notifyDriverSettlement).toHaveBeenCalledWith(
-      'u-drv',
-      expect.objectContaining({ difference: '-3.00' })
-    );
+    const sent = deliveries.notifyDriverSettlement.mock.calls[0][0];
+    expect(sent.difference.toString()).toBe('-3');
   });
 
   it('si lo esperado cambió desde que el comercio lo vio, no registra', async () => {
