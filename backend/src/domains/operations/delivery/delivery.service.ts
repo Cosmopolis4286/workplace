@@ -10,6 +10,11 @@ import { I18nService } from 'nestjs-i18n';
 import { v4 as uuidv4 } from 'uuid';
 import { randomInt } from 'crypto';
 import { round } from '../../../common/money/money';
+import {
+  caracasDateTime,
+  caracasDayStart,
+  caracasYmdOf,
+} from '../../../common/utils/caracas-date.util';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { CommerceResolverService } from '../../../common/commerce-resolver/commerce-resolver.service';
 import { NotificationsService } from '../../engagement/notifications/notifications.service';
@@ -38,11 +43,19 @@ import { TrackingGateway } from './tracking/tracking.gateway';
 const DRIVER_INVITATION_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 días
 const LEGACY_DRIVER_GRACE_MS = 30 * 24 * 60 * 60 * 1000; // 30 días
 
+// Los días se cuentan en hora de Caracas (UTC-4): el servidor corre en UTC y
+// con `getDate()` el «hoy» de las estadísticas cambiaba a las 8 pm de Caracas.
 function startOfDay(d: Date) {
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0, 0);
+  return caracasDayStart(d);
 }
 function endOfDay(d: Date) {
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59, 999);
+  return new Date(caracasDayStart(d, 1).getTime() - 1);
+}
+/** Inicio del día de Caracas de lo que mandó el cliente (YYYY-MM-DD o ISO). */
+function startOfRequestedDay(value: string): Date {
+  const ymd = caracasYmdOf(value);
+  if (!ymd) throw new BadRequestException('Fecha inválida');
+  return caracasDateTime(ymd);
 }
 
 // Avances que puede hacer el repartidor desde su app (nunca hacia atrás ni
@@ -161,6 +174,52 @@ export class DeliveryService {
     if (delivery.commerceId !== commerceId)
       throw new ForbiddenException(this.i18n.t('common.errors.access_denied'));
     return delivery;
+  }
+
+  // Aviso de asignación: al repartidor (a su cuenta) y al cliente con cuenta.
+  // Nunca frena ni hace fallar la operación.
+  private notifyAssignment(
+    delivery: {
+      id: string;
+      orderNumber: string;
+      deliveryAddress: string;
+      customerUserId: string | null;
+    },
+    driverId: string,
+    commerceId: string
+  ) {
+    void (async () => {
+      const [driver, commerce] = await Promise.all([
+        this.prisma.driver.findUnique({
+          where: { id: driverId },
+          select: { userId: true },
+        }),
+        this.prisma.commerce.findUnique({
+          where: { id: commerceId },
+          select: { name: true },
+        }),
+      ]);
+      const commerceName = commerce?.name ?? 'el comercio';
+      if (driver?.userId) {
+        await this.notifications.notifyDriverAssigned(driver.userId, {
+          deliveryId: delivery.id,
+          orderNumber: delivery.orderNumber,
+          commerceName,
+          address: delivery.deliveryAddress,
+        });
+      }
+      if (delivery.customerUserId) {
+        await this.notifications.notifyCustomerDeliveryStatus(
+          delivery.customerUserId,
+          {
+            deliveryId: delivery.id,
+            orderNumber: delivery.orderNumber,
+            commerceName,
+            status: DeliveryStatus.ASSIGNED,
+          }
+        );
+      }
+    })().catch(() => null);
   }
 
   // ─── Stats ────────────────────────────────────────────────────────────────
@@ -556,12 +615,11 @@ export class DeliveryService {
     if (dateFrom || dateTo) {
       where.createdAt = {};
       if (dateFrom)
-        (where.createdAt as Record<string, unknown>).gte = startOfDay(
-          new Date(dateFrom)
-        );
+        (where.createdAt as Record<string, unknown>).gte =
+          startOfRequestedDay(dateFrom);
       if (dateTo)
         (where.createdAt as Record<string, unknown>).lte = endOfDay(
-          new Date(dateTo)
+          startOfRequestedDay(dateTo)
         );
     }
 
@@ -811,6 +869,7 @@ export class DeliveryService {
         status,
         trackingActive
       );
+      this.notifyAssignment(delivery, dto.driverId, commerceId);
     }
 
     return delivery;
@@ -1147,16 +1206,43 @@ export class DeliveryService {
       throw new BadRequestException(this.i18n.t('delivery.driver.not_active'));
     await this.assertDriverAssignable(driverId);
 
-    // Reasignando, el repartidor anterior queda libre.
-    const previousDriverId =
-      current.driverId && current.driverId !== driverId
-        ? current.driverId
-        : null;
-
-    const [delivery] = await Promise.all([
-      this.prisma.delivery.update({
+    // Reasignar al mismo repartidor no hace nada: antes devolvía una entrega ya
+    // en camino a «asignada» y reiniciaba su seguimiento.
+    if (current.driverId === driverId) {
+      return this.prisma.delivery.findUniqueOrThrow({
         where: { id: deliveryId },
-        data: { driverId, status: DeliveryStatus.ASSIGNED },
+        include: {
+          driver: {
+            select: {
+              id: true,
+              name: true,
+              vehicleType: true,
+              vehicleModel: true,
+              phone: true,
+              status: true,
+            },
+          },
+        },
+      });
+    }
+
+    // Reasignando, el repartidor anterior queda libre.
+    const previousDriverId = current.driverId;
+
+    // Compuerta atómica: solo asigna quien ve el estado que leyó. Si otra
+    // petición la cerró o cambió mientras tanto, no la «resucita».
+    const claimed = await this.prisma.delivery.updateMany({
+      where: { id: deliveryId, status: current.status },
+      data: { driverId, status: DeliveryStatus.ASSIGNED },
+    });
+    if (claimed.count !== 1) {
+      throw new ConflictException(
+        'La entrega cambió mientras la asignabas. Recárgala e inténtalo de nuevo.'
+      );
+    }
+    const [delivery] = await Promise.all([
+      this.prisma.delivery.findUniqueOrThrow({
+        where: { id: deliveryId },
         include: {
           driver: {
             select: {
@@ -1177,6 +1263,23 @@ export class DeliveryService {
     ]);
     if (previousDriverId) {
       await this.releaseDriver(previousDriverId, deliveryId);
+      void this.prisma.driver
+        .findUnique({
+          where: { id: previousDriverId },
+          select: { userId: true },
+        })
+        .then(async (previous) => {
+          if (!previous?.userId) return;
+          const commerce = await this.prisma.commerce.findUnique({
+            where: { id: commerceId },
+            select: { name: true },
+          });
+          await this.notifications.notifyDriverUnassigned(previous.userId, {
+            orderNumber: delivery.orderNumber,
+            commerceName: commerce?.name ?? 'el comercio',
+          });
+        })
+        .catch(() => null);
     }
 
     const trackingActive = await this.tracking.syncTrackingActive(
@@ -1188,6 +1291,7 @@ export class DeliveryService {
       DeliveryStatus.ASSIGNED,
       trackingActive
     );
+    this.notifyAssignment(delivery, driverId, commerceId);
 
     return delivery;
   }

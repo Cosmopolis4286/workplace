@@ -181,6 +181,58 @@ describe('NotificationsService', () => {
     });
   });
 
+  describe('avisos de entregas a personas (no a comercios)', () => {
+    beforeEach(() => {
+      mockPrismaService.notification.create.mockImplementation(
+        ({ data }: any) => Promise.resolve({ id: 'n1', ...data })
+      );
+      mockPrismaService.profileSettings.findUnique.mockResolvedValue(null);
+    });
+
+    it('el aviso al cliente se guarda con userId (con el id de un usuario como commerceId la FK fallaba y el aviso se perdía)', async () => {
+      await service.notifyCustomerDeliveryStatus('user-1', {
+        deliveryId: 'd1',
+        orderNumber: 'A-1',
+        commerceName: 'Panadería',
+        status: 'IN_TRANSIT',
+      });
+      const data =
+        mockPrismaService.notification.create.mock.calls.at(-1)[0].data;
+      expect(data.userId).toBe('user-1');
+      expect(data.commerceId).toBeUndefined();
+      expect(data.link).toBe('/delivery-tracking/d1');
+      expect(mockNotificationsGateway.broadcastToUser).toHaveBeenCalledWith(
+        'user-1',
+        expect.anything()
+      );
+    });
+
+    it('el repartidor recibe «nueva entrega» en su cuenta, con enlace a Mis entregas', async () => {
+      await service.notifyDriverAssigned('driver-user', {
+        deliveryId: 'd1',
+        orderNumber: 'A-1',
+        commerceName: 'Panadería',
+        address: 'Calle 1, Casacoima',
+      });
+      const data =
+        mockPrismaService.notification.create.mock.calls.at(-1)[0].data;
+      expect(data.userId).toBe('driver-user');
+      expect(data.link).toBe('/my-deliveries');
+      expect(data.message).toContain('Calle 1');
+    });
+
+    it('el repartidor anterior sabe que ya no le toca', async () => {
+      await service.notifyDriverUnassigned('old-user', {
+        orderNumber: 'A-1',
+        commerceName: 'Panadería',
+      });
+      const data =
+        mockPrismaService.notification.create.mock.calls.at(-1)[0].data;
+      expect(data.userId).toBe('old-user');
+      expect(data.title).toContain('reasignada');
+    });
+  });
+
   describe('notifyNewOrder', () => {
     it('should create order notification', async () => {
       const commerceId = 'commerce-123';
