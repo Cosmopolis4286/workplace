@@ -37,7 +37,6 @@ import {
   IsString,
   IsUUID,
   MaxLength,
-  Min,
 } from 'class-validator';
 
 class UpdateDeliveryStatusDto {
