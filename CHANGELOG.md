@@ -4,6 +4,13 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Al cancelar un pedido, se cancela su entrega (2026-12-26)
+- **Antes:** cancelar un pedido de catálogo dejaba abierta la entrega creada desde él, y el repartidor seguía yendo a llevar algo que ya no existía.
+- **Ahora**, cancele el comercio, el comprador o la expiración automática, la entrega ligada se cancela (queda el motivo «El pedido se canceló»), el repartidor queda libre para otra entrega y **recibe el aviso** (con Telegram si lo tiene vinculado) de que ya no tiene que llevarlo.
+- No toca entregas ya entregadas, canceladas o fallidas, ni pedidos sin entrega. Si falla, **la cancelación del pedido no se deshace** (reembolso y stock siguen igual).
+- Catálogo y entregas se hablan por `DELIVERY_FACADE`, sin imports cruzados nuevos.
+- Pendiente: lo inverso (cerrar el pedido cuando la entrega se completa).
+
 ### Pedir desde Telegram (2026-12-26)
 - **La búsqueda del bot numera los productos** y dice «responde con su número para pedir». Con el número el bot guía el pedido: cantidad → cómo lo recibes (retiro o cada zona de envío, con su costo) → dirección si es a domicilio → resumen con el total → **SI** para confirmar o **NO / cancelar** para salir.
 - **Crea el pedido con el mismo `createOrder` de la web**: aplican las mismas reglas (stock, zonas y envío gratis, límites de pedidos abiertos, bloqueo de compradores, Pago Protegido) y los errores se muestran tal cual al usuario.

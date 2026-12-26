@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { DriverDeliveriesController } from './driver-deliveries.controller';
 import { DeliveryController } from './delivery.controller';
 import { DriverInvitationsController } from './driver-invitations.controller';
+import { DELIVERY_FACADE } from './delivery.facade';
 import { DeliveryService } from './delivery.service';
 import { DriverSettlementsService } from './driver-settlements.service';
 import { DeliveryFeedbackService } from './delivery-feedback.service';
@@ -33,9 +34,11 @@ import { PlansModule } from '../../money/plans/plans.module';
   ],
   providers: [
     DeliveryService,
+    { provide: DELIVERY_FACADE, useExisting: DeliveryService },
     DeliveryFeedbackService,
     DriverSettlementsService,
     DriverGraceReminderScheduler,
   ],
+  exports: [DELIVERY_FACADE],
 })
 export class DeliveryModule {}
