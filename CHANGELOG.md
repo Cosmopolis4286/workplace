@@ -4,6 +4,13 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Entregas: avisos al repartidor y al cliente, reasignación segura (2026-12-26)
+- **El cliente por fin recibe los avisos de su entrega.** `notifyCustomerDeliveryStatus` pasaba el id de un usuario donde se esperaba el de un comercio; la FK fallaba y el error se tragaba en silencio. Ahora usa `createForUser`.
+- **El repartidor recibe «Nueva entrega» (y «reasignada»)** en su cuenta, con enlace a Mis entregas. El cliente con cuenta se entera también al crear/asignar.
+- **Reasignar** al mismo repartidor ya no devuelve una entrega en camino a «asignada»; asignar tiene compuerta atómica (409 si la entrega cambió).
+- **Estadísticas y filtros por fecha** usan el día de Caracas, no el del servidor (el «hoy» cambiaba a las 8 pm).
+- Informe completo y pendientes: `docs/AUDITORIA_ENTREGAS.md`.
+
 ### Actualización en vivo del frontend de la APK (2026-12-24)
 - **Autoalojada.** El SUPERADMIN publica un paquete `.zip` de la web en Ajustes de la plataforma (`app.ota`: versión, enlace, SHA-256, APK mínima, porcentaje de despliegue) y las APK instaladas lo descargan, verifican y activan en el siguiente arranque, sin reinstalar. Reversión automática si el paquete no arranca; solo cambia HTML/CSS/JS, nunca código nativo. Usa `@capgo/capacitor-updater` en modo manual y con estadísticas desactivadas (sin servicio de terceros). El workflow Android Release ahora genera el paquete y su SHA-256. No probado en un teléfono real. Ver `CAPACITOR_APK_BUILD.md` §17.
 
