@@ -621,17 +621,127 @@ export class DeliveryService {
   async createDelivery(userId: string, dto: CreateDeliveryDto) {
     const commerceId = await this.getCommerceId(userId);
 
-    // Una entrega nace PENDIENTE o ASIGNADA: el resto de estados se alcanzan
-    // avanzando la entrega (fechas, reputación y avisos dependen de eso).
+    // El comercio identifica al cliente por el correo de su cuenta (nadie
+    // conoce un id interno). Con cuenta, el cliente sigue la entrega, recibe
+    // los avisos y habla con el repartidor por chat en vez de por teléfono.
+    // Un customerUserId crudo se ignora: apuntar a cualquier cuenta ajena
+    // permitiría espiar su seguimiento y llenarla de avisos.
+    const { customerEmail, customerUserId: _ignored, ...data } = dto;
+    void _ignored;
+    // Se valida antes de resolver el correo para no consultar usuarios si la
+    // entrega ni siquiera puede nacer.
+    this.assertCreatableStatus(dto.status);
+    const customerUserId = customerEmail
+      ? await this.resolveCustomerUserId(customerEmail)
+      : undefined;
+    return this.createDeliveryRecord(commerceId, data, customerUserId);
+  }
+
+  // Una entrega nace PENDIENTE o ASIGNADA: el resto de estados se alcanzan
+  // avanzando la entrega (fechas, reputación y avisos dependen de eso).
+  private assertCreatableStatus(status?: DeliveryStatus) {
     if (
-      dto.status &&
-      dto.status !== DeliveryStatus.PENDING &&
-      dto.status !== DeliveryStatus.ASSIGNED
+      status &&
+      status !== DeliveryStatus.PENDING &&
+      status !== DeliveryStatus.ASSIGNED
     ) {
       throw new BadRequestException(
         'Una entrega nueva solo puede crearse como pendiente o asignada'
       );
     }
+  }
+
+  /**
+   * Una entrega a partir de un pedido del catálogo (a domicilio): copia la
+   * dirección, el total y el detalle del pedido, y la vincula al comprador por
+   * su cuenta (el chat reemplaza al teléfono, que el comercio no recibe).
+   * Un pedido tiene a lo sumo una entrega.
+   */
+  async createFromCatalogOrder(
+    userId: string,
+    catalogOrderId: string,
+    driverId?: string
+  ) {
+    const commerceId = await this.getCommerceId(userId);
+    const order = await this.prisma.catalogOrder.findUnique({
+      where: { id: catalogOrderId },
+      include: {
+        items: true,
+        delivery: { select: { id: true } },
+      },
+    });
+    if (!order) throw new NotFoundException('Pedido no encontrado');
+    if (order.commerceId !== commerceId) {
+      throw new ForbiddenException(this.i18n.t('common.errors.access_denied'));
+    }
+    if (order.deliveryType !== 'HOME_DELIVERY') {
+      throw new BadRequestException(
+        'Solo los pedidos con entrega a domicilio generan una entrega'
+      );
+    }
+    if (order.status === 'CANCELLED' || order.status === 'CLOSED') {
+      throw new BadRequestException(
+        'El pedido ya está cerrado o cancelado: no se puede generar una entrega'
+      );
+    }
+    if (order.delivery) {
+      throw new ConflictException(
+        'Este pedido ya tiene una entrega. Búscala en Entregas.'
+      );
+    }
+    const address = [order.address, order.city]
+      .map((v) => v?.trim())
+      .filter(Boolean)
+      .join(', ');
+    if (!address) {
+      throw new BadRequestException(
+        'El pedido no trae dirección de entrega: pídesela al comprador por el chat'
+      );
+    }
+
+    const fee = Number(order.deliveryFee ?? 0);
+    const total = Number(round(Number(order.totalEstimate ?? 0) + fee));
+    const lines = order.items
+      .map((i) => `${i.quantity}× ${i.productName}`)
+      .join(', ');
+    const notes = [
+      // Con pago protegido el comprador ya pagó a la plataforma: el
+      // repartidor no debe cobrar de nuevo.
+      order.escrowStatus !== 'NONE'
+        ? 'Pagado por la plataforma (pago protegido): no cobrar.'
+        : null,
+      order.deliveryZone ? `Zona: ${order.deliveryZone}` : null,
+      lines ? `Pedido: ${lines}` : null,
+      order.notes?.trim() ? `Nota del comprador: ${order.notes.trim()}` : null,
+    ]
+      .filter(Boolean)
+      .join(' · ')
+      .slice(0, 500);
+
+    return this.createDeliveryRecord(
+      commerceId,
+      {
+        orderNumber: `C-${order.id.slice(0, 8).toUpperCase()}`,
+        customerName: order.buyerName,
+        deliveryAddress: address.slice(0, 255),
+        notes: notes || undefined,
+        total,
+        deliveryFee: fee,
+        driverId,
+      },
+      order.requesterId ?? undefined,
+      order.id
+    );
+  }
+
+  private async createDeliveryRecord(
+    commerceId: string,
+    dto: Omit<CreateDeliveryDto, 'customerEmail' | 'customerUserId'>,
+    customerUserId?: string,
+    catalogOrderId?: string
+  ) {
+    this.assertCreatableStatus(dto.status);
+    const data = dto;
 
     if (dto.driverId) {
       const driver = await this.prisma.driver.findUnique({
@@ -648,44 +758,44 @@ export class DeliveryService {
       await this.assertDriverAssignable(dto.driverId);
     }
 
-    // El comercio identifica al cliente por el correo de su cuenta (nadie
-    // conoce un id interno). Con cuenta, el cliente sigue la entrega, recibe
-    // los avisos y habla con el repartidor por chat en vez de por teléfono.
-    // Un customerUserId crudo se ignora: apuntar a cualquier cuenta ajena
-    // permitiría espiar su seguimiento y llenarla de avisos.
-    const { customerEmail, customerUserId: _ignored, ...data } = dto;
-    void _ignored;
-    const customerUserId = customerEmail
-      ? await this.resolveCustomerUserId(customerEmail)
-      : undefined;
-
     // Con repartidor, la entrega nace ASIGNADA: si quedara PENDIENTE el
     // repartidor no podría avanzarla desde su app.
     const status =
       dto.status ??
       (dto.driverId ? DeliveryStatus.ASSIGNED : DeliveryStatus.PENDING);
 
-    const delivery = await this.prisma.delivery.create({
-      data: {
-        ...data,
-        ...(customerUserId ? { customerUserId } : {}),
-        commerceId,
-        status,
-        deliveryCode: generateDeliveryCode(),
-      },
-      include: {
-        driver: {
-          select: {
-            id: true,
-            name: true,
-            vehicleType: true,
-            vehicleModel: true,
-            phone: true,
-            status: true,
+    const delivery = await this.prisma.delivery
+      .create({
+        data: {
+          ...data,
+          ...(customerUserId ? { customerUserId } : {}),
+          ...(catalogOrderId ? { catalogOrderId } : {}),
+          commerceId,
+          status,
+          deliveryCode: generateDeliveryCode(),
+        },
+        include: {
+          driver: {
+            select: {
+              id: true,
+              name: true,
+              vehicleType: true,
+              vehicleModel: true,
+              phone: true,
+              status: true,
+            },
           },
         },
-      },
-    });
+      })
+      .catch((e: { code?: string }) => {
+        // Dos clics a la vez sobre el mismo pedido: el índice único deja pasar uno.
+        if (catalogOrderId && e?.code === 'P2002') {
+          throw new ConflictException(
+            'Este pedido ya tiene una entrega. Búscala en Entregas.'
+          );
+        }
+        throw e;
+      });
 
     if (dto.driverId && status === DeliveryStatus.ASSIGNED) {
       await this.prisma.driver.update({
