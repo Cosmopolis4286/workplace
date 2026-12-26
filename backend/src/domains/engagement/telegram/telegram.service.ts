@@ -3,9 +3,10 @@ import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { randomBytes } from 'crypto';
 import { RedisService } from '../../../redis/redis.service';
+import type { TelegramBotFacade, TelegramTextHandler } from './telegram.facade';
 
 @Injectable()
-export class TelegramService {
+export class TelegramService implements TelegramBotFacade {
   private readonly logger = new Logger(TelegramService.name);
   private readonly botToken: string;
   private readonly apiBase: string;
@@ -17,6 +18,26 @@ export class TelegramService {
   ) {
     this.botToken = this.config.get<string>('TELEGRAM_BOT_TOKEN') ?? '';
     this.apiBase = `https://api.telegram.org/bot${this.botToken}`;
+  }
+
+  private readonly textHandlers: TelegramTextHandler[] = [];
+
+  registerTextHandler(handler: TelegramTextHandler): void {
+    this.textHandlers.push(handler);
+  }
+
+  /** Responde un texto libre con el primer manejador que lo reconozca. */
+  async handleText(chatId: string, text: string): Promise<string | null> {
+    for (const handler of this.textHandlers) {
+      try {
+        const reply = await handler(chatId, text);
+        if (reply) return reply;
+      } catch (e) {
+        this.logger.warn(`Telegram handler error: ${(e as Error).message}`);
+        return '⚠️ No pude procesar tu mensaje ahora. Intenta de nuevo en un momento.';
+      }
+    }
+    return null;
   }
 
   // ─── Send a message to a specific chat ──────────────────────────────────────

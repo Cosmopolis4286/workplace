@@ -3,6 +3,7 @@ import { JwtModule } from '@nestjs/jwt';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TelegramService } from './telegram.service';
 import { TelegramController } from './telegram.controller';
+import { TELEGRAM_BOT_FACADE } from './telegram.facade';
 import { PrismaModule } from '../../../prisma/prisma.module';
 
 @Module({
@@ -17,7 +18,10 @@ import { PrismaModule } from '../../../prisma/prisma.module';
     }),
   ],
   controllers: [TelegramController],
-  providers: [TelegramService],
-  exports: [TelegramService],
+  providers: [
+    TelegramService,
+    { provide: TELEGRAM_BOT_FACADE, useExisting: TelegramService },
+  ],
+  exports: [TelegramService, TELEGRAM_BOT_FACADE],
 })
 export class TelegramModule {}

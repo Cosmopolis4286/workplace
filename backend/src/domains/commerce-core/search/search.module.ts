@@ -5,10 +5,18 @@ import { CatalogModule } from '../catalog/catalog.module';
 import { ServicesModule } from '../services/services.module';
 import { JobsModule } from '../../platform/jobs/jobs.module';
 import { MatchingModule } from '../matching/matching.module';
+import { TelegramModule } from '../../engagement/telegram/telegram.module';
+import { TelegramSearchBot } from './telegram-search.bot';
 
 @Module({
-  imports: [CatalogModule, ServicesModule, JobsModule, MatchingModule],
+  imports: [
+    CatalogModule,
+    ServicesModule,
+    JobsModule,
+    MatchingModule,
+    TelegramModule,
+  ],
   controllers: [SearchController],
-  providers: [SearchService],
+  providers: [SearchService, TelegramSearchBot],
 })
 export class SearchModule {}
