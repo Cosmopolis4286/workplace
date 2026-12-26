@@ -4,6 +4,12 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Buscar por Telegram (2026-12-26)
+- **Escríbele al bot lo que buscas** («pollo», «plomero», «moto mensajero») y responde con hasta 3 resultados de productos, servicios y empleos —los mismos de `/search`, con el mismo orden y presupuesto detectado— más un enlace a la web para ver todo y pedir.
+- Solo lee datos públicos: **no crea pedidos** ni pide cuenta. Consultas de menos de 2 letras se rechazan y se recortan a 80 caracteres; el webhook sigue protegido por su secreto y el límite de frecuencia.
+- Telegram expone un registro de manejadores de texto (`TELEGRAM_BOT_FACADE`) y la búsqueda se registra ahí, sin imports cruzados entre dominios ni ciclos de módulos.
+- Pendiente: elegir un resultado y pedir desde el chat (requiere vincular cuenta y confirmar), y botones en vez de enlaces.
+
 ### El envío es del repartidor, con porcentaje (2026-12-26)
 - **Cada repartidor tiene un «% del envío»** (0–100, por defecto 100): la parte del envío que paga el cliente que se queda el repartidor. Se edita en el formulario del repartidor.
 - **La rendición ahora es neta**: efectivo cobrado − ganancia del repartidor = lo que debe entregar. Si el cliente pagó por transferencia o ya estaba pagado, igual gana su parte del envío y el comercio se la debe (el neto sale negativo: «Le debes pagar $X»; el pago se registra como monto en sentido contrario y se rechaza el signo equivocado).

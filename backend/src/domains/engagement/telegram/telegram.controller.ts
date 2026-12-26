@@ -128,8 +128,11 @@ export class TelegramController {
     } else if (text === '/start') {
       await this.telegram.sendMessage(
         chatId,
-        '👋 Hola. Para recibir avisos, abre el enlace "Recibir avisos por Telegram" desde tu perfil en WorkPlace.'
+        '👋 Hola. Escríbeme lo que buscas (por ejemplo: <i>pollo</i>, <i>plomero</i>, <i>moto mensajero</i>) y te muestro lo que hay en WorkPlace. Para recibir avisos, abre el enlace "Recibir avisos por Telegram" desde tu perfil.'
       );
+    } else if (text && !text.startsWith('/')) {
+      const reply = await this.telegram.handleText(chatId, text);
+      if (reply) await this.telegram.sendMessage(chatId, reply);
     }
 
     return { ok: true };
