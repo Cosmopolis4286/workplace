@@ -999,22 +999,33 @@ export class NotificationsService {
     });
   }
 
-  /** Al repartidor: el comercio registró su rendición (con la diferencia, si la hubo). */
+  /** Al repartidor: el comercio registró su rendición (con ganancia y diferencia). */
   async notifyDriverSettlement(
     driverUserId: string,
-    input: { commerceName: string; cashReceived: string; difference: string }
+    input: {
+      commerceName: string;
+      earnings: string;
+      // Con signo: positivo = el repartidor entregó efectivo; negativo = le pagaron.
+      cashReceived: string;
+      difference: string;
+    }
   ) {
     const diff = Number(input.difference);
+    const moved = Number(input.cashReceived);
     const detail =
       diff === 0
         ? 'Sin diferencias.'
         : diff < 0
           ? `Faltaron $${Math.abs(diff).toFixed(2)}.`
           : `Sobraron $${diff.toFixed(2)}.`;
+    const movement =
+      moved < 0
+        ? `te pagó $${Math.abs(moved).toFixed(2)}`
+        : `recibió $${moved.toFixed(2)} de tu efectivo`;
     return this.createForUser(driverUserId, {
       type: NotificationType.DELIVERY,
       title: '💵 Rendición registrada',
-      message: `${input.commerceName} registró tu rendición: recibió $${input.cashReceived}. ${detail}`,
+      message: `${input.commerceName} registró tu rendición: ${movement}. Tu ganancia por envíos: $${input.earnings}. ${detail}`,
       color: diff === 0 ? 'green' : 'yellow',
       link: '/my-deliveries',
     });

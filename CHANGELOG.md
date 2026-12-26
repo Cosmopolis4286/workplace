@@ -4,6 +4,13 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### El envío es del repartidor, con porcentaje (2026-12-26)
+- **Cada repartidor tiene un «% del envío»** (0–100, por defecto 100): la parte del envío que paga el cliente que se queda el repartidor. Se edita en el formulario del repartidor.
+- **La rendición ahora es neta**: efectivo cobrado − ganancia del repartidor = lo que debe entregar. Si el cliente pagó por transferencia o ya estaba pagado, igual gana su parte del envío y el comercio se la debe (el neto sale negativo: «Le debes pagar $X»; el pago se registra como monto en sentido contrario y se rechaza el signo equivocado).
+- La rendición guarda ganancia, % usado (queda fijo aunque luego se cambie) y neto esperado; el repartidor ve en «Mis entregas» su efectivo, su ganancia y lo que debe entregar o le deben. Las rendiciones anteriores quedan con ganancia 0 (neto = efectivo).
+- Con el valor por defecto (100 %), **un comercio que se quedaba el envío debe poner 0 %** en sus repartidores; el cambio aplica a las entregas aún sin rendir.
+- Migración incluida (`drivers.feeSharePercent`, `driver_settlements.driverEarnings/feeSharePercent/netExpected`).
+
 ### Rendición de cuentas del repartidor (2026-12-26)
 - **Efectivo por rendir.** Hasta ahora se guardaba lo que el repartidor cobraba en la puerta, pero nadie lo conciliaba. Nueva sección «Rendición de repartidores» en Entregas: por cada repartidor, cuánto efectivo debe entregarte (solo el efectivo pasa por sus manos; transferencia y «ya pagado» se muestran aparte), con avisos de entregas cerradas por el comercio sin cobro declarado o con un monto distinto del total.
 - **Registrar la rendición** cierra de una vez las entregas pendientes del repartidor: guarda lo esperado, lo recibido y la diferencia (con motivo obligatorio si no cuadra). Si los números cambiaron mientras el comercio revisaba, se rechaza (409) en vez de registrar sobre datos viejos; dos rendiciones a la vez no cierran la misma entrega dos veces.

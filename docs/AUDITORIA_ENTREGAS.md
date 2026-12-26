@@ -23,7 +23,7 @@ Alcance: `backend/src/domains/operations/delivery/**`, avisos
 
 ## Pendiente (no incluido; propuesto en este orden)
 1. ~~**Pedido del catálogo → entrega.**~~ Hecho en #337. Los pedidos `HOME_DELIVERY` (con zona y costo) no crean una `Delivery`: el comercio reescribe número, dirección, teléfono y total a mano. No hay vínculo (`orderId`) para saber qué entrega es de qué pedido.
-2. ~~**Rendición de cuentas del repartidor.**~~ Hecho (efectivo por rendir, cierre con diferencia y motivo, historial). Falta calcular lo que gana el repartidor (`deliveryFee`): depende de cómo le pague cada comercio.
+2. ~~**Rendición de cuentas del repartidor.**~~ Hecho (efectivo por rendir, cierre con diferencia y motivo, historial). Incluye la ganancia del repartidor: % del envío configurable por repartidor (por defecto 100 %).
 3. **Despacho.** Una entrega PENDIENTE solo la asigna el comercio a mano; el repartidor no puede tomarla ni se sugiere el más cercano/libre.
 4. **Entregas atrasadas.** `estimatedTime` existe pero nada avisa si una entrega lleva demasiado en «asignada» o «en camino».
 5. **Historial y ganancias del repartidor.** «Mis entregas» solo muestra las activas.

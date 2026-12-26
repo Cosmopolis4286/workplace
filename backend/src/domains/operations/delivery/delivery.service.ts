@@ -226,6 +226,7 @@ export class DeliveryService {
   async notifyDriverSettlement(s: {
     driverId: string;
     commerceId: string;
+    driverEarnings: { toFixed: (n: number) => string };
     cashReceived: { toFixed: (n: number) => string };
     difference: { toFixed: (n: number) => string };
   }) {
@@ -242,6 +243,7 @@ export class DeliveryService {
     if (!driver?.userId) return;
     await this.notifications.notifyDriverSettlement(driver.userId, {
       commerceName: commerce?.name ?? 'el comercio',
+      earnings: s.driverEarnings.toFixed(2),
       cashReceived: s.cashReceived.toFixed(2),
       difference: s.difference.toFixed(2),
     });

@@ -17,6 +17,11 @@ export interface PendingSettlement {
   deliveriesCount: number
   cashExpected: string
   cashCount: number
+  // Ganancia del repartidor por los envíos y neto = efectivo − ganancia.
+  // netExpected > 0: el repartidor debe entregar; < 0: el comercio le debe.
+  driverEarnings: string
+  netExpected: string
+  feeSharePercent: number
   transferTotal: string
   transferCount: number
   prepaidCount: number
@@ -31,6 +36,9 @@ export interface SettlementRecord {
   driverId: string
   driver?: { name: string }
   cashExpected: string
+  driverEarnings?: string
+  netExpected?: string
+  feeSharePercent?: number
   cashReceived: string
   difference: string
   deliveriesCount: number
@@ -69,7 +77,7 @@ export function useDriverSettlements() {
     }
   }
 
-  async function settle(input: { driverId: string; cashReceived: number; expectedCash: number; note?: string }) {
+  async function settle(input: { driverId: string; cashReceived: number; expectedNet: number; note?: string }) {
     await post('/delivery/settlements', input)
     await load()
   }

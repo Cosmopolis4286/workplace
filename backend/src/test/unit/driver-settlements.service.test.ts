@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import {
   DriverSettlementsService,
+  driverShare,
   hasCollectionMismatch,
   summarize,
 } from '../../domains/operations/delivery/driver-settlements.service';
@@ -11,6 +12,7 @@ const row = (o: Partial<any> = {}): any => ({
   id: 'd1',
   orderNumber: 'A-1',
   total: D(10),
+  deliveryFee: D(0),
   amountCollected: D(10),
   collectedMethod: 'CASH',
   deliveredAt: new Date('2026-12-26T15:00:00Z'),
@@ -76,8 +78,14 @@ describe('DriverSettlementsService', () => {
     };
     prisma = {
       driver: {
-        findFirst: jest.fn().mockResolvedValue({ id: 'drv-1' }),
-        findUnique: jest.fn().mockResolvedValue({ userId: 'u-drv' }),
+        findFirst: jest
+          .fn()
+          .mockResolvedValue({ id: 'drv-1', feeSharePercent: 100 }),
+        findUnique: jest.fn().mockResolvedValue({
+          userId: 'u-drv',
+          id: 'drv-1',
+          feeSharePercent: 100,
+        }),
       },
       commerce: {
         findUnique: jest.fn().mockResolvedValue({ name: 'Panadería' }),
@@ -111,7 +119,7 @@ describe('DriverSettlementsService', () => {
   const input = (o: Partial<any> = {}) => ({
     driverId: 'drv-1',
     cashReceived: 15,
-    expectedCash: 15,
+    expectedNet: 15,
     ...o,
   });
 
@@ -147,7 +155,7 @@ describe('DriverSettlementsService', () => {
 
   it('si lo esperado cambió desde que el comercio lo vio, no registra', async () => {
     await expect(
-      service.create('u1', input({ expectedCash: 20 }))
+      service.create('u1', input({ expectedNet: 20 }))
     ).rejects.toBeInstanceOf(ConflictException);
     expect(prisma.driverSettlement.create).not.toHaveBeenCalled();
   });
@@ -172,13 +180,21 @@ describe('DriverSettlementsService', () => {
 
   it('el pendiente se agrupa por repartidor, solo de entregas ya hechas y sin rendir', async () => {
     prisma.delivery.findMany.mockResolvedValue([
-      { ...row({ id: 'a' }), driverId: 'drv-1', driver: { name: 'Juan' } },
+      {
+        ...row({ id: 'a' }),
+        driverId: 'drv-1',
+        driver: { name: 'Juan', feeSharePercent: 100 },
+      },
       {
         ...row({ id: 'b', amountCollected: D(7) }),
         driverId: 'drv-1',
-        driver: { name: 'Juan' },
+        driver: { name: 'Juan', feeSharePercent: 100 },
       },
-      { ...row({ id: 'c' }), driverId: 'drv-2', driver: { name: 'Luis' } },
+      {
+        ...row({ id: 'c' }),
+        driverId: 'drv-2',
+        driver: { name: 'Luis', feeSharePercent: 100 },
+      },
     ]);
     const res = await service.pending('u1');
     const where = prisma.delivery.findMany.mock.calls[0][0].where;
@@ -199,14 +215,161 @@ describe('DriverSettlementsService', () => {
     const res = await service.driverSummary('u-drv');
     expect(res).toEqual({
       cashPending: '15.00',
+      earnings: '0.00',
+      netPending: '15.00',
       deliveriesCount: 2,
       cashCount: 2,
     });
     prisma.driver.findUnique.mockResolvedValue(null);
     expect(await service.driverSummary('x')).toEqual({
       cashPending: '0.00',
+      earnings: '0.00',
+      netPending: '0.00',
       deliveriesCount: 0,
       cashCount: 0,
+    });
+  });
+});
+
+describe('el envío es del repartidor (porcentaje)', () => {
+  const withFee = (o: Partial<any> = {}) =>
+    row({ total: D(12), deliveryFee: D(2), amountCollected: D(12), ...o });
+
+  it('se queda con el porcentaje del envío de cada entrega, redondeado a céntimos', () => {
+    expect(driverShare(D(2), 100).toString()).toBe('2');
+    expect(driverShare(D(2), 50).toString()).toBe('1');
+    expect(driverShare(D('2.50'), 70).toString()).toBe('1.75');
+    expect(driverShare(D('0.99'), 33).toString()).toBe('0.33');
+    expect(driverShare(D(5), 0).toString()).toBe('0');
+  });
+
+  it('efectivo cobrado menos su ganancia = lo que debe entregar', () => {
+    const s = summarize([withFee({ id: 'a' }), withFee({ id: 'b' })], 100);
+    expect(s.cashExpected.toString()).toBe('24');
+    expect(s.driverEarnings.toString()).toBe('4');
+    expect(s.netExpected.toString()).toBe('20');
+    const half = summarize([withFee({ id: 'a' }), withFee({ id: 'b' })], 50);
+    expect(half.driverEarnings.toString()).toBe('2');
+    expect(half.netExpected.toString()).toBe('22');
+  });
+
+  it('gana el envío aunque el cliente pagara por transferencia: el comercio se lo debe', () => {
+    const s = summarize(
+      [
+        withFee({ id: 'a', collectedMethod: 'TRANSFER' }),
+        withFee({ id: 'b', collectedMethod: 'PREPAID', amountCollected: D(0) }),
+      ],
+      100
+    );
+    expect(s.cashExpected.toString()).toBe('0');
+    expect(s.driverEarnings.toString()).toBe('4');
+    expect(s.netExpected.toString()).toBe('-4');
+  });
+});
+
+describe('rendición con porcentaje (servicio)', () => {
+  let service: DriverSettlementsService;
+  let prisma: any;
+  const base = (o: Partial<any> = {}) => ({
+    id: 'a',
+    orderNumber: 'A-1',
+    total: D(12),
+    deliveryFee: D(2),
+    amountCollected: D(12),
+    collectedMethod: 'CASH',
+    deliveredAt: new Date(),
+    ...o,
+  });
+
+  beforeEach(() => {
+    prisma = {
+      driver: {
+        findFirst: jest
+          .fn()
+          .mockResolvedValue({ id: 'drv-1', feeSharePercent: 50 }),
+        findUnique: jest.fn().mockResolvedValue(null),
+      },
+      commerce: { findUnique: jest.fn() },
+      delivery: {
+        findMany: jest
+          .fn()
+          .mockResolvedValue([base({ id: 'a' }), base({ id: 'b' })]),
+        updateMany: jest.fn().mockResolvedValue({ count: 2 }),
+      },
+      driverSettlement: {
+        create: jest
+          .fn()
+          .mockImplementation(({ data }: any) =>
+            Promise.resolve({ id: 's1', ...data })
+          ),
+      },
+      $transaction: jest.fn(async (fn: any) => fn(prisma)),
+    };
+    service = new DriverSettlementsService(
+      prisma,
+      { resolve: jest.fn().mockResolvedValue('commerce-1') } as any,
+      { notifyDriverSettlement: jest.fn().mockResolvedValue(undefined) } as any
+    );
+  });
+
+  it('guarda ganancia, % usado y neto esperado (24 cobrado − 2 de ganancia = 22)', async () => {
+    const s = await service.create('u1', {
+      driverId: 'drv-1',
+      cashReceived: 22,
+      expectedNet: 22,
+    });
+    expect(s.cashExpected.toString()).toBe('24');
+    expect(s.driverEarnings.toString()).toBe('2');
+    expect(s.feeSharePercent).toBe(50);
+    expect(s.netExpected.toString()).toBe('22');
+    expect(s.difference.toString()).toBe('0');
+  });
+
+  it('si el comercio le debe al repartidor, el pago va en negativo y el signo contrario se rechaza', async () => {
+    prisma.delivery.findMany.mockResolvedValue([
+      base({ id: 'a', collectedMethod: 'TRANSFER' }),
+    ]);
+    prisma.driver.findFirst.mockResolvedValue({
+      id: 'drv-1',
+      feeSharePercent: 100,
+    });
+    prisma.delivery.updateMany.mockResolvedValue({ count: 1 });
+    await expect(
+      service.create('u1', {
+        driverId: 'drv-1',
+        cashReceived: 2,
+        expectedNet: -2,
+      })
+    ).rejects.toThrow('monto negativo');
+    const s = await service.create('u1', {
+      driverId: 'drv-1',
+      cashReceived: -2,
+      expectedNet: -2,
+    });
+    expect(s.netExpected.toString()).toBe('-2');
+    expect(s.cashReceived.toString()).toBe('-2');
+  });
+
+  it('el esperado que se revisó es el neto: con el viejo (bruto) se rechaza', async () => {
+    await expect(
+      service.create('u1', {
+        driverId: 'drv-1',
+        cashReceived: 24,
+        expectedNet: 24,
+      })
+    ).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it('la pantalla del repartidor muestra efectivo, ganancia y neto', async () => {
+    prisma.driver.findUnique.mockResolvedValue({
+      id: 'drv-1',
+      feeSharePercent: 100,
+    });
+    const res = await service.driverSummary('u-drv');
+    expect(res).toMatchObject({
+      cashPending: '24.00',
+      earnings: '4.00',
+      netPending: '20.00',
     });
   });
 });
