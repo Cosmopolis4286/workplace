@@ -1,25 +1,28 @@
 import { Inject, Injectable, OnModuleInit } from '@nestjs/common';
 import { appConfig } from '../../../config/app-config';
+import { RedisService } from '../../../redis/redis.service';
 import {
   TELEGRAM_BOT_FACADE,
   TelegramBotFacade,
 } from '../../engagement/telegram/telegram.facade';
 import { SearchService, SearchSuggestion } from './search.service';
+import { TelegramOrderFlow, searchListKey } from './telegram-order.flow';
 
 const MAX_QUERY = 80;
 const MAX_PER_TAB = 3;
+const SEARCH_LIST_TTL_SECONDS = 15 * 60;
 const TAB_LABEL: Record<SearchSuggestion['tab'], string> = {
   productos: '🛒 Productos',
   servicios: '🛠️ Servicios',
   empleos: '💼 Empleos',
 };
 
-const escapeHtml = (s: string): string =>
+export const escapeHtml = (s: string): string =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-/** Una línea por resultado: nombre, quién lo ofrece y precio. */
-export function formatSuggestion(s: SearchSuggestion): string {
-  const parts = [`• <b>${escapeHtml(s.title)}</b>`];
+/** Una línea por resultado: nombre, quién lo ofrece y precio. `n` numera los pedibles. */
+export function formatSuggestion(s: SearchSuggestion, n?: number): string {
+  const parts = [`${n ? `${n}.` : '•'} <b>${escapeHtml(s.title)}</b>`];
   if (s.providerName) parts.push(`— ${escapeHtml(s.providerName)}`);
   if (s.tab === 'empleos') {
     if (s.salaryMin != null) {
@@ -35,52 +38,82 @@ export function formatSuggestion(s: SearchSuggestion): string {
   return parts.join(' ').trim();
 }
 
+/** Texto de respuesta y los ids de producto numerados (en orden) para poder pedirlos. */
 export function formatSearchReply(
   query: string,
   suggestions: SearchSuggestion[],
   webUrl: string
-): string {
+): { text: string; productIds: string[] } {
   if (!suggestions.length) {
-    return `No encontré resultados para «${escapeHtml(query)}». Prueba con otra palabra (por ejemplo: <i>comida</i>, <i>moto</i>, <i>plomero</i>).`;
+    return {
+      text: `No encontré resultados para «${escapeHtml(query)}». Prueba con otra palabra (por ejemplo: <i>comida</i>, <i>moto</i>, <i>plomero</i>).`,
+      productIds: [],
+    };
   }
+  const productIds: string[] = [];
   const blocks: string[] = [];
   for (const tab of ['productos', 'servicios', 'empleos'] as const) {
     const rows = suggestions.filter((s) => s.tab === tab).slice(0, MAX_PER_TAB);
-    if (rows.length) {
-      blocks.push(
-        `${TAB_LABEL[tab]}\n${rows.map(formatSuggestion).join('\n')}`
-      );
-    }
+    if (!rows.length) continue;
+    const lines = rows.map((s) => {
+      if (tab !== 'productos') return formatSuggestion(s);
+      productIds.push(s.id);
+      return formatSuggestion(s, productIds.length);
+    });
+    blocks.push(`${TAB_LABEL[tab]}\n${lines.join('\n')}`);
   }
   const link = `${webUrl}/search?q=${encodeURIComponent(query)}`;
-  return `🔎 Resultados para «${escapeHtml(query)}»\n\n${blocks.join('\n\n')}\n\nVer todo y pedir: ${link}`;
+  const order = productIds.length
+    ? `\n\n👉 Para pedir un producto, responde con su número (por ejemplo: <b>1</b>).`
+    : '';
+  return {
+    text: `🔎 Resultados para «${escapeHtml(query)}»\n\n${blocks.join('\n\n')}${order}\n\nVer todo: ${link}`,
+    productIds,
+  };
 }
 
 /**
- * Búsqueda por Telegram: cualquier texto libre que le escribas al bot se
- * busca igual que en /search. Solo lee datos públicos; no crea pedidos.
+ * Búsqueda y pedidos por Telegram: el texto libre se busca igual que en
+ * /search; si hay un pedido en curso o el mensaje es el número de un
+ * resultado, lo atiende el flujo de pedido (requiere cuenta vinculada).
  */
 @Injectable()
 export class TelegramSearchBot implements OnModuleInit {
   constructor(
     private readonly search: SearchService,
+    private readonly orders: TelegramOrderFlow,
+    private readonly redis: RedisService,
     @Inject(TELEGRAM_BOT_FACADE) private readonly bot: TelegramBotFacade
   ) {}
 
   onModuleInit(): void {
-    this.bot.registerTextHandler((_chatId, text) => this.handle(text));
+    this.bot.registerTextHandler((chatId, text) => this.handle(text, chatId));
   }
 
-  async handle(text: string): Promise<string | null> {
+  async handle(text: string, chatId: string): Promise<string | null> {
+    const fromOrder = await this.orders.handle(chatId, text);
+    if (fromOrder) return fromOrder;
+
     const query = text.replace(/\s+/g, ' ').trim().slice(0, MAX_QUERY);
     if (query.length < 2) {
       return 'Escribe al menos 2 letras de lo que buscas (por ejemplo: <i>pollo</i>).';
     }
     const result = await this.search.suggest(query);
-    return formatSearchReply(
+    const reply = formatSearchReply(
       query,
       result.suggestions,
       appConfig.frontendUrl()
     );
+    // La lista numerada reemplaza a la anterior: «1» siempre se refiere a la última.
+    if (reply.productIds.length) {
+      await this.redis.setex(
+        searchListKey(chatId),
+        SEARCH_LIST_TTL_SECONDS,
+        JSON.stringify(reply.productIds)
+      );
+    } else {
+      await this.redis.del(searchListKey(chatId));
+    }
+    return reply.text;
   }
 }

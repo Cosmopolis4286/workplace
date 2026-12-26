@@ -4,6 +4,13 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Pedir desde Telegram (2026-12-26)
+- **La búsqueda del bot numera los productos** y dice «responde con su número para pedir». Con el número el bot guía el pedido: cantidad → cómo lo recibes (retiro o cada zona de envío, con su costo) → dirección si es a domicilio → resumen con el total → **SI** para confirmar o **NO / cancelar** para salir.
+- **Crea el pedido con el mismo `createOrder` de la web**: aplican las mismas reglas (stock, zonas y envío gratis, límites de pedidos abiertos, bloqueo de compradores, Pago Protegido) y los errores se muestran tal cual al usuario.
+- **Requiere cuenta vinculada**, correo verificado, teléfono y la **misma política de verificación** que la web (`catalog.order`), expuesta como `KYC_POLICY_FACADE` para no importar entre dominios. Sin eso, el bot explica qué falta y no crea nada.
+- El borrador del pedido vive 15 minutos en Redis, un segundo «SI» no duplica el pedido y un error inesperado no filtra detalles internos.
+- Solo productos de catálogo; el pago se acuerda con el comercio como en la web. Pendiente: botones en vez de números, y pedir servicios.
+
 ### WhatsApp en las entregas (2026-12-26)
 - **Comercio → cliente:** el botón de la lista de entregas ahora dice «Avisar por WhatsApp» y abre el chat con el texto listo según el estado (preparando, con repartidor, en camino con el nombre del repartidor) y el código de entrega, que el cliente le da al repartidor.
 - **Repartidor → cliente:** en cada entrega activa, «Avisar: voy en camino» y «Avisar: ya llegué» abren WhatsApp con el mensaje armado (solo si el teléfono del cliente sirve).
