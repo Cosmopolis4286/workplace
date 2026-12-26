@@ -26,6 +26,12 @@ describe('formato de resultados', () => {
     ).toBe('• <b>&lt;script&gt;&amp;</b>');
   });
 
+  it('numera los productos pedibles', () => {
+    expect(formatSuggestion(sug(), 2)).toBe(
+      '2. <b>Pollo asado</b> — La Granja · $8.50'
+    );
+  });
+
   it('empleos muestran salario en vez de precio', () => {
     const s = sug({
       tab: 'empleos',
@@ -38,25 +44,36 @@ describe('formato de resultados', () => {
     expect(formatSuggestion(s)).toContain('· 100–150 USD');
   });
 
-  it('agrupa por pestaña, limita a 3 y enlaza a /search con la consulta codificada', () => {
+  it('agrupa por pestaña, limita a 3, numera solo productos y enlaza a /search', () => {
     const rows = Array.from({ length: 5 }, (_, i) =>
-      sug({ id: String(i), title: `P${i}` })
+      sug({ id: `p${i}`, title: `P${i}` })
     );
-    const text = formatSearchReply(
+    const { text, productIds } = formatSearchReply(
       'pollo asado',
-      [...rows, sug({ tab: 'servicios', title: 'Plomería' })],
+      [...rows, sug({ id: 's1', tab: 'servicios', title: 'Plomería' })],
       'https://app.test'
     );
-    expect(text).toContain('🛒 Productos');
-    expect(text).toContain('🛠️ Servicios');
-    expect(text).not.toContain('💼 Empleos');
-    expect(text).toContain('P2');
+    expect(productIds).toEqual(['p0', 'p1', 'p2']);
+    expect(text).toContain('1. <b>P0</b>');
+    expect(text).toContain('3. <b>P2</b>');
     expect(text).not.toContain('P3');
+    expect(text).toContain('• <b>Plomería</b>');
+    expect(text).toContain('responde con su número');
     expect(text).toContain('https://app.test/search?q=pollo%20asado');
   });
 
+  it('sin productos no invita a pedir', () => {
+    const { text, productIds } = formatSearchReply(
+      'plomero',
+      [sug({ tab: 'servicios', title: 'Plomería' })],
+      'https://app.test'
+    );
+    expect(productIds).toEqual([]);
+    expect(text).not.toContain('responde con su número');
+  });
+
   it('sin resultados sugiere otra palabra', () => {
-    expect(formatSearchReply('zzz', [], 'https://app.test')).toContain(
+    expect(formatSearchReply('zzz', [], 'https://app.test').text).toContain(
       'No encontré resultados'
     );
   });
@@ -64,35 +81,69 @@ describe('formato de resultados', () => {
 
 describe('TelegramSearchBot', () => {
   let search: { suggest: jest.Mock };
+  let orders: { handle: jest.Mock };
+  let redis: { setex: jest.Mock; del: jest.Mock };
   let bot: TelegramSearchBot;
 
   beforeEach(() => {
-    search = { suggest: jest.fn().mockResolvedValue({ suggestions: [sug()] }) };
-    bot = new TelegramSearchBot(search as any, {
+    search = {
+      suggest: jest
+        .fn()
+        .mockResolvedValue({ suggestions: [sug({ id: 'p1' })] }),
+    };
+    orders = { handle: jest.fn().mockResolvedValue(null) };
+    redis = {
+      setex: jest.fn().mockResolvedValue(undefined),
+      del: jest.fn().mockResolvedValue(undefined),
+    };
+    bot = new TelegramSearchBot(search as any, orders as any, redis as any, {
       registerTextHandler: jest.fn(),
     });
   });
 
-  it('busca el texto normalizado y recortado', async () => {
-    const reply = await bot.handle('  pollo   asado  ');
+  it('busca el texto normalizado y guarda la lista numerada del chat', async () => {
+    const reply = await bot.handle('  pollo   asado  ', 'chat-1');
     expect(search.suggest).toHaveBeenCalledWith('pollo asado');
     expect(reply).toContain('Pollo asado');
+    expect(redis.setex).toHaveBeenCalledWith(
+      'telegram:search:chat-1',
+      900,
+      JSON.stringify(['p1'])
+    );
+  });
+
+  it('si el flujo de pedido responde, no busca', async () => {
+    orders.handle.mockResolvedValue('¿Cuántas unidades?');
+    expect(await bot.handle('2', 'chat-1')).toBe('¿Cuántas unidades?');
+    expect(search.suggest).not.toHaveBeenCalled();
+  });
+
+  it('una búsqueda sin productos borra la lista anterior', async () => {
+    search.suggest.mockResolvedValue({ suggestions: [] });
+    await bot.handle('zzz', 'chat-1');
+    expect(redis.del).toHaveBeenCalledWith('telegram:search:chat-1');
+    expect(redis.setex).not.toHaveBeenCalled();
   });
 
   it('rechaza consultas de menos de 2 letras sin buscar', async () => {
-    const reply = await bot.handle(' a ');
+    const reply = await bot.handle(' a ', 'chat-1');
     expect(search.suggest).not.toHaveBeenCalled();
     expect(reply).toContain('al menos 2 letras');
   });
 
   it('recorta consultas larguísimas a 80 caracteres', async () => {
-    await bot.handle('a'.repeat(500));
+    await bot.handle('a'.repeat(500), 'chat-1');
     expect(search.suggest.mock.calls[0][0]).toHaveLength(80);
   });
 
   it('se registra como manejador al iniciar', () => {
     const registerTextHandler = jest.fn();
-    const b = new TelegramSearchBot(search as any, { registerTextHandler });
+    const b = new TelegramSearchBot(
+      search as any,
+      orders as any,
+      redis as any,
+      { registerTextHandler }
+    );
     b.onModuleInit();
     expect(registerTextHandler).toHaveBeenCalledTimes(1);
   });
