@@ -1,4 +1,5 @@
-import { Body, Controller, Param, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
+import { DriverSettlementsService } from './driver-settlements.service';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
 import {
@@ -14,7 +15,16 @@ import { DriverUpdateStatusDto } from './dto/driver-update-status.dto';
 @Controller('delivery')
 @UseGuards(JwtAuthGuard, RateLimitGuard)
 export class DriverDeliveriesController {
-  constructor(private readonly deliveries: DeliveryService) {}
+  constructor(
+    private readonly deliveries: DeliveryService,
+    private readonly settlements: DriverSettlementsService
+  ) {}
+
+  // Efectivo que el repartidor lleva encima sin rendir.
+  @Get('driver/cash-summary')
+  cashSummary(@CurrentUser() user: { id: string }) {
+    return this.settlements.driverSummary(user.id);
+  }
 
   @Post('driver/:id/status')
   @RateLimit({

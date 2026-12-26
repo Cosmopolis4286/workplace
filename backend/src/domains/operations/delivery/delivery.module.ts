@@ -3,6 +3,7 @@ import { DriverDeliveriesController } from './driver-deliveries.controller';
 import { DeliveryController } from './delivery.controller';
 import { DriverInvitationsController } from './driver-invitations.controller';
 import { DeliveryService } from './delivery.service';
+import { DriverSettlementsService } from './driver-settlements.service';
 import { DeliveryFeedbackService } from './delivery-feedback.service';
 import { CustomerDeliveriesController } from './customer-deliveries.controller';
 import { DriverGraceReminderScheduler } from './driver-grace-reminder.scheduler';
@@ -33,6 +34,7 @@ import { PlansModule } from '../../money/plans/plans.module';
   providers: [
     DeliveryService,
     DeliveryFeedbackService,
+    DriverSettlementsService,
     DriverGraceReminderScheduler,
   ],
 })

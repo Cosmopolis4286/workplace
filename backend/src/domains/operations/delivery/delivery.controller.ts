@@ -15,6 +15,7 @@ import {
   HttpStatus,
 } from '@nestjs/common';
 import { DeliveryService } from './delivery.service';
+import { DriverSettlementsService } from './driver-settlements.service';
 import { RequireKycOperation } from '../../../common/decorators/require-kyc-operation.decorator';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../../../common/guards/permissions.guard';
@@ -29,7 +30,15 @@ import { CreateDeliveryDto } from './dto/create-delivery.dto';
 import { UpdateDeliveryDto } from './dto/update-delivery.dto';
 import { QueryDeliveriesDto } from './dto/query-delivery.dto';
 import { DeliveryStatus, DriverStatus } from '@prisma/client';
-import { IsEnum, IsOptional, IsString, IsUUID } from 'class-validator';
+import {
+  IsEnum,
+  IsNumber,
+  IsOptional,
+  IsString,
+  IsUUID,
+  MaxLength,
+  Min,
+} from 'class-validator';
 
 class UpdateDeliveryStatusDto {
   @IsEnum(DeliveryStatus)
@@ -48,6 +57,26 @@ class CreateFromCatalogOrderDto {
   driverId?: string;
 }
 
+class CreateSettlementDto {
+  @IsUUID()
+  driverId: string;
+
+  // Efectivo que el comercio recibió de verdad.
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  cashReceived: number;
+
+  // Lo que la pantalla mostraba como esperado: si cambió, se rechaza.
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  expectedCash: number;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  note?: string;
+}
+
 class AssignDriverDto {
   @IsString()
   driverId: string;
@@ -57,7 +86,10 @@ class AssignDriverDto {
 @UseGuards(JwtAuthGuard, PermissionsGuard, ModuleAccessGuard)
 @RequireModule('delivery')
 export class DeliveryController {
-  constructor(private readonly deliveryService: DeliveryService) {}
+  constructor(
+    private readonly deliveryService: DeliveryService,
+    private readonly settlements: DriverSettlementsService
+  ) {}
 
   // ─── Stats ────────────────────────────────────────────────────────────────
 
@@ -109,6 +141,33 @@ export class DeliveryController {
   @RequirePermission('delivery:manage_drivers')
   removeDriver(@CurrentUser() user: { id: string }, @Param('id') id: string) {
     return this.deliveryService.removeDriver(user.id, id);
+  }
+
+  // ─── Rendición de cuentas del repartidor ──────────────────────────────────
+  // (rutas fijas antes de ':id' para que no las capture)
+
+  @Get('settlements/pending')
+  @RequirePermission('delivery:manage_drivers')
+  pendingSettlements(@CurrentUser() user: { id: string }) {
+    return this.settlements.pending(user.id);
+  }
+
+  @Get('settlements')
+  @RequirePermission('delivery:manage_drivers')
+  settlementHistory(
+    @CurrentUser() user: { id: string },
+    @Query('driverId') driverId?: string
+  ) {
+    return this.settlements.history(user.id, driverId);
+  }
+
+  @Post('settlements')
+  @RequirePermission('delivery:manage_drivers')
+  createSettlement(
+    @CurrentUser() user: { id: string },
+    @Body() dto: CreateSettlementDto
+  ) {
+    return this.settlements.create(user.id, dto);
   }
 
   // ─── Deliveries ───────────────────────────────────────────────────────────

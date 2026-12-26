@@ -4,6 +4,13 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Rendición de cuentas del repartidor (2026-12-26)
+- **Efectivo por rendir.** Hasta ahora se guardaba lo que el repartidor cobraba en la puerta, pero nadie lo conciliaba. Nueva sección «Rendición de repartidores» en Entregas: por cada repartidor, cuánto efectivo debe entregarte (solo el efectivo pasa por sus manos; transferencia y «ya pagado» se muestran aparte), con avisos de entregas cerradas por el comercio sin cobro declarado o con un monto distinto del total.
+- **Registrar la rendición** cierra de una vez las entregas pendientes del repartidor: guarda lo esperado, lo recibido y la diferencia (con motivo obligatorio si no cuadra). Si los números cambiaron mientras el comercio revisaba, se rechaza (409) en vez de registrar sobre datos viejos; dos rendiciones a la vez no cierran la misma entrega dos veces.
+- El repartidor ve en «Mis entregas» cuánto efectivo lleva sin rendir y recibe un aviso cuando se registra su rendición. Historial de rendiciones.
+- Nuevo modelo `DriverSettlement` y `Delivery.settlementId` (migración incluida). Endpoints: `GET/POST /delivery/settlements`, `GET /delivery/settlements/pending`, `GET /delivery/driver/cash-summary`.
+- Pendiente: integrar con el arqueo de caja, y la ganancia del repartidor por envío (hace falta definir si se le paga por entrega o un porcentaje).
+
 ### Pedido del catálogo → entrega (2026-12-26)
 - **«Crear entrega» en cada pedido a domicilio.** El comercio ya no reescribe número, dirección y total a mano: la entrega nace del pedido con la dirección, el total (productos + envío), la zona y el detalle de productos, y vinculada a la cuenta del comprador (chat y seguimiento; el teléfono del comprador sigue sin llegar al comercio). Con pago protegido, la nota avisa al repartidor que no cobre.
 - Un pedido tiene a lo sumo una entrega (índice único; dos clics a la vez dan 409). Nuevo `Delivery.catalogOrderId` (migración incluida) y `POST /delivery/from-catalog-order/:orderId`.

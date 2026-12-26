@@ -333,6 +333,7 @@ model Commerce {
   settings           CommerceSettings?
   drivers            Driver[]
   deliveries         Delivery[]
+  driverSettlements  DriverSettlement[]
   orders             Order[]
   expenseCategories  ExpenseCategory[]
   dailyStats         StoreDailyStat[]
@@ -1011,6 +1012,7 @@ model Driver {
   commerceId      String
   commerce        Commerce     @relation(fields: [commerceId], references: [id], onDelete: Cascade)
   deliveries      Delivery[]
+  settlements     DriverSettlement[]
 
   // Cuenta propia del repartidor (con su propio KYC). Nullable: drivers
   // creados antes de este cambio no tienen cuenta todavía — ver `graceUntil`.
@@ -1071,6 +1073,33 @@ model DriverInvitation {
   @@map("driver_invitations")
 }
 
+// Rendición de cuentas de un repartidor: el comercio cierra, de una vez, las
+// entregas ya hechas con el efectivo que el repartidor dice haber cobrado, y
+// anota cuánto le entregó realmente. La diferencia queda registrada (no se
+// corrige a mano: si falta o sobra, hay nota obligatoria).
+model DriverSettlement {
+  id              String     @id @default(uuid())
+  commerceId      String
+  commerce        Commerce   @relation(fields: [commerceId], references: [id], onDelete: Cascade)
+  driverId        String
+  driver          Driver     @relation(fields: [driverId], references: [id], onDelete: Cascade)
+  // Efectivo que, según las entregas, el repartidor debía entregar.
+  cashExpected    Decimal    @db.Decimal(20, 2)
+  // Efectivo que el comercio recibió de verdad.
+  cashReceived    Decimal    @db.Decimal(20, 2)
+  // cashReceived - cashExpected (negativo = faltó).
+  difference      Decimal    @db.Decimal(20, 2)
+  deliveriesCount Int
+  note            String?
+  createdByUserId String?
+  createdAt       DateTime   @default(now())
+  deliveries      Delivery[]
+
+  @@index([commerceId, createdAt(sort: Desc)])
+  @@index([driverId, createdAt(sort: Desc)])
+  @@map("driver_settlements")
+}
+
 model Delivery {
   id              String         @id @default(uuid())
   orderNumber     String
@@ -1114,6 +1143,11 @@ model Delivery {
   // Pedido del catálogo del que nace esta entrega (null = cargada a mano).
   // @unique: un pedido tiene a lo sumo una entrega. SetNull: borrar el pedido
   // no borra el historial de la entrega.
+  // Rendición en la que se cerró el efectivo de esta entrega (null = todavía
+  // por rendir). Ver DriverSettlement.
+  settlementId String?
+  settlement   DriverSettlement? @relation(fields: [settlementId], references: [id], onDelete: SetNull)
+
   catalogOrderId String?       @unique
   catalogOrder   CatalogOrder? @relation(fields: [catalogOrderId], references: [id], onDelete: SetNull)
 
@@ -1135,6 +1169,7 @@ model Delivery {
   @@index([commerceId])
   @@index([driverId])
   @@index([customerUserId])
+  @@index([commerceId, driverId, status, settlementId])
   @@map("deliveries")
 }
 

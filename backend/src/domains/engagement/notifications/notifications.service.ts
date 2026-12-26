@@ -999,6 +999,27 @@ export class NotificationsService {
     });
   }
 
+  /** Al repartidor: el comercio registró su rendición (con la diferencia, si la hubo). */
+  async notifyDriverSettlement(
+    driverUserId: string,
+    input: { commerceName: string; cashReceived: string; difference: string }
+  ) {
+    const diff = Number(input.difference);
+    const detail =
+      diff === 0
+        ? 'Sin diferencias.'
+        : diff < 0
+          ? `Faltaron $${Math.abs(diff).toFixed(2)}.`
+          : `Sobraron $${diff.toFixed(2)}.`;
+    return this.createForUser(driverUserId, {
+      type: NotificationType.DELIVERY,
+      title: '💵 Rendición registrada',
+      message: `${input.commerceName} registró tu rendición: recibió $${input.cashReceived}. ${detail}`,
+      color: diff === 0 ? 'green' : 'yellow',
+      link: '/my-deliveries',
+    });
+  }
+
   async notifyDriverGraceExpiringSoon(
     commerceId: string,
     driverName: string,
