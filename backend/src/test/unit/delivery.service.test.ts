@@ -89,7 +89,7 @@ describe('DeliveryService — driver invitations & assignability', () => {
           .mockResolvedValue({ id: 'commerce-1', name: 'Comercio Uno' }),
       },
       driver: {
-        findUnique: jest.fn(),
+        findUnique: jest.fn().mockResolvedValue(null),
         update: jest.fn(),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
         create: jest.fn(),
@@ -109,6 +109,7 @@ describe('DeliveryService — driver invitations & assignability', () => {
         update: jest.fn(),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
         count: jest.fn().mockResolvedValue(0),
+        findMany: jest.fn().mockResolvedValue([]),
       },
       user: {
         findUnique: jest.fn(),
@@ -124,6 +125,8 @@ describe('DeliveryService — driver invitations & assignability', () => {
       notifyDriverInvitationAccepted: jest.fn().mockResolvedValue(undefined),
       notifyDeliveryStatusChange: jest.fn().mockResolvedValue(undefined),
       notifyCustomerDeliveryStatus: jest.fn().mockResolvedValue(undefined),
+      notifyDriverAssigned: jest.fn().mockResolvedValue(undefined),
+      notifyDriverUnassigned: jest.fn().mockResolvedValue(undefined),
     } as any;
 
     mockMailService = {
@@ -416,6 +419,13 @@ describe('DeliveryService — driver invitations & assignability', () => {
         driverId: 'driver-1',
       });
       mockPrismaService.driver.update.mockResolvedValue({ id: 'driver-1' });
+      mockPrismaService.delivery.findUniqueOrThrow.mockResolvedValue({
+        id: 'delivery-1',
+        driverId: 'driver-1',
+        orderNumber: 'A-1',
+        deliveryAddress: 'Calle 1',
+        customerUserId: null,
+      });
     });
 
     it('allows assigning a driver with an approved-KYC linked account', async () => {
@@ -727,6 +737,16 @@ describe('DeliveryService — driver invitations & assignability', () => {
         Promise.resolve({ id: 'del-new', ...data })
       );
       mockPrismaService.driver.update.mockResolvedValue({});
+      mockPrismaService.delivery.findUniqueOrThrow.mockImplementation(() =>
+        Promise.resolve({
+          id: 'del-1',
+          orderNumber: 'A-1',
+          deliveryAddress: 'Calle 1',
+          customerUserId: null,
+          status: 'ASSIGNED',
+          driverId: 'driver-2',
+        })
+      );
     });
 
     it('una entrega cerrada no se reabre desde el comercio', async () => {
@@ -830,6 +850,172 @@ describe('DeliveryService — driver invitations & assignability', () => {
       } as any);
       const [args] = mockPrismaService.delivery.update.mock.calls[0];
       expect(args.data).toEqual({ notes: 'tocar timbre' });
+    });
+  });
+
+  describe('avisos de asignación, reasignación segura y día de Caracas', () => {
+    const row = (o: Partial<any> = {}) => ({
+      id: 'del-1',
+      commerceId: 'commerce-1',
+      driverId: null,
+      status: 'PENDING',
+      orderNumber: 'A-1',
+      deliveryAddress: 'Calle 1',
+      customerUserId: 'cust-1',
+      customerPhone: null,
+      pickedUpAt: null,
+      ...o,
+    });
+    const flush = () => new Promise((r) => setImmediate(r));
+
+    beforeEach(() => {
+      mockPrismaService.delivery.create.mockImplementation(({ data }: any) =>
+        Promise.resolve({ id: 'del-new', customerUserId: 'cust-1', ...data })
+      );
+      mockPrismaService.delivery.findUniqueOrThrow.mockResolvedValue(
+        row({ status: 'ASSIGNED', driverId: 'driver-2' })
+      );
+      mockPrismaService.driver.update.mockResolvedValue({});
+    });
+
+    it('crear con repartidor con cuenta le avisa a él y al cliente', async () => {
+      const d = baseDriver({
+        userId: 'u-driver',
+        user: { kycStatus: 'APPROVED' },
+      });
+      mockPrismaService.driver.findUnique.mockResolvedValue(d);
+      await service.createDelivery('u1', {
+        orderNumber: 'A-9',
+        customerName: 'Ana',
+        deliveryAddress: 'Calle 1',
+        total: 10,
+        driverId: 'driver-1',
+      } as any);
+      await flush();
+      expect(
+        (mockNotificationsService as any).notifyDriverAssigned
+      ).toHaveBeenCalledWith(
+        'u-driver',
+        expect.objectContaining({ orderNumber: 'A-9', address: 'Calle 1' })
+      );
+      expect(
+        (mockNotificationsService as any).notifyCustomerDeliveryStatus
+      ).toHaveBeenCalledWith(
+        'cust-1',
+        expect.objectContaining({ status: 'ASSIGNED' })
+      );
+    });
+
+    it('un repartidor sin cuenta no recibe aviso (no hay a quién), el cliente sí', async () => {
+      mockPrismaService.driver.findUnique.mockResolvedValue(baseDriver());
+      await service.createDelivery('u1', {
+        orderNumber: 'A-9',
+        customerName: 'Ana',
+        deliveryAddress: 'Calle 1',
+        total: 10,
+        driverId: 'driver-1',
+      } as any);
+      await flush();
+      expect(
+        (mockNotificationsService as any).notifyDriverAssigned
+      ).not.toHaveBeenCalled();
+      expect(
+        (mockNotificationsService as any).notifyCustomerDeliveryStatus
+      ).toHaveBeenCalled();
+    });
+
+    it('un fallo al avisar no rompe la creación', async () => {
+      mockPrismaService.driver.findUnique.mockResolvedValue(
+        baseDriver({ userId: 'u-driver', user: { kycStatus: 'APPROVED' } })
+      );
+      (mockNotificationsService as any).notifyDriverAssigned.mockRejectedValue(
+        new Error('push caído')
+      );
+      await expect(
+        service.createDelivery('u1', {
+          orderNumber: 'A-9',
+          customerName: 'Ana',
+          deliveryAddress: 'Calle 1',
+          total: 10,
+          driverId: 'driver-1',
+        } as any)
+      ).resolves.toMatchObject({ status: 'ASSIGNED' });
+    });
+
+    it('reasignar avisa al nuevo repartidor y le quita la entrega al anterior', async () => {
+      mockPrismaService.delivery.findUnique.mockResolvedValue(
+        row({ status: 'ASSIGNED', driverId: 'driver-old' })
+      );
+      const next = baseDriver({
+        id: 'driver-2',
+        userId: 'u-new',
+        user: { kycStatus: 'APPROVED' },
+      });
+      mockPrismaService.driver.findUnique.mockImplementation(({ where }: any) =>
+        Promise.resolve(where.id === 'driver-old' ? { userId: 'u-old' } : next)
+      );
+      await service.assignDriver('u1', 'del-1', 'driver-2');
+      await flush();
+      expect(
+        (mockNotificationsService as any).notifyDriverAssigned
+      ).toHaveBeenCalledWith('u-new', expect.any(Object));
+      expect(
+        (mockNotificationsService as any).notifyDriverUnassigned
+      ).toHaveBeenCalledWith(
+        'u-old',
+        expect.objectContaining({ orderNumber: 'A-1' })
+      );
+    });
+
+    it('reasignar al mismo repartidor no toca la entrega (no la devuelve a «asignada»)', async () => {
+      mockPrismaService.delivery.findUnique.mockResolvedValue(
+        row({ status: 'IN_TRANSIT', driverId: 'driver-2' })
+      );
+      const same = baseDriver({ id: 'driver-2' });
+      mockPrismaService.driver.findUnique.mockResolvedValue(same);
+      await service.assignDriver('u1', 'del-1', 'driver-2');
+      expect(mockPrismaService.delivery.updateMany).not.toHaveBeenCalled();
+      expect(
+        (mockNotificationsService as any).notifyDriverAssigned
+      ).not.toHaveBeenCalled();
+    });
+
+    it('si la entrega cambió mientras se asignaba, no la pisa', async () => {
+      mockPrismaService.delivery.findUnique.mockResolvedValue(
+        row({ status: 'ASSIGNED', driverId: 'driver-old' })
+      );
+      mockPrismaService.delivery.updateMany.mockResolvedValueOnce({ count: 0 });
+      mockPrismaService.driver.findUnique.mockResolvedValue(
+        baseDriver({ id: 'driver-2' })
+      );
+      await expect(
+        service.assignDriver('u1', 'del-1', 'driver-2')
+      ).rejects.toThrow('cambió mientras');
+      expect(mockPrismaService.driver.update).not.toHaveBeenCalled();
+    });
+
+    it('las estadísticas de «hoy» y los filtros usan el día de Caracas, no el del servidor', async () => {
+      mockPrismaService.delivery.count.mockResolvedValue(0);
+      mockPrismaService.driver.count = jest.fn().mockResolvedValue(0);
+      await service.getStats('u1');
+      const where = mockPrismaService.delivery.count.mock.calls
+        .map((c: any[]) => c[0].where.createdAt)
+        .find(Boolean);
+      // El día de Caracas empieza a las 04:00 UTC y dura exactamente 24 h.
+      expect(where.gte.getUTCHours()).toBe(4);
+      expect(where.lte.getTime() - where.gte.getTime()).toBe(
+        24 * 60 * 60 * 1000 - 1
+      );
+
+      mockPrismaService.delivery.findMany.mockClear();
+      await service.findAllDeliveries('u1', {
+        dateFrom: '2026-12-24',
+        dateTo: '2026-12-24',
+      } as any);
+      const created =
+        mockPrismaService.delivery.findMany.mock.calls[0][0].where.createdAt;
+      expect(created.gte.toISOString()).toBe('2026-12-24T04:00:00.000Z');
+      expect(created.lte.toISOString()).toBe('2026-12-25T03:59:59.999Z');
     });
   });
 });

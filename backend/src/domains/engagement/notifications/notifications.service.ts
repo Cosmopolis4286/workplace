@@ -938,7 +938,9 @@ export class NotificationsService {
     };
     const message = messages[input.status];
     if (!message) return null;
-    return this.create(customerUserId, {
+    // createForUser (no create): `create` recibe el id de un COMERCIO, y con el id
+    // de un usuario la FK de la notificación fallaba y el aviso se perdía en silencio.
+    return this.createForUser(customerUserId, {
       type: NotificationType.DELIVERY,
       title: `📦 Tu pedido #${input.orderNumber} de ${input.commerceName}`,
       message,
@@ -953,6 +955,47 @@ export class NotificationsService {
         orderNumber: input.orderNumber,
         status: input.status,
       },
+    });
+  }
+
+  /**
+   * Al repartidor (a su cuenta, no al comercio): le asignaron una entrega. Sin
+   * este aviso solo se enteraba si abría "Mis entregas" por su cuenta.
+   */
+  async notifyDriverAssigned(
+    driverUserId: string,
+    input: {
+      deliveryId: string;
+      orderNumber: string;
+      commerceName: string;
+      address: string;
+    }
+  ) {
+    return this.createForUser(driverUserId, {
+      type: NotificationType.DELIVERY,
+      title: `🛵 Nueva entrega #${input.orderNumber}`,
+      message: `${input.commerceName} te asignó una entrega en ${input.address.slice(0, 80)}.`,
+      color: 'blue',
+      link: '/my-deliveries',
+      metadata: {
+        deliveryId: input.deliveryId,
+        orderNumber: input.orderNumber,
+      },
+    });
+  }
+
+  /** Al repartidor anterior: la entrega pasó a otro y ya no debe ir. */
+  async notifyDriverUnassigned(
+    driverUserId: string,
+    input: { orderNumber: string; commerceName: string }
+  ) {
+    return this.createForUser(driverUserId, {
+      type: NotificationType.DELIVERY,
+      title: `Entrega #${input.orderNumber} reasignada`,
+      message: `${input.commerceName} reasignó esta entrega a otro repartidor: ya no tienes que hacerla.`,
+      color: 'yellow',
+      link: '/my-deliveries',
+      metadata: { orderNumber: input.orderNumber },
     });
   }
 
