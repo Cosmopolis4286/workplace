@@ -2064,8 +2064,7 @@ model BusinessMembership {
 
 // ─── Suppliers (proveedores B2B del comercio) ──────────────────────────────────
 //
-// Cierra el hueco de "Proveedores" del MVP de Commerce (ver diagnóstico
-// WORKPLACE_STATUS_FEEDBACK.md). v1 deliberadamente simple: solo el
+// Cierra el hueco de "Proveedores" del MVP de Commerce. v1 deliberadamente simple: solo el
 // directorio de contactos del comercio, sin SupplierOrder (compra B2B) ni
 // vínculo al ecosistema — Expense.supplier sigue siendo texto libre, no se
 // migra a esta entidad todavía (ese vínculo es un paso futuro, no bloqueante).

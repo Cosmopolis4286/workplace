@@ -174,6 +174,8 @@ respaldo que nunca se restauró no es un respaldo.
 4. **La conversación y el pago se quedan en la app** (chat interno con datos de contacto
    bloqueados, ya extendido a consultas preliminares).
 
+**Estado al 2026-12-26.** Hecho: compartir por WhatsApp (tienda, QR, lotes, presupuestos, cierre del día, cobro de fiados) con enlaces `wa.me`; Telegram generalizado: cualquier usuario vincula su chat y recibe pedidos, pagos reportados, reservas de lote y envíos disponibles (copia solo por Telegram, sin correo). No hay integración con la API de WhatsApp (sin avisos automáticos). El bot de Telegram solo envía: no se puede responder desde ahí. Pendiente de producción: definir `TELEGRAM_WEBHOOK_SECRET` y registrar el webhook con `setWebhook`.
+
 ## Funciones de más valor para el emprendedor
 
 1. **"Mi tienda en un enlace"**: ya hay enlace y QR. Falta precio doble (M2), pago al
