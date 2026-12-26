@@ -222,6 +222,31 @@ export class DeliveryService {
     })().catch(() => null);
   }
 
+  /** Aviso al repartidor de que el comercio registró su rendición. */
+  async notifyDriverSettlement(s: {
+    driverId: string;
+    commerceId: string;
+    cashReceived: { toFixed: (n: number) => string };
+    difference: { toFixed: (n: number) => string };
+  }) {
+    const [driver, commerce] = await Promise.all([
+      this.prisma.driver.findUnique({
+        where: { id: s.driverId },
+        select: { userId: true },
+      }),
+      this.prisma.commerce.findUnique({
+        where: { id: s.commerceId },
+        select: { name: true },
+      }),
+    ]);
+    if (!driver?.userId) return;
+    await this.notifications.notifyDriverSettlement(driver.userId, {
+      commerceName: commerce?.name ?? 'el comercio',
+      cashReceived: s.cashReceived.toFixed(2),
+      difference: s.difference.toFixed(2),
+    });
+  }
+
   // ─── Stats ────────────────────────────────────────────────────────────────
 
   async getStats(userId: string) {

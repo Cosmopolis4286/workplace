@@ -7,6 +7,15 @@
       :breadcrumb="[{ label: 'Mis Entregas' }]"
     />
 
+    <!-- Efectivo cobrado en la puerta que todavía no le has entregado al comercio -->
+    <div
+      v-if="cash && Number(cash.cashPending) > 0"
+      class="mb-4 p-4 bg-green-50 border border-green-200 rounded-lg text-sm text-green-800"
+    >
+      Llevas <strong>${{ Number(cash.cashPending).toFixed(2) }}</strong> en efectivo de
+      {{ cash.cashCount }} entrega{{ cash.cashCount === 1 ? '' : 's' }} sin rendir. Entrégalo al comercio para cerrar tu rendición.
+    </div>
+
     <div v-if="loading" class="grid grid-cols-1 md:grid-cols-2 gap-4">
       <div v-for="i in 2" :key="i" class="h-56 bg-gray-100 rounded-xl animate-pulse" />
     </div>
@@ -63,6 +72,7 @@ import DriverDeliveryActions from '~/components/delivery/DriverDeliveryActions.v
 import ConversationChat from '~/components/conversations/ConversationChat.vue'
 import ReportProblemModal from '~/components/modals/ReportProblemModal.vue'
 import { useAuth } from '~/composables/auth/useAuth'
+import { useApi } from '~/composables/core/useApi'
 import type { Delivery } from '~/composables/delivery/useDelivery'
 
 definePageMeta({ middleware: 'auth' })
@@ -93,5 +103,13 @@ function hasCoords(lat?: number | null, lng?: number | null): boolean {
   return lat != null && lng != null
 }
 
-onMounted(() => fetchMyDeliveries())
+// Efectivo por rendir (solo informativo: lo cierra el comercio).
+const cash = ref<{ cashPending: string; deliveriesCount: number; cashCount: number } | null>(null)
+async function fetchCash() {
+  try {
+    cash.value = await useApi().get('/delivery/driver/cash-summary')
+  } catch { cash.value = null }
+}
+
+onMounted(() => { fetchMyDeliveries(); fetchCash() })
 </script>

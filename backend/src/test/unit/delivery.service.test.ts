@@ -128,6 +128,7 @@ describe('DeliveryService — driver invitations & assignability', () => {
       notifyCustomerDeliveryStatus: jest.fn().mockResolvedValue(undefined),
       notifyDriverAssigned: jest.fn().mockResolvedValue(undefined),
       notifyDriverUnassigned: jest.fn().mockResolvedValue(undefined),
+      notifyDriverSettlement: jest.fn().mockResolvedValue(undefined),
     } as any;
 
     mockMailService = {
@@ -1146,6 +1147,40 @@ describe('DeliveryService — driver invitations & assignability', () => {
         mockPrismaService.delivery.findMany.mock.calls[0][0].where.createdAt;
       expect(created.gte.toISOString()).toBe('2026-12-24T04:00:00.000Z');
       expect(created.lte.toISOString()).toBe('2026-12-25T03:59:59.999Z');
+    });
+  });
+
+  describe('aviso de rendición al repartidor', () => {
+    it('le avisa a su cuenta con lo recibido y la diferencia con dos decimales', async () => {
+      mockPrismaService.driver.findUnique.mockResolvedValue({
+        userId: 'u-drv',
+      });
+      await service.notifyDriverSettlement({
+        driverId: 'drv-1',
+        commerceId: 'commerce-1',
+        cashReceived: { toFixed: (n: number) => (12).toFixed(n) },
+        difference: { toFixed: (n: number) => (-3).toFixed(n) },
+      });
+      expect(
+        (mockNotificationsService as any).notifyDriverSettlement
+      ).toHaveBeenCalledWith('u-drv', {
+        commerceName: 'Comercio Uno',
+        cashReceived: '12.00',
+        difference: '-3.00',
+      });
+    });
+
+    it('un repartidor sin cuenta no recibe aviso', async () => {
+      mockPrismaService.driver.findUnique.mockResolvedValue({ userId: null });
+      await service.notifyDriverSettlement({
+        driverId: 'drv-1',
+        commerceId: 'commerce-1',
+        cashReceived: { toFixed: () => '0.00' },
+        difference: { toFixed: () => '0.00' },
+      });
+      expect(
+        (mockNotificationsService as any).notifyDriverSettlement
+      ).not.toHaveBeenCalled();
     });
   });
 });

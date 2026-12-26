@@ -64,6 +64,8 @@
       @delete="confirmDeleteDriver"
     />
 
+    <DriverSettlementsSection ref="settlementsRef" />
+
     <DeliveryFormModal
       :show="showDeliveryModal"
       :editing="!!editingDelivery"
@@ -108,6 +110,7 @@ import PageHeader from '~/components/ui/PageHeader.vue'
 import HeaderActionButton from '~/components/ui/HeaderActionButton.vue'
 import DeliveryListSection from '~/components/delivery/DeliveryListSection.vue'
 import DriversSection from '~/components/delivery/DriversSection.vue'
+import DriverSettlementsSection from '~/components/delivery/DriverSettlementsSection.vue'
 import DeliveryFormModal from '~/components/delivery/DeliveryFormModal.vue'
 import DriverFormModal from '~/components/delivery/DriverFormModal.vue'
 import InviteDriverModal from '~/components/delivery/InviteDriverModal.vue'
@@ -160,8 +163,11 @@ async function goPage(page: number) {
   await loadDeliveries({ status: statusFilter.value as DeliveryStatus || undefined, page, limit: pageSize })
 }
 
+const settlementsRef = ref<{ load: () => Promise<void> } | null>(null)
+
 async function refreshAll() {
   await Promise.all([
+    settlementsRef.value?.load().catch(() => null),
     loadDeliveries({ status: statusFilter.value as DeliveryStatus || undefined, page: currentPage.value, limit: pageSize }),
     loadDrivers(),
   ])
