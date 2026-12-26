@@ -73,6 +73,9 @@
                   {{ formatDate(order.createdAt) }}
                 </span>
               </div>
+              <p v-if="order.platformDelivery && order.status !== 'CANCELLED'" class="text-xs text-gray-700 mt-1">
+                🛵 {{ order.platformDelivery.label }}<template v-if="order.platformDelivery.driverName"> · {{ order.platformDelivery.driverName }}</template>
+              </p>
             </div>
           </div>
         </template>
@@ -124,6 +127,13 @@
           <div v-if="selectedOrder.address" class="flex justify-between text-sm">
             <span class="text-gray-500">Dirección</span>
             <span class="text-gray-900 text-right">{{ selectedOrder.address }}{{ selectedOrder.city ? `, ${selectedOrder.city}` : '' }}</span>
+          </div>
+          <div v-if="selectedOrder.platformDelivery && selectedOrder.status !== 'CANCELLED'" class="rounded-xl bg-orange-50 p-3 text-sm text-orange-900">
+            <p class="font-semibold">🛵 {{ selectedOrder.platformDelivery.label }}</p>
+            <p v-if="selectedOrder.platformDelivery.driverName" class="text-xs mt-0.5">
+              Repartidor: {{ selectedOrder.platformDelivery.driverName }}
+              <a v-if="selectedOrder.platformDelivery.driverPhone" :href="`tel:${selectedOrder.platformDelivery.driverPhone}`" class="font-semibold underline ml-1">Llamar</a>
+            </p>
           </div>
           <div v-if="selectedOrder.notes" class="text-sm">
             <span class="text-gray-500">Notas: </span>
@@ -250,6 +260,8 @@ interface CatalogOrder {
   status: 'PENDING' | 'SEEN' | 'CONTACTED' | 'CLOSED' | 'CANCELLED'
   escrowStatus?: 'NONE' | 'HELD' | 'PENDING_FUNDS' | 'RELEASED' | 'REFUNDED'
   createdAt: string
+  // Envío pedido a los repartidores de la plataforma (solo comercios que lo usan).
+  platformDelivery?: { status: string; label: string; driverName: string | null; driverPhone: string | null } | null
 }
 
 const STATUS_LABELS: Record<CatalogOrder['status'], string> = {

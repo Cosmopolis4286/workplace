@@ -232,6 +232,23 @@ export class SettingsService {
     const commerce = await this.commerceStrategy.getCommerce(userId);
     await this.commerceStrategy.getOrCreateSettings(commerce.id);
     const { deliveryZones, ...rest } = dto;
+    // El reparto de la plataforma paga a cada repartidor la tarifa de la zona:
+    // sin zonas no hay a dónde ni cuánto, así que no se puede encender.
+    if (rest.platformDelivery) {
+      const current = deliveryZones
+        ? deliveryZones.filter((z) => z.name.trim())
+        : (
+            await this.prisma.commerceSettings.findUnique({
+              where: { commerceId: commerce.id },
+              select: { deliveryZones: true },
+            })
+          )?.deliveryZones;
+      if (!Array.isArray(current) || current.length === 0) {
+        throw new BadRequestException(
+          'Para usar repartidores de WorkPlace define al menos una zona de entrega con su tarifa: es lo que cobra el repartidor'
+        );
+      }
+    }
     return this.prisma.commerceSettings.update({
       where: { commerceId: commerce.id },
       data: {

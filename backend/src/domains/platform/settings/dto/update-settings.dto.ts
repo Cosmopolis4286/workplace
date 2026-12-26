@@ -253,6 +253,10 @@ export class UpdateOperationSettingsDto {
   @IsOptional()
   @IsBoolean()
   pickupEnabled?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  platformDelivery?: boolean;
 }
 
 export class DeliveryZoneDto {

@@ -13,6 +13,7 @@ import { CatalogFreshnessScheduler } from './catalog-freshness.scheduler';
 import { SponsoredPlacementsService } from './sponsored-placements.service';
 import { StockNoticesService } from './stock-notices.service';
 import { WantedService } from './wanted.service';
+import { PlatformDeliveryService } from './platform-delivery.service';
 
 @Module({
   imports: [
@@ -32,6 +33,7 @@ import { WantedService } from './wanted.service';
     SponsoredPlacementsService,
     StockNoticesService,
     WantedService,
+    PlatformDeliveryService,
   ],
   exports: [CatalogService],
 })

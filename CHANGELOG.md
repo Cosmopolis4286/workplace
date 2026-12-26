@@ -4,6 +4,12 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Red de comida de Casacoima y repartidores de WorkPlace (2026-12-26)
+- **Directorio de comida (`/comida`):** página pública, sin cuenta, con los locales de comida preparada por localidad. Cada tarjeta dice si está abierto, quién reparte (reparto propio, reparto de WorkPlace o solo retiro), desde cuánto cuesta el envío y cuánto tarda. Los abiertos salen primero. Se llega desde «Explorar» y la tienda de cada local muestra la etiqueta «Reparto por WorkPlace».
+- **Reparto de la plataforma:** en Configuración → Operaciones, el local que no tiene repartidor marca «No tengo repartidor: usar los de WorkPlace». Necesita al menos una zona con tarifa. Cuando el pedido está por salir, toca «Pedir repartidor» en sus pedidos: se crea un envío en moto, se avisa a los repartidores aprobados y el primero que lo toma lo lleva.
+- **Tarifa incluida:** el repartidor gana la tarifa de la zona del pedido, que el cliente ya pagó dentro de su pedido al local; el local se la paga al repartidor y este no cobra nada en la puerta. Si el envío era gratis por monto mínimo, la cubre el local. WorkPlace no custodia ese dinero: se paga directo, como el resto de los pagos manuales.
+- **Seguimiento:** el cliente ve en «Mis pedidos» si se está buscando repartidor, quién lo tomó y puede llamarlo mientras va en camino (el teléfono se oculta al terminar). Si se cancela el pedido antes de que salga, el envío se cancela solo y el repartidor que ya lo había tomado recibe un aviso.
+
 ### Actualización en vivo del frontend de la APK (2026-12-24)
 - **Autoalojada.** El SUPERADMIN publica un paquete `.zip` de la web en Ajustes de la plataforma (`app.ota`: versión, enlace, SHA-256, APK mínima, porcentaje de despliegue) y las APK instaladas lo descargan, verifican y activan en el siguiente arranque, sin reinstalar. Reversión automática si el paquete no arranca; solo cambia HTML/CSS/JS, nunca código nativo. Usa `@capgo/capacitor-updater` en modo manual y con estadísticas desactivadas (sin servicio de terceros). El workflow Android Release ahora genera el paquete y su SHA-256. No probado en un teléfono real. Ver `CAPACITOR_APK_BUILD.md` §17.
 

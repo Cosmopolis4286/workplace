@@ -7,6 +7,8 @@ export const PUBLIC_ROUTES: string[] = [
   '/verify-email', '/auth/google/callback', '/auth/2fa-verify',
   '/privacy', '/terms', '/support', '/account-deletion',
   '/explorar',
+  // Red de comida: quién vende comida preparada cerca y cómo la entrega.
+  '/comida',
   // Un dueño cuya cuenta creó un promotor la reclama sin tener sesión todavía.
   '/reclamar',
   // Buscar es de lectura: un visitante (por ejemplo desde un QR o un enlace de
