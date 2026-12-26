@@ -3,7 +3,10 @@ import {
   IsNotEmpty,
   IsOptional,
   IsEnum,
+  IsInt,
+  Max,
   MaxLength,
+  Min,
 } from 'class-validator';
 import { DriverStatus, VehicleType } from '@prisma/client';
 
@@ -35,4 +38,11 @@ export class CreateDriverDto {
   @IsOptional()
   @IsEnum(DriverStatus)
   status?: DriverStatus;
+
+  // % del envío que cobra el cliente y se queda el repartidor (0–100).
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(100)
+  feeSharePercent?: number;
 }

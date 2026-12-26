@@ -26,8 +26,11 @@
             </p>
           </div>
           <div class="text-right">
-            <p class="text-xs text-gray-500">Debe entregarte en efectivo</p>
-            <p class="text-xl font-bold text-gray-900">${{ Number(p.cashExpected).toFixed(2) }}</p>
+            <p class="text-xs text-gray-500">{{ Number(p.netExpected) < 0 ? 'Le debes pagar' : 'Debe entregarte en efectivo' }}</p>
+            <p class="text-xl font-bold" :class="Number(p.netExpected) < 0 ? 'text-amber-700' : 'text-gray-900'">${{ Math.abs(Number(p.netExpected)).toFixed(2) }}</p>
+            <p class="text-[11px] text-gray-400">
+              Cobró ${{ Number(p.cashExpected).toFixed(2) }} − su envío ${{ Number(p.driverEarnings).toFixed(2) }} ({{ p.feeSharePercent }} %)
+            </p>
           </div>
         </div>
 
@@ -54,7 +57,7 @@
 
         <div v-if="openId === p.driverId" class="rounded-lg bg-gray-50 p-3 space-y-2">
           <label class="block text-xs text-gray-600">
-            Efectivo que recibiste
+            {{ Number(current?.netExpected ?? 0) < 0 ? 'Monto que le pagaste' : 'Efectivo que recibiste' }}
             <input v-model.number="received" type="number" min="0" step="0.01" inputmode="decimal" class="input-field mt-1 w-full" :disabled="saving" />
           </label>
           <p v-if="diff !== 0" class="text-xs font-medium" :class="diff < 0 ? 'text-red-600' : 'text-amber-700'">{{ differenceLabel(diff) }} — explica el motivo</p>
@@ -78,7 +81,7 @@
         <li v-for="h in history" :key="h.id" class="text-xs text-gray-600 flex justify-between gap-2 flex-wrap">
           <span>{{ formatDateTimeShort(h.createdAt) }} · {{ h.driver?.name ?? 'Repartidor' }} · {{ h.deliveriesCount }} entrega{{ h.deliveriesCount === 1 ? '' : 's' }}</span>
           <span :class="Number(h.difference) === 0 ? 'text-green-700' : 'text-amber-700'">
-            Recibido ${{ Number(h.cashReceived).toFixed(2) }} · {{ differenceLabel(Number(h.difference)) }}<template v-if="h.note"> · «{{ h.note }}»</template>
+            {{ Number(h.cashReceived) < 0 ? 'Pagado' : 'Recibido' }} ${{ Math.abs(Number(h.cashReceived)).toFixed(2) }}<template v-if="Number(h.driverEarnings ?? 0) > 0"> · envíos ${{ Number(h.driverEarnings).toFixed(2) }}</template> · {{ differenceLabel(Number(h.difference)) }}<template v-if="h.note"> · «{{ h.note }}»</template>
           </span>
         </li>
       </ul>
@@ -106,7 +109,13 @@ const saving = ref(false)
 const error = ref<string | null>(null)
 
 const current = computed(() => pending.value.find(p => p.driverId === openId.value) ?? null)
-const diff = computed(() => (current.value ? settlementDifference(Number(received.value) || 0, Number(current.value.cashExpected)) : 0))
+// Lo escrito es siempre positivo; el signo lo da el sentido de lo esperado
+// (positivo: el repartidor entrega; negativo: el comercio le paga).
+const signedReceived = computed(() => {
+  const amount = Math.abs(Number(received.value) || 0)
+  return Number(current.value?.netExpected ?? 0) < 0 ? -amount : amount
+})
+const diff = computed(() => (current.value ? settlementDifference(signedReceived.value, Number(current.value.netExpected)) : 0))
 const canSave = computed(() =>
   !saving.value && Number.isFinite(Number(received.value)) && Number(received.value) >= 0 &&
   (diff.value === 0 || note.value.trim().length >= 5),
@@ -114,7 +123,7 @@ const canSave = computed(() =>
 
 function open(p: PendingSettlement) {
   openId.value = p.driverId
-  received.value = Number(p.cashExpected)
+  received.value = Math.abs(Number(p.netExpected))
   note.value = ''
   error.value = null
 }
@@ -127,8 +136,8 @@ async function save(p: PendingSettlement) {
   try {
     await settle({
       driverId: p.driverId,
-      cashReceived: Number(received.value),
-      expectedCash: Number(p.cashExpected),
+      cashReceived: signedReceived.value,
+      expectedNet: Number(p.netExpected),
       note: note.value.trim() || undefined,
     })
     useToast().success('Rendición registrada', `${p.driverName}: ${differenceLabel(diff.value)}`)

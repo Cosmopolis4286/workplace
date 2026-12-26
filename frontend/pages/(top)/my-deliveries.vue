@@ -9,11 +9,17 @@
 
     <!-- Efectivo cobrado en la puerta que todavía no le has entregado al comercio -->
     <div
-      v-if="cash && Number(cash.cashPending) > 0"
-      class="mb-4 p-4 bg-green-50 border border-green-200 rounded-lg text-sm text-green-800"
+      v-if="cash && cash.deliveriesCount > 0"
+      class="mb-4 p-4 bg-green-50 border border-green-200 rounded-lg text-sm text-green-800 space-y-1"
     >
-      Llevas <strong>${{ Number(cash.cashPending).toFixed(2) }}</strong> en efectivo de
-      {{ cash.cashCount }} entrega{{ cash.cashCount === 1 ? '' : 's' }} sin rendir. Entrégalo al comercio para cerrar tu rendición.
+      <p>
+        Tienes <strong>{{ cash.deliveriesCount }}</strong> entrega{{ cash.deliveriesCount === 1 ? '' : 's' }} sin rendir:
+        cobraste <strong>${{ Number(cash.cashPending).toFixed(2) }}</strong> en efectivo y tu ganancia por envíos es
+        <strong>${{ Number(cash.earnings).toFixed(2) }}</strong>.
+      </p>
+      <p v-if="Number(cash.netPending) > 0">Debes entregar <strong>${{ Number(cash.netPending).toFixed(2) }}</strong> al comercio.</p>
+      <p v-else-if="Number(cash.netPending) < 0">El comercio te debe <strong>${{ Math.abs(Number(cash.netPending)).toFixed(2) }}</strong>.</p>
+      <p v-else>No debes entregar nada: el efectivo cubre justo tu ganancia.</p>
     </div>
 
     <div v-if="loading" class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -104,7 +110,7 @@ function hasCoords(lat?: number | null, lng?: number | null): boolean {
 }
 
 // Efectivo por rendir (solo informativo: lo cierra el comercio).
-const cash = ref<{ cashPending: string; deliveriesCount: number; cashCount: number } | null>(null)
+const cash = ref<{ cashPending: string; earnings: string; netPending: string; deliveriesCount: number; cashCount: number } | null>(null)
 async function fetchCash() {
   try {
     cash.value = await useApi().get('/delivery/driver/cash-summary')

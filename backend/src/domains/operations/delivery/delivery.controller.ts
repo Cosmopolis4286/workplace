@@ -37,7 +37,6 @@ import {
   IsString,
   IsUUID,
   MaxLength,
-  Min,
 } from 'class-validator';
 
 class UpdateDeliveryStatusDto {
@@ -61,15 +60,14 @@ class CreateSettlementDto {
   @IsUUID()
   driverId: string;
 
-  // Efectivo que el comercio recibió de verdad.
+  // Lo que se movió de verdad, con el signo de lo esperado: positivo = el
+  // repartidor entregó efectivo; negativo = el comercio le pagó.
   @IsNumber({ maxDecimalPlaces: 2 })
-  @Min(0)
   cashReceived: number;
 
-  // Lo que la pantalla mostraba como esperado: si cambió, se rechaza.
+  // Lo que la pantalla mostraba como esperado (neto, con signo): si cambió, se rechaza.
   @IsNumber({ maxDecimalPlaces: 2 })
-  @Min(0)
-  expectedCash: number;
+  expectedNet: number;
 
   @IsOptional()
   @IsString()

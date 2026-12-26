@@ -34,6 +34,16 @@
                 <input v-model="form.vehiclePlate" placeholder="ABC-123" class="input-field" />
               </div>
             </div>
+            <div>
+              <label class="block text-xs font-medium text-gray-700 mb-1">Porcentaje del envío para el repartidor</label>
+              <div class="flex items-center gap-2">
+                <input v-model.number="form.feeSharePercent" type="number" min="0" max="100" step="1" inputmode="numeric" class="input-field w-24" />
+                <span class="text-sm text-gray-500">%</span>
+              </div>
+              <p class="text-[11px] text-gray-400 mt-1">
+                Del envío que paga el cliente, esto es lo que se queda el repartidor. 100 % = todo el envío. Se descuenta del efectivo al rendir.
+              </p>
+            </div>
             <div class="flex gap-3 pt-2">
               <button type="button" class="btn-secondary flex-1" @click="$emit('close')">Cancelar</button>
               <button type="submit" class="btn-primary flex-1" :disabled="saving">

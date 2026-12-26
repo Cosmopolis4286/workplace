@@ -4,6 +4,13 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### El envío es del repartidor, con porcentaje (2026-12-26)
+- **Cada repartidor tiene un «% del envío»** (0–100, por defecto 100): la parte del envío que paga el cliente que se queda el repartidor. Se edita en el formulario del repartidor.
+- **La rendición ahora es neta**: efectivo cobrado − ganancia del repartidor = lo que debe entregar. Si el cliente pagó por transferencia o ya estaba pagado, igual gana su parte del envío y el comercio se la debe (el neto sale negativo: «Le debes pagar $X»; el pago se registra como monto en sentido contrario y se rechaza el signo equivocado).
+- La rendición guarda ganancia, % usado (queda fijo aunque luego se cambie) y neto esperado; el repartidor ve en «Mis entregas» su efectivo, su ganancia y lo que debe entregar o le deben. Las rendiciones anteriores quedan con ganancia 0 (neto = efectivo).
+- Con el valor por defecto (100 %), **un comercio que se quedaba el envío debe poner 0 %** en sus repartidores; el cambio aplica a las entregas aún sin rendir.
+- Migración incluida (`drivers.feeSharePercent`, `driver_settlements.driverEarnings/feeSharePercent/netExpected`).
+
 ### Avisos de lotes y de reparto también por Telegram (2026-12-26)
 - **Reservas de lote y envíos de comida llegan al Telegram vinculado.** Antes solo se veían dentro de la app (y el push), así que con poca señal el organizador no se enteraba de una reserva ni el repartidor de un envío disponible o cancelado. Ahora llevan también la copia por Telegram, sin correo, y respetan las preferencias del usuario (se puede apagar el canal).
 - Nueva opción `telegram` en el aviso interno: copia solo por Telegram, para lo que pide acción y no justifica un email.

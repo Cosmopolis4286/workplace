@@ -21,6 +21,7 @@ type Settleable = {
   id: string;
   orderNumber: string;
   total: Prisma.Decimal;
+  deliveryFee: Prisma.Decimal;
   amountCollected: Prisma.Decimal | null;
   collectedMethod: DeliveryCollection | null;
   deliveredAt: Date | null;
@@ -33,17 +34,35 @@ export function hasCollectionMismatch(d: Settleable): boolean {
   return !round(d.amountCollected ?? 0).equals(round(d.total));
 }
 
-export function summarize(rows: Settleable[]) {
+/** Lo que el repartidor se queda de un envío: `percent` % del cobrado al cliente. */
+export function driverShare(
+  fee: Prisma.Decimal,
+  percent: number
+): Prisma.Decimal {
+  return round(fee.mul(percent).div(100));
+}
+
+export function summarize(rows: Settleable[], feeSharePercent = 100) {
   const cash = rows.filter(
     (r) => r.collectedMethod === DeliveryCollection.CASH
   );
   const transfer = rows.filter(
     (r) => r.collectedMethod === DeliveryCollection.TRANSFER
   );
+  const cashExpected = round(sum(cash.map((r) => r.amountCollected ?? 0)));
+  // Gana el envío de TODA entrega hecha, la haya cobrado en efectivo o no: si
+  // el cliente pagó por transferencia, el comercio le debe esa parte.
+  const driverEarnings = round(
+    sum(rows.map((r) => driverShare(r.deliveryFee, feeSharePercent)))
+  );
   return {
     deliveriesCount: rows.length,
-    cashExpected: round(sum(cash.map((r) => r.amountCollected ?? 0))),
+    cashExpected,
     cashCount: cash.length,
+    driverEarnings,
+    // Positivo: el repartidor entrega esto. Negativo: el comercio se lo debe.
+    netExpected: round(cashExpected.minus(driverEarnings)),
+    feeSharePercent,
     transferTotal: round(sum(transfer.map((r) => r.amountCollected ?? 0))),
     transferCount: transfer.length,
     prepaidCount: rows.filter(
@@ -58,6 +77,7 @@ const SELECT = {
   id: true,
   orderNumber: true,
   total: true,
+  deliveryFee: true,
   amountCollected: true,
   collectedMethod: true,
   deliveredAt: true,
@@ -83,7 +103,11 @@ export class DriverSettlementsService {
         settlementId: null,
         driverId: { not: null },
       },
-      select: { ...SELECT, driverId: true, driver: { select: { name: true } } },
+      select: {
+        ...SELECT,
+        driverId: true,
+        driver: { select: { name: true, feeSharePercent: true } },
+      },
       orderBy: { deliveredAt: 'asc' },
       take: MAX_ROWS,
     });
@@ -97,12 +121,13 @@ export class DriverSettlementsService {
     return [...byDriver.entries()].map(([driverId, list]) => ({
       driverId,
       driverName: list[0].driver?.name ?? 'Repartidor',
-      ...summarize(list),
+      ...summarize(list, list[0].driver?.feeSharePercent ?? 100),
       oldestDeliveredAt: list[0].deliveredAt,
       deliveries: list.map((d) => ({
         id: d.id,
         orderNumber: d.orderNumber,
         total: d.total,
+        deliveryFee: d.deliveryFee,
         amountCollected: d.amountCollected,
         collectedMethod: d.collectedMethod,
         deliveredAt: d.deliveredAt,
@@ -132,7 +157,7 @@ export class DriverSettlementsService {
     input: {
       driverId: string;
       cashReceived: number;
-      expectedCash: number;
+      expectedNet: number;
       note?: string;
     }
   ) {
@@ -142,7 +167,7 @@ export class DriverSettlementsService {
     const settlement = await this.prisma.$transaction(async (tx) => {
       const driver = await tx.driver.findFirst({
         where: { id: input.driverId, commerceId },
-        select: { id: true },
+        select: { id: true, feeSharePercent: true },
       });
       if (!driver) {
         throw new BadRequestException(
@@ -165,14 +190,27 @@ export class DriverSettlementsService {
         );
       }
 
-      const s = summarize(rows);
-      if (!s.cashExpected.equals(round(input.expectedCash))) {
+      const s = summarize(rows, driver.feeSharePercent);
+      if (!s.netExpected.equals(round(input.expectedNet))) {
         throw new ConflictException(
           'Las entregas por rendir cambiaron mientras revisabas. Recarga y vuelve a intentarlo.'
         );
       }
       const received = round(input.cashReceived);
-      const difference = received.minus(s.cashExpected);
+      // Mismo sentido que lo esperado: si el repartidor debe entregar, no se
+      // puede registrar un pago al repartidor (y al revés).
+      if (
+        !received.isZero() &&
+        !s.netExpected.isZero() &&
+        received.isNegative() !== s.netExpected.isNegative()
+      ) {
+        throw new BadRequestException(
+          s.netExpected.isNegative()
+            ? 'El comercio le debe al repartidor: registra el pago como un monto negativo'
+            : 'El repartidor debe entregar efectivo: el monto no puede ser negativo'
+        );
+      }
+      const difference = received.minus(s.netExpected);
       if (!difference.isZero() && (!note || note.length < 5)) {
         throw new BadRequestException(
           'Hay una diferencia con lo esperado: explica el motivo (mínimo 5 caracteres)'
@@ -184,6 +222,9 @@ export class DriverSettlementsService {
           commerceId,
           driverId: input.driverId,
           cashExpected: s.cashExpected,
+          driverEarnings: s.driverEarnings,
+          feeSharePercent: s.feeSharePercent,
+          netExpected: s.netExpected,
           cashReceived: received,
           difference,
           deliveriesCount: rows.length,
@@ -213,10 +254,16 @@ export class DriverSettlementsService {
   async driverSummary(userId: string) {
     const driver = await this.prisma.driver.findUnique({
       where: { userId },
-      select: { id: true },
+      select: { id: true, feeSharePercent: true },
     });
     if (!driver) {
-      return { cashPending: '0.00', deliveriesCount: 0, cashCount: 0 };
+      return {
+        cashPending: '0.00',
+        earnings: '0.00',
+        netPending: '0.00',
+        deliveriesCount: 0,
+        cashCount: 0,
+      };
     }
     const rows = await this.prisma.delivery.findMany({
       where: {
@@ -227,9 +274,12 @@ export class DriverSettlementsService {
       select: SELECT,
       take: MAX_ROWS,
     });
-    const s = summarize(rows);
+    const s = summarize(rows, driver.feeSharePercent);
     return {
       cashPending: s.cashExpected.toFixed(2),
+      earnings: s.driverEarnings.toFixed(2),
+      // Positivo: debe entregarlo al comercio. Negativo: el comercio se lo debe.
+      netPending: s.netExpected.toFixed(2),
       deliveriesCount: s.deliveriesCount,
       cashCount: s.cashCount,
     };

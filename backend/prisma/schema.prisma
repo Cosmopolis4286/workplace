@@ -1011,6 +1011,9 @@ model Driver {
   vehicleModel    String?
   status          DriverStatus @default(AVAILABLE)
   isActive        Boolean      @default(true)
+  // Qué parte (0–100 %) del envío que paga el cliente es del repartidor. 100 =
+  // se queda con todo el envío (lo habitual en un comercio pequeño).
+  feeSharePercent Int          @default(100)
   rating          Float        @default(5.0)
   totalDeliveries Int          @default(0)
   commerceId      String
@@ -1089,9 +1092,17 @@ model DriverSettlement {
   driver          Driver     @relation(fields: [driverId], references: [id], onDelete: Cascade)
   // Efectivo que, según las entregas, el repartidor debía entregar.
   cashExpected    Decimal    @db.Decimal(20, 2)
-  // Efectivo que el comercio recibió de verdad.
+  // Lo que se movió de verdad, con el mismo signo que netExpected: positivo =
+  // el repartidor entregó efectivo; negativo = el comercio le pagó.
   cashReceived    Decimal    @db.Decimal(20, 2)
-  // cashReceived - cashExpected (negativo = faltó).
+  // Lo que el repartidor se queda de los envíos de estas entregas.
+  driverEarnings  Decimal    @default(0) @db.Decimal(20, 2)
+  // % del envío con el que se calculó (queda fijo aunque luego se cambie).
+  feeSharePercent Int        @default(100)
+  // cashExpected - driverEarnings: lo que el repartidor debe entregar al
+  // comercio (si es negativo, el comercio le debe pagar a él).
+  netExpected     Decimal    @default(0) @db.Decimal(20, 2)
+  // cashReceived - netExpected (negativo = faltó).
   difference      Decimal    @db.Decimal(20, 2)
   deliveriesCount Int
   note            String?

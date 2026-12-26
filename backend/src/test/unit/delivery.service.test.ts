@@ -1158,6 +1158,7 @@ describe('DeliveryService — driver invitations & assignability', () => {
       await service.notifyDriverSettlement({
         driverId: 'drv-1',
         commerceId: 'commerce-1',
+        driverEarnings: { toFixed: (n: number) => (2).toFixed(n) },
         cashReceived: { toFixed: (n: number) => (12).toFixed(n) },
         difference: { toFixed: (n: number) => (-3).toFixed(n) },
       });
@@ -1165,6 +1166,7 @@ describe('DeliveryService — driver invitations & assignability', () => {
         (mockNotificationsService as any).notifyDriverSettlement
       ).toHaveBeenCalledWith('u-drv', {
         commerceName: 'Comercio Uno',
+        earnings: '2.00',
         cashReceived: '12.00',
         difference: '-3.00',
       });
@@ -1175,6 +1177,7 @@ describe('DeliveryService — driver invitations & assignability', () => {
       await service.notifyDriverSettlement({
         driverId: 'drv-1',
         commerceId: 'commerce-1',
+        driverEarnings: { toFixed: () => '0.00' },
         cashReceived: { toFixed: () => '0.00' },
         difference: { toFixed: () => '0.00' },
       });

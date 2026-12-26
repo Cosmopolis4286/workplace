@@ -264,12 +264,12 @@ const showDriverModal = ref(false)
 const editingDriver   = ref<Driver | null>(null)
 const savingDriver    = ref(false)
 
-const defaultDriverForm = (): CreateDriverPayload => ({ name: '', phone: '', vehicleType: 'MOTORCYCLE', vehicleModel: '', vehiclePlate: '' })
+const defaultDriverForm = (): CreateDriverPayload => ({ name: '', phone: '', vehicleType: 'MOTORCYCLE', vehicleModel: '', vehiclePlate: '', feeSharePercent: 100 })
 const driverForm = ref<CreateDriverPayload>(defaultDriverForm())
 
 function openEditDriver(d: Driver) {
   editingDriver.value = d
-  driverForm.value = { name: d.name, phone: d.phone ?? '', vehicleType: d.vehicleType, vehicleModel: d.vehicleModel ?? '', vehiclePlate: d.vehiclePlate ?? '' }
+  driverForm.value = { name: d.name, phone: d.phone ?? '', vehicleType: d.vehicleType, vehicleModel: d.vehicleModel ?? '', vehiclePlate: d.vehiclePlate ?? '', feeSharePercent: d.feeSharePercent ?? 100 }
   showDriverModal.value = true
 }
 function closeDriverModal() { showDriverModal.value = false; editingDriver.value = null }

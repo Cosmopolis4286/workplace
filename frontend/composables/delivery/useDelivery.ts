@@ -33,6 +33,8 @@ export interface Driver {
   isActive: boolean
   rating: number
   totalDeliveries: number
+  // % del envío que cobra el cliente y se queda el repartidor (0–100).
+  feeSharePercent?: number
   commerceId: string
   userId?: string | null
   graceUntil?: string | null
@@ -156,6 +158,7 @@ export interface CreateDriverPayload {
   vehiclePlate?: string
   vehicleModel?: string
   status?: DriverStatus
+  feeSharePercent?: number
 }
 
 export interface CreateDeliveryPayload {
