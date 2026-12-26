@@ -148,6 +148,9 @@ describe('PlatformDeliveryService', () => {
     });
     await new Promise((r) => setImmediate(r));
     expect(notifications.createForUser).toHaveBeenCalledTimes(2);
+    expect(notifications.createForUser.mock.calls[0][2]).toEqual({
+      telegram: true,
+    });
     expect(res.data).toMatchObject({
       status: 'PENDING',
       label: 'Buscando repartidor',
@@ -280,7 +283,8 @@ describe('cancelar un pedido con repartidor de la plataforma', () => {
     );
     expect(notifications.createForUser).toHaveBeenCalledWith(
       'drv1',
-      expect.objectContaining({ title: 'Envío cancelado' })
+      expect.objectContaining({ title: 'Envío cancelado' }),
+      { telegram: true }
     );
   });
 

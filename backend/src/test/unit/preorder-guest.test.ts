@@ -158,7 +158,8 @@ describe('PreorderLotsService (reservas sin cuenta)', () => {
         'org',
         expect.objectContaining({
           message: expect.stringContaining('584141234567'),
-        })
+        }),
+        { telegram: true }
       );
     });
 
@@ -274,7 +275,8 @@ describe('PreorderLotsService (reservas sin cuenta)', () => {
       await new Promise((r) => setImmediate(r));
       expect(notifications.createForUser).toHaveBeenCalledWith(
         'org',
-        expect.objectContaining({ title: 'Reserva cancelada' })
+        expect.objectContaining({ title: 'Reserva cancelada' }),
+        { telegram: true }
       );
     });
 

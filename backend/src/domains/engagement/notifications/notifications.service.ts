@@ -12,7 +12,9 @@ import { TelegramService } from '../telegram/telegram.service';
 // de la otra parte (sin push real, la app cerrada no se entera).
 // push:false deja el aviso solo en la bandeja (avisos informativos y
 // frecuentes que no deben vibrar el teléfono).
-type NotifyOptions = { email?: boolean; push?: boolean };
+// `telegram`: copia solo por Telegram (sin correo), para avisos que piden
+// acción y no justifican un email (reservas de lote, envíos disponibles).
+type NotifyOptions = { email?: boolean; push?: boolean; telegram?: boolean };
 
 export type NotificationChannel = 'push' | 'email' | 'telegram';
 export type NotificationPreferences = {
@@ -123,15 +125,16 @@ export class NotificationsService {
     if (options.push !== false && this.allows(prefs, 'push', dto.type)) {
       await this.sendPush(userId, notification);
     }
-    if (options.email) {
-      // Sin await: el SMTP no debe frenar la operación que notifica.
-      if (this.allows(prefs, 'email', dto.type)) {
-        this.sendEmailCopy(userId, dto).catch(() => {});
-      }
-      // Mismos avisos (los que piden acción) por Telegram, si está vinculado.
-      if (this.allows(prefs, 'telegram', dto.type)) {
-        this.sendTelegramCopy(userId, dto);
-      }
+    // Sin await: el SMTP no debe frenar la operación que notifica.
+    if (options.email && this.allows(prefs, 'email', dto.type)) {
+      this.sendEmailCopy(userId, dto).catch(() => {});
+    }
+    // Mismos avisos (los que piden acción) por Telegram, si está vinculado.
+    if (
+      (options.email || options.telegram) &&
+      this.allows(prefs, 'telegram', dto.type)
+    ) {
+      this.sendTelegramCopy(userId, dto);
     }
     return notification;
   }
