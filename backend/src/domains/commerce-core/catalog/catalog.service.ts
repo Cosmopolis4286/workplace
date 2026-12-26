@@ -225,6 +225,39 @@ function tokenConditions(tokens: string[]) {
   }));
 }
 
+/**
+ * Cómo entrega un negocio, para las tarjetas de la red de comida: reparto de
+ * la plataforma, zonas propias (con la tarifa más baja) y/o retiro en el local.
+ */
+export function deliveryOffer(
+  settings: {
+    platformDelivery: boolean;
+    pickupEnabled: boolean;
+    deliveryZones: Prisma.JsonValue;
+    avgPrepTime: number;
+    avgDeliveryTime: number;
+  } | null
+) {
+  const zones = Array.isArray(settings?.deliveryZones)
+    ? (settings!.deliveryZones as unknown as DeliveryZone[]).filter(
+        (z) => z && typeof z.fee === 'number'
+      )
+    : [];
+  return {
+    mode: !settings
+      ? 'NONE'
+      : zones.length === 0
+        ? 'NONE'
+        : settings.platformDelivery
+          ? 'PLATFORM'
+          : 'OWN',
+    fromFee: zones.length ? Math.min(...zones.map((z) => z.fee)) : null,
+    pickup: settings?.pickupEnabled ?? true,
+    prepMinutes: settings?.avgPrepTime ?? null,
+    deliveryMinutes: settings?.avgDeliveryTime ?? null,
+  };
+}
+
 @Injectable()
 export class CatalogService {
   private readonly logger = new Logger(CatalogService.name);
@@ -462,6 +495,16 @@ export class CatalogService {
     if (dto.type?.trim()) {
       and.push({ type: { equals: dto.type.trim(), mode: 'insensitive' } });
     }
+    if (dto.food === '1') {
+      and.push({
+        products: {
+          some: {
+            ...PUBLIC_PRODUCT_FILTER,
+            ...kindWhere(CatalogKind.PREPARED),
+          },
+        },
+      });
+    }
     const where: Prisma.CommerceWhereInput = and.length
       ? { ...base, AND: and }
       : base;
@@ -484,6 +527,16 @@ export class CatalogService {
           storeLogo: true,
           updatedAt: true,
           userId: true,
+          businessHours: true,
+          settings: {
+            select: {
+              platformDelivery: true,
+              pickupEnabled: true,
+              deliveryZones: true,
+              avgPrepTime: true,
+              avgDeliveryTime: true,
+            },
+          },
           user: { select: { phoneVerifiedAt: true, kycStatus: true } },
           _count: { select: { products: { where: PUBLIC_PRODUCT_FILTER } } },
         },
@@ -521,6 +574,8 @@ export class CatalogService {
         storeLogo: c.storeLogo,
         productCount: c._count.products,
         updatedAt: c.updatedAt,
+        openNow: isOpenNow(c.businessHours),
+        delivery: deliveryOffer(c.settings),
       })),
       total,
       page,
@@ -859,6 +914,7 @@ export class CatalogService {
             // Zonas de entrega con costo y si hay retiro en el local.
             deliveryZones: true,
             pickupEnabled: true,
+            platformDelivery: true,
           },
         },
         // username: para el enlace "Ver perfil" (/p/:username) de /loja/:slug.
@@ -1537,6 +1593,7 @@ export class CatalogService {
             freeDeliveryMinimum: true,
             deliveryZones: true,
             pickupEnabled: true,
+            platformDelivery: true,
           },
         },
         user: {
@@ -1639,6 +1696,7 @@ export class CatalogService {
             freeDeliveryMinimum: true,
             deliveryZones: true,
             pickupEnabled: true,
+            platformDelivery: true,
           },
         },
       },
@@ -2086,6 +2144,7 @@ export class CatalogService {
             requiresEscrowForCatalogOrders: true,
             deliveryZones: true,
             pickupEnabled: true,
+            platformDelivery: true,
             freeDeliveryMinimum: true,
           },
         },
@@ -2404,6 +2463,32 @@ export class CatalogService {
     return { data: updated };
   }
 
+  private async releasePlatformRide(rideId: string) {
+    const ride = await this.prisma.ride.findUnique({
+      where: { id: rideId },
+      select: { status: true, driverId: true },
+    });
+    if (!ride || (ride.status !== 'PENDING' && ride.status !== 'ACCEPTED')) {
+      return;
+    }
+    await this.prisma.ride.updateMany({
+      where: { id: rideId, status: ride.status },
+      data: {
+        status: 'CANCELLED',
+        cancelledAt: new Date(),
+        cancelReason: 'El pedido se canceló',
+      },
+    });
+    if (ride.driverId) {
+      await this.notifications.createForUser(ride.driverId, {
+        type: 'ACTIVITY',
+        title: 'Envío cancelado',
+        message: 'El local canceló el pedido: ya no hace falta que lo lleves.',
+        link: '/rides',
+      });
+    }
+  }
+
   // El comprador cancela su pedido mientras el comercio todavía no lo
   // atendió (PENDING/SEEN). Antes no podía: si el comercio nunca respondía,
   // la garantía quedaba retenida sin salida.
@@ -2430,6 +2515,7 @@ export class CatalogService {
     escrowStatus: string;
     escrowAmount: Prisma.Decimal | null;
     requesterId: string | null;
+    deliveryRideId?: string | null;
   }) {
     if (order.escrowStatus === 'DISPUTED') {
       throw new BadRequestException(
@@ -2445,6 +2531,12 @@ export class CatalogService {
     });
     if (claimed.count !== 1) {
       throw new BadRequestException('El pedido ya cambió de estado');
+    }
+
+    // Envío de la plataforma: si el pedido se cancela antes de salir, se libera
+    // (y se avisa al repartidor que ya lo había tomado).
+    if (order.deliveryRideId) {
+      await this.releasePlatformRide(order.deliveryRideId).catch(() => {});
     }
 
     await this.restoreStock(order.id).catch((err) =>

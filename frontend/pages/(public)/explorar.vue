@@ -4,6 +4,9 @@
       <header class="mb-5">
         <h1 class="text-2xl sm:text-3xl font-black text-gray-900">Explora tu comunidad</h1>
         <p class="text-sm text-gray-500 mt-1">Negocios y servicios cerca de ti. No necesitas cuenta para buscar.</p>
+        <NuxtLink to="/comida" class="inline-flex items-center gap-1 mt-3 rounded-full bg-orange-50 border border-orange-100 px-3 py-1.5 text-xs font-semibold text-orange-700 hover:bg-orange-100">
+          🍲 ¿Hambre? Mira la comida cerca de ti
+        </NuxtLink>
       </header>
 
       <!-- Pestañas -->

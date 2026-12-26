@@ -4,6 +4,12 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Red de comida de Casacoima y repartidores de WorkPlace (2026-12-26)
+- **Directorio de comida (`/comida`):** página pública, sin cuenta, con los locales de comida preparada por localidad. Cada tarjeta dice si está abierto, quién reparte (reparto propio, reparto de WorkPlace o solo retiro), desde cuánto cuesta el envío y cuánto tarda. Los abiertos salen primero. Se llega desde «Explorar» y la tienda de cada local muestra la etiqueta «Reparto por WorkPlace».
+- **Reparto de la plataforma:** en Configuración → Operaciones, el local que no tiene repartidor marca «No tengo repartidor: usar los de WorkPlace». Necesita al menos una zona con tarifa. Cuando el pedido está por salir, toca «Pedir repartidor» en sus pedidos: se crea un envío en moto, se avisa a los repartidores aprobados y el primero que lo toma lo lleva.
+- **Tarifa incluida:** el repartidor gana la tarifa de la zona del pedido, que el cliente ya pagó dentro de su pedido al local; el local se la paga al repartidor y este no cobra nada en la puerta. Si el envío era gratis por monto mínimo, la cubre el local. WorkPlace no custodia ese dinero: se paga directo, como el resto de los pagos manuales.
+- **Seguimiento:** el cliente ve en «Mis pedidos» si se está buscando repartidor, quién lo tomó y puede llamarlo mientras va en camino (el teléfono se oculta al terminar). Si se cancela el pedido antes de que salga, el envío se cancela solo y el repartidor que ya lo había tomado recibe un aviso.
+
 ### Pedido del catálogo → entrega (2026-12-26)
 - **«Crear entrega» en cada pedido a domicilio.** El comercio ya no reescribe número, dirección y total a mano: la entrega nace del pedido con la dirección, el total (productos + envío), la zona y el detalle de productos, y vinculada a la cuenta del comprador (chat y seguimiento; el teléfono del comprador sigue sin llegar al comercio). Con pago protegido, la nota avisa al repartidor que no cobre.
 - Un pedido tiene a lo sumo una entrega (índice único; dos clics a la vez dan 409). Nuevo `Delivery.catalogOrderId` (migración incluida) y `POST /delivery/from-catalog-order/:orderId`.
