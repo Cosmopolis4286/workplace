@@ -299,6 +299,22 @@ describe('NotificationsService', () => {
         expect(text).toContain('/loja/ana/p/p1');
       });
 
+      it('el recordatorio de recompra llega con el enlace para repetir el pedido', async () => {
+        await service.notifyReorderReminder('user-1', {
+          storeName: 'Panadería <Ana>',
+          daysSince: 14,
+          orderId: 'o1',
+        });
+        const data =
+          mockPrismaService.notification.create.mock.calls.at(-1)[0].data;
+        expect(data.link).toBe('/my-orders?reorder=o1');
+        expect(data.message).toContain('Hace 14 días');
+        const [userId, text] = mockTelegram.notifyUser.mock.calls[0];
+        expect(userId).toBe('user-1');
+        expect(text).toContain('Panadería &lt;Ana&gt;');
+        expect(text).toContain('/my-orders?reorder=o1');
+      });
+
       it('el repartidor anterior y la rendición también llegan por Telegram', async () => {
         await service.notifyDriverUnassigned('old-user', {
           orderNumber: 'A-1',

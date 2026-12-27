@@ -11,6 +11,12 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 - API: `GET /catalog/sector-counts` y el parámetro `sector` en productos, categorías y comercios (el filtro anterior por `kind` sigue funcionando).
 - Migración `20261228200000_commerce_sector`: un valor por comercio con índice, sin borrar datos. El seed asigna ramo a los comercios demo.
 
+### Recordatorio de recompra: «¿Repetimos tu pedido?» (2026-12-27)
+- **Si alguien suele pedir en una tienda con cierto ritmo** (al menos dos pedidos terminados; el ritmo es la mediana de los días entre ellos, acotada a 3–45 días) y ya le toca, recibe un aviso por bandeja/push y Telegram: «Hace 14 días pediste ahí. Con un toque armas el mismo pedido con los precios de hoy».
+- **Un toque:** el enlace abre *Mis Pedidos → Catálogo* y arma el carrito con «Pedir de nuevo» (precios y disponibilidad de hoy). La dirección se limpia para que recargar no lo repita; el id del enlace se valida.
+- **Sin spam:** una vez por pedido (reserva atómica en `reorderReminderSentAt`), solo si no volvió a pedir, hasta una semana después de cumplirse el ritmo, un aviso por persona por corrida y mínimo 3 días entre avisos. No se recomiendan tiendas ocultas o suspendidas ni se avisa a cuentas suspendidas o al dueño de la tienda. Se envía a las 10:00 de Caracas y respeta las preferencias de avisos de cada persona (canales y tipos silenciados).
+- Migración `20261227180000_reorder_reminder` (una columna nullable en `catalog_orders`).
+
 ### Pedir de nuevo desde «Mis Pedidos» (2026-12-27)
 - **Botón «🔁 Pedir de nuevo»** en los pedidos de catálogo ya terminados (completados o cancelados), en la lista y en el detalle: arma el carrito con lo mismo y lo abre, listo para confirmar.
 - **Siempre con datos de hoy:** el precio es el actual, no el del pedido viejo, y solo entra lo que se sigue vendiendo. Si algo ya no está o cambió de precio, un aviso lo dice con nombre y precio anterior → nuevo; si nada sigue disponible, lo explica en vez de dejar el carrito vacío.

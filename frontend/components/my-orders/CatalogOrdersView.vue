@@ -247,7 +247,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { ShoppingBagIcon, CurrencyDollarIcon, CalendarIcon, InformationCircleIcon } from '@heroicons/vue/24/outline'
 import ReportProblemModal from '~/components/modals/ReportProblemModal.vue'
 import PayToSellerModal from '~/components/payments/PayToSellerModal.vue'
@@ -264,6 +264,8 @@ const currentUserId = computed(() => chatUser.value?.id ?? '')
 
 const props = defineProps<{
   active: boolean
+  /** Pedido a repetir al abrir (enlace de «¿Repetimos tu pedido?»). */
+  reorderId?: string | null
 }>()
 
 interface CatalogOrderItem {
@@ -443,6 +445,15 @@ async function reorder(order: CatalogOrder) {
     reorderingId.value = null
   }
 }
+
+// Enlace del recordatorio: arma el pedido una sola vez y limpia la dirección,
+// para que recargar la página no lo repita.
+const router = useRouter()
+onMounted(async () => {
+  if (!props.reorderId) return
+  await reorder({ id: props.reorderId } as CatalogOrder)
+  router.replace({ query: {} })
+})
 
 watch(() => props.active, (active) => {
   if (active && orders.value.length === 0) fetchOrders()

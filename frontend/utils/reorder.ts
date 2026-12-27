@@ -27,3 +27,12 @@ export function reorderSummary(res: ReorderResponse): { title: string; detail?: 
   const title = `${added} producto${added === 1 ? '' : 's'} de ${res.commerceName} en tu carrito`
   return { title, detail, kind: notes.length ? 'warning' : 'success' }
 }
+
+/**
+ * Id del pedido a repetir que llega en `?reorder=` (enlace del recordatorio).
+ * Es entrada del navegador: solo se acepta algo con forma de id.
+ */
+export function reorderIdFromQuery(value: unknown): string | null {
+  const v = Array.isArray(value) ? value[0] : value
+  return typeof v === 'string' && /^[A-Za-z0-9-]{8,64}$/.test(v) ? v : null
+}

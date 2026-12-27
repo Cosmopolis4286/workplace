@@ -43,7 +43,7 @@
 
     <CustomerDeliveriesView v-show="activeSource === 'deliveries'" :active="activeSource === 'deliveries'" />
 
-    <CatalogOrdersView v-show="activeSource === 'catalog'" :active="activeSource === 'catalog'" />
+    <CatalogOrdersView v-show="activeSource === 'catalog'" :active="activeSource === 'catalog'" :reorder-id="reorderId" />
 
     <FoodOrdersView
       v-show="activeSource === 'food'"
@@ -78,12 +78,15 @@ import FoodOrdersView, { type FoodOrder, type MyOrdersStats } from '~/components
 import { useApi } from '~/composables/core/useApi'
 import { getApiErrorMessage } from '~/composables/core/useApiErrors'
 import { usePageRefresh } from '~/composables/ui/usePageRefresh'
+import { reorderIdFromQuery } from '~/utils/reorder'
 
 // ─── Toggle de origen ───────────────────────────────────────────────────────────
 // ?tab=deliveries abre directo las entregas (enlace desde el seguimiento).
 const route = useRoute()
+// ?reorder=<id> (recordatorio de recompra) abre el catálogo y arma ese pedido.
+const reorderId = reorderIdFromQuery(route.query.reorder)
 const activeSource = ref<'food' | 'catalog' | 'deliveries'>(
-  route.query.tab === 'deliveries' ? 'deliveries' : 'food'
+  reorderId ? 'catalog' : route.query.tab === 'deliveries' ? 'deliveries' : 'food'
 )
 
 const orderForReport = ref<FoodOrder | null>(null)
