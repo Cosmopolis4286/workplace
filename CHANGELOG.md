@@ -11,11 +11,25 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 - API: `GET /catalog/sector-counts` y el parámetro `sector` en productos, categorías y comercios (el filtro anterior por `kind` sigue funcionando).
 - Migración `20261228200000_commerce_sector`: un valor por comercio con índice, sin borrar datos. El seed asigna ramo a los comercios demo.
 
+### Pedir de nuevo desde «Mis Pedidos» (2026-12-27)
+- **Botón «🔁 Pedir de nuevo»** en los pedidos de catálogo ya terminados (completados o cancelados), en la lista y en el detalle: arma el carrito con lo mismo y lo abre, listo para confirmar.
+- **Siempre con datos de hoy:** el precio es el actual, no el del pedido viejo, y solo entra lo que se sigue vendiendo. Si algo ya no está o cambió de precio, un aviso lo dice con nombre y precio anterior → nuevo; si nada sigue disponible, lo explica en vez de dejar el carrito vacío.
+- **Seguro:** `GET /catalog/orders/:id/reorder` solo responde al comprador del pedido y no modifica el pedido original; el stock se valida como siempre al confirmar.
+- Los pedidos en curso no muestran el botón (repetirlos duplicaría el pedido). No hay migración.
+
 ### Nexo Comunidad: avisos de respuestas que hacen volver (2026-12-28)
 - **El aviso trae lo que dijeron:** «Rosa en «Necesito un plomero»: «Conozco a uno muy bueno…»», para decidir sin abrir la app.
 - **La conversación sigue:** además de quien publicó, avisamos a quienes ya habían comentado cuando alguien más responde («También respondieron donde comentaste»), hasta 10 personas, sin avisar a quien escribe. Un comentario en revisión no avisa a nadie.
 - **Sin spam por Telegram:** la campana guarda todos los avisos, pero la copia por Telegram sale una sola vez por publicación cada 10 minutos.
 - **Invitación a vincular Telegram** en la publicación de quien espera respuesta o ya respondió, solo si el servidor tiene bot y la cuenta no lo vinculó; se puede descartar y no vuelve a salir. WhatsApp sigue siendo manual (enlaces); no hay envío automático por ese canal.
+
+### Sidebar más ordenado y consistente (2026-12-27)
+- **Menús mejor agrupados:** «Operaciones» tenía 12 ítems mezclados; ahora son tres secciones: *Operaciones* (pedidos, delivery, agendamientos, clientes), *Caja y Finanzas* (caja, ventas del día, pagos recibidos, gastos, cuentas por cobrar/pagar) y *Compras y Proveedores* (proveedores, compras, compra agrupada, calculadoras). **Nexo** pasó de «Mi Actividad» a **Comunidad**, con «Se busca» e «Invitar». «Mis Pedidos» va primero en la actividad del comprador.
+- **Administración:** Ajustes de la plataforma pasaron a *Sistema* y la Moderación de Nexo a *Personas* (antes estaban en *Dinero*).
+- **Ítems que faltaban:** **Mis entregas** (vista del repartidor vinculado a un comercio; antes solo se llegaba por enlace) y **Créditos de uso** (Negocio, para quien presta servicios, solo con el interruptor encendido). Nueva capacidad `IS_DRIVER` en `/auth/me`; al aceptar una invitación de repartidor se refresca la sesión para no rebotar a la persona.
+- **Íconos propios:** Nexo, Lotes, Presupuestos, Promotor, Créditos, Mermas y Categorías propuestas dejan de compartir glifo con otro concepto; Delivery pasa a un camión; Configuración usa el engranaje de ajustes. Órdenes únicos dentro de cada sección.
+- **Pruebas de consistencia:** ningún ítem repite orden ni ícono dentro de su sección, las secciones tienen orden único y todo ícono del árbol existe en el frontend.
+- Auditoría de seed: todos los permisos que usa el sidebar existen en `permission-defaults.js` y están concedidos a algún rol o perfil; no hizo falta sembrar permisos nuevos.
 
 ### Nexo Comunidad, etapa 3: capitanes de zona, métricas del piloto y enlace a VTP (2026-12-28)
 - **Capitanes de zona:** la administración designa vecinos de confianza (con teléfono verificado) por municipio o por parroquia. Ven en `/nexo/capitan` solo lo que está en revisión de su zona, con el primer nombre de los autores, y pueden aprobar o retirar. No pueden moderar su propio contenido, fuera de su zona la respuesta es «no encontrado», y todo queda en la auditoría marcado como acción de capitán. Reciben un aviso (app y Telegram) cuando algo entra a revisión en su zona. La administración sigue viendo y decidiendo todo.

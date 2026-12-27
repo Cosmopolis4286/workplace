@@ -21,6 +21,10 @@ import { PrismaService } from '../../prisma/prisma.service';
  * - IS_PROMOTER: un admin lo designó promotor y sigue activo (no abre módulos:
  *   solo muestra su panel; la autorización real es el vínculo con cada comercio).
  *
+ * - IS_DRIVER: tiene un perfil de repartidor vinculado a su cuenta (Driver.userId,
+ *   por invitación de un comercio). Abre su vista «Mis entregas»; la autorización
+ *   real de cada acción es ser el repartidor asignado a la entrega.
+ *
  * Derivado en caliente, sin tabla propia (ver IDENTITY_ARCHITECTURE_PLAN.md
  * §3): solo se promueve a persistencia si una capacidad necesita estado
  * propio (ej. suspensión temporal).
@@ -30,6 +34,7 @@ export const CAPABILITIES = [
   'HAS_PROFESSIONAL_PROFILE',
   'HAS_BUSINESS_PROFILE',
   'IS_PROMOTER',
+  'IS_DRIVER',
 ] as const;
 export type Capability = (typeof CAPABILITIES)[number];
 export type CapabilityMap = Record<Capability, boolean>;
@@ -43,6 +48,7 @@ export function capabilitiesFrom(data: {
   hasCommerce: boolean;
   activeProfileTypes: Iterable<ProfileType>;
   isPromoter?: boolean;
+  isDriver?: boolean;
 }): CapabilityMap {
   const types = new Set(data.activeProfileTypes);
   return {
@@ -50,6 +56,7 @@ export function capabilitiesFrom(data: {
     HAS_PROFESSIONAL_PROFILE: types.has(ProfileType.PROFESSIONAL),
     HAS_BUSINESS_PROFILE: types.has(ProfileType.BUSINESS),
     IS_PROMOTER: data.isPromoter ?? false,
+    IS_DRIVER: data.isDriver ?? false,
   };
 }
 
@@ -63,6 +70,7 @@ export class CapabilitiesService {
       select: {
         commerce: { select: { id: true } },
         promoterProfile: { select: { status: true } },
+        driverProfile: { select: { id: true } },
         profiles: {
           where: { status: ProfileStatus.ACTIVE },
           select: { type: true },
@@ -73,6 +81,7 @@ export class CapabilitiesService {
       hasCommerce: !!user?.commerce,
       activeProfileTypes: user?.profiles.map((p) => p.type) ?? [],
       isPromoter: user?.promoterProfile?.status === PromoterStatus.ACTIVE,
+      isDriver: !!user?.driverProfile,
     });
   }
 

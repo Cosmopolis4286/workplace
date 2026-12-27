@@ -85,8 +85,8 @@ export const NAVIGATION_TREE: NavSectionDef[] = [
         id: 'losses',
         to: '/mermas',
         label: 'Vencimientos y mermas',
-        icon: 'inventory',
-        order: 2.5,
+        icon: 'losses',
+        order: 3,
         condition: {
           permission: 'inventory:view',
           requiresModule: true,
@@ -99,7 +99,7 @@ export const NAVIGATION_TREE: NavSectionDef[] = [
         to: '/my-services',
         label: 'Servicios',
         icon: 'services',
-        order: 3,
+        order: 4,
         condition: { permission: 'services:view', requiresModule: true },
       },
     ],
@@ -113,12 +113,23 @@ export const NAVIGATION_TREE: NavSectionDef[] = [
     items: [
       // Solo para quien un admin designó promotor (capacidad IS_PROMOTER). No
       // exige módulo: su autorización real es el vínculo con cada comercio.
+      // Repartidor vinculado a un comercio (por invitación): su propia vista de
+      // entregas asignadas y efectivo por rendir. No exige módulo: el repartidor
+      // no es el comercio; la API autoriza por ser el repartidor asignado.
+      {
+        id: 'my-deliveries',
+        to: '/my-deliveries',
+        label: 'Mis entregas',
+        icon: 'delivery',
+        order: 8,
+        condition: { permission: null, requiresCapability: 'IS_DRIVER' },
+      },
       {
         id: 'promoter',
         to: '/promotor',
         label: 'Promotor',
-        icon: 'customers',
-        order: 3,
+        icon: 'promoter',
+        order: 9,
         condition: { permission: null, requiresCapability: 'IS_PROMOTER' },
       },
       {
@@ -126,7 +137,7 @@ export const NAVIGATION_TREE: NavSectionDef[] = [
         to: '/service-requests',
         label: 'Solicitudes',
         icon: 'requests',
-        order: 4,
+        order: 2,
         condition: {
           permission: 'service_requests:view',
           requiresModule: true,
@@ -147,7 +158,7 @@ export const NAVIGATION_TREE: NavSectionDef[] = [
         to: '/opportunities',
         label: 'Oportunidades',
         icon: 'opportunities',
-        order: 5,
+        order: 3,
         condition: {
           permission: 'opportunities:view',
           excludeRoles: [Role.SUPERADMIN, Role.ADMIN],
@@ -158,7 +169,7 @@ export const NAVIGATION_TREE: NavSectionDef[] = [
         to: '/rides',
         label: 'Corridas y Fletes',
         icon: 'rides',
-        order: 6,
+        order: 4,
         // Sin requiresModule: PEDIR una corrida o flete es de cualquier
         // usuario (un restaurante que manda un pedido, una tienda que envía
         // mercancía). CONDUCIR sigue restringido: la pestaña de conductor
@@ -180,20 +191,6 @@ export const NAVIGATION_TREE: NavSectionDef[] = [
           requiresFeature: 'protectedPayments',
         },
       },
-      // Nexo Comunidad: red de utilidad por zona (pedidos, ofertas, ventas, avisos).
-      // Leer es público; publicar pide teléfono verificado y lo valida la API. Si la
-      // administración no lo activó, la pantalla lo explica.
-      {
-        id: 'nexo',
-        to: '/nexo',
-        label: 'Nexo',
-        icon: 'customers',
-        order: 7.4,
-        condition: {
-          permission: null,
-          excludeRoles: [Role.SUPERADMIN, Role.ADMIN],
-        },
-      },
       // Preventa por lotes: reservar kilos de lo que alguien trae de otro lugar
       // (cadena de frío opcional). Reservar es de cualquiera con sesión y no
       // mueve dinero; ORGANIZAR exige comercio y módulo y lo valida la API.
@@ -201,8 +198,8 @@ export const NAVIGATION_TREE: NavSectionDef[] = [
         id: 'lots',
         to: '/lotes',
         label: 'Lotes',
-        icon: 'suppliers',
-        order: 7.5,
+        icon: 'lots',
+        order: 5,
         condition: {
           permission: null,
           excludeRoles: [Role.SUPERADMIN, Role.ADMIN],
@@ -214,8 +211,8 @@ export const NAVIGATION_TREE: NavSectionDef[] = [
         id: 'quotes',
         to: '/presupuestos',
         label: 'Presupuestos',
-        icon: 'reports',
-        order: 7.6,
+        icon: 'quotes',
+        order: 6,
         condition: {
           permission: null,
           excludeRoles: [Role.SUPERADMIN, Role.ADMIN],
@@ -226,7 +223,7 @@ export const NAVIGATION_TREE: NavSectionDef[] = [
         to: '/my-orders',
         label: 'Mis Pedidos',
         icon: 'orders',
-        order: 8,
+        order: 1,
         condition: { permission: null, rolesOnly: [Role.NORMAL] },
       },
     ],
@@ -238,6 +235,20 @@ export const NAVIGATION_TREE: NavSectionDef[] = [
     order: 2.5,
     flat: false,
     items: [
+      // Nexo Comunidad: red de utilidad por zona (pedidos, ofertas, ventas, avisos).
+      // Leer es público; publicar pide teléfono verificado y lo valida la API. Si la
+      // administración no lo activó, la pantalla lo explica.
+      {
+        id: 'nexo',
+        to: '/nexo',
+        label: 'Nexo',
+        icon: 'nexo',
+        order: 1,
+        condition: {
+          permission: null,
+          excludeRoles: [Role.SUPERADMIN, Role.ADMIN],
+        },
+      },
       // Comprador: cuenta qué necesita y los comercios de su municipio responden.
       // Los administradores no compran, así que no la ven.
       {
@@ -245,7 +256,7 @@ export const NAVIGATION_TREE: NavSectionDef[] = [
         to: '/se-busca',
         label: 'Se busca',
         icon: 'wanted',
-        order: 1,
+        order: 2,
         condition: {
           permission: null,
           excludeRoles: [Role.SUPERADMIN, Role.ADMIN],
@@ -257,7 +268,7 @@ export const NAVIGATION_TREE: NavSectionDef[] = [
         to: '/invitar',
         label: 'Invitar a tu gente',
         icon: 'invite',
-        order: 2,
+        order: 3,
         condition: { permission: null },
       },
     ],
@@ -302,20 +313,6 @@ export const NAVIGATION_TREE: NavSectionDef[] = [
         order: 2,
         condition: { permission: 'reports:view', requiresModule: true },
       },
-      // Pagos directos que los clientes reportan (pago móvil, transferencia,
-      // Zelle) y el vendedor confirma. Sin permiso ni módulo: todo vendedor
-      // puede recibir pagos, venda productos o servicios.
-      {
-        id: 'payments-incoming',
-        to: '/payments/incoming',
-        label: 'Pagos recibidos',
-        icon: 'payments',
-        order: 3,
-        condition: {
-          permission: null,
-          requiresAnyCapability: ['HAS_COMMERCE', 'HAS_PROFESSIONAL_PROFILE'],
-        },
-      },
     ],
   },
   {
@@ -352,7 +349,7 @@ export const NAVIGATION_TREE: NavSectionDef[] = [
         to: '/appointments',
         label: 'Agendamientos',
         icon: 'appointments',
-        order: 1,
+        order: 2,
         condition: {
           permission: 'appointments:view',
           requiresModule: true,
@@ -365,7 +362,7 @@ export const NAVIGATION_TREE: NavSectionDef[] = [
         to: '/customers',
         label: 'Clientes',
         icon: 'customers',
-        order: 2,
+        order: 3,
         condition: {
           permission: 'customers:view',
           requiresModule: true,
@@ -378,7 +375,7 @@ export const NAVIGATION_TREE: NavSectionDef[] = [
         to: '/delivery',
         label: 'Delivery',
         icon: 'delivery',
-        order: 3,
+        order: 1,
         condition: {
           permission: 'delivery:view',
           requiresModule: true,
@@ -386,12 +383,21 @@ export const NAVIGATION_TREE: NavSectionDef[] = [
           excludeRoles: [Role.SUPERADMIN, Role.ADMIN],
         },
       },
+    ],
+  },
+  {
+    id: 'finance',
+    label: 'Caja y Finanzas',
+    icon: 'cash',
+    order: 4.2,
+    flat: false,
+    items: [
       {
         id: 'cash-register',
         to: '/cash-register',
         label: 'Caja',
         icon: 'cash',
-        order: 4,
+        order: 1,
         // No existe un módulo 'cash' en planes ni rubros: con requiresModule
         // la Caja no le aparecía a nadie. Va con el POS (módulo de pedidos).
         condition: {
@@ -408,14 +414,65 @@ export const NAVIGATION_TREE: NavSectionDef[] = [
         id: 'counter-sales',
         to: '/quick-sales',
         label: 'Ventas del día',
-        icon: 'cash',
-        order: 4.5,
+        icon: 'sales',
+        order: 2,
         condition: {
           permission: 'cash:view',
           requiresCapability: 'HAS_COMMERCE',
           excludeRoles: [Role.SUPERADMIN, Role.ADMIN],
         },
       },
+      // Pagos directos que los clientes reportan (pago móvil, transferencia,
+      // Zelle) y el vendedor confirma. Sin permiso ni módulo: todo vendedor
+      // puede recibir pagos, venda productos o servicios.
+      {
+        id: 'payments-incoming',
+        to: '/payments/incoming',
+        label: 'Pagos recibidos',
+        icon: 'payments',
+        order: 3,
+        condition: {
+          permission: null,
+          requiresAnyCapability: ['HAS_COMMERCE', 'HAS_PROFESSIONAL_PROFILE'],
+        },
+      },
+      // Gastos y presupuestos del comercio (Expense.commerceId): antes solo
+      // estaba como ruta protegida sin entrada de menú, por eso no aparecía.
+      {
+        id: 'expenses',
+        to: '/expenses',
+        label: 'Gastos',
+        icon: 'billing',
+        order: 4,
+        condition: {
+          permission: 'expenses:view',
+          requiresModule: true,
+          requiresCapability: 'HAS_COMMERCE',
+          excludeRoles: [Role.SUPERADMIN, Role.ADMIN],
+        },
+      },
+      {
+        id: 'accounts',
+        to: '/accounts',
+        label: 'Cuentas por Cobrar/Pagar',
+        icon: 'accounts',
+        order: 5,
+        condition: {
+          permission: 'accounts:view',
+          requiresModule: true,
+          requiresCapability: 'HAS_COMMERCE',
+          excludeRoles: [Role.SUPERADMIN, Role.ADMIN],
+        },
+      },
+    ],
+  },
+  {
+    id: 'purchasing',
+    label: 'Compras y Proveedores',
+    icon: 'purchases',
+    order: 4.4,
+    flat: false,
+    items: [
       // Business Shield (WORKPLACE_VISION.md §4-12): costo de reposición,
       // comparación de proveedores y riesgo de reposición sobre fiado.
       {
@@ -423,7 +480,7 @@ export const NAVIGATION_TREE: NavSectionDef[] = [
         to: '/suppliers',
         label: 'Proveedores',
         icon: 'suppliers',
-        order: 5,
+        order: 1,
         condition: {
           permission: 'suppliers:view',
           requiresModule: true,
@@ -436,7 +493,22 @@ export const NAVIGATION_TREE: NavSectionDef[] = [
         to: '/purchases',
         label: 'Compras',
         icon: 'purchases',
-        order: 6,
+        order: 2,
+        condition: {
+          permission: 'purchases:view',
+          requiresModule: true,
+          requiresCapability: 'HAS_COMMERCE',
+          excludeRoles: [Role.SUPERADMIN, Role.ADMIN],
+        },
+      },
+      // Fase 3 (Network): reutiliza el permiso purchases:view — mismo modulo
+      // habilitado por plan/categoria, sin agregar un tercer "techo" nuevo.
+      {
+        id: 'group-buying',
+        to: '/group-buying',
+        label: 'Compra Agrupada',
+        icon: 'customers',
+        order: 3,
         condition: {
           permission: 'purchases:view',
           requiresModule: true,
@@ -451,50 +523,7 @@ export const NAVIGATION_TREE: NavSectionDef[] = [
         to: '/calculators',
         label: 'Calculadoras',
         icon: 'pricing',
-        order: 6.5,
-        condition: {
-          permission: 'purchases:view',
-          requiresModule: true,
-          requiresCapability: 'HAS_COMMERCE',
-          excludeRoles: [Role.SUPERADMIN, Role.ADMIN],
-        },
-      },
-      // Gastos y presupuestos del comercio (Expense.commerceId): antes solo
-      // estaba como ruta protegida sin entrada de menú, por eso no aparecía.
-      {
-        id: 'expenses',
-        to: '/expenses',
-        label: 'Gastos',
-        icon: 'cash',
-        order: 6.5,
-        condition: {
-          permission: 'expenses:view',
-          requiresModule: true,
-          requiresCapability: 'HAS_COMMERCE',
-          excludeRoles: [Role.SUPERADMIN, Role.ADMIN],
-        },
-      },
-      {
-        id: 'accounts',
-        to: '/accounts',
-        label: 'Cuentas por Cobrar/Pagar',
-        icon: 'accounts',
-        order: 7,
-        condition: {
-          permission: 'accounts:view',
-          requiresModule: true,
-          requiresCapability: 'HAS_COMMERCE',
-          excludeRoles: [Role.SUPERADMIN, Role.ADMIN],
-        },
-      },
-      // Fase 3 (Network): reutiliza el permiso purchases:view — mismo modulo
-      // habilitado por plan/categoria, sin agregar un tercer "techo" nuevo.
-      {
-        id: 'group-buying',
-        to: '/group-buying',
-        label: 'Compra Agrupada',
-        icon: 'purchases',
-        order: 8,
+        order: 4,
         condition: {
           permission: 'purchases:view',
           requiresModule: true,
@@ -596,7 +625,7 @@ export const NAVIGATION_TREE: NavSectionDef[] = [
         id: 'admin-profile-activations',
         to: '/profile-activations-admin',
         label: 'Solicitudes de perfil',
-        icon: 'kyc',
+        icon: 'profile',
         order: 2,
         condition: {
           permission: null,
@@ -669,6 +698,17 @@ export const NAVIGATION_TREE: NavSectionDef[] = [
           rolesOnly: [Role.SUPERADMIN, Role.ADMIN],
         },
       },
+      {
+        id: 'admin-community-moderation',
+        to: '/community-moderation',
+        label: 'Moderación de Nexo',
+        icon: 'community',
+        order: 9,
+        condition: {
+          permission: null,
+          rolesOnly: [Role.SUPERADMIN, Role.ADMIN],
+        },
+      },
     ],
   },
   {
@@ -707,7 +747,7 @@ export const NAVIGATION_TREE: NavSectionDef[] = [
         id: 'admin-proposed-categories',
         to: '/proposed-categories-admin',
         label: 'Categorías Propuestas',
-        icon: 'categories',
+        icon: 'proposals',
         order: 3,
         condition: { permission: 'categories_user:manage' },
       },
@@ -715,7 +755,7 @@ export const NAVIGATION_TREE: NavSectionDef[] = [
         id: 'admin-service-categories',
         to: '/service-categories-admin',
         label: 'Categorías de servicio',
-        icon: 'categories',
+        icon: 'services',
         order: 4,
         condition: {
           permission: null,
@@ -764,28 +804,6 @@ export const NAVIGATION_TREE: NavSectionDef[] = [
         order: 3,
         condition: {
           permission: 'billing_admin:view',
-          rolesOnly: [Role.SUPERADMIN, Role.ADMIN],
-        },
-      },
-      {
-        id: 'admin-platform-settings',
-        to: '/platform-settings',
-        label: 'Ajustes de la plataforma',
-        icon: 'settings',
-        order: 3.5,
-        condition: {
-          permission: null,
-          rolesOnly: [Role.SUPERADMIN, Role.ADMIN],
-        },
-      },
-      {
-        id: 'admin-community-moderation',
-        to: '/community-moderation',
-        label: 'Moderación de Nexo',
-        icon: 'settings',
-        order: 3.6,
-        condition: {
-          permission: null,
           rolesOnly: [Role.SUPERADMIN, Role.ADMIN],
         },
       },
@@ -880,6 +898,17 @@ export const NAVIGATION_TREE: NavSectionDef[] = [
         order: 3,
         condition: { permission: 'logs:view' },
       },
+      {
+        id: 'admin-platform-settings',
+        to: '/platform-settings',
+        label: 'Ajustes de la plataforma',
+        icon: 'settings',
+        order: 4,
+        condition: {
+          permission: null,
+          rolesOnly: [Role.SUPERADMIN, Role.ADMIN],
+        },
+      },
     ],
   },
   {
@@ -904,8 +933,8 @@ export const NAVIGATION_TREE: NavSectionDef[] = [
         id: 'settings',
         to: '/settings',
         label: 'Configuración',
-        icon: 'ops_group',
-        order: 1,
+        icon: 'settings',
+        order: 2,
         condition: { permission: null },
       },
       {
@@ -913,7 +942,7 @@ export const NAVIGATION_TREE: NavSectionDef[] = [
         to: '/verification',
         label: 'Verificación de Identidad',
         icon: 'kyc',
-        order: 2,
+        order: 1,
         condition: { permission: null },
       },
       {
@@ -938,7 +967,7 @@ export const NAVIGATION_TREE: NavSectionDef[] = [
         to: '/my-store',
         label: 'Mi tienda',
         icon: 'menu',
-        order: -1,
+        order: 0,
         condition: {
           permission: null,
           requiresAnyCapability: ['HAS_COMMERCE', 'HAS_PROFESSIONAL_PROFILE'],
@@ -951,7 +980,7 @@ export const NAVIGATION_TREE: NavSectionDef[] = [
         to: '/promotores',
         label: 'Ayuda de promotores',
         icon: 'customers',
-        order: 0,
+        order: 6,
         condition: {
           permission: null,
           requiresAnyCapability: ['HAS_COMMERCE'],
@@ -978,7 +1007,7 @@ export const NAVIGATION_TREE: NavSectionDef[] = [
         to: '/billing',
         label: 'Estado de cuenta',
         icon: 'billing',
-        order: 2,
+        order: 3,
         condition: {
           permission: null,
           requiresAnyCapability: [
@@ -1002,12 +1031,27 @@ export const NAVIGATION_TREE: NavSectionDef[] = [
           ],
         },
       },
+      // Créditos para pagar los cargos de la plataforma (oportunidad aceptada,
+      // servicio completado): solo existen con el interruptor encendido y los
+      // usa quien presta servicios.
+      {
+        id: 'usage-credits',
+        to: '/credits',
+        label: 'Créditos de uso',
+        icon: 'credits',
+        order: 4,
+        condition: {
+          permission: null,
+          requiresFeature: 'usageCredits',
+          requiresAnyCapability: ['HAS_PROFESSIONAL_PROFILE'],
+        },
+      },
       {
         id: 'pricing',
         to: '/pricing',
         label: 'Planes y Precios',
         icon: 'pricing',
-        order: 3,
+        order: 5,
         condition: {
           permission: null,
           excludeAnyCapability: [
