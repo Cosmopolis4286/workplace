@@ -208,8 +208,13 @@ export class NotificationsService {
     // abrirlo desde el chat.
     const link =
       (dto.type === NotificationType.DELIVERY ||
-        (dto.metadata as { favoritePriceDrop?: boolean } | undefined)
-          ?.favoritePriceDrop) &&
+        (
+          dto.metadata as
+            | { favoritePriceDrop?: boolean; reorderReminder?: boolean }
+            | undefined
+        )?.favoritePriceDrop ||
+        (dto.metadata as { reorderReminder?: boolean } | undefined)
+          ?.reorderReminder) &&
       dto.link?.startsWith('/')
         ? `\n${escape(appConfig.frontendUrl())}${escape(dto.link)}`
         : '';
@@ -1332,6 +1337,26 @@ export class NotificationsService {
 
   // Oferta nueva de una tienda que el usuario sigue. Solo a la bandeja: sin
   // push ni correo, para que seguir una tienda no se vuelva ruido.
+  /** «¿Repetimos tu pedido?»: el ritmo de compra de la persona ya se cumplió. */
+  async notifyReorderReminder(
+    userId: string,
+    info: { storeName: string; daysSince: number; orderId: string }
+  ) {
+    return this.createForUser(
+      userId,
+      {
+        type: NotificationType.SYSTEM,
+        icon: 'ArrowPathIcon',
+        color: 'blue',
+        title: `🔁 ¿Repetimos tu pedido de ${info.storeName}?`,
+        message: `Hace ${info.daysSince} días pediste ahí. Con un toque armas el mismo pedido con los precios de hoy.`,
+        link: `/my-orders?reorder=${info.orderId}`,
+        metadata: { reorderReminder: true },
+      },
+      { telegram: true }
+    );
+  }
+
   async notifyStoreOffer(
     userId: string,
     info: {

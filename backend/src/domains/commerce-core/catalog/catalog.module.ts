@@ -10,6 +10,7 @@ import { PlatformFeesModule } from '../../money/platform-fees/platform-fees.modu
 import { UsageCreditsModule } from '../../money/usage-credits/usage-credits.module';
 import { FeatureGrantsModule } from '../../money/feature-grants/feature-grants.module';
 import { ReviewReminderScheduler } from './review-reminder.scheduler';
+import { ReorderReminderScheduler } from './reorder-reminder.scheduler';
 import { CatalogFreshnessScheduler } from './catalog-freshness.scheduler';
 import { SponsoredPlacementsService } from './sponsored-placements.service';
 import { StockNoticesService } from './stock-notices.service';
@@ -33,6 +34,7 @@ import { DeliveryModule } from '../../operations/delivery/delivery.module';
     CatalogService,
     CatalogEscrowDeadlinesScheduler,
     ReviewReminderScheduler,
+    ReorderReminderScheduler,
     CatalogFreshnessScheduler,
     SponsoredPlacementsService,
     StockNoticesService,

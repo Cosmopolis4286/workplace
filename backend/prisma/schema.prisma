@@ -2815,6 +2815,10 @@ model CatalogOrder {
   // pedido; ver ReviewReminderScheduler).
   reviewReminderSentAt DateTime?
 
+  // Cuándo se le propuso al comprador repetir este pedido (una vez por pedido;
+  // ver ReorderReminderScheduler).
+  reorderReminderSentAt DateTime?
+
   // Entrega que el comercio generó a partir de este pedido (a domicilio).
   delivery Delivery?
 

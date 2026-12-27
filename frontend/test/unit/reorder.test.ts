@@ -34,3 +34,19 @@ describe('reorderSummary', () => {
     expect(r.detail).toContain('Pan')
   })
 })
+
+import { reorderIdFromQuery } from '../../utils/reorder'
+
+describe('reorderIdFromQuery', () => {
+  it('acepta un id con forma de id (uuid)', () => {
+    expect(reorderIdFromQuery('3f2b8c1e-9a4d-4e7b-8c2a-1d5e6f7a8b9c')).toBe('3f2b8c1e-9a4d-4e7b-8c2a-1d5e6f7a8b9c')
+  })
+  it('toma el primero si viene repetido', () => {
+    expect(reorderIdFromQuery(['abcdef12-3456', 'otro-id-12345'])).toBe('abcdef12-3456')
+  })
+  it('rechaza lo que no parece un id', () => {
+    for (const bad of [undefined, null, '', 'corto', '../../etc/passwd', 'a b c d e f g h', '<script>alert(1)</script>', 'x'.repeat(65), 42]) {
+      expect(reorderIdFromQuery(bad)).toBeNull()
+    }
+  })
+})
