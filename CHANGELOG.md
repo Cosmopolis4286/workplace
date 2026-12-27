@@ -12,6 +12,10 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 - Migración `20261227200000_community_stage2`: una columna en publicaciones, una en comentarios y una tabla nueva.
 - Pendiente (etapa 3): capitanes de zona como moderadores, enlaces con VTP, y medir con el piloto antes de seguir.
 
+### Cuenta normal: rubro coherente y comentarios de cuentas suspendidas (2026-12-27)
+- **Rubro y subrubro propios validados** (`PATCH /users/:id`): un rubro inexistente daba un error 500 de clave foránea y se podía guardar un subrubro de otro rubro (que decide qué módulos se habilitan). Ahora el rubro debe existir, el subrubro pertenecer a él, y al cambiar de rubro sin indicar subrubro el anterior se quita.
+- **Publicaciones de cuentas suspendidas:** sus comentarios seguían abiertos con solo conocer el id de la publicación, y los comentarios de cuentas suspendidas se mostraban. Ahora ambos se ocultan, igual que su perfil y sus listas de seguidores.
+
 ### Servicios: cierre bilateral sin carreras ni cobros duplicados (2026-12-27)
 - **Declaraciones con compare-and-set:** cada parte registra su confirmación una sola vez; la fila solo cambia si esa parte aún no declaró, el estado no cambió y no hay disputa. Si la otra parte declaró a la vez, se relee y se reintenta: cliente y prestador simultáneos convergen en un único cierre, sin pisarse ni duplicar el historial.
 - **Estado + historial en una transacción**, tanto al declarar como al cerrar.
