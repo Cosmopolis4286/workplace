@@ -1,3 +1,6 @@
+import { existsSync } from 'fs';
+import { unlink } from 'fs/promises';
+import { join } from 'path';
 import { CommunityPostType } from '@prisma/client';
 
 export const POSTS_PER_DAY = 5;
@@ -123,4 +126,57 @@ export function waNumber(phone: string | null | undefined): string | null {
 export function publicName(firstName: string | null | undefined): string {
   const n = (firstName ?? '').trim().split(/\s+/)[0];
   return n || 'Vecino';
+}
+
+// ── Fotos ───────────────────────────────────────────────────────────────────
+
+export const MAX_POST_PHOTOS = 3;
+
+/**
+ * Solo se aceptan fotos que subió nuestro propio endpoint (nombre aleatorio
+ * bajo /uploads/community): nunca URLs externas, que expondrían el navegador de
+ * quien ve la publicación a un sitio ajeno.
+ */
+export const COMMUNITY_PHOTO_PATTERN =
+  /^\/uploads\/community\/[A-Za-z0-9][A-Za-z0-9._-]*$/;
+
+export function communityPhotoFilePath(url: string): string | null {
+  if (!COMMUNITY_PHOTO_PATTERN.test(url) || url.includes('..')) return null;
+  return join(
+    process.cwd(),
+    'uploads',
+    'community',
+    url.slice('/uploads/community/'.length)
+  );
+}
+
+/** Se queda con las URLs válidas, sin repetir y que existen en disco. */
+export function existingCommunityPhotos(urls: readonly string[]): string[] {
+  const out: string[] = [];
+  for (const url of urls) {
+    if (out.includes(url)) continue;
+    const file = communityPhotoFilePath(url);
+    if (file && existsSync(file)) out.push(url);
+  }
+  return out.slice(0, MAX_POST_PHOTOS);
+}
+
+/** Borra archivos de fotos que ya no se usan. Nunca lanza: es limpieza. */
+export async function removeCommunityPhotos(urls: readonly string[]) {
+  await Promise.all(
+    urls.map(async (url) => {
+      const file = communityPhotoFilePath(url);
+      if (file) await unlink(file).catch(() => undefined);
+    })
+  );
+}
+
+// ── Vecino útil ─────────────────────────────────────────────────────────────
+
+export const USEFUL_NEIGHBOR_MIN = 3;
+
+/** HELPER: ya ayudó; USEFUL: ayudó varias veces. Sin ayudas no hay insignia. */
+export function helpfulTier(count: number): 'HELPER' | 'USEFUL' | null {
+  if (count >= USEFUL_NEIGHBOR_MIN) return 'USEFUL';
+  return count >= 1 ? 'HELPER' : null;
 }

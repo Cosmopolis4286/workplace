@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -8,13 +9,20 @@ import {
   Post,
   Put,
   Query,
+  UploadedFiles,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FilesInterceptor } from '@nestjs/platform-express';
+import { diskStorage } from 'multer';
+import { existsSync, mkdirSync } from 'fs';
+import { join } from 'path';
 import { CommunityPostType, Role } from '@prisma/client';
 import { CommunityService } from './community.service';
 import {
   CommentDto,
   CreatePostDto,
+  HelpfulDto,
   ModerateDto,
   ReportDto,
 } from './dto/community.dto';
@@ -27,6 +35,9 @@ import {
   RateLimitGuard,
 } from '../../../common/guards/rate-limit.guard';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
+import { VerifyUploadContentInterceptor } from '../../../common/interceptors/verify-upload-content.interceptor';
+import { extensionForMimetype } from '../../../common/utils/upload-extension.util';
+import { MAX_POST_PHOTOS } from './community.util';
 
 const writeLimit = (name: string) =>
   RateLimit({
@@ -74,6 +85,20 @@ export class PublicCommunityController {
     return this.community.today(municipality?.slice(0, 80) || undefined);
   }
 
+  @Get('neighbors/:id')
+  @UseGuards(OptionalJwtAuthGuard)
+  @RateLimit({
+    windowMs: 60_000,
+    maxRequests: 60,
+    keyGenerator: (req) => `community:neighbor:${req.ip}`,
+  })
+  neighbor(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user?: { id: string } | null
+  ) {
+    return this.community.neighbor(id, user);
+  }
+
   // Con sesión (opcional) se ve el WhatsApp del autor si lo permitió.
   @Get('posts/:id')
   @UseGuards(OptionalJwtAuthGuard)
@@ -98,6 +123,87 @@ export class CommunityController {
   @Get('mine')
   mine(@CurrentUser() user: { id: string }) {
     return this.community.mine(user.id);
+  }
+
+  @Get('following')
+  following(
+    @CurrentUser() user: { id: string },
+    @Query('cursor') cursor?: string
+  ) {
+    return this.community.followingFeed(
+      user.id,
+      cursor && /^[0-9a-f-]{36}$/i.test(cursor) ? cursor : undefined
+    );
+  }
+
+  // Fotos de una publicación: se suben aparte (ya comprimidas por la app) y su
+  // URL se manda al publicar. Solo imágenes y con el contenido verificado.
+  @Post('photos')
+  @writeLimit('photos')
+  @UseInterceptors(
+    FilesInterceptor('files', MAX_POST_PHOTOS, {
+      storage: diskStorage({
+        destination: (_req, _file, cb) => {
+          const dir = join(process.cwd(), 'uploads', 'community');
+          if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
+          cb(null, dir);
+        },
+        filename: (_req, file, cb) => {
+          const unique = Date.now() + '-' + Math.round(Math.random() * 1e9);
+          cb(null, unique + extensionForMimetype(file.mimetype));
+        },
+      }),
+      fileFilter: (_req, file, cb) => {
+        if (
+          !/^image\/(jpeg|png|webp)$/.test(file.mimetype) ||
+          !extensionForMimetype(file.mimetype)
+        )
+          return cb(
+            new BadRequestException(
+              'Solo se permiten fotos (jpeg, png o webp)'
+            ),
+            false
+          );
+        cb(null, true);
+      },
+      limits: { fileSize: 5 * 1024 * 1024 },
+    }),
+    VerifyUploadContentInterceptor
+  )
+  photos(@UploadedFiles() files: Express.Multer.File[]) {
+    if (!files?.length)
+      throw new BadRequestException('No se recibió ninguna foto');
+    return {
+      data: files.map((f) => ({ url: `/uploads/community/${f.filename}` })),
+    };
+  }
+
+  @Put('comments/:id/helpful')
+  @writeLimit('helpful')
+  helpful(
+    @CurrentUser() user: { id: string },
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: HelpfulDto
+  ) {
+    return this.community.setHelpful(user.id, id, dto.helpful);
+  }
+
+  @Put('neighbors/:id/follow')
+  @writeLimit('follow')
+  follow(
+    @CurrentUser() user: { id: string },
+    @Param('id', ParseUUIDPipe) id: string
+  ) {
+    return this.community.follow(user.id, id);
+  }
+
+  @Delete('neighbors/:id/follow')
+  @writeLimit('follow')
+  unfollow(
+    @CurrentUser() user: { id: string },
+    @Param('id', ParseUUIDPipe) id: string
+  ) {
+    return this.community.unfollow(user.id, id);
   }
 
   @Post('posts')

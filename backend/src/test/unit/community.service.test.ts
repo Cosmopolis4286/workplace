@@ -30,10 +30,18 @@ function build(opts: { enabled?: boolean; phoneVerified?: boolean } = {}) {
     },
     communityComment: {
       findMany: jest.fn().mockResolvedValue([]),
+      groupBy: jest.fn().mockResolvedValue([]),
       count: jest.fn().mockResolvedValue(0),
       create: jest.fn((a: any) => Promise.resolve({ id: 'c1', ...a.data })),
       findUnique: jest.fn(),
       update: jest.fn().mockResolvedValue({}),
+    },
+    communityFollow: {
+      findUnique: jest.fn().mockResolvedValue(null),
+      findMany: jest.fn().mockResolvedValue([]),
+      count: jest.fn().mockResolvedValue(0),
+      create: jest.fn().mockResolvedValue({}),
+      deleteMany: jest.fn().mockResolvedValue({}),
     },
     communityReport: {
       create: jest.fn().mockResolvedValue({}),
@@ -340,6 +348,140 @@ describe('CommunityService', () => {
       expect(prisma.communityReport.deleteMany).toHaveBeenCalledWith({
         where: { postId: 'p1' },
       });
+    });
+  });
+
+  describe('vecino útil', () => {
+    const comment = (extra: object = {}) => ({
+      id: 'c1',
+      authorId: 'u2',
+      helpful: false,
+      hidden: false,
+      post: { id: 'p1', authorId: 'u1', title: 'Necesito' },
+      ...extra,
+    });
+
+    it('solo quien publicó puede marcar «me ayudó»', async () => {
+      const { service, prisma } = build();
+      prisma.communityComment.findUnique.mockResolvedValue(comment());
+      await expect(service.setHelpful('u3', 'c1', true)).rejects.toBeInstanceOf(
+        ForbiddenException
+      );
+    });
+
+    it('no se puede marcar la propia respuesta', async () => {
+      const { service, prisma } = build();
+      prisma.communityComment.findUnique.mockResolvedValue(
+        comment({ authorId: 'u1' })
+      );
+      await expect(service.setHelpful('u1', 'c1', true)).rejects.toBeInstanceOf(
+        BadRequestException
+      );
+    });
+
+    it('marca, agradece al vecino y es idempotente', async () => {
+      const { service, prisma, notifications } = build();
+      prisma.communityComment.findUnique.mockResolvedValue(comment());
+      await service.setHelpful('u1', 'c1', true);
+      expect(prisma.communityComment.update).toHaveBeenCalledWith({
+        where: { id: 'c1' },
+        data: { helpful: true },
+      });
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(notifications.createForUser).toHaveBeenCalledWith(
+        'u2',
+        expect.objectContaining({ title: '¡Tu respuesta ayudó!' }),
+        { telegram: true }
+      );
+      prisma.communityComment.update.mockClear();
+      prisma.communityComment.findUnique.mockResolvedValue(
+        comment({ helpful: true })
+      );
+      await service.setHelpful('u1', 'c1', true);
+      expect(prisma.communityComment.update).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('seguir vecinos', () => {
+    it('no te puedes seguir a ti mismo', async () => {
+      const { service } = build();
+      await expect(service.follow('u1', 'u1')).rejects.toBeInstanceOf(
+        BadRequestException
+      );
+    });
+
+    it('sigue a un vecino activo y no falla si ya lo seguías', async () => {
+      const { service, prisma } = build();
+      prisma.user.findUnique.mockResolvedValue({ id: 'u2', isActive: true });
+      await expect(service.follow('u1', 'u2')).resolves.toEqual({
+        data: { following: true },
+      });
+      prisma.communityFollow.create.mockRejectedValue({ code: 'P2002' });
+      await expect(service.follow('u1', 'u2')).resolves.toEqual({
+        data: { following: true },
+      });
+    });
+
+    it('respeta el tope de vecinos seguidos', async () => {
+      const { service, prisma } = build();
+      prisma.user.findUnique.mockResolvedValue({ id: 'u2', isActive: true });
+      prisma.communityFollow.count.mockResolvedValue(100);
+      await expect(service.follow('u1', 'u2')).rejects.toBeInstanceOf(
+        BadRequestException
+      );
+    });
+
+    it('avisa a los seguidores cuando publica (y no si queda en revisión)', async () => {
+      const { service, prisma, notifications } = build();
+      prisma.communityFollow.findMany.mockResolvedValue([
+        { followerId: 'f1' },
+        { followerId: 'f2' },
+      ]);
+      await service.create('u1', NEED);
+      await new Promise((r) => setImmediate(r));
+      expect(notifications.createForUser).toHaveBeenCalledTimes(2);
+      notifications.createForUser.mockClear();
+      await service.create('u1', {
+        type: 'NOTICE',
+        title: 'Reunión del partido político',
+      });
+      await new Promise((r) => setImmediate(r));
+      expect(notifications.createForUser).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('perfil del vecino', () => {
+    it('muestra solo el primer nombre y la insignia', async () => {
+      const { service, prisma } = build();
+      prisma.user.findUnique.mockResolvedValue({
+        id: 'u2',
+        firstName: 'María José',
+        municipality: 'Casacoima',
+        parish: null,
+        createdAt: new Date('2026-01-01'),
+        isActive: true,
+      });
+      prisma.communityComment.groupBy.mockResolvedValue([
+        { authorId: 'u2', _count: { _all: 4 } },
+      ]);
+      const res = await service.neighbor('u2', { id: 'u1' });
+      expect(res.data).toMatchObject({
+        name: 'María',
+        helpfulCount: 4,
+        tier: 'USEFUL',
+        isMe: false,
+        following: false,
+      });
+      expect(JSON.stringify(res.data)).not.toMatch(/lastName|email|phone/i);
+    });
+
+    it('un usuario inactivo no existe para la red', async () => {
+      const { service, prisma } = build();
+      prisma.user.findUnique.mockResolvedValue({ id: 'u2', isActive: false });
+      await expect(service.neighbor('u2', null)).rejects.toBeInstanceOf(
+        NotFoundException
+      );
     });
   });
 });
