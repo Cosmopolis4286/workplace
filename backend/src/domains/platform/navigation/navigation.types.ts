@@ -60,7 +60,8 @@ export type NavIconKey =
   | 'credits'
   | 'promoter'
   | 'losses'
-  | 'proposals';
+  | 'proposals'
+  | 'ledger';
 
 export interface NavNodeCondition {
   /** Permission key requerida (formato "modulo:accion"); null = sin requisito */

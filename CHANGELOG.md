@@ -10,6 +10,12 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 - Las apps o clientes anteriores que no lo envían siguen funcionando: el comercio queda en «Otros» hasta que el dueño lo elija en Configuración.
 - Migración `20261229100000_profile_pending_sector`: una columna opcional, sin tocar datos.
 
+### Mi Libreta: lo que debes en los comercios que te fiaron (2026-12-27)
+- **Nueva pantalla «Mi Libreta»** (Mi Actividad): cada comercio que te fió, con el saldo de cada cuenta, su fecha de pago («Vence mañana», «Vencida hace 3 días») y el total que debes. Es solo lectura: los pagos se acuerdan con el comercio.
+- **Te reconocen solo por datos verificados:** el teléfono (por código) o el correo confirmado se comparan con los del cliente en la libreta del comercio (el teléfono se compara por los 10 dígitos aunque el comercio lo escribiera como «0412-123 4567»). Sin verificar, la pantalla pide verificar en vez de mostrar deudas, para que nadie vea las de otra persona escribiendo su número.
+- **Recordatorio amable** a las 11:00 (Caracas) cuando una cuenta vence en los próximos 2 días: un solo aviso por persona y ventana, con los comercios y el total. Llega por la campana y por Telegram (con enlace) y se puede silenciar en las preferencias de notificaciones.
+- Sin migración: usa las cuentas por cobrar y los clientes que ya existen.
+
 ### Tarjeta de sellos por comercio (2026-12-27)
 - **El comercio la activa en Ajustes → «Envío y retiro»:** elige cuántos sellos (3–30) y cuál es el premio (hasta 80 caracteres, sin datos de contacto). No se puede activar sin premio.
 - **Cada pedido de catálogo completado suma un sello** a quien lo compró, y le llega un aviso con el avance («Llevas 4 de 10») o, al completarla, «¡Completaste tu tarjeta!» con el premio.
