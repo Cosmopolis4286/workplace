@@ -4,6 +4,13 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Servicios: cierre bilateral sin carreras ni cobros duplicados (2026-12-27)
+- **Declaraciones con compare-and-set:** cada parte registra su confirmación una sola vez; la fila solo cambia si esa parte aún no declaró, el estado no cambió y no hay disputa. Si la otra parte declaró a la vez, se relee y se reintenta: cliente y prestador simultáneos convergen en un único cierre, sin pisarse ni duplicar el historial.
+- **Estado + historial en una transacción**, tanto al declarar como al cerrar.
+- **Cierre recuperable:** la comisión se registra con una referencia única, la garantía ya liberada no se vuelve a liberar, y si falla el cierre final la solicitud vuelve al estado anterior (nunca queda como cerrada con fondos sin resolver). Si ni siquiera se pudo devolver, el cron (`recoverStuckClosures`) termina de liberar la garantía de las `CLOSED` con garantía retenida (pasados 10 minutos).
+- **Disputa bloquea el cierre** por cualquier vía (manual o automática). Manual y cron a la vez: solo uno toma el cierre.
+- Sin cambios en KYC, guards de contratación ni reglas de escrow/disputas.
+
 ### Nexo Comunidad: red de utilidad por zona, etapa 1 (2026-12-27)
 - Nuevo dominio `community` y pantallas `/nexo` (feed por zona, «Hoy en tu zona») y `/nexo/:id` (detalle con respuestas). Lo ven los visitantes sin cuenta con un enlace de WhatsApp; publicar, responder y reportar piden sesión.
 - No hay muro libre: cada publicación tiene un tipo (Necesito, Ofrezco o regalo, Vendo, Aviso, Perdido o encontrado, Recomiendo) y vence sola según el tipo. Publicar exige teléfono verificado y tiene tope de 5 por día; los comentarios son de 200 caracteres.
