@@ -5,6 +5,7 @@ import {
   inCaptainZone,
   median,
   safeVtpUrl,
+  snippet,
   expiryFor,
   publicName,
   reviewReasonFor,
@@ -154,6 +155,14 @@ describe('community.util', () => {
       expect(safeVtpUrl('https://user:pass@vtp.example.com')).toBeNull();
       expect(safeVtpUrl('')).toBeNull();
       expect(safeVtpUrl(42)).toBeNull();
+    });
+  });
+
+  describe('snippet', () => {
+    it('deja una línea y recorta con puntos suspensivos', () => {
+      expect(snippet('hola\n\n  mundo')).toBe('hola mundo');
+      expect(snippet('a'.repeat(100), 10)).toBe('aaaaaaaaa…');
+      expect(snippet('corto', 10)).toBe('corto');
     });
   });
 });

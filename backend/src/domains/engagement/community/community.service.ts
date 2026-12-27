@@ -30,6 +30,9 @@ import {
   inCaptainZone,
   median,
   safeVtpUrl,
+  snippet,
+  REPLY_ALERT_WINDOW_MS,
+  MAX_THREAD_ALERTS,
   publicName,
   removeCommunityPhotos,
   reviewReasonFor,
@@ -436,28 +439,65 @@ export class CommunityService {
         );
     }
 
-    if (!flagged && post.authorId !== userId) {
-      const author = await this.prisma.user.findUnique({
-        where: { id: userId },
-        select: { firstName: true },
-      });
-      Promise.resolve()
-        .then(() =>
-          this.notifications.createForUser(
-            post.authorId,
-            {
-              type: NotificationType.ACTIVITY,
-              title: 'Respondieron tu publicación',
-              message: `${publicName(author?.firstName)} comentó en «${post.title}».`,
-              color: 'blue',
-              link: `/nexo/${post.id}`,
-            },
-            { telegram: true }
-          )
-        )
-        .catch(() => undefined);
-    }
+    if (!flagged)
+      this.notifyReplies(userId, post, dto.body).catch(() => undefined);
     return { data: { id: comment.id, inReview: flagged } };
+  }
+
+  /**
+   * Avisa a quien publicó y a quienes ya comentaron antes (la conversación sigue).
+   * La campana siempre guarda el aviso; el correo/Telegram se manda una sola vez
+   * por publicación cada 10 minutos para no llenar el chat de quien recibe varias.
+   */
+  private async notifyReplies(
+    commenterId: string,
+    post: { id: string; title: string; authorId: string },
+    body: string
+  ) {
+    const commenter = await this.prisma.user.findUnique({
+      where: { id: commenterId },
+      select: { firstName: true },
+    });
+    const name = publicName(commenter?.firstName);
+    const link = `/nexo/${post.id}`;
+    const previous = await this.prisma.communityComment.findMany({
+      where: {
+        postId: post.id,
+        hidden: false,
+        authorId: { notIn: [commenterId, post.authorId] },
+      },
+      distinct: ['authorId'],
+      select: { authorId: true },
+      take: MAX_THREAD_ALERTS,
+    });
+    const targets = [
+      ...(post.authorId !== commenterId
+        ? [{ userId: post.authorId, author: true }]
+        : []),
+      ...previous.map((c) => ({ userId: c.authorId, author: false })),
+    ];
+    const since = new Date(Date.now() - REPLY_ALERT_WINDOW_MS);
+    await Promise.all(
+      targets.map(async (t) => {
+        const recent = await this.prisma.notification.findFirst({
+          where: { userId: t.userId, link, createdAt: { gt: since } },
+          select: { id: true },
+        });
+        await this.notifications.createForUser(
+          t.userId,
+          {
+            type: NotificationType.ACTIVITY,
+            title: t.author
+              ? 'Respondieron tu publicación'
+              : 'También respondieron donde comentaste',
+            message: `${name} en «${post.title}»: «${snippet(body)}»`,
+            color: 'blue',
+            link,
+          },
+          { telegram: !recent }
+        );
+      })
+    );
   }
 
   async resolve(userId: string, postId: string) {

@@ -9,6 +9,13 @@
       </p>
 
       <article v-else-if="post" class="mt-4">
+        <p v-if="showTelegramNudge" class="mb-3 flex items-start gap-3 rounded-2xl bg-sky-50 px-4 py-3 text-sm text-sky-900" role="status">
+          <span class="flex-1">
+            ¿Quieres que te avisemos por Telegram cuando te respondan? Así no dependes de abrir la app.
+            <NuxtLink to="/settings#telegram" class="font-semibold underline">Vincular Telegram</NuxtLink>
+          </span>
+          <button class="text-xs text-sky-700 hover:underline" @click="dismissTelegramNudge">Ahora no</button>
+        </p>
         <div class="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
           <div class="flex flex-wrap items-center gap-2 text-xs text-gray-500">
             <span class="rounded-full bg-gray-100 px-2 py-0.5 font-semibold text-gray-700">{{ typeMeta(post.type).emoji }} {{ typeMeta(post.type).label }}</span>
@@ -98,6 +105,7 @@ import { useAuth } from '~/composables/auth/useAuth'
 import { useConfirm } from '~/composables/ui/useConfirm'
 import { getApiErrorMessage } from '~/composables/core/useApiErrors'
 import { useAssetUrl } from '~/composables/core/useAssetUrl'
+import { useNotificationPreferences } from '~/composables/notifications/useNotificationPreferences'
 import { REPORT_REASONS, contactLink, postShareText, postUrl, priceLabel, tierLabel, timeAgo, typeMeta, type HelpfulTier, type PostType } from '~/utils/community'
 
 definePageMeta({ layout: false })
@@ -121,6 +129,21 @@ const fullSrc = (p: string) => getAssetUrl(p) ?? ''
 const id = String(route.params.id)
 
 const post = ref<PostDetail | null>(null)
+
+// Invita a vincular Telegram a quien espera una respuesta (autor) o ya respondió,
+// solo si el servidor tiene bot y la cuenta aún no lo vinculó. Se puede descartar.
+const NUDGE_KEY = 'nexo_telegram_nudge_off'
+const { prefs, load: loadPrefs } = useNotificationPreferences()
+const nudgeOff = ref(false)
+const showTelegramNudge = computed(() => {
+  const st = prefs.value?.status
+  const involved = !!post.value && (post.value.isAuthor || post.value.comments.some(c => c.mine))
+  return isAuthenticated.value && involved && !nudgeOff.value && !!st?.telegramAvailable && !st.telegramLinked
+})
+function dismissTelegramNudge() {
+  nudgeOff.value = true
+  if (import.meta.client) localStorage.setItem(NUDGE_KEY, '1')
+}
 const loading = ref(true)
 const missing = ref(false)
 const comment = ref('')
@@ -221,5 +244,9 @@ async function removePost() {
   }
 }
 
-onMounted(load)
+onMounted(() => {
+  nudgeOff.value = localStorage.getItem(NUDGE_KEY) === '1'
+  if (isAuthenticated.value && !nudgeOff.value) loadPrefs()
+  load()
+})
 </script>
