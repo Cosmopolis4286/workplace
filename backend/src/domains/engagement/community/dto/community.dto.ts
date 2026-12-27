@@ -1,5 +1,7 @@
 import { CommunityPostType } from '@prisma/client';
 import {
+  ArrayMaxSize,
+  IsArray,
   IsBoolean,
   IsEnum,
   IsIn,
@@ -7,6 +9,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
   Max,
   MaxLength,
   Min,
@@ -55,6 +58,17 @@ export class CreatePostDto {
   @IsOptional()
   @IsBoolean()
   allowWhatsapp?: boolean;
+
+  // URLs devueltas por POST /community/photos (se vuelven a validar en el servicio).
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(3)
+  @IsString({ each: true })
+  @Matches(/^\/uploads\/community\/[A-Za-z0-9][A-Za-z0-9._-]*$/, {
+    each: true,
+    message: 'Foto no válida',
+  })
+  photos?: string[];
 }
 
 export class CommentDto {
@@ -95,4 +109,9 @@ export class ModerateDto {
   @IsString()
   @MaxLength(200)
   reason?: string;
+}
+
+export class HelpfulDto {
+  @IsBoolean()
+  helpful: boolean;
 }

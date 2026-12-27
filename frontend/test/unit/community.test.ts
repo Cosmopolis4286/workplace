@@ -53,3 +53,26 @@ describe('community utils', () => {
     expect(isPublicRoute('/community-moderation')).toBe(false)
   })
 })
+
+import { fitWithin } from '../../utils/imageCompress'
+import { memberSince, tierLabel } from '../../utils/community'
+
+describe('imageCompress y vecino útil', () => {
+  it('fitWithin no agranda y respeta la proporción', () => {
+    expect(fitWithin(4000, 3000, 1280)).toEqual({ width: 1280, height: 960 })
+    expect(fitWithin(3000, 4000, 1280)).toEqual({ width: 960, height: 1280 })
+    expect(fitWithin(800, 600, 1280)).toEqual({ width: 800, height: 600 })
+    expect(fitWithin(0, 10, 1280)).toEqual({ width: 0, height: 0 })
+  })
+
+  it('tierLabel solo muestra insignia si hay ayudas', () => {
+    expect(tierLabel(null)).toBe('')
+    expect(tierLabel(undefined)).toBe('')
+    expect(tierLabel('HELPER')).toContain('ayudado')
+    expect(tierLabel('USEFUL')).toContain('útil')
+  })
+
+  it('memberSince da mes y año', () => {
+    expect(memberSince('2026-03-15T00:00:00Z')).toMatch(/2026/)
+  })
+})

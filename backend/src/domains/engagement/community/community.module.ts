@@ -6,14 +6,21 @@ import {
 } from './community.controller';
 import { CommunityService } from './community.service';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { TelegramModule } from '../telegram/telegram.module';
+import { CommunityDigestService } from './community-digest.service';
+import { CommunityDigestScheduler } from './community-digest.scheduler';
 
 @Module({
-  imports: [NotificationsModule],
+  imports: [NotificationsModule, TelegramModule],
   controllers: [
     PublicCommunityController,
     CommunityController,
     CommunityModerationController,
   ],
-  providers: [CommunityService],
+  providers: [
+    CommunityService,
+    CommunityDigestService,
+    CommunityDigestScheduler,
+  ],
 })
 export class CommunityModule {}

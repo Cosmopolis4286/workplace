@@ -4,6 +4,14 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Nexo Comunidad, etapa 2: fotos, vecino útil, seguidos y resumen semanal (2026-12-27)
+- **Fotos:** hasta 3 por publicación. La app las reduce antes de subirlas (máx. 1280 px, JPEG) para gastar pocos datos, y el servidor solo acepta jpeg, png o webp, verifica el contenido real del archivo y descarta cualquier URL que no sea una foto subida por Nexo. Se borran del disco cuando se retira o borra la publicación.
+- **Vecino útil:** quien publicó marca la respuesta que le sirvió con «Me ayudó» (y puede quitarla). El vecino recibe un aviso de agradecimiento y gana la insignia «Ha ayudado» (1+) o «Vecino útil» (3+). No se puede marcar la propia respuesta.
+- **Perfil del vecino** `/nexo/vecino/:id` (solo primer nombre, zona, desde cuándo, ayudas, seguidores y publicaciones activas) y **seguir** vecinos (tope de 100). Los seguidores reciben un aviso en la app cuando publica (no si queda en revisión). Pestaña «Vecinos que sigo» en el feed. Tabla de seguimiento propia: el seguimiento social de WorkPlace muestra nombres completos y Nexo no.
+- **Resumen semanal** en el canal de Telegram de la zona (domingos 8:00 de Caracas, el mismo `TELEGRAM_CHANNEL_ID` del resumen diario): cifras de la semana, lo más movido y los vecinos que ayudaron. Solo si Nexo está activo; con candado para no repetirlo.
+- Migración `20261227200000_community_stage2`: una columna en publicaciones, una en comentarios y una tabla nueva.
+- Pendiente (etapa 3): capitanes de zona como moderadores, enlaces con VTP, y medir con el piloto antes de seguir.
+
 ### Servicios: cierre bilateral sin carreras ni cobros duplicados (2026-12-27)
 - **Declaraciones con compare-and-set:** cada parte registra su confirmación una sola vez; la fila solo cambia si esa parte aún no declaró, el estado no cambió y no hay disputa. Si la otra parte declaró a la vez, se relee y se reintenta: cliente y prestador simultáneos convergen en un único cierre, sin pisarse ni duplicar el historial.
 - **Estado + historial en una transacción**, tanto al declarar como al cerrar.
