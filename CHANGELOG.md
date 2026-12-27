@@ -4,6 +4,12 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Pedir de nuevo desde «Mis Pedidos» (2026-12-27)
+- **Botón «🔁 Pedir de nuevo»** en los pedidos de catálogo ya terminados (completados o cancelados), en la lista y en el detalle: arma el carrito con lo mismo y lo abre, listo para confirmar.
+- **Siempre con datos de hoy:** el precio es el actual, no el del pedido viejo, y solo entra lo que se sigue vendiendo. Si algo ya no está o cambió de precio, un aviso lo dice con nombre y precio anterior → nuevo; si nada sigue disponible, lo explica en vez de dejar el carrito vacío.
+- **Seguro:** `GET /catalog/orders/:id/reorder` solo responde al comprador del pedido y no modifica el pedido original; el stock se valida como siempre al confirmar.
+- Los pedidos en curso no muestran el botón (repetirlos duplicaría el pedido). No hay migración.
+
 ### Nexo Comunidad: avisos de respuestas que hacen volver (2026-12-28)
 - **El aviso trae lo que dijeron:** «Rosa en «Necesito un plomero»: «Conozco a uno muy bueno…»», para decidir sin abrir la app.
 - **La conversación sigue:** además de quien publicó, avisamos a quienes ya habían comentado cuando alguien más responde («También respondieron donde comentaste»), hasta 10 personas, sin avisar a quien escribe. Un comentario en revisión no avisa a nadie.

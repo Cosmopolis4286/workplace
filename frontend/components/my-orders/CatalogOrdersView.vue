@@ -82,6 +82,13 @@
               <p v-if="order.platformDelivery && order.status !== 'CANCELLED'" class="text-xs text-gray-700 mt-1">
                 🛵 {{ order.platformDelivery.label }}<template v-if="order.platformDelivery.driverName"> · {{ order.platformDelivery.driverName }}</template>
               </p>
+              <button
+                v-if="canReorder(order)"
+                type="button"
+                class="mt-2 inline-flex items-center gap-1 rounded-lg border border-red-200 px-2.5 py-1 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50"
+                :disabled="reorderingId === order.id"
+                @click.stop="reorder(order)"
+              >🔁 {{ reorderingId === order.id ? 'Armando…' : 'Pedir de nuevo' }}</button>
             </div>
           </div>
         </template>
@@ -208,7 +215,16 @@
           <button class="text-xs text-gray-400 hover:text-red-500 font-medium" @click="showReportModal = true">
             ¿Tuviste un problema? Reportarlo
           </button>
-          <button class="text-sm font-semibold text-gray-500 hover:text-gray-700" @click="selectedOrder = null">Cerrar</button>
+          <div class="flex items-center gap-3">
+            <button
+              v-if="canReorder(selectedOrder)"
+              type="button"
+              class="rounded-lg bg-red-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50"
+              :disabled="reorderingId === selectedOrder.id"
+              @click="reorder(selectedOrder)"
+            >🔁 {{ reorderingId === selectedOrder.id ? 'Armando…' : 'Pedir de nuevo' }}</button>
+            <button class="text-sm font-semibold text-gray-500 hover:text-gray-700" @click="selectedOrder = null">Cerrar</button>
+          </div>
         </div>
       </div>
     </div>
@@ -239,6 +255,9 @@ import { useApi } from '~/composables/core/useApi'
 import { useDateFormat } from '~/composables/core/useDateFormat'
 import ConversationChat from '~/components/conversations/ConversationChat.vue'
 import { useAuth } from '~/composables/auth/useAuth'
+import { useCart } from '~/composables/catalog/useCart'
+import { useToast } from '~/composables/ui/useToast'
+import { reorderSummary, type ReorderResponse } from '~/utils/reorder'
 
 const { user: chatUser } = useAuth()
 const currentUserId = computed(() => chatUser.value?.id ?? '')
@@ -394,6 +413,34 @@ async function cancelOrder() {
     cancelError.value = e?.data?.message ?? e?.message ?? 'No se pudo cancelar el pedido'
   } finally {
     cancellingOrder.value = false
+  }
+}
+
+// ─── Pedir de nuevo ─────────────────────────────────────────────────────────
+const cart = useCart()
+const notify = useToast()
+const reorderingId = ref<string | null>(null)
+
+// Solo pedidos ya terminados: con uno en curso, repetirlo duplicaría el pedido.
+const canReorder = (o: CatalogOrder) => o.status === 'CLOSED' || o.status === 'CANCELLED'
+
+async function reorder(order: CatalogOrder) {
+  if (reorderingId.value) return
+  reorderingId.value = order.id
+  try {
+    const { get } = useApi()
+    const res = await get<ReorderResponse>(`/catalog/orders/${order.id}/reorder`)
+    for (const it of res.items) cart.addItem(it.product as any, it.quantity)
+    const summary = reorderSummary(res)
+    notify[summary.kind](summary.title, summary.detail)
+    if (res.items.length) {
+      selectedOrder.value = null
+      cart.openCart()
+    }
+  } catch (e: any) {
+    notify.error('No se pudo armar el pedido', e?.data?.message ?? e?.message ?? 'Intenta de nuevo')
+  } finally {
+    reorderingId.value = null
   }
 }
 

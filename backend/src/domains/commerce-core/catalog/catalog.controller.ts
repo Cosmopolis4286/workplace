@@ -424,6 +424,14 @@ export class CatalogController {
     return this.catalogService.disputeOrder(id, user.id, reason);
   }
 
+  // «Pedir de nuevo»: lo de un pedido anterior con el precio y la
+  // disponibilidad de hoy (el pedido viejo no se toca).
+  @Get('orders/:id/reorder')
+  @UseGuards(JwtAuthGuard)
+  getReorder(@Param('id') id: string, @CurrentUser() user: any) {
+    return this.catalogService.getReorder(id, user.id);
+  }
+
   @Get('orders/sent')
   @UseGuards(JwtAuthGuard)
   async getOrdersSent(
