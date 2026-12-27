@@ -275,6 +275,15 @@ export const NAVIGATION_TREE: NavSectionDef[] = [
         },
       },
       // Código y enlace de invitación: cualquiera con sesión puede traer gente.
+      // Teléfonos y horarios de la zona (farmacias de turno, emergencias...).
+      {
+        id: 'directory',
+        to: '/directorio',
+        label: 'Directorio útil',
+        icon: 'directory',
+        order: 4,
+        condition: { permission: null },
+      },
       {
         id: 'invite',
         to: '/invitar',
@@ -754,6 +763,14 @@ export const NAVIGATION_TREE: NavSectionDef[] = [
         icon: 'locations',
         order: 2,
         condition: { permission: 'locations:view' },
+      },
+      {
+        id: 'admin-directory',
+        to: '/directory-admin',
+        label: 'Directorio útil',
+        icon: 'directory',
+        order: 9,
+        condition: { permission: 'directory:manage' },
       },
       {
         id: 'admin-proposed-categories',

@@ -73,6 +73,7 @@ import { LandingModule } from './domains/platform/landing/landing.module';
 import { ReportsModule } from './domains/engagement/reports/reports.module';
 import { BusinessReportsModule } from './domains/platform/reports/business-reports.module';
 import { LocationsModule } from './domains/platform/locations/locations.module';
+import { DirectoryModule } from './domains/platform/directory/directory.module';
 import { BnplModule } from './domains/money/bnpl/bnpl.module';
 import { NavigationModule } from './domains/platform/navigation/navigation.module';
 import { TodayModule } from './domains/engagement/today/today.module';
@@ -180,6 +181,7 @@ import { appConfig } from './config/app-config';
     ReportsModule,
     BusinessReportsModule,
     LocationsModule,
+    DirectoryModule,
     AiOrchestratorModule,
     ReputationModule,
     GroupBuyingModule,
