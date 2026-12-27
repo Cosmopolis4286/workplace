@@ -65,6 +65,10 @@ export interface CommerceSettings {
   pickupEnabled?: boolean
   // Pide los repartos a los repartidores aprobados de la plataforma.
   platformDelivery?: boolean
+  // Tarjeta de sellos: pedidos completados que dan el premio.
+  loyaltyEnabled?: boolean
+  loyaltyStampsRequired?: number
+  loyaltyReward?: string | null
   notifyNewOrders: boolean
   notifyLowStock: boolean
   notifyDailyReports: boolean

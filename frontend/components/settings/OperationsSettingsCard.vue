@@ -63,6 +63,29 @@
           </span>
         </span>
       </label>
+      <!-- Tarjeta de sellos: fideliza a quien ya te compró por el catálogo. -->
+      <div class="rounded-xl border border-gray-200 p-3">
+        <label class="flex items-start gap-2 text-sm text-gray-700 cursor-pointer">
+          <input v-model="form.loyaltyEnabled" type="checkbox" class="mt-0.5 rounded border-gray-300 text-orange-600 focus:ring-orange-500">
+          <span>
+            <strong>🎟️ Tarjeta de sellos</strong>
+            <span class="block text-xs text-gray-500 mt-0.5">
+              Cada pedido de catálogo completado suma un sello al cliente. Al juntar los sellos canjea un premio en su siguiente pedido y la tarjeta vuelve a empezar.
+            </span>
+          </span>
+        </label>
+        <div v-if="form.loyaltyEnabled" class="mt-3 grid grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-gray-700 mb-1">Sellos</label>
+            <input v-model.number="form.loyaltyStampsRequired" type="number" min="3" max="30" step="1" class="input-field">
+          </div>
+          <div class="col-span-2">
+            <label class="block text-xs font-semibold text-gray-700 mb-1">Premio</label>
+            <input v-model="form.loyaltyReward" type="text" maxlength="80" placeholder="Ej.: Un café gratis" class="input-field">
+          </div>
+          <p class="col-span-3 text-[11px] text-gray-400">Verás el premio anotado en las notas del pedido en que el cliente lo canjee: entrégalo con ese pedido.</p>
+        </div>
+      </div>
       <div class="p-4 bg-orange-50 rounded-xl border border-orange-100">
         <p class="text-xs font-semibold text-orange-700 mb-2">Resumen de operaciones</p>
         <div class="grid grid-cols-2 gap-2 text-xs text-orange-600">
@@ -108,6 +131,9 @@ const emit = defineEmits<{
     deliveryZones: { name: string; fee: number }[]
     pickupEnabled: boolean
     platformDelivery: boolean
+    loyaltyEnabled: boolean
+    loyaltyStampsRequired: number
+    loyaltyReward: string
   }]
 }>()
 
@@ -118,6 +144,9 @@ const form = ref({
   deliveryZones: [] as { name: string; fee: number }[],
   pickupEnabled: true,
   platformDelivery: false,
+  loyaltyEnabled: false,
+  loyaltyStampsRequired: 10,
+  loyaltyReward: '',
 })
 
 watch(() => props.settings, (s) => {
@@ -129,6 +158,9 @@ watch(() => props.settings, (s) => {
     deliveryZones: (s.deliveryZones ?? []).map(z => ({ ...z })),
     pickupEnabled: s.pickupEnabled ?? true,
     platformDelivery: s.platformDelivery ?? false,
+    loyaltyEnabled: s.loyaltyEnabled ?? false,
+    loyaltyStampsRequired: s.loyaltyStampsRequired ?? 10,
+    loyaltyReward: s.loyaltyReward ?? '',
   }
 }, { immediate: true })
 
@@ -139,6 +171,8 @@ function addZone() {
 function save() {
   emit('save', {
     ...form.value,
+    loyaltyStampsRequired: Math.min(30, Math.max(3, Math.round(Number(form.value.loyaltyStampsRequired) || 10))),
+    loyaltyReward: form.value.loyaltyReward.trim(),
     deliveryZones: form.value.deliveryZones
       .filter(z => z.name.trim())
       .map(z => ({ name: z.name.trim(), fee: Number(z.fee) || 0 })),

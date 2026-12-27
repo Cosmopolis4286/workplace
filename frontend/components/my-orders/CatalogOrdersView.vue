@@ -100,6 +100,7 @@
     </div>
 
     <div class="space-y-4">
+      <LoyaltyCards />
       <div class="card p-5 border-l-4 border-l-blue-400">
         <div class="flex items-center gap-2 mb-1">
           <InformationCircleIcon class="h-4 w-4 text-blue-500" />
@@ -254,6 +255,7 @@ import PayToSellerModal from '~/components/payments/PayToSellerModal.vue'
 import { useApi } from '~/composables/core/useApi'
 import { useDateFormat } from '~/composables/core/useDateFormat'
 import ConversationChat from '~/components/conversations/ConversationChat.vue'
+import LoyaltyCards from '~/components/my-orders/LoyaltyCards.vue'
 import { useAuth } from '~/composables/auth/useAuth'
 import { useCart } from '~/composables/catalog/useCart'
 import { useToast } from '~/composables/ui/useToast'

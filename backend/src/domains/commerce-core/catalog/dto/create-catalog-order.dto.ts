@@ -6,6 +6,7 @@ import {
   Max,
   IsEnum,
   IsEmail,
+  IsBoolean,
   IsIn,
   MaxLength,
   IsArray,
@@ -93,4 +94,9 @@ export class CreateCatalogOrderDto {
   @IsOptional()
   @IsIn(CATALOG_PICKUP_WINDOWS)
   pickupWindow?: CatalogPickupWindow;
+
+  // Canjea el premio de la tarjeta de sellos de esta tienda en este pedido.
+  @IsOptional()
+  @IsBoolean()
+  redeemLoyalty?: boolean;
 }
