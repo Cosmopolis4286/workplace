@@ -52,7 +52,15 @@ export type NavIconKey =
   // Comunidad: lo que une a vecinos y comercios
   | 'community'
   | 'wanted'
-  | 'invite';
+  | 'invite'
+  // Íconos propios de ítems que compartían glifo con otro concepto
+  | 'nexo'
+  | 'lots'
+  | 'quotes'
+  | 'credits'
+  | 'promoter'
+  | 'losses'
+  | 'proposals';
 
 export interface NavNodeCondition {
   /** Permission key requerida (formato "modulo:accion"); null = sin requisito */
@@ -83,7 +91,7 @@ export interface NavNodeCondition {
    * Interruptor de common/config/features que debe estar encendido (ej. la
    * billetera solo existe con el Pago Protegido).
    */
-  requiresFeature?: 'protectedPayments';
+  requiresFeature?: 'protectedPayments' | 'usageCredits';
   /** Al menos una de estas capacidades (ej. "tiene algún perfil de negocio"). */
   requiresAnyCapability?: Capability[];
   /** Se oculta si tiene cualquiera de estas capacidades. */
@@ -107,6 +115,8 @@ export type NavSectionId =
   | 'activity'
   | 'sales'
   | 'operations'
+  | 'finance'
+  | 'purchasing'
   | 'company'
   | 'administration-people'
   | 'administration-catalog'

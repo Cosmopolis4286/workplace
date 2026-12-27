@@ -90,7 +90,7 @@ definePageMeta({ layout: false })
 const route = useRoute()
 const token = route.params.token as string
 
-const { isAuthenticated } = useAuth()
+const { isAuthenticated, fetchProfile } = useAuth()
 const { myStatus: myKycStatus, fetchMyStatus: fetchMyKycStatus } = useKyc()
 const kycStatus = computed(() => myKycStatus.value?.kycStatus)
 const { previewInvitation, acceptInvitation } = useDelivery()
@@ -110,6 +110,9 @@ async function handleAccept() {
   acceptError.value = null
   try {
     await acceptInvitation(token)
+    // La capacidad IS_DRIVER sale de /auth/me: sin refrescarla, el middleware
+    // de rutas mandaría al repartidor recién vinculado de vuelta al inicio.
+    await fetchProfile()
     // No a /delivery: esa vista es exclusiva del comercio
     // (@RequireAccountType('COMMERCE')) y el repartidor recién vinculado no
     // tiene ese account type — su propia vista es /my-deliveries.

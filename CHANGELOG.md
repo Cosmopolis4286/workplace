@@ -4,6 +4,14 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Sidebar más ordenado y consistente (2026-12-27)
+- **Menús mejor agrupados:** «Operaciones» tenía 12 ítems mezclados; ahora son tres secciones: *Operaciones* (pedidos, delivery, agendamientos, clientes), *Caja y Finanzas* (caja, ventas del día, pagos recibidos, gastos, cuentas por cobrar/pagar) y *Compras y Proveedores* (proveedores, compras, compra agrupada, calculadoras). **Nexo** pasó de «Mi Actividad» a **Comunidad**, con «Se busca» e «Invitar». «Mis Pedidos» va primero en la actividad del comprador.
+- **Administración:** Ajustes de la plataforma pasaron a *Sistema* y la Moderación de Nexo a *Personas* (antes estaban en *Dinero*).
+- **Ítems que faltaban:** **Mis entregas** (vista del repartidor vinculado a un comercio; antes solo se llegaba por enlace) y **Créditos de uso** (Negocio, para quien presta servicios, solo con el interruptor encendido). Nueva capacidad `IS_DRIVER` en `/auth/me`; al aceptar una invitación de repartidor se refresca la sesión para no rebotar a la persona.
+- **Íconos propios:** Nexo, Lotes, Presupuestos, Promotor, Créditos, Mermas y Categorías propuestas dejan de compartir glifo con otro concepto; Delivery pasa a un camión; Configuración usa el engranaje de ajustes. Órdenes únicos dentro de cada sección.
+- **Pruebas de consistencia:** ningún ítem repite orden ni ícono dentro de su sección, las secciones tienen orden único y todo ícono del árbol existe en el frontend.
+- Auditoría de seed: todos los permisos que usa el sidebar existen en `permission-defaults.js` y están concedidos a algún rol o perfil; no hizo falta sembrar permisos nuevos.
+
 ### Nexo Comunidad, etapa 3: capitanes de zona, métricas del piloto y enlace a VTP (2026-12-28)
 - **Capitanes de zona:** la administración designa vecinos de confianza (con teléfono verificado) por municipio o por parroquia. Ven en `/nexo/capitan` solo lo que está en revisión de su zona, con el primer nombre de los autores, y pueden aprobar o retirar. No pueden moderar su propio contenido, fuera de su zona la respuesta es «no encontrado», y todo queda en la auditoría marcado como acción de capitán. Reciben un aviso (app y Telegram) cuando algo entra a revisión en su zona. La administración sigue viendo y decidiendo todo.
 - **Cómo va el piloto** en Moderación de Nexo: % de pedidos con respuesta (sin contar al autor), mediana de la primera respuesta, % de vecinos que vuelven a publicar, reportes cada 100 publicaciones, «me ayudó» y pendientes de revisión, en ventanas de 7, 28 o 90 días.
