@@ -471,6 +471,18 @@ export class CatalogController {
     return this.catalogService.getReorder(id, user.id);
   }
 
+  // Lo mismo para un pedido de comida registrado a nombre de la persona
+  // (se enlaza por correo verificado).
+  @Get('food-orders/:id/reorder')
+  @UseGuards(JwtAuthGuard)
+  getFoodReorder(@Param('id') id: string, @CurrentUser() user: any) {
+    return this.catalogService.getReorderFromFoodOrder(id, {
+      id: user.id,
+      email: user.email,
+      emailVerified: !!user.emailVerified,
+    });
+  }
+
   @Get('orders/sent')
   @UseGuards(JwtAuthGuard)
   async getOrdersSent(

@@ -104,6 +104,7 @@ describe('CatalogService', () => {
       productBundleItem: { findMany: jest.fn().mockResolvedValue([]) },
       productRecipeItem: { findMany: jest.fn().mockResolvedValue([]) },
       commerce: { findUnique: jest.fn() },
+      order: { findFirst: jest.fn() },
       loyaltyRedemption: {
         findFirst: jest.fn().mockResolvedValue(null),
         create: jest.fn().mockResolvedValue({}),
@@ -194,6 +195,67 @@ describe('CatalogService', () => {
       ]);
       expect(res.unavailable).toEqual(['Quesillo']);
       expect(res.priceChanges).toEqual([{ name: 'Pan', was: 1, now: 1.5 }]);
+    });
+  });
+
+  describe('getReorderFromFoodOrder (pedir de nuevo un pedido de comida)', () => {
+    const user = {
+      id: REQUESTER_ID,
+      email: 'Ana@Mail.com',
+      emailVerified: true,
+    };
+    const foodOrder = {
+      commerce: { id: COMMERCE_ID, name: 'Comidas Luis' },
+      items: [
+        { productId: 'p1', productName: 'Pabellón', unitPrice: 5, quantity: 2 },
+        {
+          productId: null,
+          productName: 'Cobro suelto',
+          unitPrice: 1,
+          quantity: 1,
+        },
+        { productId: 'p3', productName: 'Jugo', unitPrice: 2, quantity: 1 },
+      ],
+    };
+
+    it('sin correo verificado ni siquiera consulta pedidos', async () => {
+      await expect(
+        service.getReorderFromFoodOrder('o1', { ...user, emailVerified: false })
+      ).rejects.toThrow('Pedido no encontrado');
+      expect(mockPrismaService.order.findFirst).not.toHaveBeenCalled();
+    });
+
+    it('solo si el pedido está a nombre de su correo', async () => {
+      mockPrismaService.order.findFirst.mockResolvedValue(null);
+      await expect(service.getReorderFromFoodOrder('o1', user)).rejects.toThrow(
+        'Pedido no encontrado'
+      );
+      expect(mockPrismaService.order.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            id: 'o1',
+            customerEmail: { equals: 'Ana@Mail.com', mode: 'insensitive' },
+          },
+        })
+      );
+    });
+
+    it('arma el pedido con lo de hoy y avisa de lo que no se puede repetir', async () => {
+      mockPrismaService.order.findFirst.mockResolvedValue(foodOrder);
+      jest
+        .spyOn(service, 'findPublicByIds')
+        .mockResolvedValue([{ id: 'p1', price: 6 }] as any);
+      const res = await service.getReorderFromFoodOrder('o1', user);
+      expect(service.findPublicByIds).toHaveBeenCalledWith(
+        ['p1', 'p3'],
+        REQUESTER_ID
+      );
+      expect(res.commerceName).toBe('Comidas Luis');
+      expect(res.items.map((i) => [i.product.id, i.quantity])).toEqual([
+        ['p1', 2],
+      ]);
+      expect(res.unavailable).toEqual(['Jugo', 'Cobro suelto']);
+      expect(res.priceChanges).toEqual([{ name: 'Pabellón', was: 5, now: 6 }]);
     });
   });
 
