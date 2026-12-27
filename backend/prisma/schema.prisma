@@ -14,6 +14,8 @@ model User {
   communityPosts        CommunityPost[]    @relation("CommunityPostAuthor")
   communityComments     CommunityComment[] @relation("CommunityCommentAuthor")
   communityReports      CommunityReport[]  @relation("CommunityReporter")
+  communityFollowing    CommunityFollow[]  @relation("CommunityFollower")
+  communityFollowers    CommunityFollow[]  @relation("CommunityFollowed")
   referralCode          String?  @unique
   referralsMade         Referral[] @relation("ReferralReferrer")
   referredBy            Referral?  @relation("ReferralReferred")
@@ -5146,6 +5148,8 @@ model CommunityPost {
   reviewReason String?             @db.VarChar(200)
   // El autor acepta que lo contacten por WhatsApp (usa su teléfono verificado).
   allowWhatsapp Boolean            @default(true)
+  // Hasta 3 fotos subidas por nuestro propio endpoint (/uploads/community/…).
+  photos       String[]            @default([])
   expiresAt    DateTime
   createdAt    DateTime            @default(now())
   updatedAt    DateTime            @updatedAt
@@ -5165,11 +5169,29 @@ model CommunityComment {
   author    User              @relation("CommunityCommentAuthor", fields: [authorId], references: [id], onDelete: Cascade)
   body      String            @db.VarChar(200)
   hidden    Boolean           @default(false)
+  // El autor de la publicación lo marcó como «me ayudó»: base del vecino útil.
+  helpful   Boolean           @default(false)
   createdAt DateTime          @default(now())
   reports   CommunityReport[]
 
   @@index([postId, createdAt])
   @@map("community_comments")
+}
+
+// Seguir a un vecino en Nexo. Aparte del seguimiento social (Follow) a propósito:
+// aquel muestra nombres completos en listas públicas y Nexo solo muestra el
+// primer nombre.
+model CommunityFollow {
+  id         String   @id @default(uuid())
+  followerId String
+  follower   User     @relation("CommunityFollower", fields: [followerId], references: [id], onDelete: Cascade)
+  followedId String
+  followed   User     @relation("CommunityFollowed", fields: [followedId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+
+  @@unique([followerId, followedId])
+  @@index([followedId])
+  @@map("community_follows")
 }
 
 model CommunityReport {

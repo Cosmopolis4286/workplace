@@ -1,4 +1,7 @@
 import {
+  COMMUNITY_PHOTO_PATTERN,
+  existingCommunityPhotos,
+  helpfulTier,
   expiryFor,
   publicName,
   reviewReasonFor,
@@ -64,5 +67,36 @@ describe('community.util', () => {
     const recommend = expiryFor('RECOMMEND', from).getTime() - from.getTime();
     expect(notice).toBe(7 * 86_400_000);
     expect(recommend).toBe(90 * 86_400_000);
+  });
+
+  it('helpfulTier: sin ayudas no hay insignia', () => {
+    expect(helpfulTier(0)).toBeNull();
+    expect(helpfulTier(1)).toBe('HELPER');
+    expect(helpfulTier(2)).toBe('HELPER');
+    expect(helpfulTier(3)).toBe('USEFUL');
+  });
+
+  describe('fotos', () => {
+    it('solo acepta nombres bajo /uploads/community', () => {
+      expect(COMMUNITY_PHOTO_PATTERN.test('/uploads/community/1-2.jpg')).toBe(
+        true
+      );
+      expect(COMMUNITY_PHOTO_PATTERN.test('https://x.com/a.jpg')).toBe(false);
+      expect(COMMUNITY_PHOTO_PATTERN.test('/uploads/reviews/a.jpg')).toBe(
+        false
+      );
+      expect(COMMUNITY_PHOTO_PATTERN.test('/uploads/community/../x')).toBe(
+        false
+      );
+    });
+
+    it('descarta fotos que no existen en disco o son externas', () => {
+      expect(
+        existingCommunityPhotos([
+          '/uploads/community/no-existe-xyz.jpg',
+          'https://evil.test/a.jpg',
+        ])
+      ).toEqual([]);
+    });
   });
 });

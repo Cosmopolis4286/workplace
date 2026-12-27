@@ -45,7 +45,22 @@
           <p v-if="notice" class="mt-2 rounded-xl bg-green-50 px-3 py-2 text-sm text-green-800" role="status">{{ notice }}</p>
         </div>
 
-        <div class="flex flex-wrap gap-2 mb-4" role="group" aria-label="Tipo de publicación">
+        <div v-if="isAuthenticated" class="flex gap-2 mb-2" role="group" aria-label="Qué ver">
+          <button
+            class="px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors"
+            :class="!followingOnly ? 'bg-workplace-red text-white border-workplace-red' : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'"
+            :aria-pressed="!followingOnly"
+            @click="setScope(false)"
+          >Mi zona</button>
+          <button
+            class="px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors"
+            :class="followingOnly ? 'bg-workplace-red text-white border-workplace-red' : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'"
+            :aria-pressed="followingOnly"
+            @click="setScope(true)"
+          >Vecinos que sigo</button>
+        </div>
+
+        <div v-if="!followingOnly" class="flex flex-wrap gap-2 mb-4" role="group" aria-label="Tipo de publicación">
           <button
             class="px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors"
             :class="!type ? 'bg-gray-900 text-white border-gray-900' : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'"
@@ -70,12 +85,15 @@
         </div>
 
         <p v-else-if="!loading && !items.length && !error" class="rounded-2xl bg-white border border-dashed border-gray-300 p-8 text-center text-sm text-gray-500">
-          Todavía no hay publicaciones{{ type ? ' de este tipo' : '' }} en {{ zone }}. ¡Sé el primero en publicar algo útil!
+          <template v-if="followingOnly">Todavía no sigues a nadie o no han publicado. Entra a una publicación y toca «Seguir» en el vecino que te sirva.</template>
+          <template v-else>Todavía no hay publicaciones{{ type ? ' de este tipo' : '' }} en {{ zone }}. ¡Sé el primero en publicar algo útil!</template>
         </p>
 
         <ul v-if="items.length" class="space-y-3">
           <li v-for="p in items" :key="p.id">
-            <NuxtLink :to="`/nexo/${p.id}`" class="block rounded-2xl border border-gray-100 bg-white p-4 shadow-sm hover:shadow-md transition-shadow">
+            <NuxtLink :to="`/nexo/${p.id}`" class="flex gap-3 rounded-2xl border border-gray-100 bg-white p-4 shadow-sm hover:shadow-md transition-shadow">
+              <img v-if="p.photos?.length" :src="assetSrc(p.photos[0])" :alt="`Foto de ${p.title}`" loading="lazy" class="h-20 w-20 flex-shrink-0 rounded-xl bg-gray-100 object-cover" />
+              <div class="min-w-0 flex-1">
               <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-gray-500">
                 <span class="flex-shrink-0 whitespace-nowrap rounded-full bg-gray-100 px-2 py-0.5 font-semibold text-gray-700">{{ typeMeta(p.type).emoji }} {{ typeMeta(p.type).label }}</span>
                 <span>{{ p.authorName }} · {{ [p.parish, p.municipality].filter(Boolean).join(', ') }} · {{ timeAgo(p.createdAt) }}</span>
@@ -86,6 +104,7 @@
                 <span v-if="p.priceUsd != null" class="mr-2 font-bold text-gray-800">{{ priceLabel(p.priceUsd) }}</span>
                 💬 {{ p.commentCount }} {{ p.commentCount === 1 ? 'respuesta' : 'respuestas' }}
               </p>
+              </div>
             </NuxtLink>
           </li>
         </ul>
@@ -106,6 +125,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useApi } from '~/composables/core/useApi'
 import { useAuth } from '~/composables/auth/useAuth'
+import { useAssetUrl } from '~/composables/core/useAssetUrl'
 import { POST_TYPES, PILOT_MUNICIPALITY, priceLabel, timeAgo, typeMeta, type PostType } from '~/utils/community'
 
 definePageMeta({ layout: false })
@@ -117,6 +137,7 @@ useHead({
 interface Post {
   id: string; type: PostType; title: string; body: string | null; priceUsd: number | null
   municipality: string; parish: string | null; createdAt: string; authorName: string; commentCount: number
+  photos?: string[]
 }
 interface Today {
   enabled: boolean
@@ -128,6 +149,9 @@ interface Today {
 const { get } = useApi()
 const { isAuthenticated, user } = useAuth()
 const layout = computed(() => (isAuthenticated.value ? 'default' : 'public'))
+const { getAssetUrl } = useAssetUrl()
+const assetSrc = (p: string) => getAssetUrl(p, { width: 160 }) ?? ''
+const followingOnly = ref(false)
 
 const ZONE_KEY = 'nexo_zone'
 const zone = ref(PILOT_MUNICIPALITY)
@@ -151,10 +175,11 @@ async function load(reset: boolean) {
   loading.value = true
   error.value = false
   try {
-    const params = new URLSearchParams({ municipality: zone.value })
-    if (type.value) params.set('type', type.value)
+    const params = new URLSearchParams(followingOnly.value ? {} : { municipality: zone.value })
+    if (type.value && !followingOnly.value) params.set('type', type.value)
     if (!reset && nextCursor.value) params.set('cursor', nextCursor.value)
-    const res = await get<{ enabled: boolean; data: Post[]; nextCursor: string | null }>(`/public/community/feed?${params}`)
+    const path = followingOnly.value ? '/community/following' : '/public/community/feed'
+    const res = await get<{ enabled: boolean; data: Post[]; nextCursor: string | null }>(`${path}?${params}`)
     if (id !== requestId) return
     disabled.value = res.enabled === false
     items.value = reset ? res.data : [...items.value, ...res.data]
@@ -175,6 +200,7 @@ async function loadToday() {
 }
 
 function setType(t: PostType | '') { type.value = t; load(true) }
+function setScope(onlyFollowing: boolean) { followingOnly.value = onlyFollowing; load(true) }
 function applyZone() {
   const z = zoneInput.value.trim()
   if (!z) return
