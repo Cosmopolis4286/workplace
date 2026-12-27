@@ -195,6 +195,36 @@ describe('CommerceResolverService', () => {
       });
     });
 
+    it('crea el Commerce con el ramo que el dueño eligió al pedir el perfil', async () => {
+      tx.user.findUnique.mockResolvedValueOnce(
+        userWith({
+          allowedModules: ['menu'],
+          profiles: [
+            {
+              id: 'p-biz',
+              type: ProfileType.BUSINESS,
+              pendingCommerceName: 'Ferretería La Unión',
+              pendingCommerceSector: 'HARDWARE',
+            },
+          ],
+        })
+      );
+      tx.commerce.findUnique.mockResolvedValue(null);
+      tx.commerce.create.mockResolvedValue({ id: 'c-biz' });
+
+      await service.ensureForUser(tx as any, 'u1');
+
+      expect(tx.commerce.create).toHaveBeenCalledWith({
+        data: {
+          userId: 'u1',
+          profileId: 'p-biz',
+          name: 'Ferretería La Unión',
+          sector: 'HARDWARE',
+        },
+        select: { id: true },
+      });
+    });
+
     it('is idempotent: returns the existing Commerce without creating another', async () => {
       tx.user.findUnique.mockResolvedValueOnce(
         userWith({

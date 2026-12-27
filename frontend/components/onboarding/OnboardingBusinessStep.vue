@@ -45,6 +45,14 @@
     />
     <p class="text-xs text-gray-400 mt-1.5">Podrás cambiarlo cuando quieras desde Configuración.</p>
 
+    <SectorPicker
+      v-if="!isFreelancer"
+      class="mt-5"
+      :model-value="businessSector ?? ''"
+      required
+      @update:model-value="$emit('update:businessSector', $event)"
+    />
+
     <p v-if="error" class="text-xs text-red-600 mt-3 flex items-center gap-1.5">
       <ExclamationCircleIcon class="h-3.5 w-3.5 flex-shrink-0" />{{ error }}
     </p>
@@ -55,9 +63,12 @@
 import { ref, computed } from 'vue'
 import { BuildingStorefrontIcon, ExclamationCircleIcon } from '@heroicons/vue/24/outline'
 import { useAssetUrl } from '~/composables/core/useAssetUrl'
+import SectorPicker from '~/components/common/SectorPicker.vue'
+import type { CommerceSector } from '~/utils/commerceSectors'
 
 const props = defineProps<{
   businessName: string
+  businessSector?: CommerceSector | ''
   logoUrl?: string | null
   uploadingLogo: boolean
   error: string
@@ -66,6 +77,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   'update:businessName': [value: string]
+  'update:businessSector': [value: CommerceSector]
   'upload-logo': [file: File]
 }>()
 

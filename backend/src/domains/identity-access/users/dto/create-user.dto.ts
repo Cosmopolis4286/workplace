@@ -8,7 +8,12 @@ import {
   Matches,
   MinLength,
 } from 'class-validator';
-import { ProfessionalSubtype, ProfileType, Role } from '@prisma/client';
+import {
+  CommerceSector,
+  ProfessionalSubtype,
+  ProfileType,
+  Role,
+} from '@prisma/client';
 
 // Definir los valores válidos del enum
 const VALID_ROLES = ['SUPERADMIN', 'ADMIN', 'PROFESIONAL', 'NORMAL'] as const;
@@ -56,6 +61,11 @@ export class CreateUserDto {
   @IsString()
   @IsOptional()
   commerceName?: string;
+
+  // Ramo del negocio (comida, bodega, ferretería…); sin él queda en «Otros».
+  @IsEnum(CommerceSector)
+  @IsOptional()
+  commerceSector?: CommerceSector;
 
   @IsString()
   @IsOptional()

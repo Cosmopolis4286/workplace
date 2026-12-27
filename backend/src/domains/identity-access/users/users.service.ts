@@ -10,6 +10,7 @@ import { I18nService } from 'nestjs-i18n';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { RedisService } from '../../../redis/redis.service';
 import {
+  CommerceSector,
   Prisma,
   Role,
   Sex,
@@ -101,6 +102,7 @@ export class UsersService {
     birthDate?: string | Date;
     sex?: Sex;
     commerceName?: string;
+    commerceSector?: CommerceSector;
     role?: Role;
     // Role.PROFESIONAL ya no distingue "tiene Commerce" de "es freelancer/
     // service provider" — el caller debe indicarlo explícitamente. Si se
@@ -155,7 +157,16 @@ export class UsersService {
             ...(data.subcategoryId && { subcategoryId: data.subcategoryId }),
             wallet: { create: { currency: 'USD' } },
             ...(createCommerce && data.commerceName
-              ? { commerce: { create: { name: data.commerceName } } }
+              ? {
+                  commerce: {
+                    create: {
+                      name: data.commerceName,
+                      ...(data.commerceSector && {
+                        sector: data.commerceSector,
+                      }),
+                    },
+                  },
+                }
               : {}),
             ...(data.acceptTerms
               ? {

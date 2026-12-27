@@ -4,6 +4,12 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### El ramo se pide al crear la tienda (2026-12-28)
+- **Onboarding** (paso «Cuéntanos sobre tu negocio» y la versión rápida): un selector de ramo, obligatorio para negocios, para que la tienda aparezca desde el primer día en el grupo correcto de /search. Las cuentas profesionales no lo piden.
+- **Activar un perfil de negocio** y **alta de un comercio por un promotor**: también piden el ramo. Con la activación, el ramo se guarda con la solicitud (`pendingCommerceSector`) y se aplica cuando el comercio se crea al aprobarla.
+- Las apps o clientes anteriores que no lo envían siguen funcionando: el comercio queda en «Otros» hasta que el dueño lo elija en Configuración.
+- Migración `20261229100000_profile_pending_sector`: una columna opcional, sin tocar datos.
+
 ### Mi Libreta: lo que debes en los comercios que te fiaron (2026-12-27)
 - **Nueva pantalla «Mi Libreta»** (Mi Actividad): cada comercio que te fió, con el saldo de cada cuenta, su fecha de pago («Vence mañana», «Vencida hace 3 días») y el total que debes. Es solo lectura: los pagos se acuerdan con el comercio.
 - **Te reconocen solo por datos verificados:** el teléfono (por código) o el correo confirmado se comparan con los del cliente en la libreta del comercio (el teléfono se compara por los 10 dígitos aunque el comercio lo escribiera como «0412-123 4567»). Sin verificar, la pantalla pide verificar en vez de mostrar deudas, para que nadie vea las de otra persona escribiendo su número.

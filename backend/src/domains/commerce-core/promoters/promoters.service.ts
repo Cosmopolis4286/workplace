@@ -328,6 +328,7 @@ export class PromotersService {
         data: {
           userId: user.id,
           name: dto.businessName.trim(),
+          ...(dto.sector && { sector: dto.sector }),
           phone,
           municipality: dto.municipality?.trim() || null,
           createdByPromoterId: promoter.id,

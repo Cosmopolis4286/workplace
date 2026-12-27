@@ -11,7 +11,7 @@ import {
   MaxLength,
   MinLength,
 } from 'class-validator';
-import { PromoterStatus } from '@prisma/client';
+import { CommerceSector, PromoterStatus } from '@prisma/client';
 
 export class AppointPromoterDto {
   /** La persona se designa por su correo (más fácil para un admin que un id). */
@@ -38,6 +38,11 @@ export class CreatePromoterCommerceDto {
   @IsString()
   @Length(2, 80)
   businessName!: string;
+
+  // Ramo del negocio; sin él queda en «Otros» hasta que el dueño lo elija.
+  @IsOptional()
+  @IsEnum(CommerceSector, { message: 'Elige un ramo de la lista' })
+  sector?: CommerceSector;
 
   @IsString()
   @Length(2, 60)

@@ -1,5 +1,10 @@
 import { ForbiddenException, Injectable } from '@nestjs/common';
-import { Prisma, ProfileStatus, ProfileType } from '@prisma/client';
+import {
+  CommerceSector,
+  Prisma,
+  ProfileStatus,
+  ProfileType,
+} from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { RedisService } from '../../redis/redis.service';
 import { userFindByIdCacheKey } from '../utils/cache-keys.util';
@@ -82,7 +87,12 @@ export class CommerceResolverService {
    */
   async provision(
     tx: Prisma.TransactionClient,
-    params: { userId: string; profileId?: string; name?: string | null }
+    params: {
+      userId: string;
+      profileId?: string;
+      name?: string | null;
+      sector?: CommerceSector | null;
+    }
   ): Promise<string> {
     const existing = await tx.commerce.findUnique({
       where: { userId: params.userId },
@@ -99,7 +109,12 @@ export class CommerceResolverService {
       name = `${user?.firstName ?? 'Mi'} ${user?.lastName ?? 'Negocio'}`.trim();
     }
     const created = await tx.commerce.create({
-      data: { userId: params.userId, profileId: params.profileId, name },
+      data: {
+        userId: params.userId,
+        profileId: params.profileId,
+        name,
+        ...(params.sector && { sector: params.sector }),
+      },
       select: { id: true },
     });
     return created.id;
@@ -130,7 +145,12 @@ export class CommerceResolverService {
             status: ProfileStatus.ACTIVE,
             type: { in: [ProfileType.BUSINESS, ProfileType.PROFESSIONAL] },
           },
-          select: { id: true, type: true, pendingCommerceName: true },
+          select: {
+            id: true,
+            type: true,
+            pendingCommerceName: true,
+            pendingCommerceSector: true,
+          },
         },
       },
     });
@@ -155,6 +175,7 @@ export class CommerceResolverService {
       userId,
       profileId: eligible.id,
       name: eligible.pendingCommerceName,
+      sector: eligible.pendingCommerceSector,
     });
   }
 

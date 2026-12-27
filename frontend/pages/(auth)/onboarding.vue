@@ -34,11 +34,13 @@
           <OnboardingBusinessStep
             v-if="step === 0"
             :business-name="businessName"
+            :business-sector="businessSector"
             :logo-url="user?.avatar"
             :uploading-logo="uploadingLogo"
             :error="businessError"
             :is-freelancer="user?.accountType === 'FREELANCER'"
             @update:business-name="businessName = $event"
+            @update:business-sector="businessSector = $event; businessError = ''"
             @upload-logo="handleLogoUpload"
           />
 
@@ -127,6 +129,7 @@
 import { ref, computed, onMounted, watch } from 'vue'
 import { BoltIcon, ExclamationCircleIcon, ArrowRightIcon, LockClosedIcon } from '@heroicons/vue/24/outline'
 import { useApi } from '~/composables/core/useApi'
+import type { CommerceSector } from '~/utils/commerceSectors'
 import { getApiErrorMessage } from '~/composables/core/useApiErrors'
 import { useProposedCategories } from '~/composables/admin/useProposedCategories'
 import { useProfileActivations } from '~/composables/users/useProfileActivations'
@@ -155,6 +158,7 @@ const LAST_STEP = steps.length - 1
 const step  = ref(0)
 
 const businessName  = ref('')
+const businessSector = ref<CommerceSector | ''>('')
 const uploadingLogo = ref(false)
 const businessError = ref('')
 
@@ -245,8 +249,23 @@ async function next() {
     saving.value = true
     try {
       if (businessName.value.trim()) {
+        // El ramo decide en qué grupo de /search aparece la tienda; las cuentas
+        // profesionales no tienen tienda y no lo piden.
+        if (user.value?.accountType !== 'FREELANCER' && !businessSector.value) {
+          businessError.value = 'Elige el ramo de tu negocio para que te encuentren al buscar'
+          return
+        }
+        businessError.value = ''
         const { patch } = useApi()
-        await patch('/settings/business-name', { name: businessName.value.trim() })
+        await patch('/settings/business-name', {
+          name: businessName.value.trim(),
+          ...(businessSector.value && user.value?.accountType !== 'FREELANCER' ? { sector: businessSector.value } : {}),
+        })
+      }
+      else if (businessSector.value && user.value?.accountType !== 'FREELANCER') {
+        // Eligió el ramo pero dejó el nombre en blanco: se guarda igual.
+        const { patch } = useApi()
+        await patch('/settings/commerce', { sector: businessSector.value })
       }
       step.value = 1
       localStorage.setItem(STORAGE_KEY(), '1')
