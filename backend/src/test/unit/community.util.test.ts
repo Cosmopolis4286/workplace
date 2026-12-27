@@ -2,6 +2,9 @@ import {
   COMMUNITY_PHOTO_PATTERN,
   existingCommunityPhotos,
   helpfulTier,
+  inCaptainZone,
+  median,
+  safeVtpUrl,
   expiryFor,
   publicName,
   reviewReasonFor,
@@ -97,6 +100,60 @@ describe('community.util', () => {
           'https://evil.test/a.jpg',
         ])
       ).toEqual([]);
+    });
+  });
+
+  describe('capitanes de zona', () => {
+    const zonas = [{ municipality: 'Casacoima', parish: '' }];
+    it('un capitán de municipio cubre todas sus parroquias', () => {
+      expect(
+        inCaptainZone(
+          { municipality: 'Casacoima', parish: 'El Triunfo' },
+          zonas
+        )
+      ).toBe(true);
+      expect(
+        inCaptainZone({ municipality: 'Casacoima', parish: null }, zonas)
+      ).toBe(true);
+    });
+    it('no cubre otro municipio', () => {
+      expect(
+        inCaptainZone({ municipality: 'Sucre', parish: 'El Triunfo' }, zonas)
+      ).toBe(false);
+    });
+    it('un capitán de parroquia solo cubre esa parroquia', () => {
+      const z = [{ municipality: 'Casacoima', parish: 'El Triunfo' }];
+      expect(
+        inCaptainZone({ municipality: 'Casacoima', parish: 'El Triunfo' }, z)
+      ).toBe(true);
+      expect(
+        inCaptainZone({ municipality: 'Casacoima', parish: 'Otra' }, z)
+      ).toBe(false);
+      expect(
+        inCaptainZone({ municipality: 'Casacoima', parish: null }, z)
+      ).toBe(false);
+    });
+  });
+
+  describe('median', () => {
+    it('calcula la mediana de listas pares, impares y vacías', () => {
+      expect(median([])).toBe(0);
+      expect(median([5])).toBe(5);
+      expect(median([10, 2, 7])).toBe(7);
+      expect(median([2, 4, 6, 10])).toBe(5);
+    });
+  });
+
+  describe('safeVtpUrl', () => {
+    it('acepta https y rechaza lo demás', () => {
+      expect(safeVtpUrl('https://vtp.example.com/app')).toBe(
+        'https://vtp.example.com/app'
+      );
+      expect(safeVtpUrl('http://vtp.example.com')).toBeNull();
+      expect(safeVtpUrl('javascript:alert(1)')).toBeNull();
+      expect(safeVtpUrl('https://user:pass@vtp.example.com')).toBeNull();
+      expect(safeVtpUrl('')).toBeNull();
+      expect(safeVtpUrl(42)).toBeNull();
     });
   });
 });

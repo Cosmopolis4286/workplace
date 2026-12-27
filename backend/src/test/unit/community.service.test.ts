@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   HttpException,
   NotFoundException,
@@ -42,6 +43,12 @@ function build(opts: { enabled?: boolean; phoneVerified?: boolean } = {}) {
       count: jest.fn().mockResolvedValue(0),
       create: jest.fn().mockResolvedValue({}),
       deleteMany: jest.fn().mockResolvedValue({}),
+    },
+    communityCaptain: {
+      findMany: jest.fn().mockResolvedValue([]),
+      create: jest.fn().mockResolvedValue({ id: 'cap1' }),
+      findUnique: jest.fn(),
+      delete: jest.fn().mockResolvedValue({}),
     },
     communityReport: {
       create: jest.fn().mockResolvedValue({}),
@@ -482,6 +489,267 @@ describe('CommunityService', () => {
       await expect(service.neighbor('u2', null)).rejects.toBeInstanceOf(
         NotFoundException
       );
+    });
+  });
+
+  describe('capitanes de zona', () => {
+    const zona = [{ municipality: 'Casacoima', parish: '' }];
+    const enRevision = {
+      id: 'p9',
+      status: 'REVIEW',
+      authorId: 'otro',
+      title: 'x',
+      photos: [],
+      municipality: 'Casacoima',
+      parish: 'El Triunfo',
+    };
+
+    it('quien no es capitán no entra a la cola', async () => {
+      const { service } = build();
+      await expect(service.captainQueue('u1')).rejects.toBeInstanceOf(
+        ForbiddenException
+      );
+    });
+
+    it('la cola del capitán filtra por su zona y oculta el apellido', async () => {
+      const { service, prisma } = build();
+      prisma.communityCaptain.findMany.mockResolvedValue(zona);
+      prisma.communityPost.findMany.mockResolvedValue([
+        {
+          id: 'p9',
+          type: 'NEED',
+          title: 't',
+          body: null,
+          municipality: 'Casacoima',
+          createdAt: new Date(),
+          reviewReason: 'enlace',
+          author: { firstName: 'Luis', lastName: 'Pérez' },
+          _count: { reports: 0 },
+        },
+      ]);
+      const r = await service.captainQueue('cap');
+      expect(
+        prisma.communityPost.findMany.mock.calls[0][0].where
+      ).toMatchObject({
+        status: 'REVIEW',
+        OR: [{ municipality: 'Casacoima' }],
+      });
+      expect(r.data.posts[0].authorName).toBe('Luis');
+    });
+
+    it('un capitán no decide fuera de su zona (responde como si no existiera)', async () => {
+      const { service, prisma } = build();
+      prisma.communityCaptain.findMany.mockResolvedValue(zona);
+      prisma.communityPost.findUnique.mockResolvedValue({
+        ...enRevision,
+        municipality: 'Sucre',
+      });
+      await expect(
+        service.captainModeratePost('cap', 'p9', 'REMOVE')
+      ).rejects.toBeInstanceOf(NotFoundException);
+      expect(prisma.communityPost.update).not.toHaveBeenCalled();
+    });
+
+    it('un capitán no modera su propio contenido', async () => {
+      const { service, prisma } = build();
+      prisma.communityCaptain.findMany.mockResolvedValue(zona);
+      prisma.communityPost.findUnique.mockResolvedValue({
+        ...enRevision,
+        authorId: 'cap',
+      });
+      await expect(
+        service.captainModeratePost('cap', 'p9', 'APPROVE')
+      ).rejects.toBeInstanceOf(ForbiddenException);
+    });
+
+    it('un capitán solo decide sobre lo que está en revisión', async () => {
+      const { service, prisma } = build();
+      prisma.communityCaptain.findMany.mockResolvedValue(zona);
+      prisma.communityPost.findUnique.mockResolvedValue({
+        ...enRevision,
+        status: 'OPEN',
+      });
+      await expect(
+        service.captainModeratePost('cap', 'p9', 'REMOVE')
+      ).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    it('aprueba lo de su zona y queda en la auditoría como acción de capitán', async () => {
+      const { service, prisma, audit } = build();
+      prisma.communityCaptain.findMany.mockResolvedValue(zona);
+      prisma.communityPost.findUnique.mockResolvedValue(enRevision);
+      await service.captainModeratePost('cap', 'p9', 'APPROVE');
+      expect(prisma.communityPost.update).toHaveBeenCalled();
+      expect(audit.log.mock.calls[0][0].details).toMatchObject({
+        byCaptain: true,
+      });
+    });
+
+    it('un comentario oculto ajeno de su zona se puede aprobar; uno propio no', async () => {
+      const { service, prisma } = build();
+      prisma.communityCaptain.findMany.mockResolvedValue(zona);
+      prisma.communityComment.findUnique.mockResolvedValue({
+        id: 'c9',
+        authorId: 'otro',
+        hidden: true,
+        post: { municipality: 'Casacoima', parish: null },
+      });
+      await expect(
+        service.captainModerateComment('cap', 'c9', 'APPROVE')
+      ).resolves.toBeDefined();
+      prisma.communityComment.findUnique.mockResolvedValue({
+        id: 'c9',
+        authorId: 'cap',
+        hidden: true,
+        post: { municipality: 'Casacoima', parish: null },
+      });
+      await expect(
+        service.captainModerateComment('cap', 'c9', 'APPROVE')
+      ).rejects.toBeInstanceOf(ForbiddenException);
+    });
+
+    it('al quedar algo en revisión avisa a los capitanes de esa zona', async () => {
+      const { service, prisma, notifications } = build();
+      prisma.communityCaptain.findMany.mockResolvedValue([{ userId: 'cap' }]);
+      await service.create('u1', {
+        type: 'NEED',
+        title: 'Escríbeme a https://spam.example',
+      } as any);
+      await new Promise((r) => setImmediate(r));
+      expect(prisma.communityCaptain.findMany.mock.calls[0][0].where).toEqual({
+        municipality: 'Casacoima',
+        parish: { in: ['', 'El Triunfo'] },
+      });
+      expect(notifications.createForUser).toHaveBeenCalledWith(
+        'cap',
+        expect.objectContaining({ link: '/nexo/capitan' }),
+        { telegram: true }
+      );
+    });
+
+    it('la administración no designa a quien no tiene teléfono verificado', async () => {
+      const { service, prisma } = build();
+      prisma.user.findUnique.mockResolvedValue({
+        id: 'u2',
+        isActive: true,
+        phoneVerifiedAt: null,
+      });
+      await expect(
+        service.addCaptain('admin', {
+          email: 'a@b.com',
+          municipality: 'Casacoima',
+        })
+      ).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    it('designa, audita y evita duplicados', async () => {
+      const { service, prisma, audit } = build();
+      prisma.user.findUnique.mockResolvedValue({
+        id: 'u2',
+        isActive: true,
+        phoneVerifiedAt: new Date(),
+      });
+      await service.addCaptain('admin', {
+        email: 'A@B.com',
+        municipality: 'Casacoima',
+      });
+      expect(prisma.user.findUnique.mock.calls[0][0].where).toEqual({
+        email: 'a@b.com',
+      });
+      expect(
+        prisma.communityCaptain.create.mock.calls[0][0].data
+      ).toMatchObject({
+        userId: 'u2',
+        municipality: 'Casacoima',
+        parish: '',
+      });
+      expect(audit.log).toHaveBeenCalled();
+      prisma.communityCaptain.create.mockRejectedValue({ code: 'P2002' });
+      await expect(
+        service.addCaptain('admin', {
+          email: 'a@b.com',
+          municipality: 'Casacoima',
+        })
+      ).rejects.toBeInstanceOf(ConflictException);
+    });
+  });
+
+  describe('métricas del piloto', () => {
+    const t0 = new Date('2026-12-20T10:00:00Z');
+    it('calcula tasa de respuesta, mediana y recurrencia sin contar auto-respuestas', async () => {
+      const { service, prisma } = build();
+      prisma.communityPost.findMany.mockResolvedValue([
+        { id: 'a', type: 'NEED', authorId: 'u1', createdAt: t0 },
+        { id: 'b', type: 'NEED', authorId: 'u2', createdAt: t0 },
+        { id: 'c', type: 'OFFER', authorId: 'u1', createdAt: t0 },
+      ]);
+      prisma.communityComment.findMany.mockResolvedValue([
+        // u1 se responde a sí mismo: no cuenta
+        {
+          postId: 'a',
+          authorId: 'u1',
+          createdAt: new Date(t0.getTime() + 60_000),
+        },
+        {
+          postId: 'b',
+          authorId: 'u3',
+          createdAt: new Date(t0.getTime() + 30 * 60_000),
+        },
+      ]);
+      prisma.communityReport.count.mockResolvedValue(1);
+      prisma.communityComment.count.mockResolvedValue(2);
+      prisma.communityPost.count.mockResolvedValue(0);
+      const { data } = await service.metrics(28);
+      expect(data).toMatchObject({
+        posts: 3,
+        needPosts: 2,
+        needAnswered: 1,
+        answerRate: 50,
+        medianFirstReplyMin: 30,
+        authors: 2,
+        repeatAuthors: 1,
+        repeatRate: 50,
+        reports: 1,
+        helpfulMarks: 2,
+      });
+      expect(data.reportsPer100Posts).toBeCloseTo(33.3, 1);
+    });
+
+    it('acota la ventana entre 7 y 90 días y no falla sin datos', async () => {
+      const { service } = build();
+      expect((await service.metrics(1)).data.windowDays).toBe(7);
+      expect((await service.metrics(999)).data.windowDays).toBe(90);
+      const { data } = await service.metrics();
+      expect(data).toMatchObject({ posts: 0, answerRate: 0, repeatRate: 0 });
+    });
+  });
+
+  describe('enlace a VTP', () => {
+    it('hoy devuelve el enlace guardado si es https y null si no lo es', async () => {
+      const { service, prisma } = build();
+      prisma.platformSetting.findUnique.mockImplementation(({ where }: any) =>
+        Promise.resolve(
+          where.key === 'community.vtpUrl'
+            ? { value: 'https://vtp.example.com/' }
+            : { value: true }
+        )
+      );
+      prisma.stockNotice = { findMany: jest.fn().mockResolvedValue([]) };
+      prisma.preorderLot = { findMany: jest.fn().mockResolvedValue([]) };
+      const r: any = await service.today('Casacoima');
+      expect(r.vtpUrl).toBe('https://vtp.example.com/');
+
+      const b = build();
+      b.prisma.platformSetting.findUnique.mockImplementation(({ where }: any) =>
+        Promise.resolve(
+          where.key === 'community.vtpUrl'
+            ? { value: 'javascript:alert(1)' }
+            : { value: true }
+        )
+      );
+      b.prisma.stockNotice = { findMany: jest.fn().mockResolvedValue([]) };
+      b.prisma.preorderLot = { findMany: jest.fn().mockResolvedValue([]) };
+      expect(((await b.service.today('Casacoima')) as any).vtpUrl).toBeNull();
     });
   });
 });

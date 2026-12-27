@@ -124,6 +124,7 @@ describe('PlatformSettingsService', () => {
       'kyc.buyerThresholdUsd': 50,
       'groupBuying.enabled': false,
       'community.enabled': false,
+      'community.vtpUrl': '',
       'app.android': DEFAULT_ANDROID_APP_RELEASE,
       'app.ota': DEFAULT_ANDROID_OTA_BUNDLE,
       'security.staffTwoFactorRequired': false,

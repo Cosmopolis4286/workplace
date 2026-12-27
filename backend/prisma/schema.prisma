@@ -17,6 +17,7 @@ model User {
   communityReports      CommunityReport[]  @relation("CommunityReporter")
   communityFollowing    CommunityFollow[]  @relation("CommunityFollower")
   communityFollowers    CommunityFollow[]  @relation("CommunityFollowed")
+  communityCaptains     CommunityCaptain[] @relation("CommunityCaptainUser")
   referralCode          String?  @unique
   referralsMade         Referral[] @relation("ReferralReferrer")
   referredBy            Referral?  @relation("ReferralReferred")
@@ -5211,6 +5212,25 @@ model CommunityFollow {
   @@unique([followerId, followedId])
   @@index([followedId])
   @@map("community_follows")
+}
+
+// Capitán de zona: vecino de confianza que revisa la cola de moderación de su
+// municipio (y parroquia, si se indica). Solo ve y decide lo que está en
+// revisión de su zona; la administración lo designa y lo retira.
+model CommunityCaptain {
+  id           String   @id @default(uuid())
+  userId       String
+  user         User     @relation("CommunityCaptainUser", fields: [userId], references: [id], onDelete: Cascade)
+  municipality String
+  // Vacío = todo el municipio. Se guarda como "" (no null) para que la
+  // unicidad (usuario, municipio, parroquia) funcione.
+  parish       String   @default("")
+  createdById  String?
+  createdAt    DateTime @default(now())
+
+  @@unique([userId, municipality, parish])
+  @@index([municipality])
+  @@map("community_captains")
 }
 
 model CommunityReport {

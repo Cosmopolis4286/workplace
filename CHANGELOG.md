@@ -4,6 +4,12 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Nexo Comunidad, etapa 3: capitanes de zona, métricas del piloto y enlace a VTP (2026-12-28)
+- **Capitanes de zona:** la administración designa vecinos de confianza (con teléfono verificado) por municipio o por parroquia. Ven en `/nexo/capitan` solo lo que está en revisión de su zona, con el primer nombre de los autores, y pueden aprobar o retirar. No pueden moderar su propio contenido, fuera de su zona la respuesta es «no encontrado», y todo queda en la auditoría marcado como acción de capitán. Reciben un aviso (app y Telegram) cuando algo entra a revisión en su zona. La administración sigue viendo y decidiendo todo.
+- **Cómo va el piloto** en Moderación de Nexo: % de pedidos con respuesta (sin contar al autor), mediana de la primera respuesta, % de vecinos que vuelven a publicar, reportes cada 100 publicaciones, «me ayudó» y pendientes de revisión, en ventanas de 7, 28 o 90 días.
+- **Enlace a VTP:** ajuste opcional `community.vtpUrl` (solo https). Si está, Nexo muestra «¿Necesitas transporte? Ver VTP». Es solo un enlace: no se comparten datos ni cuentas.
+- Migración `20261228100000_community_captains`: una tabla nueva, sin tocar datos existentes.
+
 ### Nexo Comunidad, etapa 2: fotos, vecino útil, seguidos y resumen semanal (2026-12-27)
 - **Fotos:** hasta 3 por publicación. La app las reduce antes de subirlas (máx. 1280 px, JPEG) para gastar pocos datos, y el servidor solo acepta jpeg, png o webp, verifica el contenido real del archivo y descarta cualquier URL que no sea una foto subida por Nexo. Se borran del disco cuando se retira o borra la publicación.
 - **Vecino útil:** quien publicó marca la respuesta que le sirvió con «Me ayudó» (y puede quitarla). El vecino recibe un aviso de agradecimiento y gana la insignia «Ha ayudado» (1+) o «Vecino útil» (3+). No se puede marcar la propia respuesta.

@@ -33,7 +33,7 @@ Directorio público `GET /catalog/directory` y `/explorar` con filtro por locali
 - Herramientas del emprendedor: calculadoras (viaje, cotización, reposición), presupuestos con enlace, ingresos y gastos, cierre del día, vencimientos y mermas, stock fraccionario, fiados con cola de cobro y caja en Bs.
 - Avisos por Telegram (incluidos lotes y reparto) y enlaces `wa.me` para compartir y cobrar.
 
-- **Nexo Comunidad (etapas 1 y 2)**: feed por zona con seis tipos de publicación, fotos, comentarios cortos, «me ayudó» e insignia de vecino útil, seguir vecinos, reportes, cola de moderación y resumen semanal en Telegram (`/nexo`, `/community-moderation`). Apagado por defecto: se enciende en Ajustes de la plataforma cuando haya quien modere. Diseño y límites: ver el CHANGELOG.
+- **Nexo Comunidad (etapas 1 a 3)**: feed por zona con seis tipos de publicación, fotos, comentarios cortos, «me ayudó» e insignia de vecino útil, seguir vecinos, reportes, cola de moderación y resumen semanal en Telegram, capitanes de zona, métricas del piloto y enlace a VTP (`/nexo`, `/nexo/capitan`, `/community-moderation`). Apagado por defecto: se enciende en Ajustes de la plataforma cuando haya quien modere. Diseño y límites: ver el CHANGELOG.
 
 ### Fase 3 — Abastecimiento (sin construir a propósito)
 Solicitud de abastecimiento: un comercio publica lo que necesita y varios proveedores cotizan; cierre directo entre partes. Validar antes con 3–5 productores reales.

@@ -20,6 +20,7 @@ import { join } from 'path';
 import { CommunityPostType, Role } from '@prisma/client';
 import { CommunityService } from './community.service';
 import {
+  AddCaptainDto,
   CommentDto,
   CreatePostDto,
   HelpfulDto,
@@ -178,6 +179,43 @@ export class CommunityController {
     };
   }
 
+  // ── Capitanes de zona: solo lo que está en revisión de su zona ───────────
+
+  @Get('captain/me')
+  captainMe(@CurrentUser() user: { id: string }) {
+    return this.community.captainMe(user.id);
+  }
+
+  @Get('captain/queue')
+  captainQueue(@CurrentUser() user: { id: string }) {
+    return this.community.captainQueue(user.id);
+  }
+
+  @Put('captain/posts/:id')
+  @writeLimit('captain')
+  captainPost(
+    @CurrentUser() user: { id: string },
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ModerateDto
+  ) {
+    return this.community.captainModeratePost(
+      user.id,
+      id,
+      dto.action,
+      dto.reason
+    );
+  }
+
+  @Put('captain/comments/:id')
+  @writeLimit('captain')
+  captainComment(
+    @CurrentUser() user: { id: string },
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ModerateDto
+  ) {
+    return this.community.captainModerateComment(user.id, id, dto.action);
+  }
+
   @Put('comments/:id/helpful')
   @writeLimit('helpful')
   helpful(
@@ -256,6 +294,35 @@ export class CommunityModerationController {
   @Get()
   queue() {
     return this.community.moderationQueue();
+  }
+
+  @Get('metrics')
+  metrics(
+    @Query('days') days?: string,
+    @Query('municipality') municipality?: string
+  ) {
+    return this.community.metrics(
+      Number(days) || undefined,
+      municipality?.slice(0, 80) || undefined
+    );
+  }
+
+  @Get('captains')
+  captains() {
+    return this.community.listCaptains();
+  }
+
+  @Post('captains')
+  addCaptain(@CurrentUser() user: { id: string }, @Body() dto: AddCaptainDto) {
+    return this.community.addCaptain(user.id, dto);
+  }
+
+  @Delete('captains/:id')
+  removeCaptain(
+    @CurrentUser() user: { id: string },
+    @Param('id', ParseUUIDPipe) id: string
+  ) {
+    return this.community.removeCaptain(user.id, id);
   }
 
   @Put('posts/:id')
