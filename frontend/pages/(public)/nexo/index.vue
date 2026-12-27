@@ -31,11 +31,18 @@
               <span class="ml-1 text-xs text-gray-400">{{ timeAgo(p.createdAt) }}</span>
             </li>
           </ul>
+          <p v-if="today.vtpUrl" class="mt-2 text-xs text-gray-500">
+            ¿Necesitas transporte? <a :href="today.vtpUrl" target="_blank" rel="noopener noreferrer" class="underline font-semibold">Ver VTP</a>
+          </p>
           <p class="mt-2 text-xs text-gray-500">
             ¿Buscas comida? <NuxtLink to="/comida" class="underline font-semibold">Ver locales</NuxtLink> ·
             <NuxtLink to="/explorar" class="underline font-semibold">comercios y servicios</NuxtLink>
           </p>
         </section>
+
+        <p v-if="isCaptain" class="mb-3 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800">
+          Eres capitán de zona: <NuxtLink to="/nexo/capitan" class="font-semibold underline">revisar la cola</NuxtLink>
+        </p>
 
         <div class="mb-4">
           <button v-if="!showForm" class="w-full rounded-2xl bg-workplace-red px-5 py-3.5 text-sm font-bold text-white hover:bg-red-700" @click="openForm">
@@ -144,6 +151,7 @@ interface Today {
   posts: Post[]
   notices: { id: string; text: string; commerceName: string; createdAt: string }[]
   lots: { id: string; title: string; origin: string; cutoffAt: string }[]
+  vtpUrl?: string | null
 }
 
 const { get } = useApi()
@@ -152,6 +160,7 @@ const layout = computed(() => (isAuthenticated.value ? 'default' : 'public'))
 const { getAssetUrl } = useAssetUrl()
 const assetSrc = (p: string) => getAssetUrl(p, { width: 160 }) ?? ''
 const followingOnly = ref(false)
+const isCaptain = ref(false)
 
 const ZONE_KEY = 'nexo_zone'
 const zone = ref(PILOT_MUNICIPALITY)
@@ -233,5 +242,10 @@ onMounted(() => {
   zoneInput.value = zone.value
   load(true)
   loadToday()
+  if (isAuthenticated.value) {
+    get<{ data: { zones: unknown[] } }>('/community/captain/me')
+      .then((r) => { isCaptain.value = r.data.zones.length > 0 })
+      .catch(() => { isCaptain.value = false })
+  }
 })
 </script>

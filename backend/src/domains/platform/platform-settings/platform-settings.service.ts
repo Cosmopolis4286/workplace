@@ -83,6 +83,18 @@ function isVersionCode(value: unknown): value is number {
 }
 
 /** Solo https absoluto o una ruta del propio sitio ("/downloads/…"). */
+/** URL pública https sin usuario ni clave; la cadena vacía significa «sin enlace». */
+export function isSafePublicUrl(value: string): boolean {
+  if (value === '') return true;
+  if (value.length > 200) return false;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && !url.username && !url.password;
+  } catch {
+    return false;
+  }
+}
+
 function isSafeDownloadUrl(value: string): boolean {
   if (value.length === 0 || value.length > 500) return false;
   if (value.startsWith('/')) return !value.startsWith('//');
@@ -192,6 +204,9 @@ export const PLATFORM_SETTINGS = {
   // Nexo Comunidad (red de utilidad por zona). Apagado por defecto: la
   // administración lo enciende cuando hay moderación lista en la zona.
   'community.enabled': { type: 'boolean', default: false, public: true },
+  // Enlace público de VTP (transporte). Vacío = Nexo no muestra el acceso. Solo
+  // https y sin credenciales; ver isSafePublicUrl.
+  'community.vtpUrl': { type: 'string', default: '', public: true },
   'app.android': {
     type: 'object',
     default: DEFAULT_ANDROID_APP_RELEASE,
@@ -395,6 +410,13 @@ export class PlatformSettingsService {
           'La actualización en vivo no es válida: la suma es un SHA-256 de 64 caracteres en hexadecimal, el enlace es https o una ruta del sitio y el porcentaje va de 0 a 100'
         );
       }
+    } else if (key === 'community.vtpUrl') {
+      if (typeof value !== 'string' || !isSafePublicUrl(value.trim())) {
+        throw new BadRequestException(
+          'El enlace de VTP debe ser una dirección https (o quedar vacío para ocultarlo)'
+        );
+      }
+      value = value.trim().replace(/\/$/, '');
     } else if (typeof value !== def.type) {
       throw new BadRequestException(`"${key}" debe ser ${def.type}`);
     }

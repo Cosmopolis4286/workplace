@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   HttpException,
   HttpStatus,
@@ -26,10 +27,14 @@ import {
   existingCommunityPhotos,
   expiryFor,
   helpfulTier,
+  inCaptainZone,
+  median,
+  safeVtpUrl,
   publicName,
   removeCommunityPhotos,
   reviewReasonFor,
   waNumber,
+  type Zone,
 } from './community.util';
 import type { CommentDto, CreatePostDto, ReportDto } from './dto/community.dto';
 
@@ -42,6 +47,7 @@ export const COMMUNITY_SETTING_KEY = 'community.enabled';
 /** Tope de vecinos que se pueden seguir y de avisos por publicación. */
 const MAX_FOLLOWING = 100;
 const MAX_FOLLOWER_ALERTS = 50;
+const MAX_CAPTAIN_ALERTS = 10;
 
 /**
  * Nexo Comunidad: red de utilidad por zona. Cada publicación tiene un tipo (no
@@ -72,6 +78,22 @@ export class CommunityService {
     });
     const value = row?.value === true;
     this.enabledCache = { value, expiresAt: now + 15_000 };
+    return value;
+  }
+
+  // Enlace opcional a VTP (transporte): solo se enlaza, no se integra.
+  private vtpCache: { value: string | null; expiresAt: number } | null = null;
+
+  private async vtpUrl(): Promise<string | null> {
+    const now = Date.now();
+    if (this.vtpCache && this.vtpCache.expiresAt > now)
+      return this.vtpCache.value;
+    const row = await this.prisma.platformSetting.findUnique({
+      where: { key: 'community.vtpUrl' },
+      select: { value: true },
+    });
+    const value = safeVtpUrl(row?.value);
+    this.vtpCache = { value, expiresAt: now + 15_000 };
     return value;
   }
 
@@ -139,6 +161,7 @@ export class CommunityService {
       },
     });
     if (!reviewReason) this.notifyFollowers(userId, post.id, post.title);
+    else this.notifyCaptains(municipality, parish, reviewReason);
     return {
       data: { id: post.id, status: post.status, inReview: !!reviewReason },
     };
@@ -261,6 +284,7 @@ export class CommunityService {
     ]);
     return {
       enabled: true,
+      vtpUrl: await this.vtpUrl(),
       posts: posts.map((p) => this.shape(p)),
       notices: notices.map((n) => ({
         id: n.id,
@@ -399,6 +423,18 @@ export class CommunityService {
     const comment = await this.prisma.communityComment.create({
       data: { postId, authorId: userId, body: dto.body, hidden: flagged },
     });
+    if (flagged) {
+      const zone = await this.prisma.communityPost.findUnique({
+        where: { id: postId },
+        select: { municipality: true, parish: true },
+      });
+      if (zone)
+        this.notifyCaptains(
+          zone.municipality,
+          zone.parish,
+          'un comentario dudoso'
+        );
+    }
 
     if (!flagged && post.authorId !== userId) {
       const author = await this.prisma.user.findUnique({
@@ -501,6 +537,16 @@ export class CommunityService {
             reviewReason: `${count} reportes de vecinos`,
           },
         });
+        const zone = await this.prisma.communityPost.findUnique({
+          where: { id: dto.postId },
+          select: { municipality: true, parish: true },
+        });
+        if (zone)
+          this.notifyCaptains(
+            zone.municipality,
+            zone.parish,
+            `${count} reportes de vecinos`
+          );
       }
     } else {
       const comment = await this.prisma.communityComment.findUnique({
@@ -742,10 +788,24 @@ export class CommunityService {
 
   // ── Moderación (administración) ──────────────────────────────────────────
 
-  async moderationQueue() {
+  private zoneWhere(zones: readonly Zone[]): Prisma.CommunityPostWhereInput {
+    return {
+      OR: zones.map((z) => ({
+        municipality: z.municipality,
+        ...(z.parish ? { parish: z.parish } : {}),
+      })),
+    };
+  }
+
+  /** Sin `zones` ve todo (administración); con zonas, solo las de un capitán. */
+  async moderationQueue(zones?: readonly Zone[]) {
+    const captain = !!zones;
     const [posts, comments] = await Promise.all([
       this.prisma.communityPost.findMany({
-        where: { status: CommunityPostStatus.REVIEW },
+        where: {
+          status: CommunityPostStatus.REVIEW,
+          ...(zones ? this.zoneWhere(zones) : {}),
+        },
         orderBy: { createdAt: 'asc' },
         take: 100,
         include: {
@@ -754,7 +814,10 @@ export class CommunityService {
         },
       }),
       this.prisma.communityComment.findMany({
-        where: { hidden: true },
+        where: {
+          hidden: true,
+          ...(zones ? { post: this.zoneWhere(zones) } : {}),
+        },
         orderBy: { createdAt: 'asc' },
         take: 100,
         include: {
@@ -774,7 +837,10 @@ export class CommunityService {
           createdAt: p.createdAt,
           reviewReason: p.reviewReason,
           reports: p._count.reports,
-          authorName: `${p.author.firstName} ${p.author.lastName}`.trim(),
+          // Un capitán es un vecino: ve solo el primer nombre, no el apellido.
+          authorName: captain
+            ? publicName(p.author.firstName)
+            : `${p.author.firstName} ${p.author.lastName}`.trim(),
         })),
         comments: comments.map((c) => ({
           id: c.id,
@@ -782,7 +848,9 @@ export class CommunityService {
           body: c.body,
           createdAt: c.createdAt,
           reports: c._count.reports,
-          authorName: `${c.author.firstName} ${c.author.lastName}`.trim(),
+          authorName: captain
+            ? publicName(c.author.firstName)
+            : `${c.author.firstName} ${c.author.lastName}`.trim(),
         })),
       },
     };
@@ -792,7 +860,8 @@ export class CommunityService {
     adminId: string,
     postId: string,
     action: 'APPROVE' | 'REMOVE',
-    reason?: string
+    reason?: string,
+    zones?: readonly Zone[]
   ) {
     const post = await this.prisma.communityPost.findUnique({
       where: { id: postId },
@@ -802,9 +871,18 @@ export class CommunityService {
         authorId: true,
         title: true,
         photos: true,
+        municipality: true,
+        parish: true,
       },
     });
     if (!post) throw new NotFoundException('Esta publicación no existe.');
+    if (zones)
+      this.assertCaptainMayModerate(
+        adminId,
+        post,
+        zones,
+        post.status === CommunityPostStatus.REVIEW
+      );
     const approve = action === 'APPROVE';
     await this.prisma.communityPost.update({
       where: { id: postId },
@@ -827,7 +905,11 @@ export class CommunityService {
       summary: approve
         ? 'Publicación de Nexo aprobada'
         : 'Publicación de Nexo retirada',
-      details: { reason: reason ?? null, previousStatus: post.status },
+      details: {
+        reason: reason ?? null,
+        previousStatus: post.status,
+        ...(zones ? { byCaptain: true } : {}),
+      },
     });
     if (!approve) {
       void removeCommunityPhotos(post.photos ?? []);
@@ -853,13 +935,26 @@ export class CommunityService {
   async moderateComment(
     adminId: string,
     commentId: string,
-    action: 'APPROVE' | 'REMOVE'
+    action: 'APPROVE' | 'REMOVE',
+    zones?: readonly Zone[]
   ) {
     const comment = await this.prisma.communityComment.findUnique({
       where: { id: commentId },
-      select: { id: true },
+      select: {
+        id: true,
+        authorId: true,
+        hidden: true,
+        post: { select: { municipality: true, parish: true } },
+      },
     });
     if (!comment) throw new NotFoundException('Este comentario no existe.');
+    if (zones)
+      this.assertCaptainMayModerate(
+        adminId,
+        { authorId: comment.authorId, ...comment.post },
+        zones,
+        comment.hidden
+      );
     if (action === 'APPROVE') {
       await this.prisma.communityComment.update({
         where: { id: commentId },
@@ -878,8 +973,290 @@ export class CommunityService {
         action === 'APPROVE'
           ? 'Comentario de Nexo aprobado'
           : 'Comentario de Nexo retirado',
-      details: {},
+      details: zones ? { byCaptain: true } : {},
     });
     return { data: { id: commentId } };
+  }
+
+  // ── Capitanes de zona ────────────────────────────────────────────────────
+
+  private assertCaptainMayModerate(
+    captainId: string,
+    item: { authorId: string; municipality: string; parish: string | null },
+    zones: readonly Zone[],
+    inQueue: boolean
+  ) {
+    // Fuera de su zona se responde como si no existiera: no revela contenido ajeno.
+    if (!inCaptainZone(item, zones))
+      throw new NotFoundException('No encontramos este contenido en tu zona.');
+    if (!inQueue)
+      throw new BadRequestException(
+        'Solo puedes decidir sobre lo que está en revisión.'
+      );
+    if (item.authorId === captainId)
+      throw new ForbiddenException(
+        'No puedes moderar tu propio contenido: otro capitán o la administración lo revisará.'
+      );
+  }
+
+  /** Zonas que modera este usuario (vacío si no es capitán). */
+  async captainZones(userId: string): Promise<Zone[]> {
+    const rows = await this.prisma.communityCaptain.findMany({
+      where: { userId },
+      select: { municipality: true, parish: true },
+    });
+    return rows;
+  }
+
+  private async requireCaptain(userId: string): Promise<Zone[]> {
+    await this.assertEnabled();
+    const zones = await this.captainZones(userId);
+    if (!zones.length)
+      throw new ForbiddenException('No eres capitán de ninguna zona.');
+    return zones;
+  }
+
+  async captainMe(userId: string) {
+    return { data: { zones: await this.captainZones(userId) } };
+  }
+
+  async captainQueue(userId: string) {
+    const zones = await this.requireCaptain(userId);
+    const queue = await this.moderationQueue(zones);
+    return { data: { ...queue.data, zones } };
+  }
+
+  async captainModeratePost(
+    userId: string,
+    postId: string,
+    action: 'APPROVE' | 'REMOVE',
+    reason?: string
+  ) {
+    const zones = await this.requireCaptain(userId);
+    return this.moderatePost(userId, postId, action, reason, zones);
+  }
+
+  async captainModerateComment(
+    userId: string,
+    commentId: string,
+    action: 'APPROVE' | 'REMOVE'
+  ) {
+    const zones = await this.requireCaptain(userId);
+    return this.moderateComment(userId, commentId, action, zones);
+  }
+
+  /** Avisa a los capitanes de la zona que hay algo por revisar. Nunca bloquea. */
+  private notifyCaptains(
+    municipality: string,
+    parish: string | null,
+    reason: string
+  ) {
+    Promise.resolve()
+      .then(async () => {
+        const captains = await this.prisma.communityCaptain.findMany({
+          where: {
+            municipality,
+            parish: { in: ['', parish ?? ''] },
+          },
+          select: { userId: true },
+          take: MAX_CAPTAIN_ALERTS,
+        });
+        await Promise.all(
+          captains.map((c) =>
+            this.notifications.createForUser(
+              c.userId,
+              {
+                type: NotificationType.ACTIVITY,
+                title: 'Algo espera tu revisión en Nexo',
+                message: `Hay contenido en revisión en tu zona (${reason}).`,
+                color: 'amber',
+                link: '/nexo/capitan',
+              },
+              { telegram: true }
+            )
+          )
+        );
+      })
+      .catch(() => undefined);
+  }
+
+  async listCaptains() {
+    const rows = await this.prisma.communityCaptain.findMany({
+      orderBy: [{ municipality: 'asc' }, { createdAt: 'asc' }],
+      take: 200,
+      include: {
+        user: { select: { firstName: true, lastName: true, email: true } },
+      },
+    });
+    return {
+      data: rows.map((r) => ({
+        id: r.id,
+        municipality: r.municipality,
+        parish: r.parish,
+        createdAt: r.createdAt,
+        name: `${r.user.firstName} ${r.user.lastName}`.trim(),
+        email: r.user.email,
+      })),
+    };
+  }
+
+  async addCaptain(
+    adminId: string,
+    dto: { email: string; municipality: string; parish?: string }
+  ) {
+    const user = await this.prisma.user.findUnique({
+      where: { email: dto.email.trim().toLowerCase() },
+      select: { id: true, isActive: true, phoneVerifiedAt: true },
+    });
+    if (!user || !user.isActive)
+      throw new NotFoundException('No hay un usuario activo con ese correo.');
+    if (!user.phoneVerifiedAt)
+      throw new BadRequestException(
+        'El capitán debe tener el teléfono verificado.'
+      );
+    const municipality = dto.municipality.trim();
+    const parish = (dto.parish ?? '').trim();
+    const row = await this.prisma.communityCaptain
+      .create({
+        data: { userId: user.id, municipality, parish, createdById: adminId },
+      })
+      .catch((e) => {
+        if (e?.code === 'P2002')
+          throw new ConflictException('Ya es capitán de esa zona.');
+        throw e;
+      });
+    await this.audit.log({
+      userId: adminId,
+      action: 'CREATE',
+      module: 'community',
+      entityId: row.id,
+      summary: 'Capitán de zona de Nexo designado',
+      details: { captainId: user.id, municipality, parish },
+    });
+    Promise.resolve()
+      .then(() =>
+        this.notifications.createForUser(
+          user.id,
+          {
+            type: NotificationType.ACTIVITY,
+            title: 'Ahora eres capitán de zona en Nexo',
+            message: `Revisarás lo que quede en revisión en ${parish ? `${parish}, ` : ''}${municipality}. Solo decides sobre contenido ajeno de tu zona.`,
+            color: 'green',
+            link: '/nexo/capitan',
+          },
+          { telegram: true }
+        )
+      )
+      .catch(() => undefined);
+    return { data: { id: row.id } };
+  }
+
+  async removeCaptain(adminId: string, id: string) {
+    const row = await this.prisma.communityCaptain.findUnique({
+      where: { id },
+      select: { id: true, userId: true, municipality: true, parish: true },
+    });
+    if (!row) throw new NotFoundException('Este capitán ya no existe.');
+    await this.prisma.communityCaptain.delete({ where: { id } });
+    await this.audit.log({
+      userId: adminId,
+      action: 'DELETE',
+      module: 'community',
+      entityId: id,
+      summary: 'Capitán de zona de Nexo retirado',
+      details: {
+        captainId: row.userId,
+        municipality: row.municipality,
+        parish: row.parish,
+      },
+    });
+    return { data: { id } };
+  }
+
+  // ── Métricas del piloto ──────────────────────────────────────────────────
+
+  /**
+   * Lo que decide si Nexo funciona en una zona: ¿los pedidos reciben respuesta,
+   * qué tan rápido, y la gente vuelve a publicar? Ventana en días (7 a 90).
+   */
+  async metrics(days = 28, municipality?: string) {
+    const windowDays = Math.min(90, Math.max(7, Math.floor(days) || 28));
+    const since = new Date(Date.now() - windowDays * DAY_MS);
+    const zone = municipality ? { municipality } : {};
+    const posts = await this.prisma.communityPost.findMany({
+      where: { createdAt: { gt: since }, status: { not: 'REMOVED' }, ...zone },
+      select: { id: true, type: true, authorId: true, createdAt: true },
+      take: 5000,
+    });
+    const needs = posts.filter((p) => p.type === CommunityPostType.NEED);
+    const replies = needs.length
+      ? await this.prisma.communityComment.findMany({
+          where: { postId: { in: needs.map((n) => n.id) }, hidden: false },
+          select: { postId: true, authorId: true, createdAt: true },
+          orderBy: { createdAt: 'asc' },
+        })
+      : [];
+    const authorOf = new Map(needs.map((n) => [n.id, n.authorId]));
+    const startOf = new Map(needs.map((n) => [n.id, n.createdAt.getTime()]));
+    const firstReply = new Map<string, number>();
+    for (const r of replies) {
+      if (r.authorId === authorOf.get(r.postId)) continue; // responderse a sí mismo no cuenta
+      if (!firstReply.has(r.postId))
+        firstReply.set(r.postId, r.createdAt.getTime());
+    }
+    const minutes = [...firstReply.entries()].map(([id, t]) =>
+      Math.max(0, Math.round((t - (startOf.get(id) ?? t)) / 60_000))
+    );
+    const perAuthor = new Map<string, number>();
+    for (const p of posts)
+      perAuthor.set(p.authorId, (perAuthor.get(p.authorId) ?? 0) + 1);
+    const authors = perAuthor.size;
+    const repeatAuthors = [...perAuthor.values()].filter((n) => n >= 2).length;
+    const [reports, helpfulMarks, pendingReview] = await Promise.all([
+      this.prisma.communityReport.count({
+        where: {
+          createdAt: { gt: since },
+          ...(municipality
+            ? {
+                OR: [
+                  { post: { municipality } },
+                  { comment: { post: { municipality } } },
+                ],
+              }
+            : {}),
+        },
+      }),
+      this.prisma.communityComment.count({
+        where: {
+          helpful: true,
+          createdAt: { gt: since },
+          ...(municipality ? { post: { municipality } } : {}),
+        },
+      }),
+      this.prisma.communityPost.count({
+        where: { status: CommunityPostStatus.REVIEW, ...zone },
+      }),
+    ]);
+    const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
+    return {
+      data: {
+        windowDays,
+        municipality: municipality ?? null,
+        posts: posts.length,
+        authors,
+        repeatAuthors,
+        repeatRate: pct(repeatAuthors, authors),
+        needPosts: needs.length,
+        needAnswered: firstReply.size,
+        answerRate: pct(firstReply.size, needs.length),
+        medianFirstReplyMin: median(minutes),
+        reports,
+        reportsPer100Posts: posts.length
+          ? Math.round((reports / posts.length) * 1000) / 10
+          : 0,
+        helpfulMarks,
+        pendingReview,
+      },
+    };
   }
 }

@@ -115,6 +115,27 @@
       </div>
     </section>
 
+    <section class="card-premium space-y-3 p-6">
+      <div>
+        <h2 class="font-semibold text-gray-900">Enlace a VTP en Nexo</h2>
+        <p class="mt-1 text-sm text-gray-500">
+          Dirección https de VTP (transporte). Si la dejas vacía, Nexo no muestra el acceso. Solo se enlaza: no se comparten datos.
+        </p>
+      </div>
+      <form class="flex flex-col gap-2 sm:flex-row" @submit.prevent="saveVtpUrl">
+        <input
+          v-model="vtpUrl"
+          type="url"
+          inputmode="url"
+          placeholder="https://…"
+          aria-label="Enlace a VTP"
+          :disabled="!isSuperAdmin || saving"
+          class="min-w-0 flex-1 rounded-lg border border-gray-200 px-3 py-2 text-sm disabled:opacity-50"
+        />
+        <button type="submit" :disabled="!isSuperAdmin || saving" class="rounded-lg bg-gray-900 px-4 py-2 text-sm font-semibold text-white hover:bg-gray-700 disabled:opacity-50">Guardar</button>
+      </form>
+    </section>
+
     <section class="card-premium space-y-4 p-6">
       <div>
         <h2 class="font-semibold text-gray-900">Contacto público de tiendas</h2>
@@ -314,6 +335,7 @@ const policy = reactive<Policy>({
 })
 const publicContact = ref(true)
 const communityEnabled = ref(false)
+const vtpUrl = ref('')
 const staffTwoFactor = ref(false)
 const reason = ref('')
 const buyerThreshold = ref(50)
@@ -378,6 +400,7 @@ async function load() {
     if (stored?.version === 1 && stored.operations) Object.assign(policy.operations, stored.operations)
     publicContact.value = settings['store.publicContact'] !== false
     communityEnabled.value = settings['community.enabled'] === true
+    vtpUrl.value = typeof settings['community.vtpUrl'] === 'string' ? settings['community.vtpUrl'] : ''
     staffTwoFactor.value = settings['security.staffTwoFactorRequired'] === true
     const storedRelease = settings['app.android'] as Partial<typeof androidRelease> | undefined
     if (storedRelease) Object.assign(androidRelease, storedRelease)
@@ -443,6 +466,22 @@ async function toggleCommunity() {
     communityEnabled.value = settings['community.enabled'] === true
   } catch (e) {
     error.value = getApiErrorMessage(e, 'No se pudo guardar el ajuste')
+  } finally {
+    saving.value = false
+  }
+}
+
+async function saveVtpUrl() {
+  if (!isSuperAdmin.value || saving.value) return
+  saving.value = true
+  error.value = null
+  try {
+    const settings = await patch<Record<string, unknown>>('/platform-settings/community.vtpUrl', {
+      value: vtpUrl.value.trim(),
+    })
+    vtpUrl.value = typeof settings['community.vtpUrl'] === 'string' ? settings['community.vtpUrl'] : ''
+  } catch (e) {
+    error.value = getApiErrorMessage(e, 'No se pudo guardar el enlace')
   } finally {
     saving.value = false
   }

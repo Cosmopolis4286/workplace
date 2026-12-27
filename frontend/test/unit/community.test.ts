@@ -76,3 +76,15 @@ describe('imageCompress y vecino útil', () => {
     expect(memberSince('2026-03-15T00:00:00Z')).toMatch(/2026/)
   })
 })
+
+import { zoneLabel } from '../../utils/community'
+
+describe('zonas de capitán', () => {
+  it('muestra parroquia y municipio, o solo el municipio', () => {
+    expect(zoneLabel({ municipality: 'Casacoima', parish: 'El Triunfo' })).toBe('El Triunfo, Casacoima')
+    expect(zoneLabel({ municipality: 'Casacoima', parish: '' })).toBe('Casacoima')
+  })
+  it('/nexo/capitan es una ruta de Nexo (la propia página pide sesión)', () => {
+    expect(isPublicRoute('/nexo/capitan')).toBe(true)
+  })
+})
