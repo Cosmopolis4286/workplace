@@ -33,6 +33,7 @@ describe('MenuService', () => {
       updateMany: jest.fn(),
     },
     follow: { findMany: jest.fn() },
+    productFavorite: { findMany: jest.fn(), updateMany: jest.fn() },
     category: {
       findMany: jest.fn(),
       findUnique: jest.fn(),
@@ -85,6 +86,7 @@ describe('MenuService', () => {
   const mockNotificationsService = {
     notifyLowStock: jest.fn(),
     notifyStoreOffer: jest.fn().mockResolvedValue(undefined),
+    notifyFavoritePriceDrop: jest.fn().mockResolvedValue(undefined),
   };
 
   const mockI18nService = {
@@ -757,6 +759,136 @@ describe('MenuService', () => {
       it('si falla el aviso, la edición del producto igual se guarda', async () => {
         setup();
         mockPrismaService.follow.findMany.mockRejectedValue(new Error('db'));
+        await expect(edit()).resolves.toMatchObject({ id: 'p1' });
+        await flush();
+      });
+    });
+
+    describe('aviso de bajada de precio a favoritos', () => {
+      const flush = () => new Promise((r) => setImmediate(r));
+
+      function setup(over: any = {}) {
+        mockPrismaService.commerce.findUnique.mockResolvedValue({
+          id: 'commerce-123',
+          name: 'Panadería Ana',
+          slug: 'ana',
+          isPublic: true,
+          userId: 'owner-1',
+          settings: { currency: 'USD' },
+          ...over.commerce,
+        });
+        mockPrismaService.commerce.updateMany.mockResolvedValue({ count: 0 });
+        mockPrismaService.follow.findMany.mockResolvedValue([]);
+        mockPrismaService.productFavorite.findMany.mockResolvedValue(
+          over.favorites ?? [{ userId: 'u1' }, { userId: 'u2' }]
+        );
+        mockPrismaService.productFavorite.updateMany.mockResolvedValue({
+          count: over.claimed ?? 1,
+        });
+        mockPrismaService.product.findUnique.mockResolvedValue({
+          id: 'p1',
+          commerceId: 'commerce-123',
+          price: over.prevPrice ?? 10,
+          compareAtPrice: null,
+          stock: 5,
+          minStock: 5,
+          maxStock: 100,
+          status: 'AVAILABLE',
+          isBundle: false,
+        });
+        mockPrismaService.product.update.mockResolvedValue({
+          id: 'p1',
+          name: 'Pan',
+          price: over.newPrice ?? 8,
+          compareAtPrice: null,
+          forSale: true,
+          status: 'AVAILABLE',
+          ...over.updated,
+        });
+      }
+      const edit = (price = 8) =>
+        service.updateProduct('user-123', 'p1', { price });
+
+      it('avisa a quienes lo tienen en favoritos cuando el precio baja de verdad', async () => {
+        setup();
+        await edit();
+        await flush();
+        expect(
+          mockNotificationsService.notifyFavoritePriceDrop
+        ).toHaveBeenCalledTimes(2);
+        expect(
+          mockNotificationsService.notifyFavoritePriceDrop
+        ).toHaveBeenCalledWith(
+          'u1',
+          expect.objectContaining({
+            productName: 'Pan',
+            storeName: 'Panadería Ana',
+            priceLabel: '$8.00',
+            previousLabel: '$10.00',
+            percent: 20,
+            link: '/loja/ana/p/p1',
+          })
+        );
+      });
+
+      it('no avisa a la persona dueña de la tienda ni a cuentas suspendidas', async () => {
+        setup();
+        await edit();
+        await flush();
+        const where =
+          mockPrismaService.productFavorite.findMany.mock.calls[0][0].where;
+        expect(where.userId).toEqual({ not: 'owner-1' });
+        expect(where.user).toEqual({ isActive: true });
+        expect(where.productId).toBe('p1');
+      });
+
+      it('un descuento menor a 10% o una subida no avisa', async () => {
+        setup({ newPrice: 9.5 });
+        await edit(9.5);
+        await flush();
+        setup({ newPrice: 12 });
+        await edit(12);
+        await flush();
+        expect(
+          mockPrismaService.productFavorite.findMany
+        ).not.toHaveBeenCalled();
+        expect(
+          mockNotificationsService.notifyFavoritePriceDrop
+        ).not.toHaveBeenCalled();
+      });
+
+      it('un favorito ya avisado hoy no recibe otro aviso (reserva atómica)', async () => {
+        setup({ claimed: 0 });
+        await edit();
+        await flush();
+        expect(
+          mockNotificationsService.notifyFavoritePriceDrop
+        ).not.toHaveBeenCalled();
+        const claim =
+          mockPrismaService.productFavorite.updateMany.mock.calls[0][0];
+        expect(claim.where.OR).toEqual([
+          { priceAlertAt: null },
+          { priceAlertAt: { lt: expect.any(Date) } },
+        ]);
+      });
+
+      it('tiendas ocultas y productos no disponibles no avisan', async () => {
+        setup({ commerce: { isPublic: false } });
+        await edit();
+        await flush();
+        setup({ updated: { status: 'UNAVAILABLE' } });
+        await edit();
+        await flush();
+        expect(
+          mockNotificationsService.notifyFavoritePriceDrop
+        ).not.toHaveBeenCalled();
+      });
+
+      it('si falla el aviso, la edición igual se guarda', async () => {
+        setup();
+        mockPrismaService.productFavorite.findMany.mockRejectedValue(
+          new Error('db')
+        );
         await expect(edit()).resolves.toMatchObject({ id: 'p1' });
         await flush();
       });

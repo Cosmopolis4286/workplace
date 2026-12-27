@@ -279,6 +279,26 @@ describe('NotificationsService', () => {
         expect(text).toContain('/my-deliveries');
       });
 
+      it('un favorito que bajó de precio llega por Telegram, con el precio y el enlace al producto', async () => {
+        await service.notifyFavoritePriceDrop('user-1', {
+          productName: 'Pan <dulce>',
+          storeName: 'Panadería Ana',
+          priceLabel: '$8.00',
+          previousLabel: '$10.00',
+          percent: 20,
+          link: '/loja/ana/p/p1',
+        });
+        const data =
+          mockPrismaService.notification.create.mock.calls.at(-1)[0].data;
+        expect(data.link).toBe('/loja/ana/p/p1');
+        expect(data.message).toContain('antes $10.00, -20%');
+        expect(mockTelegram.notifyUser).toHaveBeenCalledTimes(1);
+        const [userId, text] = mockTelegram.notifyUser.mock.calls[0];
+        expect(userId).toBe('user-1');
+        expect(text).toContain('Pan &lt;dulce&gt;');
+        expect(text).toContain('/loja/ana/p/p1');
+      });
+
       it('el repartidor anterior y la rendición también llegan por Telegram', async () => {
         await service.notifyDriverUnassigned('old-user', {
           orderNumber: 'A-1',

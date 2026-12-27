@@ -4,6 +4,12 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Aviso de bajada de precio de favoritos (2026-12-27)
+- **Quien guardó un producto como favorito recibe un aviso** (bandeja, push y Telegram, con el enlace al producto) cuando el precio de venta baja de verdad: al menos 10%, haya o no «oferta» marcada. Retoques menores o subidas no avisan.
+- **Sin spam:** máximo un aviso por persona y producto al día (reserva atómica por favorito, columna `priceAlertAt`), hasta 500 personas por cambio; no se avisa a la persona dueña de la tienda, a cuentas suspendidas, ni de tiendas ocultas o productos no disponibles. Si el aviso falla, la edición del producto igual se guarda.
+- Convive con el aviso a seguidores de la tienda: son listas distintas y cada una tiene su propio límite.
+- Migración `20261227160000_favorite_price_alert`.
+
 ### Nexo Comunidad, etapa 2: fotos, vecino útil, seguidos y resumen semanal (2026-12-27)
 - **Fotos:** hasta 3 por publicación. La app las reduce antes de subirlas (máx. 1280 px, JPEG) para gastar pocos datos, y el servidor solo acepta jpeg, png o webp, verifica el contenido real del archivo y descarta cualquier URL que no sea una foto subida por Nexo. Se borran del disco cuando se retira o borra la publicación.
 - **Vecino útil:** quien publicó marca la respuesta que le sirvió con «Me ayudó» (y puede quitarla). El vecino recibe un aviso de agradecimiento y gana la insignia «Ha ayudado» (1+) o «Vecino útil» (3+). No se puede marcar la propia respuesta.

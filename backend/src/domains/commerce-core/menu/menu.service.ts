@@ -12,6 +12,7 @@ import { Prisma, ProductStatus } from '@prisma/client';
 import {
   offerDiscountPercent,
   startsNotifiableOffer,
+  priceDropPercent,
 } from '../../../common/utils/offer.util';
 import { parseExpiry } from '../../operations/stock-losses/expiry.util';
 import { PrismaService } from '../../../prisma/prisma.service';
@@ -69,6 +70,8 @@ export function stockColumns(
 // Avisos de oferta a seguidores: 1 por tienda al día, a los últimos 500 seguidores.
 const OFFER_NOTICE_COOLDOWN_MS = 24 * 60 * 60 * 1000;
 const MAX_OFFER_NOTICE_FOLLOWERS = 500;
+const FAVORITE_ALERT_COOLDOWN_MS = 24 * 60 * 60 * 1000;
+const MAX_FAVORITE_ALERTS = 500;
 
 /** El precio anterior de una oferta debe ser mayor que el precio actual. */
 export function assertCompareAtPrice(
@@ -666,14 +669,94 @@ export class MenuService {
   ) {
     if (
       product.forSale === false ||
-      product.status !== ProductStatus.AVAILABLE ||
-      !startsNotifiableOffer(prev as any, product)
+      product.status !== ProductStatus.AVAILABLE
     ) {
       return;
     }
+    // Quien guardó el producto como favorito recibe el aviso cuando el precio
+    // baja de verdad, haya o no «oferta» marcada.
+    const drop = prev ? priceDropPercent(prev.price, product.price) : null;
+    if (drop !== null) {
+      this.notifyFavoritersOfDrop(commerceId, product, prev!.price, drop).catch(
+        (err) =>
+          this.logger.warn(
+            `No se pudo avisar la bajada a favoritos: ${err?.message ?? err}`
+          )
+      );
+    }
+    if (!startsNotifiableOffer(prev as any, product)) return;
     this.notifyFollowersOfOffer(commerceId, product).catch((err) =>
       this.logger.warn(`No se pudo avisar la oferta: ${err?.message ?? err}`)
     );
+  }
+
+  /**
+   * Avisa a quienes tienen el producto en favoritos que su precio bajó. Máximo
+   * un aviso por persona y producto al día: la reserva es atómica por favorito,
+   * así que ediciones simultáneas o un sube-y-baja no repiten el aviso. El
+   * dueño de la tienda y las cuentas suspendidas no reciben nada.
+   */
+  private async notifyFavoritersOfDrop(
+    commerceId: string,
+    product: any,
+    previousPrice: unknown,
+    percent: number
+  ) {
+    const commerce = await this.prisma.commerce.findUnique({
+      where: { id: commerceId },
+      select: {
+        name: true,
+        slug: true,
+        isPublic: true,
+        userId: true,
+        settings: { select: { currency: true } },
+      },
+    });
+    if (!commerce?.slug || !commerce.isPublic) return;
+
+    const now = new Date();
+    const cutoff = new Date(now.getTime() - FAVORITE_ALERT_COOLDOWN_MS);
+    const favorites = await this.prisma.productFavorite.findMany({
+      where: {
+        productId: product.id,
+        userId: { not: commerce.userId },
+        user: { isActive: true },
+        OR: [{ priceAlertAt: null }, { priceAlertAt: { lt: cutoff } }],
+      },
+      select: { userId: true },
+      take: MAX_FAVORITE_ALERTS,
+    });
+    if (!favorites.length) return;
+
+    const money = (n: unknown) =>
+      commerce.settings?.currency === 'VES'
+        ? `Bs. ${Number(n).toFixed(2)}`
+        : `$${Number(n).toFixed(2)}`;
+    const info = {
+      productName: product.name,
+      storeName: commerce.name,
+      priceLabel: money(product.price),
+      previousLabel: money(previousPrice),
+      percent,
+      link: `/loja/${commerce.slug}/p/${product.id}`,
+    };
+    for (let i = 0; i < favorites.length; i += 20) {
+      await Promise.allSettled(
+        favorites.slice(i, i + 20).map(async (f) => {
+          const claimed = await this.prisma.productFavorite.updateMany({
+            where: {
+              userId: f.userId,
+              productId: product.id,
+              OR: [{ priceAlertAt: null }, { priceAlertAt: { lt: cutoff } }],
+            },
+            data: { priceAlertAt: now },
+          });
+          if (claimed.count === 1) {
+            await this.notifications.notifyFavoritePriceDrop(f.userId, info);
+          }
+        })
+      );
+    }
   }
 
   private async notifyFollowersOfOffer(commerceId: string, product: any) {
