@@ -47,6 +47,9 @@ export const appConfig = {
   frontendUrl: (): string =>
     (raw('FRONTEND_URL') ?? DEFAULT_FRONTEND_URL).replace(/\/+$/, ''),
 
+  /** Canal de Telegram para el resumen diario (@usuario o id numérico); vacío = apagado. */
+  telegramChannelId: (): string | undefined => raw('TELEGRAM_CHANNEL_ID'),
+
   build: () => ({
     version: raw('APP_VERSION') ?? '1.0.0',
     sha: raw('GIT_SHA') ?? 'unknown',

@@ -80,6 +80,7 @@ import { AdminQueueModule } from './domains/platform/admin-queue/admin-queue.mod
 import { AiOrchestratorModule } from './domains/platform/ai-orchestrator/ai-orchestrator.module';
 import { GroupBuyingModule } from './domains/commerce-core/group-buying/group-buying.module';
 import { PreorderLotsModule } from './domains/commerce-core/preorder-lots/preorder-lots.module';
+import { ChannelDigestModule } from './domains/commerce-core/channel-digest/channel-digest.module';
 import { QuotesModule } from './domains/operations/quotes/quotes.module';
 import { StockLossesModule } from './domains/operations/stock-losses/stock-losses.module';
 import { MatchingModule } from './domains/commerce-core/matching/matching.module';
@@ -182,6 +183,7 @@ import { appConfig } from './config/app-config';
     ReputationModule,
     GroupBuyingModule,
     PreorderLotsModule,
+    ChannelDigestModule,
     QuotesModule,
     StockLossesModule,
     MatchingModule,

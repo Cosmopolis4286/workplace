@@ -52,6 +52,11 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     await this.client.setex(key, seconds, value);
   }
 
+  /** Crea la clave solo si no existe (con vencimiento): true si la tomó. */
+  async setNx(key: string, seconds: number, value: string): Promise<boolean> {
+    return (await this.client.set(key, value, 'EX', seconds, 'NX')) === 'OK';
+  }
+
   async get(key: string): Promise<string | null> {
     return await this.client.get(key);
   }
