@@ -15,6 +15,8 @@ import { StockNoticesService } from './stock-notices.service';
 import { WantedService } from './wanted.service';
 import { PlatformDeliveryService } from './platform-delivery.service';
 
+import { DeliveryModule } from '../../operations/delivery/delivery.module';
+
 @Module({
   imports: [
     PrismaModule,
@@ -23,6 +25,7 @@ import { PlatformDeliveryService } from './platform-delivery.service';
     PlatformFeesModule,
     UsageCreditsModule,
     FeatureGrantsModule,
+    DeliveryModule,
   ],
   controllers: [CatalogController],
   providers: [

@@ -262,7 +262,17 @@ describe('cancelar un pedido con repartidor de la plataforma', () => {
     const notifications: any = {
       createForUser: jest.fn().mockResolvedValue({}),
     };
-    const svc = new CatalogService(prisma, notifications, {} as any, {} as any);
+    const svc = new CatalogService(
+      prisma,
+      notifications,
+      {} as any,
+      {} as any,
+      {
+        cancelForCatalogOrder: jest
+          .fn()
+          .mockResolvedValue({ cancelled: false }),
+      } as any
+    );
     return { svc, prisma, notifications };
   }
 
