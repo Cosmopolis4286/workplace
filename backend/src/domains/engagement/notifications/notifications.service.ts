@@ -1,3 +1,4 @@
+import { appConfig } from '../../../config/app-config';
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { NotificationType, Prisma } from '@prisma/client';
@@ -203,7 +204,13 @@ export class NotificationsService {
   private sendTelegramCopy(userId: string, dto: CreateNotificationDto) {
     const escape = (v: string) =>
       v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    const text = `<b>${escape(dto.title)}</b>\n${escape(dto.message)}`;
+    // Avisos de entregas: con el enlace (seguimiento o «Mis entregas») para
+    // abrirlo desde el chat.
+    const link =
+      dto.type === NotificationType.DELIVERY && dto.link?.startsWith('/')
+        ? `\n${escape(appConfig.frontendUrl())}${escape(dto.link)}`
+        : '';
+    const text = `<b>${escape(dto.title)}</b>\n${escape(dto.message)}${link}`;
     // Sin await: Telegram no debe frenar la operación que notifica.
     this.telegram.notifyUser(userId, text).catch(() => {});
   }
@@ -943,22 +950,28 @@ export class NotificationsService {
     if (!message) return null;
     // createForUser (no create): `create` recibe el id de un COMERCIO, y con el id
     // de un usuario la FK de la notificación fallaba y el aviso se perdía en silencio.
-    return this.createForUser(customerUserId, {
-      type: NotificationType.DELIVERY,
-      title: `📦 Tu pedido #${input.orderNumber} de ${input.commerceName}`,
-      message,
-      color: ['CANCELLED', 'FAILED'].includes(input.status)
-        ? 'red'
-        : input.status === 'DELIVERED'
-          ? 'green'
-          : 'blue',
-      link: `/delivery-tracking/${input.deliveryId}`,
-      metadata: {
-        deliveryId: input.deliveryId,
-        orderNumber: input.orderNumber,
-        status: input.status,
+    return this.createForUser(
+      customerUserId,
+      {
+        type: NotificationType.DELIVERY,
+        title: `📦 Tu pedido #${input.orderNumber} de ${input.commerceName}`,
+        message,
+        color: ['CANCELLED', 'FAILED'].includes(input.status)
+          ? 'red'
+          : input.status === 'DELIVERED'
+            ? 'green'
+            : 'blue',
+        link: `/delivery-tracking/${input.deliveryId}`,
+        metadata: {
+          deliveryId: input.deliveryId,
+          orderNumber: input.orderNumber,
+          status: input.status,
+        },
       },
-    });
+      // «Va a recoger» es ruido; el resto el cliente quiere verlo aunque tenga
+      // la app cerrada o mala señal.
+      { telegram: input.status !== 'PICKING_UP' }
+    );
   }
 
   /**
@@ -974,17 +987,21 @@ export class NotificationsService {
       address: string;
     }
   ) {
-    return this.createForUser(driverUserId, {
-      type: NotificationType.DELIVERY,
-      title: `🛵 Nueva entrega #${input.orderNumber}`,
-      message: `${input.commerceName} te asignó una entrega en ${input.address.slice(0, 80)}.`,
-      color: 'blue',
-      link: '/my-deliveries',
-      metadata: {
-        deliveryId: input.deliveryId,
-        orderNumber: input.orderNumber,
+    return this.createForUser(
+      driverUserId,
+      {
+        type: NotificationType.DELIVERY,
+        title: `🛵 Nueva entrega #${input.orderNumber}`,
+        message: `${input.commerceName} te asignó una entrega en ${input.address.slice(0, 80)}.`,
+        color: 'blue',
+        link: '/my-deliveries',
+        metadata: {
+          deliveryId: input.deliveryId,
+          orderNumber: input.orderNumber,
+        },
       },
-    });
+      { telegram: true }
+    );
   }
 
   /** Al repartidor anterior: la entrega pasó a otro y ya no debe ir. */
@@ -992,14 +1009,18 @@ export class NotificationsService {
     driverUserId: string,
     input: { orderNumber: string; commerceName: string }
   ) {
-    return this.createForUser(driverUserId, {
-      type: NotificationType.DELIVERY,
-      title: `Entrega #${input.orderNumber} reasignada`,
-      message: `${input.commerceName} reasignó esta entrega a otro repartidor: ya no tienes que hacerla.`,
-      color: 'yellow',
-      link: '/my-deliveries',
-      metadata: { orderNumber: input.orderNumber },
-    });
+    return this.createForUser(
+      driverUserId,
+      {
+        type: NotificationType.DELIVERY,
+        title: `Entrega #${input.orderNumber} reasignada`,
+        message: `${input.commerceName} reasignó esta entrega a otro repartidor: ya no tienes que hacerla.`,
+        color: 'yellow',
+        link: '/my-deliveries',
+        metadata: { orderNumber: input.orderNumber },
+      },
+      { telegram: true }
+    );
   }
 
   /** Al repartidor: el pedido se canceló y ya no hace falta llevarlo. */
@@ -1045,13 +1066,17 @@ export class NotificationsService {
       moved < 0
         ? `te pagó $${Math.abs(moved).toFixed(2)}`
         : `recibió $${moved.toFixed(2)} de tu efectivo`;
-    return this.createForUser(driverUserId, {
-      type: NotificationType.DELIVERY,
-      title: '💵 Rendición registrada',
-      message: `${input.commerceName} registró tu rendición: ${movement}. Tu ganancia por envíos: $${input.earnings}. ${detail}`,
-      color: diff === 0 ? 'green' : 'yellow',
-      link: '/my-deliveries',
-    });
+    return this.createForUser(
+      driverUserId,
+      {
+        type: NotificationType.DELIVERY,
+        title: '💵 Rendición registrada',
+        message: `${input.commerceName} registró tu rendición: ${movement}. Tu ganancia por envíos: $${input.earnings}. ${detail}`,
+        color: diff === 0 ? 'green' : 'yellow',
+        link: '/my-deliveries',
+      },
+      { telegram: true }
+    );
   }
 
   async notifyDriverGraceExpiringSoon(

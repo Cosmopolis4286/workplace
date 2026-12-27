@@ -235,6 +235,101 @@ describe('NotificationsService', () => {
       expect(data.message).toContain('Calle 1');
     });
 
+    describe('copia por Telegram de las entregas', () => {
+      beforeEach(() => mockTelegram.notifyUser.mockClear());
+
+      it.each(['ASSIGNED', 'IN_TRANSIT', 'DELIVERED', 'CANCELLED', 'FAILED'])(
+        'el cliente recibe por Telegram el estado %s, con el enlace de seguimiento',
+        async (status) => {
+          await service.notifyCustomerDeliveryStatus('user-1', {
+            deliveryId: 'd1',
+            orderNumber: 'A-1',
+            commerceName: 'Panadería',
+            status,
+            failureReason: 'No estaba',
+          });
+          expect(mockTelegram.notifyUser).toHaveBeenCalledTimes(1);
+          const [userId, text] = mockTelegram.notifyUser.mock.calls[0];
+          expect(userId).toBe('user-1');
+          expect(text).toContain('/delivery-tracking/d1');
+        }
+      );
+
+      it('«va a recoger» no se manda por Telegram (es ruido)', async () => {
+        await service.notifyCustomerDeliveryStatus('user-1', {
+          deliveryId: 'd1',
+          orderNumber: 'A-1',
+          commerceName: 'Panadería',
+          status: 'PICKING_UP',
+        });
+        expect(mockTelegram.notifyUser).not.toHaveBeenCalled();
+      });
+
+      it('el repartidor recibe por Telegram la asignación, con enlace a Mis entregas', async () => {
+        await service.notifyDriverAssigned('driver-user', {
+          deliveryId: 'd1',
+          orderNumber: 'A-1',
+          commerceName: 'Panadería',
+          address: 'Calle 1 <esquina>',
+        });
+        const [userId, text] = mockTelegram.notifyUser.mock.calls[0];
+        expect(userId).toBe('driver-user');
+        expect(text).toContain('Nueva entrega #A-1');
+        expect(text).toContain('Calle 1 &lt;esquina&gt;');
+        expect(text).toContain('/my-deliveries');
+      });
+
+      it('el repartidor anterior y la rendición también llegan por Telegram', async () => {
+        await service.notifyDriverUnassigned('old-user', {
+          orderNumber: 'A-1',
+          commerceName: 'Panadería',
+        });
+        await service.notifyDriverSettlement('drv-user', {
+          commerceName: 'Panadería',
+          earnings: '2.00',
+          cashReceived: '12.00',
+          difference: '0.00',
+        });
+        expect(mockTelegram.notifyUser).toHaveBeenCalledTimes(2);
+        expect(
+          mockTelegram.notifyUser.mock.calls.map((c: any[]) => c[0])
+        ).toEqual(['old-user', 'drv-user']);
+      });
+
+      it('si el usuario apagó Telegram, no se manda', async () => {
+        mockPrismaService.profileSettings.findUnique.mockResolvedValue({
+          notificationPrefs: {
+            channels: { push: true, email: true, telegram: false },
+            muted: [],
+          },
+        });
+        await service.notifyDriverAssigned('driver-user', {
+          deliveryId: 'd1',
+          orderNumber: 'A-1',
+          commerceName: 'Panadería',
+          address: 'Calle 1',
+        });
+        expect(mockTelegram.notifyUser).not.toHaveBeenCalled();
+      });
+
+      it('los avisos que no son de entregas no llevan enlace extra', async () => {
+        await service.createForUser(
+          'u1',
+          {
+            type: 'ORDER',
+            title: 'Pago',
+            message: 'ok',
+            link: '/orders',
+          } as any,
+          { telegram: true }
+        );
+        expect(mockTelegram.notifyUser).toHaveBeenCalledWith(
+          'u1',
+          '<b>Pago</b>\nok'
+        );
+      });
+    });
+
     it('el repartidor anterior sabe que ya no le toca', async () => {
       await service.notifyDriverUnassigned('old-user', {
         orderNumber: 'A-1',
