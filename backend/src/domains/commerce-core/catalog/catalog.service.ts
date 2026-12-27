@@ -76,6 +76,7 @@ import {
   toNumber,
 } from '../../../common/money/money';
 import { appConfig } from '../../../config/app-config';
+import { planReorder } from './reorder.util';
 
 // Pedidos sin atender (PENDING/SEEN) que un comprador puede tener abiertos.
 export const MAX_OPEN_ORDERS_PER_COMMERCE = 3;
@@ -2448,6 +2449,39 @@ export class CatalogService {
       page,
       limit,
       totalPages: Math.ceil(total / limit),
+    };
+  }
+
+  /**
+   * «Pedir de nuevo»: los productos de un pedido anterior del comprador, tal
+   * como están hoy (precio actual, solo lo que se sigue vendiendo). Solo el
+   * comprador puede pedirlo; el pedido viejo no se modifica.
+   */
+  async getReorder(orderId: string, userId: string) {
+    const order = await this.prisma.catalogOrder.findFirst({
+      where: { id: orderId, requesterId: userId },
+      select: {
+        commerceId: true,
+        commerceName: true,
+        items: {
+          select: {
+            productId: true,
+            productName: true,
+            unitPrice: true,
+            quantity: true,
+          },
+        },
+      },
+    });
+    if (!order) throw new NotFoundException('Pedido no encontrado');
+    const products = await this.findPublicByIds(
+      order.items.map((i) => i.productId),
+      userId
+    );
+    return {
+      commerceId: order.commerceId,
+      commerceName: order.commerceName,
+      ...planReorder(order.items, products),
     };
   }
 

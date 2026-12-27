@@ -92,6 +92,7 @@ describe('CatalogService', () => {
         create: jest.fn(),
         // Pedidos sin atender del comprador (límite antiabuso).
         count: jest.fn().mockResolvedValue(0),
+        findFirst: jest.fn(),
       },
       catalogBuyerBlock: {
         findUnique: jest.fn().mockResolvedValue(null),
@@ -145,6 +146,50 @@ describe('CatalogService', () => {
     }).compile();
 
     service = module.get<CatalogService>(CatalogService);
+  });
+
+  describe('getReorder (pedir de nuevo)', () => {
+    const order = {
+      commerceId: COMMERCE_ID,
+      commerceName: 'Pastelería Ana',
+      items: [
+        { productId: 'p1', productName: 'Torta', unitPrice: 25, quantity: 2 },
+        { productId: 'p2', productName: 'Pan', unitPrice: 1, quantity: 6 },
+        { productId: 'p3', productName: 'Quesillo', unitPrice: 4, quantity: 1 },
+      ],
+    };
+
+    it('solo el comprador puede pedirlo de nuevo', async () => {
+      mockPrismaService.catalogOrder.findFirst.mockResolvedValue(null);
+      await expect(service.getReorder('o1', 'otra-persona')).rejects.toThrow(
+        'Pedido no encontrado'
+      );
+      expect(mockPrismaService.catalogOrder.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'o1', requesterId: 'otra-persona' },
+        })
+      );
+    });
+
+    it('devuelve lo disponible con el precio de hoy y avisa de lo que ya no está', async () => {
+      mockPrismaService.catalogOrder.findFirst.mockResolvedValue(order);
+      jest.spyOn(service, 'findPublicByIds').mockResolvedValue([
+        { id: 'p1', price: 25 },
+        { id: 'p2', price: 1.5 },
+      ] as any);
+      const res = await service.getReorder('o1', REQUESTER_ID);
+      expect(service.findPublicByIds).toHaveBeenCalledWith(
+        ['p1', 'p2', 'p3'],
+        REQUESTER_ID
+      );
+      expect(res.commerceName).toBe('Pastelería Ana');
+      expect(res.items.map((i) => [i.product.id, i.quantity])).toEqual([
+        ['p1', 2],
+        ['p2', 6],
+      ]);
+      expect(res.unavailable).toEqual(['Quesillo']);
+      expect(res.priceChanges).toEqual([{ name: 'Pan', was: 1, now: 1.5 }]);
+    });
   });
 
   describe('bloqueo de compradores', () => {
