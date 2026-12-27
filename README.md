@@ -30,9 +30,11 @@ workplace/
 │   │       ├── identity-access/  # auth, users, profiles, profile-activations,
 │   │       │                     #   permissions (RBAC), kyc, audit
 │   │       ├── commerce-core/    # menu, catalog, services, matching, search,
-│   │       │                     #   branches, employees, group-buying
+│   │       │                     #   branches, employees, group-buying,
+│   │       │                     #   preorder-lots, promoters, pilot
 │   │       ├── operations/       # orders, customers, delivery, rides, cash,
-│   │       │                     #   expenses, purchases, suppliers, appointments…
+│   │       │                     #   expenses, purchases, suppliers, quotes,
+│   │       │                     #   stock-losses, appointments…
 │   │       ├── money/            # plans, wallets, escrow, exchange-rates,
 │   │       │                     #   platform-fees, bnpl, accounts…
 │   │       ├── engagement/       # analytics, notifications, mail, reports, telegram
@@ -45,7 +47,7 @@ workplace/
 │       ├── seed.js               # Seed idempotente (catálogos, planes, usuarios demo)
 │       ├── permission-defaults.js
 │       └── data/                 # Datos de seed (catalog-categories.js, ve-locations.json)
-├── docs/                     # Deploy, Codecov
+├── docs/                     # Índice en docs/README.md: deploy, arquitectura, plan del piloto…
 ├── monitoring/ loki/ promtail/   # Observabilidad (Grafana, Prometheus, Loki)
 ├── traefik/ security/ pgbouncer/ redis/  # Infraestructura
 ├── scripts/                  # Scripts de CI/deploy
@@ -140,10 +142,10 @@ El sidebar (`GET /navigation`), los widgets del dashboard y el middleware de rut
 | Área | Módulos |
 |------|---------|
 | Catálogo | Menú/productos (búsqueda, acciones masivas, reordenamiento drag-and-drop, bundles), servicios por categoría/modalidad, catálogo público `/loja/[slug]` |
-| Ventas y operaciones | Pedidos y POS, clientes, delivery y repartidores, caja, gastos, compras, proveedores, cuentas por cobrar/pagar, reservas |
+| Ventas y operaciones | Pedidos y POS, clientes, delivery y repartidores (propios o de la plataforma), caja, gastos, compras, proveedores, cuentas por cobrar/pagar, presupuestos, vencimientos y mermas, reservas |
 | Personas | Perfiles múltiples, solicitudes de servicio, empleos y postulaciones, empleados, sucursales |
 | Dinero | Planes y límites, wallets, Pago Protegido (escrow) con disputas, tasas de cambio con sincronización BCV automática, comisiones de plataforma, BNPL |
-| Red | Matching por precio/distancia/reputación, WorkPlace Score, compra agrupada B2B |
+| Red | Matching por precio/distancia/reputación, WorkPlace Score, compra agrupada B2B, lotes por preventa, red de comida, promotores |
 | Plataforma | Notificaciones (REST + Socket.io), analytics y reportes, i18n, administración de categorías/planes/módulos |
 
 ## Tech stack
@@ -169,17 +171,38 @@ npx --prefix frontend cap sync android
 npx --prefix frontend cap open android
 ```
 
-Detalles en [`CAPACITOR_MOBILE_APP.md`](./CAPACITOR_MOBILE_APP.md), [`frontend/docs/CAPACITOR_APK_BUILD.md`](./frontend/docs/CAPACITOR_APK_BUILD.md) y [`frontend/docs/PUSH_NOTIFICATIONS.md`](./frontend/docs/PUSH_NOTIFICATIONS.md).
+Detalles en [`frontend/docs/CAPACITOR_APK_BUILD.md`](./frontend/docs/CAPACITOR_APK_BUILD.md) y [`frontend/docs/PUSH_NOTIFICATIONS.md`](./frontend/docs/PUSH_NOTIFICATIONS.md).
+
+## Piloto de Casacoima (El Triunfo y Sierra Imataca)
+
+WorkPlace se prueba como **red económica local**: primero conectar, después facilitar operaciones, al final automatizar y monetizar. Estado de cada fase en [`docs/plans/red-economica-casacoima.md`](./docs/plans/red-economica-casacoima.md). Lo que ya existe para el piloto:
+
+| Función | Dónde |
+|---------|-------|
+| Descubrir sin cuenta: directorio, tiendas, servicios | `/explorar`, `/loja/:slug`, `/servicio/:id` |
+| **Red de comida** con reparto de WorkPlace para locales sin repartidor | `/comida`; Configuración → Operaciones → «Repartidores de WorkPlace» |
+| Lotes de pescado/marisco por preventa, con cadena de frío y **reserva sin cuenta** por enlace de WhatsApp | `/lotes`, `/lote/:id`, `/reserva/:token` |
+| Promotores que dan de alta comercios en nombre del dueño (auditado) | `/promotor`, `/promotores`, `/reclamar` |
+| Panel del piloto por localidad y metas | `/pilot-admin` |
+| Ventas rápidas sin señal, caja, fiados con cola de cobro, inventario con stock fraccionario, vencimientos y mermas | `/quick-sales`, `/mermas` y módulos de operaciones |
+| Calculadoras (viaje, cotización, reposición), presupuestos con enlace, ingresos y gastos, cierre del día | Calculadoras y reportes |
+| Avisos: push, correo y **Telegram** (bot que vincula el chat del usuario); **WhatsApp solo como enlaces `wa.me`** con el mensaje listo | Configuración → Notificaciones |
+
+Interruptores: el administrador puede apagar un módulo para todos desde `/system-modules` y decidir qué módulos ve cada usuario.
+
+Reglas del piloto: WorkPlace **no custodia dinero de terceros** (los adelantos y el reparto se pagan directo entre las partes) y el chat interno oculta teléfonos y correos hasta que hay trato.
 
 ## Documentación
 
+Índice completo en [`docs/README.md`](./docs/README.md). Lo esencial:
+
 | Documento | Contenido |
 |-----------|-----------|
+| [`docs/plans/red-economica-casacoima.md`](./docs/plans/red-economica-casacoima.md) | Plan y estado del piloto |
+| [`docs/strategy/RED_ECONOMICA_CASACOIMA.md`](./docs/strategy/RED_ECONOMICA_CASACOIMA.md) | Estrategia, monetización y métricas |
 | [`WORKPLACE_VISION.md`](./WORKPLACE_VISION.md) | Visión del ecosistema y roadmap |
 | [`IDENTITY_ARCHITECTURE_PLAN.md`](./IDENTITY_ARCHITECTURE_PLAN.md) | Arquitectura de identidad y perfiles |
-| [`WORKPLACE_STATUS_FEEDBACK.md`](./WORKPLACE_STATUS_FEEDBACK.md) | Estado actual del producto |
-| [`V1_LAUNCH_READINESS.md`](./V1_LAUNCH_READINESS.md) | Checklist de lanzamiento |
-| [`docs/architecture/authentication-and-authorization.md`](./docs/architecture/authentication-and-authorization.md) | Flujo de autenticación, tokens, sesiones y autorización RBAC |
-| [`AUTH_FLOW_AUDIT.md`](./AUTH_FLOW_AUDIT.md) · [`FRONTEND_AUDIT.md`](./FRONTEND_AUDIT.md) | Auditorías |
-| [`docs/DEPLOY.md`](./docs/DEPLOY.md) · [`docs/DEPLOYMENT_GUIDE.md`](./docs/DEPLOYMENT_GUIDE.md) | Despliegue |
+| [`docs/architecture/authentication-and-authorization.md`](./docs/architecture/authentication-and-authorization.md) | Autenticación, tokens, sesiones y RBAC |
+| [`V1_LAUNCH_READINESS.md`](./V1_LAUNCH_READINESS.md) | Checklist de infraestructura y seguridad antes de producción |
+| [`docs/DEPLOY.md`](./docs/DEPLOY.md) · [`docs/VARIABLES_DE_ENTORNO.md`](./docs/VARIABLES_DE_ENTORNO.md) | Despliegue y variables de entorno |
 | [`.github/workflows/README.md`](./.github/workflows/README.md) | Pipelines de CI/CD |
