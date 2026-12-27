@@ -17,6 +17,7 @@
             Para dueños que aún no tienen cuenta. Le llegará un código por SMS: cuando te lo dicte, tendrás autorización por {{ LINK_DAYS }} días.
           </p>
           <input v-model="reg.businessName" class="input-field" placeholder="Nombre del negocio" maxlength="80" required />
+          <SectorPicker v-model="reg.sector" label="Ramo del negocio" required />
           <div class="grid grid-cols-2 gap-3">
             <input v-model="reg.ownerFirstName" class="input-field" placeholder="Nombre del dueño" maxlength="60" required />
             <input v-model="reg.ownerLastName" class="input-field" placeholder="Apellido" maxlength="60" required />
@@ -123,6 +124,8 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { UserGroupIcon } from '@heroicons/vue/24/outline'
 import PageHeader from '~/components/ui/PageHeader.vue'
 import PromoterCatalog from '~/components/promoter/PromoterCatalog.vue'
+import SectorPicker from '~/components/common/SectorPicker.vue'
+import type { CommerceSector } from '~/utils/commerceSectors'
 import { useApi } from '~/composables/core/useApi'
 import { useToast } from '~/composables/ui/useToast'
 import { useConfirm } from '~/composables/ui/useConfirm'
@@ -149,7 +152,7 @@ const me = ref<Me | null>(null)
 const links = ref<PromoterLinkRow[]>([])
 const selected = ref<{ id: string; name: string } | null>(null)
 const codes = reactive<Record<string, string>>({})
-const reg = reactive({ businessName: '', ownerFirstName: '', ownerLastName: '', ownerPhone: '' })
+const reg = reactive({ businessName: '', sector: '' as CommerceSector | '', ownerFirstName: '', ownerLastName: '', ownerPhone: '' })
 const link = reactive({ slug: '', ownerPhone: '' })
 
 const orderedLinks = computed(() => sortLinksByAttention(links.value))
@@ -184,13 +187,14 @@ async function guarded(action: () => Promise<void>, errorTitle: string) {
 
 const registerCommerce = () =>
   guarded(async () => {
-    const res = await post<{ codeSent: boolean }>('/promoters/commerces', { ...reg })
+    if (!reg.sector) { toast.error('Elige el ramo del negocio', 'Así lo encuentran los clientes en la búsqueda.'); return }
+    const res = await post<{ codeSent: boolean }>('/promoters/commerces', { ...reg, sector: reg.sector })
     if (res.codeSent) {
       toast.success('Negocio registrado', 'Le enviamos el código por SMS. Pídeselo para confirmar.')
     } else {
       toast.warning('Negocio registrado, pero no pudimos enviar el SMS', 'Usa "Reenviar código" en unos minutos.')
     }
-    Object.assign(reg, { businessName: '', ownerFirstName: '', ownerLastName: '', ownerPhone: '' })
+    Object.assign(reg, { businessName: '', sector: '', ownerFirstName: '', ownerLastName: '', ownerPhone: '' })
   }, 'No pudimos registrar el negocio')
 
 const requestLink = () =>

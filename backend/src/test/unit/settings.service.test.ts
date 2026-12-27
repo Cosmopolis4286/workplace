@@ -216,3 +216,65 @@ describe('SettingsService.updateNotificationSettings', () => {
     expect(result).toEqual({ notifyNewOrders: true });
   });
 });
+
+describe('SettingsService.updateBusinessName (ramo al crear la tienda)', () => {
+  async function build(accountType: 'COMMERCE' | 'FREELANCER') {
+    const update = jest.fn().mockResolvedValue({ id: 'c1' });
+    const freelancerStrategy = {
+      updateProfessionalName: jest.fn().mockResolvedValue({ ok: true }),
+    };
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        SettingsService,
+        {
+          provide: PrismaService,
+          useValue: { commerce: { update } },
+        },
+        { provide: RedisService, useValue: { del: jest.fn() } },
+        { provide: PLAN_LIMITS_FACADE, useValue: {} },
+        {
+          provide: AccountTypeResolver,
+          useValue: { resolve: jest.fn().mockResolvedValue(accountType) },
+        },
+        { provide: CapabilitiesService, useValue: { resolve: jest.fn() } },
+        {
+          provide: CommerceSettingsStrategy,
+          useValue: { getCommerce: jest.fn().mockResolvedValue({ id: 'c1' }) },
+        },
+        { provide: FreelancerSettingsStrategy, useValue: freelancerStrategy },
+      ],
+    }).compile();
+    return { service: module.get(SettingsService), update, freelancerStrategy };
+  }
+
+  it('guarda nombre y ramo del comercio juntos', async () => {
+    const { service, update } = await build('COMMERCE');
+    await service.updateBusinessName('u1', {
+      name: 'Ferretería La Unión',
+      sector: 'HARDWARE',
+    } as any);
+    expect(update.mock.calls[0][0].data).toMatchObject({
+      name: 'Ferretería La Unión',
+      sector: 'HARDWARE',
+    });
+  });
+
+  it('sin ramo solo cambia el nombre (no pisa el que ya tenía)', async () => {
+    const { service, update } = await build('COMMERCE');
+    await service.updateBusinessName('u1', { name: 'Nuevo nombre' } as any);
+    expect(update.mock.calls[0][0].data).not.toHaveProperty('sector');
+  });
+
+  it('una cuenta profesional no tiene tienda: ignora el ramo', async () => {
+    const { service, update, freelancerStrategy } = await build('FREELANCER');
+    await service.updateBusinessName('u1', {
+      name: 'Juan Pérez Diseño',
+      sector: 'FOOD',
+    } as any);
+    expect(update).not.toHaveBeenCalled();
+    expect(freelancerStrategy.updateProfessionalName).toHaveBeenCalledWith(
+      'u1',
+      'Juan Pérez Diseño'
+    );
+  });
+});

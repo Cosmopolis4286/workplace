@@ -334,6 +334,12 @@ export class UpdateBusinessNameDto {
   @MinLength(2)
   @MaxLength(80)
   name: string;
+
+  // Ramo del negocio (comida, bodega, ferretería…); lo ignora una cuenta
+  // profesional, que no tiene tienda.
+  @IsOptional()
+  @IsEnum(CommerceSector, { message: 'Elige un ramo de la lista' })
+  sector?: CommerceSector;
 }
 
 // Ubicación base fijada en el selector de mapa (COMMERCE o FREELANCER) —

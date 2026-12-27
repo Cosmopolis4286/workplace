@@ -27,6 +27,9 @@
         @blur="touch"
       />
 
+      <SectorPicker v-model="commerceSector" required />
+      <p v-if="sectorError" class="text-xs text-red-600" role="alert">{{ sectorError }}</p>
+
       <AuthButton
         type="submit"
         :text="t('auth.onboarding.submit')"
@@ -58,6 +61,8 @@ import { useApi } from '~/composables/core/useApi'
 import { useFormValidation } from '~/composables/ui/useFormValidation'
 import { getApiErrorMessage } from '~/composables/core/useApiErrors'
 import { useToast } from '~/composables/ui/useToast'
+import SectorPicker from '~/components/common/SectorPicker.vue'
+import type { CommerceSector } from '~/utils/commerceSectors'
 
 const { t } = useI18n()
 useHead({ title: () => `${t('auth.onboarding.title')} — ${t('common.appName')}` })
@@ -70,6 +75,8 @@ const toast = useToast()
 onMounted(() => { if (!isAuthenticated.value) navigateTo('/login') })
 
 const commerceName = ref('')
+const commerceSector = ref<CommerceSector | ''>('')
+const sectorError = ref('')
 const error = ref('')
 const touched = ref(false)
 const isLoading = ref(false)
@@ -81,11 +88,12 @@ function touch() {
 
 const handleSubmit = async () => {
   touch()
-  if (error.value) return
+  sectorError.value = commerceSector.value ? '' : 'Elige el ramo de tu negocio para que te encuentren al buscar'
+  if (error.value || sectorError.value) return
 
   isLoading.value = true
   try {
-    await patch('/settings/commerce', { name: commerceName.value })
+    await patch('/settings/commerce', { name: commerceName.value, sector: commerceSector.value })
     await navigateTo('/dashboard')
   } catch (err: unknown) {
     toast.error(getApiErrorMessage(err, t('auth.onboarding.saveError')))

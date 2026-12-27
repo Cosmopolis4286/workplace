@@ -220,6 +220,8 @@
                   />
                 </div>
 
+                <SectorPicker v-if="type.value === 'BUSINESS'" v-model="form.commerceSector" required />
+
                 <div v-if="form.categoryId && form.categoryId !== OTHER">
                   <label class="block text-xs font-semibold text-gray-700 mb-1.5">Plan <span class="font-normal text-gray-400">(opcional, puedes elegirlo después)</span></label>
                   <div v-if="loadingPlans" class="flex items-center gap-1.5 text-xs text-gray-400 py-2">
@@ -298,6 +300,8 @@ import {
   type ProfileDeactivationReason,
 } from '~/composables/users/useProfileActivations'
 import DeactivateProfileModal from '~/components/profile/DeactivateProfileModal.vue'
+import SectorPicker from '~/components/common/SectorPicker.vue'
+import type { CommerceSector } from '~/utils/commerceSectors'
 import { useProposedCategories } from '~/composables/admin/useProposedCategories'
 import { useConfirm } from '~/composables/ui/useConfirm'
 import { getApiErrorMessage } from '~/composables/core/useApiErrors'
@@ -333,7 +337,7 @@ const subcategories = ref<{ id: string; name: string; icon?: string }[]>([])
 const plans = ref<{ id: string; name: string; price: number; forCommerce?: boolean; forFreelancer?: boolean }[]>([])
 const loadingPlans = ref(false)
 const form = ref({
-  categoryId: '', subcategoryId: '', subtype: '', commerceName: '', planId: '',
+  categoryId: '', subcategoryId: '', subtype: '', commerceName: '', commerceSector: '' as CommerceSector | '', planId: '',
   otherCategoryText: '', otherSubcategoryText: '',
 })
 
@@ -450,7 +454,7 @@ async function onCategoryChange() {
 function startActivation(type: ProfileActivationType) {
   activatingType.value = type
   submitError.value = ''
-  form.value = { categoryId: '', subcategoryId: '', subtype: '', commerceName: '', planId: '', otherCategoryText: '', otherSubcategoryText: '' }
+  form.value = { categoryId: '', subcategoryId: '', subtype: '', commerceName: '', commerceSector: '', planId: '', otherCategoryText: '', otherSubcategoryText: '' }
   plans.value = []
 }
 
@@ -468,6 +472,7 @@ function canSubmit(type: (typeof PROFILE_TYPES)[number]): boolean {
   if (form.value.categoryId === OTHER) return !!form.value.otherCategoryText.trim()
   if (form.value.subcategoryId === OTHER && !form.value.otherSubcategoryText.trim()) return false
   if (type.value === 'BUSINESS' && !form.value.commerceName.trim()) return false
+  if (type.value === 'BUSINESS' && !form.value.commerceSector) return false
   if (type.value === 'PROFESSIONAL' && !form.value.subtype) return false
   return true
 }
@@ -502,6 +507,7 @@ async function submit(type: ProfileActivationType) {
       categoryId: form.value.categoryId || undefined,
       subcategoryId: form.value.subcategoryId && form.value.subcategoryId !== OTHER ? form.value.subcategoryId : undefined,
       commerceName: type === 'BUSINESS' ? form.value.commerceName.trim() : undefined,
+      commerceSector: type === 'BUSINESS' && form.value.commerceSector ? form.value.commerceSector : undefined,
       planId: form.value.planId || undefined,
       planInterval: form.value.planId ? 'MONTHLY' : undefined,
     })

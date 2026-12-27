@@ -4,6 +4,12 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### El ramo se pide al crear la tienda (2026-12-28)
+- **Onboarding** (paso «Cuéntanos sobre tu negocio» y la versión rápida): un selector de ramo, obligatorio para negocios, para que la tienda aparezca desde el primer día en el grupo correcto de /search. Las cuentas profesionales no lo piden.
+- **Activar un perfil de negocio** y **alta de un comercio por un promotor**: también piden el ramo. Con la activación, el ramo se guarda con la solicitud (`pendingCommerceSector`) y se aplica cuando el comercio se crea al aprobarla.
+- Las apps o clientes anteriores que no lo envían siguen funcionando: el comercio queda en «Otros» hasta que el dueño lo elija en Configuración.
+- Migración `20261229100000_profile_pending_sector`: una columna opcional, sin tocar datos.
+
 ### Búsqueda por ramos de negocio, como las verticales de iFood (2026-12-28)
 - **Ramo del negocio:** cada tienda pertenece a un ramo: Comida preparada, Bodega y abasto, Ferretería y construcción, Farmacia y salud, Agro y pesca, Hogar y ropa u Otros. El dueño lo elige en Configuración (campo «Ramo de tu negocio»).
 - **/search se organiza por ramos** en lugar de «Comida preparada / Mercado y despensa». Antes todo lo que no tenía tiempo de preparación caía en «Mercado y despensa» y mezclaba pinturas y herramientas con charcutería. Ahora el selector muestra solo los ramos con productos y, dentro de cada ramo, solo sus categorías y sus tiendas. En «Todo» no se muestran categorías mezcladas.

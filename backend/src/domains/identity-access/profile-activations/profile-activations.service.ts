@@ -305,6 +305,8 @@ export class ProfileActivationsService {
           subcategoryId: dto.subcategoryId,
           pendingCommerceName:
             dto.type === ProfileType.BUSINESS ? dto.commerceName : undefined,
+          pendingCommerceSector:
+            dto.type === ProfileType.BUSINESS ? dto.commerceSector : undefined,
           pendingPlanId: dto.planId,
           pendingPlanInterval: dto.planId
             ? (dto.planInterval ?? BillingInterval.MONTHLY)

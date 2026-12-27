@@ -9,6 +9,7 @@ import {
 } from 'class-validator';
 import {
   BillingInterval,
+  CommerceSector,
   ProfessionalSubtype,
   ProfileType,
 } from '@prisma/client';
@@ -46,6 +47,11 @@ export class CreateProfileActivationDto {
   @IsNotEmpty({ message: 'commerceName es requerido para perfiles BUSINESS' })
   @MaxLength(120)
   commerceName?: string;
+
+  // Ramo del negocio (solo BUSINESS); sin él el comercio queda en «Otros».
+  @IsOptional()
+  @IsEnum(CommerceSector, { message: 'Elige el ramo de tu negocio' })
+  commerceSector?: CommerceSector;
 
   @IsOptional()
   @IsString()

@@ -55,6 +55,7 @@ export function useProfileActivations() {
     categoryId?: string
     subcategoryId?: string
     commerceName?: string
+    commerceSector?: string
     message?: string
     planId?: string
     planInterval?: 'MONTHLY' | 'ANNUAL'

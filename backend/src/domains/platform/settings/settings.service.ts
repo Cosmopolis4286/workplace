@@ -177,7 +177,10 @@ export class SettingsService {
     if (accountType === 'FREELANCER') {
       return this.freelancerStrategy.updateProfessionalName(userId, dto.name);
     }
-    return this.updateCommerceInfo(userId, { name: dto.name });
+    return this.updateCommerceInfo(userId, {
+      name: dto.name,
+      ...(dto.sector && { sector: dto.sector }),
+    });
   }
 
   // ─── Ubicación base para matching por distancia (ambos tipos) ───────────────
