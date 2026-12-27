@@ -673,18 +673,71 @@ export class UsersService {
     }
   }
 
+  /**
+   * Rubro y subrubro que la persona se asigna a sí misma. El resultado final
+   * tiene que ser coherente: el rubro debe existir y el subrubro pertenecer a
+   * ese rubro. Antes un id inventado daba un error 500 de clave foránea y se
+   * podía guardar un subrubro de otro rubro (que además fija los módulos que
+   * se habilitan). Si cambia el rubro sin indicar subrubro, el anterior se
+   * quita en vez de quedar huérfano.
+   */
+  private async resolveOwnCategory(id: string, dto: UpdateOwnProfileDto) {
+    const current = await this.prisma.user.findUnique({
+      where: { id },
+      select: { categoryId: true, subcategoryId: true },
+    });
+    if (!current) throw new NotFoundException('Usuario no encontrado');
+
+    const categoryId =
+      dto.categoryId !== undefined
+        ? dto.categoryId || null
+        : current.categoryId;
+    let subcategoryId =
+      dto.subcategoryId !== undefined
+        ? dto.subcategoryId || null
+        : current.subcategoryId;
+    if (
+      dto.categoryId !== undefined &&
+      dto.subcategoryId === undefined &&
+      categoryId !== current.categoryId
+    ) {
+      subcategoryId = null;
+    }
+
+    if (categoryId) {
+      const category = await this.prisma.userCategory.findUnique({
+        where: { id: categoryId },
+        select: { id: true },
+      });
+      if (!category) throw new BadRequestException('El rubro no existe');
+    }
+    if (subcategoryId) {
+      const sub = await this.prisma.userSubcategory.findUnique({
+        where: { id: subcategoryId },
+        select: { categoryId: true },
+      });
+      if (!sub || !categoryId || sub.categoryId !== categoryId) {
+        throw new BadRequestException(
+          'El subrubro no pertenece al rubro elegido'
+        );
+      }
+    }
+    return { categoryId, subcategoryId };
+  }
+
   async updateOwnProfile(id: string, dto: UpdateOwnProfileDto) {
+    const touched =
+      dto.categoryId !== undefined || dto.subcategoryId !== undefined;
+    const resolved = touched ? await this.resolveOwnCategory(id, dto) : null;
     const user = await this.prisma.$transaction(async (tx) => {
       const updated = await tx.user.update({
         where: { id },
-        data: {
-          ...(dto.categoryId !== undefined && {
-            categoryId: dto.categoryId || null,
-          }),
-          ...(dto.subcategoryId !== undefined && {
-            subcategoryId: dto.subcategoryId || null,
-          }),
-        },
+        data: resolved
+          ? {
+              categoryId: resolved.categoryId,
+              subcategoryId: resolved.subcategoryId,
+            }
+          : {},
         include: { commerce: true, category: true, subcategory: true },
       });
       // Un profesional que se pasa a una categoría que vende producto recibe

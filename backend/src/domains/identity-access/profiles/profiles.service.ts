@@ -855,11 +855,18 @@ export class ProfilesService {
   // ─── Comments ─────────────────────────────────────────────────────────────
 
   async getComments(postId: string, rawPage = 1, rawLimit = 30) {
-    const post = await this.prisma.post.findUnique({ where: { id: postId } });
-    if (!post) throw new NotFoundException('Publicación no encontrada');
+    const post = await this.prisma.post.findUnique({
+      where: { id: postId },
+      select: { id: true, user: { select: { isActive: true } } },
+    });
+    // La publicación de una cuenta suspendida deja de ser visible (igual que
+    // su perfil y sus listas): antes sus comentarios seguían abiertos por id.
+    if (!post || post.user?.isActive === false)
+      throw new NotFoundException('Publicación no encontrada');
 
     const { page, limit, skip } = this.clampPage(rawPage, rawLimit, 30, 50);
-    const where = { postId };
+    // Tampoco se muestran los comentarios de cuentas suspendidas.
+    const where = { postId, user: { isActive: true } };
     const [comments, total] = await Promise.all([
       this.prisma.postComment.findMany({
         where,
