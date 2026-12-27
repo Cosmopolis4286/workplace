@@ -4,6 +4,12 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Mi Libreta: lo que debes en los comercios que te fiaron (2026-12-27)
+- **Nueva pantalla «Mi Libreta»** (Mi Actividad): cada comercio que te fió, con el saldo de cada cuenta, su fecha de pago («Vence mañana», «Vencida hace 3 días») y el total que debes. Es solo lectura: los pagos se acuerdan con el comercio.
+- **Te reconocen solo por datos verificados:** el teléfono (por código) o el correo confirmado se comparan con los del cliente en la libreta del comercio (el teléfono se compara por los 10 dígitos aunque el comercio lo escribiera como «0412-123 4567»). Sin verificar, la pantalla pide verificar en vez de mostrar deudas, para que nadie vea las de otra persona escribiendo su número.
+- **Recordatorio amable** a las 11:00 (Caracas) cuando una cuenta vence en los próximos 2 días: un solo aviso por persona y ventana, con los comercios y el total. Llega por la campana y por Telegram (con enlace) y se puede silenciar en las preferencias de notificaciones.
+- Sin migración: usa las cuentas por cobrar y los clientes que ya existen.
+
 ### Resumen semanal personalizado (2026-12-27)
 - **Un solo aviso por semana** (sábados 10:00, hora de Caracas) con las ofertas vigentes en lo que a la persona le importa: sus **productos favoritos** y los productos de las **tiendas que sigue**. Hasta 5 líneas (favoritos primero, luego mayor descuento) y «…y N más».
 - Solo cuenta ofertas reales (descuento de 10 % o más, sin vencer, producto disponible, tienda pública con dueño activo); precio en $ o Bs según la tienda.
