@@ -3,6 +3,7 @@ import {
   ArrayMaxSize,
   IsArray,
   IsBoolean,
+  IsEmail,
   IsEnum,
   IsIn,
   IsNumber,
@@ -114,4 +115,23 @@ export class ModerateDto {
 export class HelpfulDto {
   @IsBoolean()
   helpful: boolean;
+}
+
+export class AddCaptainDto {
+  @Transform(trim)
+  @IsEmail()
+  email: string;
+
+  @Transform(trim)
+  @IsString()
+  @MinLength(2)
+  @MaxLength(80)
+  municipality: string;
+
+  // Vacío = todo el municipio.
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(80)
+  parish?: string;
 }

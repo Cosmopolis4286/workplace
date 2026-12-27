@@ -180,3 +180,46 @@ export function helpfulTier(count: number): 'HELPER' | 'USEFUL' | null {
   if (count >= USEFUL_NEIGHBOR_MIN) return 'USEFUL';
   return count >= 1 ? 'HELPER' : null;
 }
+
+// ── Capitanes de zona ───────────────────────────────────────────────────────
+
+export interface Zone {
+  municipality: string;
+  /** Vacío = todo el municipio. */
+  parish: string;
+}
+
+/** ¿Esta publicación cae dentro de alguna de las zonas del capitán? */
+export function inCaptainZone(
+  item: { municipality: string; parish: string | null },
+  zones: readonly Zone[]
+): boolean {
+  return zones.some(
+    (z) =>
+      z.municipality === item.municipality &&
+      (z.parish === '' || z.parish === (item.parish ?? ''))
+  );
+}
+
+/** Mediana de una lista de números (0 si está vacía). */
+export function median(values: readonly number[]): number {
+  if (!values.length) return 0;
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2
+    ? sorted[mid]
+    : Math.round((sorted[mid - 1] + sorted[mid]) / 2);
+}
+
+/** Enlace a VTP guardado en los ajustes: solo https sin credenciales, o null. */
+export function safeVtpUrl(value: unknown): string | null {
+  if (typeof value !== 'string' || !value || value.length > 200) return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && !url.username && !url.password
+      ? url.toString()
+      : null;
+  } catch {
+    return null;
+  }
+}

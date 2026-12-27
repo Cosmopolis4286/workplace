@@ -92,3 +92,10 @@ export function tierLabel(tier: HelpfulTier | undefined): string {
 export function memberSince(iso: string): string {
   return new Date(iso).toLocaleDateString('es-VE', { month: 'long', year: 'numeric' })
 }
+
+export interface Zone { municipality: string; parish: string }
+
+/** «El Triunfo, Casacoima» o solo «Casacoima» si cubre todo el municipio. */
+export function zoneLabel(z: Zone): string {
+  return z.parish ? `${z.parish}, ${z.municipality}` : z.municipality
+}

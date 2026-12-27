@@ -4,6 +4,12 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Nexo Comunidad, etapa 3: capitanes de zona, métricas del piloto y enlace a VTP (2026-12-28)
+- **Capitanes de zona:** la administración designa vecinos de confianza (con teléfono verificado) por municipio o por parroquia. Ven en `/nexo/capitan` solo lo que está en revisión de su zona, con el primer nombre de los autores, y pueden aprobar o retirar. No pueden moderar su propio contenido, fuera de su zona la respuesta es «no encontrado», y todo queda en la auditoría marcado como acción de capitán. Reciben un aviso (app y Telegram) cuando algo entra a revisión en su zona. La administración sigue viendo y decidiendo todo.
+- **Cómo va el piloto** en Moderación de Nexo: % de pedidos con respuesta (sin contar al autor), mediana de la primera respuesta, % de vecinos que vuelven a publicar, reportes cada 100 publicaciones, «me ayudó» y pendientes de revisión, en ventanas de 7, 28 o 90 días.
+- **Enlace a VTP:** ajuste opcional `community.vtpUrl` (solo https). Si está, Nexo muestra «¿Necesitas transporte? Ver VTP». Es solo un enlace: no se comparten datos ni cuentas.
+- Migración `20261228100000_community_captains`: una tabla nueva, sin tocar datos existentes.
+
 ### Aviso de bajada de precio de favoritos (2026-12-27)
 - **Quien guardó un producto como favorito recibe un aviso** (bandeja, push y Telegram, con el enlace al producto) cuando el precio de venta baja de verdad: al menos 10%, haya o no «oferta» marcada. Retoques menores o subidas no avisan.
 - **Sin spam:** máximo un aviso por persona y producto al día (reserva atómica por favorito, columna `priceAlertAt`), hasta 500 personas por cambio; no se avisa a la persona dueña de la tienda, a cuentas suspendidas, ni de tiendas ocultas o productos no disponibles. Si el aviso falla, la edición del producto igual se guarda.
