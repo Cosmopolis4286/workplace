@@ -78,6 +78,12 @@ import {
 } from '../../../common/money/money';
 import { appConfig } from '../../../config/app-config';
 import { planReorder } from './reorder.util';
+import {
+  countStamps,
+  nextRedemptionCycle,
+  programFrom,
+  progressFrom,
+} from './loyalty.util';
 
 // Pedidos sin atender (PENDING/SEEN) que un comprador puede tener abiertos.
 export const MAX_OPEN_ORDERS_PER_COMMERCE = 3;
@@ -2203,10 +2209,21 @@ export class CatalogService {
             pickupEnabled: true,
             platformDelivery: true,
             freeDeliveryMinimum: true,
+            loyaltyEnabled: true,
+            loyaltyStampsRequired: true,
+            loyaltyReward: true,
           },
         },
       },
     });
+    const loyaltyProgram = dto.redeemLoyalty
+      ? programFrom(commerce?.settings ?? null)
+      : null;
+    if (dto.redeemLoyalty && (!requesterId || !loyaltyProgram)) {
+      throw new BadRequestException(
+        'Esta tienda no tiene tarjeta de sellos para canjear'
+      );
+    }
     const { deliveryZone, deliveryFee } = resolveCatalogDelivery(
       dto,
       commerce?.settings ?? null,
@@ -2311,6 +2328,20 @@ export class CatalogService {
           }
         }
 
+        // Premio de la tarjeta de sellos: se revisa dentro de la transacción (si
+        // falla, el pedido no se crea y la garantía se devuelve) y el índice
+        // único (persona, tienda, ciclo) impide canjearlo dos veces a la vez.
+        let loyaltyNote: string | null = null;
+        if (loyaltyProgram && requesterId) {
+          const stamps = await countStamps(tx, requesterId, dto.commerceId);
+          if (!progressFrom(stamps, loyaltyProgram.required).canRedeem) {
+            throw new BadRequestException(
+              'Todavía no completas tu tarjeta de sellos'
+            );
+          }
+          loyaltyNote = `🎁 Premio de la tarjeta de sellos: ${loyaltyProgram.reward}`;
+        }
+
         const created = await tx.catalogOrder.create({
           data: {
             id: orderId,
@@ -2322,7 +2353,7 @@ export class CatalogService {
             buyerName: dto.buyerName,
             buyerPhone: dto.buyerPhone,
             buyerEmail: dto.buyerEmail,
-            notes: dto.notes,
+            notes: [dto.notes, loyaltyNote].filter(Boolean).join('\n') || null,
             totalEstimate,
             deliveryZone,
             deliveryFee,
@@ -2354,6 +2385,31 @@ export class CatalogService {
           },
           include: { items: true },
         });
+
+        if (loyaltyProgram && requesterId) {
+          try {
+            await tx.loyaltyRedemption.create({
+              data: {
+                userId: requesterId,
+                commerceId: dto.commerceId,
+                orderId,
+                reward: loyaltyProgram.reward,
+                cycle: await nextRedemptionCycle(
+                  tx,
+                  requesterId,
+                  dto.commerceId
+                ),
+              },
+            });
+          } catch (e) {
+            if ((e as { code?: string }).code === 'P2002') {
+              throw new BadRequestException(
+                'Ya estás canjeando tu premio en otro pedido'
+              );
+            }
+            throw e;
+          }
+        }
 
         // Cache desnormalizado para "más vendidos" (ver getProductsSortedByBestSeller).
         for (const item of dto.items) {
@@ -2803,7 +2859,17 @@ export class CatalogService {
       order.escrowStatus === 'HELD' && isPositive(order.escrowAmount);
     const commerce = await this.prisma.commerce.findUnique({
       where: { id: order.commerceId },
-      select: { userId: true },
+      select: {
+        userId: true,
+        name: true,
+        settings: {
+          select: {
+            loyaltyEnabled: true,
+            loyaltyStampsRequired: true,
+            loyaltyReward: true,
+          },
+        },
+      },
     });
 
     // La comisión se cobra en todo pedido cerrado, con o sin garantía (antes
@@ -2863,9 +2929,43 @@ export class CatalogService {
       update.escrowStatus = 'RELEASED';
     }
 
-    return this.prisma.catalogOrder.update({
+    const closed = await this.prisma.catalogOrder.update({
       where: { id },
       data: update,
+    });
+    // Sello de la tarjeta de fidelidad (si la tienda tiene programa): sin await,
+    // un fallo del aviso no afecta el cierre del pedido.
+    if (order.requesterId && commerce) {
+      this.notifyLoyaltyStamp(
+        order.requesterId,
+        order.commerceId,
+        commerce.name,
+        commerce.settings
+      ).catch((e) =>
+        this.logger.warn(`Aviso de sello falló: ${(e as Error).message}`)
+      );
+    }
+    return closed;
+  }
+
+  private async notifyLoyaltyStamp(
+    userId: string,
+    commerceId: string,
+    storeName: string,
+    settings: Parameters<typeof programFrom>[0]
+  ) {
+    const program = programFrom(settings);
+    if (!program) return;
+    const progress = progressFrom(
+      await countStamps(this.prisma, userId, commerceId),
+      program.required
+    );
+    await this.notifications.notifyLoyaltyStamp(userId, {
+      storeName,
+      stamps: progress.stamps,
+      required: progress.required,
+      reward: program.reward,
+      complete: progress.canRedeem,
     });
   }
 

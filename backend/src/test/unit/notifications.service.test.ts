@@ -315,6 +315,31 @@ describe('NotificationsService', () => {
         expect(text).toContain('/my-orders?reorder=o1');
       });
 
+      it('un sello nuevo avisa el avance; la tarjeta completa avisa el premio', async () => {
+        await service.notifyLoyaltyStamp('user-1', {
+          storeName: 'Panadería Ana',
+          stamps: 4,
+          required: 10,
+          reward: 'Pan gratis',
+          complete: false,
+        });
+        let data =
+          mockPrismaService.notification.create.mock.calls.at(-1)[0].data;
+        expect(data.title).toContain('Sumaste un sello en Panadería Ana');
+        expect(data.message).toContain('Llevas 4 de 10');
+        await service.notifyLoyaltyStamp('user-1', {
+          storeName: 'Panadería Ana',
+          stamps: 10,
+          required: 10,
+          reward: 'Pan gratis',
+          complete: true,
+        });
+        data = mockPrismaService.notification.create.mock.calls.at(-1)[0].data;
+        expect(data.title).toContain('Completaste tu tarjeta');
+        expect(data.message).toContain('Tu premio: Pan gratis');
+        expect(data.link).toBe('/my-orders?tab=catalog');
+      });
+
       it('el repartidor anterior y la rendición también llegan por Telegram', async () => {
         await service.notifyDriverUnassigned('old-user', {
           orderNumber: 'A-1',

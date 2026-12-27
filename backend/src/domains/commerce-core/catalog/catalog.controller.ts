@@ -16,6 +16,7 @@ import {
 import { Throttle } from '@nestjs/throttler';
 import { CatalogService } from './catalog.service';
 import { FavoritesService } from './favorites.service';
+import { LoyaltyService } from './loyalty.service';
 import { SyncFavoritesDto } from './dto/sync-favorites.dto';
 import { SponsoredPlacementsService } from './sponsored-placements.service';
 import { StockNoticesService } from './stock-notices.service';
@@ -62,7 +63,8 @@ export class CatalogController {
     private readonly stockNotices: StockNoticesService,
     private readonly wanted: WantedService,
     private readonly platformDelivery: PlatformDeliveryService,
-    private readonly favorites: FavoritesService
+    private readonly favorites: FavoritesService,
+    private readonly loyalty: LoyaltyService
   ) {}
 
   @Get('categories')
@@ -442,6 +444,23 @@ export class CatalogController {
     @Body('reason') reason: string
   ) {
     return this.catalogService.disputeOrder(id, user.id, reason);
+  }
+
+  // Tarjetas de sellos de la persona (tiendas donde ya compró y que tienen programa).
+  @Get('loyalty/mine')
+  @UseGuards(JwtAuthGuard)
+  getMyLoyaltyCards(@CurrentUser() user: any) {
+    return this.loyalty.getMyCards(user.id);
+  }
+
+  // Programa de una tienda y el avance de esta persona (para el pedido).
+  @Get('loyalty/store/:commerceId')
+  @UseGuards(JwtAuthGuard)
+  getLoyaltyForStore(
+    @Param('commerceId') commerceId: string,
+    @CurrentUser() user: any
+  ) {
+    return this.loyalty.getStoreCard(user.id, commerceId);
   }
 
   // «Pedir de nuevo»: lo de un pedido anterior con el precio y la

@@ -558,6 +558,13 @@ model CommerceSettings {
   // gana el repartidor y ya va incluida en el pedido del comprador.
   platformDelivery    Boolean @default(false)
 
+  // Tarjeta de sellos: cada pedido de catálogo completado suma un sello a quien
+  // lo compró; al juntar loyaltyStampsRequired puede canjear loyaltyReward en su
+  // siguiente pedido (ver LoyaltyRedemption).
+  loyaltyEnabled        Boolean @default(false)
+  loyaltyStampsRequired Int     @default(10)
+  loyaltyReward         String?
+
   // Notifications
   notifyNewOrders       Boolean @default(true)
   notifyLowStock        Boolean @default(true)
@@ -2836,6 +2843,9 @@ model CatalogOrder {
   // Entrega que el comercio generó a partir de este pedido (a domicilio).
   delivery Delivery?
 
+  // Premio de la tarjeta de sellos canjeado en este pedido (si lo hay).
+  loyaltyRedemption LoyaltyRedemption?
+
   createdAt DateTime @default(now())
 
   @@index([commerceId])
@@ -2850,6 +2860,26 @@ model CatalogOrder {
 // Línea de pedido: uno o más productos (o un único pack) por CatalogOrder.
 // Sin FK a Product (igual que el productId histórico de CatalogOrder): un
 // producto borrado no debe romper el historial de pedidos ya realizados.
+// Canje de la tarjeta de sellos: reinicia la cuenta de sellos de esa persona en
+// esa tienda. Ligado al pedido en que se canjeó; si ese pedido se cancela, el
+// canje deja de contar y el premio vuelve a estar disponible.
+model LoyaltyRedemption {
+  id         String       @id @default(uuid())
+  userId     String
+  commerceId String
+  orderId    String       @unique
+  order      CatalogOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  reward     String
+  // Número de canje de esa persona en esa tienda: el índice único impide que dos
+  // pedidos simultáneos canjeen el mismo premio.
+  cycle      Int
+  createdAt  DateTime     @default(now())
+
+  @@unique([userId, commerceId, cycle])
+  @@index([userId, commerceId, createdAt])
+  @@map("loyalty_redemptions")
+}
+
 model CatalogOrderItem {
   id          String       @id @default(uuid())
   orderId     String

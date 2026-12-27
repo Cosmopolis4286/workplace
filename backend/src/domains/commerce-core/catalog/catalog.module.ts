@@ -11,6 +11,7 @@ import { UsageCreditsModule } from '../../money/usage-credits/usage-credits.modu
 import { FeatureGrantsModule } from '../../money/feature-grants/feature-grants.module';
 import { ReviewReminderScheduler } from './review-reminder.scheduler';
 import { ReorderReminderScheduler } from './reorder-reminder.scheduler';
+import { LoyaltyService } from './loyalty.service';
 import { CatalogFreshnessScheduler } from './catalog-freshness.scheduler';
 import { SponsoredPlacementsService } from './sponsored-placements.service';
 import { StockNoticesService } from './stock-notices.service';
@@ -35,6 +36,7 @@ import { DeliveryModule } from '../../operations/delivery/delivery.module';
     CatalogEscrowDeadlinesScheduler,
     ReviewReminderScheduler,
     ReorderReminderScheduler,
+    LoyaltyService,
     CatalogFreshnessScheduler,
     SponsoredPlacementsService,
     StockNoticesService,
