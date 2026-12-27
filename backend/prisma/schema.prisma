@@ -902,6 +902,8 @@ model ProductFavorite {
   productId String
   product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
   createdAt DateTime @default(now())
+  // Último aviso de bajada de precio enviado por este favorito (máx. uno al día).
+  priceAlertAt DateTime?
 
   @@unique([userId, productId])
   @@index([userId, createdAt])

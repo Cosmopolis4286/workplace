@@ -35,3 +35,21 @@ export function startsNotifiableOffer(
   if (!prev) return true;
   return offerDiscountPercent(prev.price, prev.compareAtPrice) === null;
 }
+
+/**
+ * Bajada real del precio de venta entre dos versiones del producto, en %
+ * entero; null si no bajó o la baja es menor a 10% (retoques de centavos no
+ * avisan). Es lo que le importa a quien guardó el producto como favorito.
+ */
+export function priceDropPercent(
+  prevPrice: Money,
+  nextPrice: Money
+): number | null {
+  const prev = toNumber(prevPrice);
+  const next = toNumber(nextPrice);
+  if (prev === null || next === null || prev <= 0 || next < 0 || next >= prev) {
+    return null;
+  }
+  const pct = Math.round((1 - next / prev) * 100);
+  return pct >= MIN_NOTIFIABLE_DISCOUNT_PCT ? pct : null;
+}

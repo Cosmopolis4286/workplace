@@ -1,6 +1,7 @@
 import {
   offerDiscountPercent,
   startsNotifiableOffer,
+  priceDropPercent,
 } from '../../common/utils/offer.util';
 
 describe('offer.util', () => {
@@ -51,5 +52,26 @@ describe('offer.util', () => {
         { price: 10, compareAtPrice: null }
       )
     ).toBe(false);
+  });
+});
+
+describe('priceDropPercent', () => {
+  it('devuelve el % de bajada real', () => {
+    expect(priceDropPercent(10, 8)).toBe(20);
+    expect(priceDropPercent('10.00', '9.00')).toBe(10);
+  });
+  it('menos de 10%, sin cambio o subida no cuentan', () => {
+    expect(priceDropPercent(10, 9.5)).toBeNull();
+    expect(priceDropPercent(10, 10)).toBeNull();
+    expect(priceDropPercent(10, 12)).toBeNull();
+  });
+  it('datos inválidos no cuentan', () => {
+    expect(priceDropPercent(null, 5)).toBeNull();
+    expect(priceDropPercent(0, 0)).toBeNull();
+    expect(priceDropPercent(10, -1)).toBeNull();
+    expect(priceDropPercent('abc', 5)).toBeNull();
+  });
+  it('bajar a gratis sí cuenta', () => {
+    expect(priceDropPercent(10, 0)).toBe(100);
   });
 });

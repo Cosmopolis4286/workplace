@@ -207,7 +207,10 @@ export class NotificationsService {
     // Avisos de entregas: con el enlace (seguimiento o «Mis entregas») para
     // abrirlo desde el chat.
     const link =
-      dto.type === NotificationType.DELIVERY && dto.link?.startsWith('/')
+      (dto.type === NotificationType.DELIVERY ||
+        (dto.metadata as { favoritePriceDrop?: boolean } | undefined)
+          ?.favoritePriceDrop) &&
+      dto.link?.startsWith('/')
         ? `\n${escape(appConfig.frontendUrl())}${escape(dto.link)}`
         : '';
     const text = `<b>${escape(dto.title)}</b>\n${escape(dto.message)}${link}`;
@@ -1352,6 +1355,34 @@ export class NotificationsService {
         metadata: { storeOffer: true },
       },
       { push: false }
+    );
+  }
+
+  // Bajó el precio de un producto que el usuario guardó como favorito. Lo pidió
+  // explícitamente al guardarlo, así que va también por Telegram y push.
+  async notifyFavoritePriceDrop(
+    userId: string,
+    info: {
+      productName: string;
+      storeName: string;
+      priceLabel: string;
+      previousLabel: string;
+      percent: number;
+      link: string;
+    }
+  ) {
+    return this.createForUser(
+      userId,
+      {
+        type: NotificationType.SYSTEM,
+        icon: 'TagIcon',
+        color: 'green',
+        title: `💚 Bajó un favorito: ${info.productName}`,
+        message: `${info.storeName}: ${info.priceLabel} (antes ${info.previousLabel}, -${info.percent}%)`,
+        link: info.link,
+        metadata: { favoritePriceDrop: true },
+      },
+      { telegram: true }
     );
   }
 
