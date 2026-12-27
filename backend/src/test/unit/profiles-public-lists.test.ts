@@ -92,7 +92,7 @@ describe('Listas públicas del perfil (seguidores, reseñas)', () => {
     prisma.postComment.count.mockResolvedValue(5);
     const res = await service.getComments('p1', 2, 2);
     const args = prisma.postComment.findMany.mock.calls[0][0];
-    expect(args.where).toEqual({ postId: 'p1' });
+    expect(args.where).toEqual({ postId: 'p1', user: { isActive: true } });
     expect(args.skip).toBe(2);
     expect(args.take).toBe(2);
     expect(args.orderBy).toEqual([{ createdAt: 'asc' }, { id: 'asc' }]);
@@ -106,5 +106,16 @@ describe('Listas públicas del perfil (seguidores, reseñas)', () => {
     const args = prisma.postComment.findMany.mock.calls[0][0];
     expect(args.take).toBe(50);
     expect(args.skip).toBe(0);
+  });
+
+  it('comentarios: la publicación de una cuenta suspendida no se muestra', async () => {
+    prisma.post.findUnique.mockResolvedValueOnce({
+      id: 'p1',
+      user: { isActive: false },
+    });
+    await expect(service.getComments('p1')).rejects.toThrow(
+      'Publicación no encontrada'
+    );
+    expect(prisma.postComment.findMany).not.toHaveBeenCalled();
   });
 });

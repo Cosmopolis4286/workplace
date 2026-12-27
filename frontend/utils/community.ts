@@ -78,3 +78,17 @@ export const REPORT_REASONS: { value: string; label: string }[] = [
   { value: 'SPAM', label: 'Spam o repetido' },
   { value: 'OTHER', label: 'Otro motivo' },
 ]
+
+export type HelpfulTier = 'HELPER' | 'USEFUL' | null
+
+/** Insignia del vecino que ayuda: sin ayudas no se muestra nada. */
+export function tierLabel(tier: HelpfulTier | undefined): string {
+  if (tier === 'USEFUL') return '🤝 Vecino útil'
+  if (tier === 'HELPER') return '👍 Ha ayudado'
+  return ''
+}
+
+/** «Miembro desde marzo de 2026». */
+export function memberSince(iso: string): string {
+  return new Date(iso).toLocaleDateString('es-VE', { month: 'long', year: 'numeric' })
+}

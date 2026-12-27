@@ -12,11 +12,22 @@
         <div class="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
           <div class="flex flex-wrap items-center gap-2 text-xs text-gray-500">
             <span class="rounded-full bg-gray-100 px-2 py-0.5 font-semibold text-gray-700">{{ typeMeta(post.type).emoji }} {{ typeMeta(post.type).label }}</span>
-            <span>{{ post.authorName }} · {{ [post.parish, post.municipality].filter(Boolean).join(', ') }} · {{ timeAgo(post.createdAt) }}</span>
+            <span>
+              <NuxtLink :to="`/nexo/vecino/${post.authorId}`" class="font-semibold underline">{{ post.authorName }}</NuxtLink>
+              <span v-if="tierLabel(post.authorTier)" class="ml-1 rounded-full bg-green-50 px-1.5 py-0.5 text-[10px] font-semibold text-green-700">{{ tierLabel(post.authorTier) }}</span>
+              · {{ [post.parish, post.municipality].filter(Boolean).join(', ') }} · {{ timeAgo(post.createdAt) }}
+            </span>
           </div>
           <h1 class="mt-2 text-xl font-black text-gray-900">{{ post.title }}</h1>
           <p v-if="post.priceUsd != null" class="mt-1 text-lg font-bold text-gray-800">{{ priceLabel(post.priceUsd) }}</p>
           <p v-if="post.body" class="mt-2 whitespace-pre-line text-sm text-gray-700">{{ post.body }}</p>
+          <ul v-if="post.photos.length" class="mt-3 flex gap-2 overflow-x-auto" aria-label="Fotos">
+            <li v-for="url in post.photos" :key="url" class="flex-shrink-0">
+              <a :href="fullSrc(url)" target="_blank" rel="noopener">
+                <img :src="assetSrc(url)" :alt="`Foto de ${post.title}`" loading="lazy" class="h-40 w-auto max-w-[80vw] rounded-xl bg-gray-100 object-cover" />
+              </a>
+            </li>
+          </ul>
 
           <p v-if="post.status === 'RESOLVED'" class="mt-3 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-800">Ya está resuelto. ¡Gracias, vecinos!</p>
           <p v-else-if="post.status === 'REVIEW'" class="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
@@ -30,7 +41,12 @@
               <button class="rounded-xl border border-gray-200 bg-white px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50" @click="resolve">Ya está resuelto</button>
               <button class="rounded-xl px-4 py-2 text-sm font-semibold text-red-600 hover:bg-red-50" @click="removePost">Borrar</button>
             </template>
-            <button v-else-if="!post.isAuthor" class="rounded-xl px-4 py-2 text-sm text-gray-500 hover:bg-gray-50" @click="reporting = !reporting">Reportar</button>
+            <template v-else-if="!post.isAuthor">
+              <button v-if="isAuthenticated" class="rounded-xl border border-gray-200 bg-white px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50" @click="toggleFollow">
+                {{ post.following ? '✓ Siguiendo a ' + post.authorName : '＋ Seguir a ' + post.authorName }}
+              </button>
+              <button class="rounded-xl px-4 py-2 text-sm text-gray-500 hover:bg-gray-50" @click="reporting = !reporting">Reportar</button>
+            </template>
           </div>
           <p v-if="!isAuthenticated && post.status === 'OPEN'" class="mt-3 text-xs text-gray-500">
             <NuxtLink :to="{ path: '/login', query: { redirect: route.fullPath } }" class="underline font-semibold">Entra</NuxtLink> o
@@ -50,10 +66,15 @@
           <h2 id="resp" class="font-bold text-gray-900 mb-2">Respuestas ({{ post.comments.length }})</h2>
           <ul v-if="post.comments.length" class="space-y-2">
             <li v-for="c in post.comments" :key="c.id" class="rounded-xl bg-white border border-gray-100 px-4 py-2.5 text-sm">
-              <span class="font-semibold text-gray-800">{{ c.authorName }}</span>
+              <NuxtLink :to="`/nexo/vecino/${c.authorId}`" class="font-semibold text-gray-800 underline">{{ c.authorName }}</NuxtLink>
+              <span v-if="tierLabel(c.authorTier)" class="ml-1 rounded-full bg-green-50 px-1.5 py-0.5 text-[10px] font-semibold text-green-700">{{ tierLabel(c.authorTier) }}</span>
               <span class="text-xs text-gray-400"> · {{ timeAgo(c.createdAt) }}</span>
+              <span v-if="c.helpful" class="ml-1 text-xs font-semibold text-green-700">✔ Me ayudó</span>
               <p class="text-gray-700">{{ c.body }}</p>
-              <button v-if="isAuthenticated && !c.mine" class="mt-0.5 text-[11px] text-gray-400 hover:text-gray-600" @click="sendReport({ commentId: c.id, reason: 'OTHER' })">Reportar</button>
+              <div class="mt-0.5 flex gap-3">
+                <button v-if="post.isAuthor && !c.mine" class="text-xs font-semibold text-green-700 hover:text-green-800" @click="markHelpful(c)">{{ c.helpful ? 'Quitar «me ayudó»' : '👍 Me ayudó' }}</button>
+                <button v-if="isAuthenticated && !c.mine" class="text-[11px] text-gray-400 hover:text-gray-600" @click="sendReport({ commentId: c.id, reason: 'OTHER' })">Reportar</button>
+              </div>
             </li>
           </ul>
           <p v-else class="text-sm text-gray-500">Todavía nadie ha respondido.</p>
@@ -76,7 +97,8 @@ import { useApi } from '~/composables/core/useApi'
 import { useAuth } from '~/composables/auth/useAuth'
 import { useConfirm } from '~/composables/ui/useConfirm'
 import { getApiErrorMessage } from '~/composables/core/useApiErrors'
-import { REPORT_REASONS, contactLink, postShareText, postUrl, priceLabel, timeAgo, typeMeta, type PostType } from '~/utils/community'
+import { useAssetUrl } from '~/composables/core/useAssetUrl'
+import { REPORT_REASONS, contactLink, postShareText, postUrl, priceLabel, tierLabel, timeAgo, typeMeta, type HelpfulTier, type PostType } from '~/utils/community'
 
 definePageMeta({ layout: false })
 
@@ -84,7 +106,8 @@ interface PostDetail {
   id: string; type: PostType; title: string; body: string | null; priceUsd: number | null
   municipality: string; parish: string | null; status: string; createdAt: string; authorName: string
   isAuthor: boolean; reviewReason: string | null; whatsapp: string | null
-  comments: { id: string; body: string; createdAt: string; authorName: string; mine: boolean }[]
+  authorId: string; authorTier: HelpfulTier; following: boolean; photos: string[]
+  comments: { id: string; body: string; createdAt: string; authorId: string; authorName: string; authorTier: HelpfulTier; helpful: boolean; mine: boolean }[]
 }
 
 const route = useRoute()
@@ -92,6 +115,9 @@ const { get, post: apiPost, put, del } = useApi()
 const { isAuthenticated } = useAuth()
 const { confirm } = useConfirm()
 const layout = computed(() => (isAuthenticated.value ? 'default' : 'public'))
+const { getAssetUrl } = useAssetUrl()
+const assetSrc = (p: string) => getAssetUrl(p, { width: 640 }) ?? ''
+const fullSrc = (p: string) => getAssetUrl(p) ?? ''
 const id = String(route.params.id)
 
 const post = ref<PostDetail | null>(null)
@@ -146,6 +172,27 @@ async function sendReport(body: { postId?: string; commentId?: string; reason: s
     msg.value = 'Gracias por avisar. Lo revisaremos.'
   } catch (e) {
     msg.value = getApiErrorMessage(e, isAuthenticated.value ? 'No se pudo enviar el reporte.' : 'Entra para poder reportar.')
+  }
+}
+
+async function toggleFollow() {
+  if (!post.value) return
+  try {
+    const next = !post.value.following
+    if (next) await put(`/community/neighbors/${post.value.authorId}/follow`, {})
+    else await del(`/community/neighbors/${post.value.authorId}/follow`)
+    post.value.following = next
+  } catch (e) {
+    msg.value = getApiErrorMessage(e, 'No se pudo actualizar.')
+  }
+}
+
+async function markHelpful(c: { id: string; helpful: boolean }) {
+  try {
+    await put(`/community/comments/${c.id}/helpful`, { helpful: !c.helpful })
+    await load()
+  } catch (e) {
+    msg.value = getApiErrorMessage(e, 'No se pudo marcar.')
   }
 }
 

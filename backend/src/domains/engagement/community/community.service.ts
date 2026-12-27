@@ -23,8 +23,11 @@ import {
   FEED_PAGE,
   POSTS_PER_DAY,
   REPORTS_TO_REVIEW,
+  existingCommunityPhotos,
   expiryFor,
+  helpfulTier,
   publicName,
+  removeCommunityPhotos,
   reviewReasonFor,
   waNumber,
 } from './community.util';
@@ -36,6 +39,9 @@ interface AuditLogger {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 export const COMMUNITY_SETTING_KEY = 'community.enabled';
+/** Tope de vecinos que se pueden seguir y de avisos por publicación. */
+const MAX_FOLLOWING = 100;
+const MAX_FOLLOWER_ALERTS = 50;
 
 /**
  * Nexo Comunidad: red de utilidad por zona. Cada publicación tiene un tipo (no
@@ -109,6 +115,7 @@ export class CommunityService {
     const parish =
       dto.parish || (dto.municipality ? null : user.parish) || null;
 
+    const photos = existingCommunityPhotos(dto.photos ?? []);
     const reviewReason = reviewReasonFor(`${dto.title} ${dto.body ?? ''}`);
     const post = await this.prisma.communityPost.create({
       data: {
@@ -123,6 +130,7 @@ export class CommunityService {
         municipality,
         parish,
         allowWhatsapp: dto.allowWhatsapp ?? true,
+        photos,
         status: reviewReason
           ? CommunityPostStatus.REVIEW
           : CommunityPostStatus.OPEN,
@@ -130,6 +138,7 @@ export class CommunityService {
         expiresAt: expiryFor(dto.type),
       },
     });
+    if (!reviewReason) this.notifyFollowers(userId, post.id, post.title);
     return {
       data: { id: post.id, status: post.status, inReview: !!reviewReason },
     };
@@ -153,6 +162,7 @@ export class CommunityService {
     municipality: string;
     parish: string | null;
     status: CommunityPostStatus;
+    photos?: string[];
     createdAt: Date;
     author: { firstName: string };
     _count?: { comments: number };
@@ -166,6 +176,7 @@ export class CommunityService {
       municipality: p.municipality,
       parish: p.parish,
       status: p.status,
+      photos: p.photos ?? [],
       createdAt: p.createdAt,
       authorName: publicName(p.author.firstName),
       commentCount: p._count?.comments ?? 0,
@@ -289,6 +300,22 @@ export class CommunityService {
       take: 100,
       include: { author: { select: { firstName: true } } },
     });
+    const helpful = await this.helpfulCounts([
+      post.authorId,
+      ...comments.map((c) => c.authorId),
+    ]);
+    const following =
+      viewer && !isAuthor
+        ? !!(await this.prisma.communityFollow.findUnique({
+            where: {
+              followerId_followedId: {
+                followerId: viewer.id,
+                followedId: post.authorId,
+              },
+            },
+            select: { id: true },
+          }))
+        : false;
     // El teléfono del autor solo lo ve alguien con sesión, y solo si lo permitió.
     const whatsapp =
       viewer && post.allowWhatsapp && post.author.phoneVerifiedAt
@@ -298,13 +325,19 @@ export class CommunityService {
       data: {
         ...this.shape(post),
         isAuthor,
+        authorId: post.authorId,
+        authorTier: helpfulTier(helpful.get(post.authorId) ?? 0),
+        following,
         reviewReason: isAuthor || isStaff ? post.reviewReason : null,
         whatsapp,
         comments: comments.map((c) => ({
           id: c.id,
           body: c.body,
           createdAt: c.createdAt,
+          authorId: c.authorId,
           authorName: publicName(c.author.firstName),
+          authorTier: helpfulTier(helpful.get(c.authorId) ?? 0),
+          helpful: c.helpful,
           mine: viewer?.id === c.authorId,
         })),
       },
@@ -404,6 +437,11 @@ export class CommunityService {
 
   async removeOwn(userId: string, postId: string) {
     await this.ownPost(userId, postId);
+    const gone = await this.prisma.communityPost.findUnique({
+      where: { id: postId },
+      select: { photos: true },
+    });
+    void removeCommunityPhotos(gone?.photos ?? []);
     await this.prisma.communityPost.update({
       where: { id: postId },
       data: {
@@ -497,6 +535,211 @@ export class CommunityService {
     return { data: { ok: true } };
   }
 
+  // ── Vecino útil ──────────────────────────────────────────────────────────
+
+  /** Cuántas veces marcaron como «me ayudó» a cada vecino. */
+  private async helpfulCounts(userIds: string[]): Promise<Map<string, number>> {
+    const ids = [...new Set(userIds)];
+    if (!ids.length) return new Map();
+    const rows = await this.prisma.communityComment.groupBy({
+      by: ['authorId'],
+      where: { authorId: { in: ids }, helpful: true },
+      _count: { _all: true },
+    });
+    return new Map(rows.map((r) => [r.authorId, r._count._all]));
+  }
+
+  /** El autor de una publicación marca (o desmarca) una respuesta como «me ayudó». */
+  async setHelpful(userId: string, commentId: string, helpful: boolean) {
+    await this.assertEnabled();
+    const comment = await this.prisma.communityComment.findUnique({
+      where: { id: commentId },
+      select: {
+        id: true,
+        authorId: true,
+        helpful: true,
+        hidden: true,
+        post: { select: { id: true, authorId: true, title: true } },
+      },
+    });
+    if (!comment || comment.hidden)
+      throw new NotFoundException('Este comentario no existe.');
+    if (comment.post.authorId !== userId)
+      throw new ForbiddenException(
+        'Solo quien publicó puede marcar qué respuesta le ayudó.'
+      );
+    if (comment.authorId === userId)
+      throw new BadRequestException('No puedes marcar tu propia respuesta.');
+    if (comment.helpful !== helpful) {
+      await this.prisma.communityComment.update({
+        where: { id: commentId },
+        data: { helpful },
+      });
+      if (helpful) {
+        Promise.resolve()
+          .then(() =>
+            this.notifications.createForUser(
+              comment.authorId,
+              {
+                type: NotificationType.ACTIVITY,
+                title: '¡Tu respuesta ayudó!',
+                message: `Marcaron tu respuesta en «${comment.post.title}» como «me ayudó». ¡Gracias, vecino!`,
+                color: 'green',
+                link: `/nexo/${comment.post.id}`,
+              },
+              { telegram: true }
+            )
+          )
+          .catch(() => undefined);
+      }
+    }
+    return { data: { id: commentId, helpful } };
+  }
+
+  // ── Vecinos: perfil y seguidos ───────────────────────────────────────────
+
+  async neighbor(id: string, viewer?: { id: string } | null) {
+    await this.assertEnabled();
+    const user = await this.prisma.user.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        firstName: true,
+        municipality: true,
+        parish: true,
+        createdAt: true,
+        isActive: true,
+      },
+    });
+    if (!user || !user.isActive)
+      throw new NotFoundException('No encontramos a este vecino.');
+    const [helpful, followers, posts, following] = await Promise.all([
+      this.helpfulCounts([id]),
+      this.prisma.communityFollow.count({ where: { followedId: id } }),
+      this.prisma.communityPost.findMany({
+        where: { authorId: id, ...this.visibleWhere() },
+        orderBy: { createdAt: 'desc' },
+        take: 10,
+        include: {
+          author: { select: { firstName: true } },
+          _count: { select: { comments: { where: { hidden: false } } } },
+        },
+      }),
+      viewer && viewer.id !== id
+        ? this.prisma.communityFollow.findUnique({
+            where: {
+              followerId_followedId: { followerId: viewer.id, followedId: id },
+            },
+            select: { id: true },
+          })
+        : null,
+    ]);
+    const helpfulCount = helpful.get(id) ?? 0;
+    return {
+      data: {
+        id: user.id,
+        name: publicName(user.firstName),
+        municipality: user.municipality,
+        parish: user.parish,
+        memberSince: user.createdAt,
+        helpfulCount,
+        tier: helpfulTier(helpfulCount),
+        followers,
+        isMe: viewer?.id === id,
+        following: !!following,
+        posts: posts.map((p) => this.shape(p)),
+      },
+    };
+  }
+
+  async follow(userId: string, targetId: string) {
+    await this.assertEnabled();
+    if (userId === targetId)
+      throw new BadRequestException('No puedes seguirte a ti mismo.');
+    const target = await this.prisma.user.findUnique({
+      where: { id: targetId },
+      select: { id: true, isActive: true },
+    });
+    if (!target || !target.isActive)
+      throw new NotFoundException('No encontramos a este vecino.');
+    const count = await this.prisma.communityFollow.count({
+      where: { followerId: userId },
+    });
+    if (count >= MAX_FOLLOWING)
+      throw new BadRequestException(
+        `Puedes seguir hasta ${MAX_FOLLOWING} vecinos. Deja de seguir a alguien para añadir otro.`
+      );
+    await this.prisma.communityFollow
+      .create({ data: { followerId: userId, followedId: targetId } })
+      .catch((e) => {
+        if (e?.code !== 'P2002') throw e; // ya lo seguías
+      });
+    return { data: { following: true } };
+  }
+
+  async unfollow(userId: string, targetId: string) {
+    await this.prisma.communityFollow.deleteMany({
+      where: { followerId: userId, followedId: targetId },
+    });
+    return { data: { following: false } };
+  }
+
+  /** Publicaciones de los vecinos que sigues. */
+  async followingFeed(userId: string, cursor?: string) {
+    if (!(await this.isEnabled()))
+      return { enabled: false, data: [], nextCursor: null };
+    const rows = await this.prisma.communityPost.findMany({
+      where: {
+        ...this.visibleWhere(),
+        author: { communityFollowers: { some: { followerId: userId } } },
+      },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: FEED_PAGE + 1,
+      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+      include: {
+        author: { select: { firstName: true } },
+        _count: { select: { comments: { where: { hidden: false } } } },
+      },
+    });
+    const more = rows.length > FEED_PAGE;
+    const page = more ? rows.slice(0, FEED_PAGE) : rows;
+    return {
+      enabled: true,
+      data: page.map((p) => this.shape(p)),
+      nextCursor: more ? page[page.length - 1].id : null,
+    };
+  }
+
+  /** Avisa (dentro de la app) a quienes siguen a este vecino. Nunca bloquea. */
+  private notifyFollowers(authorId: string, postId: string, title: string) {
+    Promise.resolve()
+      .then(async () => {
+        const [author, followers] = await Promise.all([
+          this.prisma.user.findUnique({
+            where: { id: authorId },
+            select: { firstName: true },
+          }),
+          this.prisma.communityFollow.findMany({
+            where: { followedId: authorId },
+            select: { followerId: true },
+            take: MAX_FOLLOWER_ALERTS,
+          }),
+        ]);
+        await Promise.all(
+          followers.map((f) =>
+            this.notifications.createForUser(f.followerId, {
+              type: NotificationType.ACTIVITY,
+              title: `${publicName(author?.firstName)} publicó en Nexo`,
+              message: title,
+              color: 'blue',
+              link: `/nexo/${postId}`,
+            })
+          )
+        );
+      })
+      .catch(() => undefined);
+  }
+
   // ── Moderación (administración) ──────────────────────────────────────────
 
   async moderationQueue() {
@@ -553,7 +796,13 @@ export class CommunityService {
   ) {
     const post = await this.prisma.communityPost.findUnique({
       where: { id: postId },
-      select: { id: true, status: true, authorId: true, title: true },
+      select: {
+        id: true,
+        status: true,
+        authorId: true,
+        title: true,
+        photos: true,
+      },
     });
     if (!post) throw new NotFoundException('Esta publicación no existe.');
     const approve = action === 'APPROVE';
@@ -581,6 +830,7 @@ export class CommunityService {
       details: { reason: reason ?? null, previousStatus: post.status },
     });
     if (!approve) {
+      void removeCommunityPhotos(post.photos ?? []);
       Promise.resolve()
         .then(() =>
           this.notifications.createForUser(
