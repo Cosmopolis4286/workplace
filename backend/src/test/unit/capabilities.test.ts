@@ -21,6 +21,7 @@ describe('CapabilitiesService', () => {
       HAS_PROFESSIONAL_PROFILE: true,
       HAS_BUSINESS_PROFILE: true,
       IS_PROMOTER: false,
+      IS_DRIVER: false,
     });
   });
 
@@ -43,6 +44,7 @@ describe('CapabilitiesService', () => {
       HAS_PROFESSIONAL_PROFILE: false,
       HAS_BUSINESS_PROFILE: false,
       IS_PROMOTER: false,
+      IS_DRIVER: false,
     });
   });
 });
@@ -76,6 +78,7 @@ describe('CapabilityGuard', () => {
       HAS_PROFESSIONAL_PROFILE: true,
       HAS_BUSINESS_PROFILE: false,
       IS_PROMOTER: false,
+      IS_DRIVER: false,
     });
 
     await expect(
@@ -92,6 +95,7 @@ describe('CapabilityGuard', () => {
       HAS_PROFESSIONAL_PROFILE: false,
       HAS_BUSINESS_PROFILE: false,
       IS_PROMOTER: false,
+      IS_DRIVER: false,
     });
 
     await expect(
@@ -108,6 +112,7 @@ describe('CapabilityGuard', () => {
       HAS_PROFESSIONAL_PROFILE: true,
       HAS_BUSINESS_PROFILE: false,
       IS_PROMOTER: false,
+      IS_DRIVER: false,
     });
 
     await expect(

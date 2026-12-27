@@ -1,5 +1,8 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { Role } from '@prisma/client';
+import * as fs from 'fs';
+import * as path from 'path';
+import { NAVIGATION_TREE } from '../../domains/platform/navigation/navigation-tree.data';
 import { NavigationService } from '../../domains/platform/navigation/navigation.service';
 import { PERMISSIONS_FACADE } from '../../domains/identity-access/permissions/permissions.facade';
 import { PLAN_LIMITS_FACADE } from '../../domains/money/plans/plan-limits.facade';
@@ -24,24 +27,28 @@ describe('NavigationService', () => {
     HAS_PROFESSIONAL_PROFILE: false,
     HAS_BUSINESS_PROFILE: false,
     IS_PROMOTER: false,
+    IS_DRIVER: false,
   };
   const BUSINESS_WITH_COMMERCE: CapabilityMap = {
     HAS_COMMERCE: true,
     HAS_PROFESSIONAL_PROFILE: false,
     HAS_BUSINESS_PROFILE: true,
     IS_PROMOTER: false,
+    IS_DRIVER: false,
   };
   const PROFESSIONAL_WITHOUT_COMMERCE: CapabilityMap = {
     HAS_COMMERCE: false,
     HAS_PROFESSIONAL_PROFILE: true,
     HAS_BUSINESS_PROFILE: false,
     IS_PROMOTER: false,
+    IS_DRIVER: false,
   };
   const PROFESSIONAL_WITH_COMMERCE: CapabilityMap = {
     HAS_COMMERCE: true,
     HAS_PROFESSIONAL_PROFILE: true,
     HAS_BUSINESS_PROFILE: false,
     IS_PROMOTER: false,
+    IS_DRIVER: false,
   };
   let currentCapabilities: CapabilityMap;
 
@@ -740,10 +747,10 @@ describe('NavigationService', () => {
         .find((s: any) => s.id === sectionId)
         ?.items.map((i: any) => i.id) ?? [];
 
-    it('Comunidad: "Se busca" la ve quien compra, "Invitar" toda cuenta; el admin solo ve Invitar', async () => {
+    it('Comunidad: Nexo y "Se busca" los ve quien compra, "Invitar" toda cuenta; el admin solo ve Invitar', async () => {
       for (const role of [Role.NORMAL, Role.PROFESIONAL]) {
         const res = await service.buildNavigationForUser({ id: 'u1', role });
-        expect(idsOf(res, 'community')).toEqual(['wanted', 'invite']);
+        expect(idsOf(res, 'community')).toEqual(['nexo', 'wanted', 'invite']);
       }
       const admin = await service.buildNavigationForUser({
         id: 'a1',
@@ -808,6 +815,163 @@ describe('NavigationService', () => {
       const routes = items.map((i: any) => i.to);
       expect(new Set(ids).size).toBe(ids.length);
       expect(new Set(routes).size).toBe(routes.length);
+    });
+  });
+
+  describe('orden y consistencia del sidebar', () => {
+    const sectionsOf = (res: any) => res.sections.map((s: any) => s.id);
+    const idsOf = (res: any, sectionId: string): string[] =>
+      res.sections
+        .find((s: any) => s.id === sectionId)
+        ?.items.map((i: any) => i.id) ?? [];
+
+    it('dentro de cada sección ningún ítem repite orden ni ícono', () => {
+      for (const section of NAVIGATION_TREE) {
+        const orders = section.items.map((i) => i.order);
+        expect({ section: section.id, dup: orders.length }).toEqual({
+          section: section.id,
+          dup: new Set(orders).size,
+        });
+        const icons = section.items.map((i) => i.icon);
+        expect({ section: section.id, dup: icons.length }).toEqual({
+          section: section.id,
+          dup: new Set(icons).size,
+        });
+      }
+    });
+
+    it('las secciones tienen un orden único y cada ícono del árbol existe en el frontend', () => {
+      const orders = NAVIGATION_TREE.map((s) => s.order);
+      expect(new Set(orders).size).toBe(orders.length);
+
+      const file = path.resolve(
+        __dirname,
+        '../../../../frontend/config/sidebarNavIcons.ts'
+      );
+      if (!fs.existsSync(file)) return;
+      const src = fs.readFileSync(file, 'utf8');
+      const used = new Set<string>();
+      for (const s of NAVIGATION_TREE) {
+        if (s.icon) used.add(s.icon);
+        for (const i of s.items) used.add(i.icon);
+      }
+      for (const icon of used) {
+        expect({
+          icon,
+          ok: new RegExp(`\\n\\s+${icon}:\\s*svgIcon`).test(src),
+        }).toEqual({ icon, ok: true });
+      }
+    });
+
+    it('un comercio ve Operaciones, Caja y Finanzas y Compras como secciones separadas y ordenadas', async () => {
+      currentCapabilities = BUSINESS_WITH_COMMERCE;
+      permissionsService.getRolePermissions.mockResolvedValue([
+        'orders:view',
+        'delivery:view',
+        'appointments:view',
+        'customers:view',
+        'cash:view',
+        'expenses:view',
+        'accounts:view',
+        'suppliers:view',
+        'purchases:view',
+      ]);
+      planLimitsService.getPlanLimits.mockResolvedValue({
+        effectiveModules: [
+          'orders',
+          'delivery',
+          'appointments',
+          'customers',
+          'expenses',
+          'accounts',
+          'suppliers',
+          'purchases',
+        ],
+        categoryName: null,
+      });
+      const res = await service.buildNavigationForUser({
+        id: 'u1',
+        role: Role.PROFESIONAL,
+      });
+      expect(idsOf(res, 'operations')).toEqual([
+        'orders',
+        'delivery',
+        'appointments',
+        'customers',
+      ]);
+      expect(idsOf(res, 'finance')).toEqual([
+        'cash-register',
+        'counter-sales',
+        'payments-incoming',
+        'expenses',
+        'accounts',
+      ]);
+      expect(idsOf(res, 'purchasing')).toEqual([
+        'suppliers',
+        'purchases',
+        'group-buying',
+        'calculators',
+      ]);
+      const ids = sectionsOf(res);
+      expect(ids.indexOf('finance')).toBe(ids.indexOf('operations') + 1);
+      expect(ids.indexOf('purchasing')).toBe(ids.indexOf('finance') + 1);
+    });
+
+    it('Mis entregas solo la ve quien está vinculado como repartidor', async () => {
+      currentCapabilities = NONE;
+      const without = await service.buildNavigationForUser({
+        id: 'u1',
+        role: Role.NORMAL,
+      });
+      expect(idsOf(without, 'activity')).not.toContain('my-deliveries');
+
+      currentCapabilities = { ...NONE, IS_DRIVER: true };
+      const driver = await service.buildNavigationForUser({
+        id: 'u1',
+        role: Role.NORMAL,
+      });
+      expect(idsOf(driver, 'activity')).toContain('my-deliveries');
+      expect(service.getRouteMaps().routeCapabilities['/my-deliveries']).toBe(
+        'IS_DRIVER'
+      );
+    });
+
+    it('Mis Pedidos va primero en la actividad del comprador', async () => {
+      const res = await service.buildNavigationForUser({
+        id: 'u1',
+        role: Role.NORMAL,
+      });
+      expect(idsOf(res, 'activity')[0]).toBe('my-orders');
+    });
+
+    it('Créditos de uso solo aparece con el interruptor encendido y para quien presta servicios', async () => {
+      const prev = process.env.USAGE_CREDITS_ENABLED;
+      try {
+        currentCapabilities = PROFESSIONAL_WITHOUT_COMMERCE;
+        process.env.USAGE_CREDITS_ENABLED = 'false';
+        const off = await service.buildNavigationForUser({
+          id: 'u1',
+          role: Role.PROFESIONAL,
+        });
+        expect(idsOf(off, 'business')).not.toContain('usage-credits');
+
+        process.env.USAGE_CREDITS_ENABLED = 'true';
+        const on = await service.buildNavigationForUser({
+          id: 'u1',
+          role: Role.PROFESIONAL,
+        });
+        expect(idsOf(on, 'business')).toContain('usage-credits');
+
+        currentCapabilities = BUSINESS_WITH_COMMERCE;
+        const business = await service.buildNavigationForUser({
+          id: 'u1',
+          role: Role.PROFESIONAL,
+        });
+        expect(idsOf(business, 'business')).not.toContain('usage-credits');
+      } finally {
+        if (prev === undefined) delete process.env.USAGE_CREDITS_ENABLED;
+        else process.env.USAGE_CREDITS_ENABLED = prev;
+      }
     });
   });
 });
