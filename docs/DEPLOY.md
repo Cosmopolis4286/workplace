@@ -211,3 +211,18 @@ openssl rand -hex 32
 └── logs/
     └── deploy/                # Logs de cada deploy
 ```
+
+## Recursos del servidor (stack lite)
+
+`docker-compose.lite.yml` está pensado para 2 CPU / 4 GB de RAM sin swap ni OOM killer. Consumo aproximado (medido una vez, orientativo):
+
+| Servicio | RAM | CPU |
+|----------|-----|-----|
+| Traefik | 100–128 MB | 0.3 |
+| Backend | 400–512 MB | 0.5 |
+| Frontend | 200–256 MB | 0.5 |
+| PostgreSQL | 500–600 MB | 0.5 |
+| Redis | 100–150 MB | 0.2 |
+| **Total** | **~1.3–1.6 GB** | **2.0** |
+
+Comprueba el consumo real con `docker stats --no-stream`. Para servidores con 8 GB hay `docker-compose.8ram.yml`; el servidor del piloto usa `docker-compose.lite.yml`.

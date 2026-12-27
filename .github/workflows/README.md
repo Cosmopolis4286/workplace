@@ -174,6 +174,9 @@ git push origin main
 
 ## 🧪 Testing Excellence
 
+### Cobertura (Codecov)
+El PR sube `backend/coverage/lcov.info` a Codecov con `fail_ci_if_error: false`: si falta el secret `CODECOV_TOKEN` (Settings → Secrets and variables → Actions; el token sale de Codecov → repositorio → Settings → Repository Upload Token) la subida falla en silencio y el CI sigue verde.
+
 ### Coverage Gates
 - **Backend**: Mínimo 80% coverage
 - **Frontend**: Mínimo 80% coverage

@@ -4,6 +4,11 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Documentación: índice, estado real del piloto y limpieza (2026-12-26)
+- Nuevo `docs/README.md` con el índice de todo; el `README.md` raíz describe ahora el piloto de Casacoima y qué funciones existen (lotes, red de comida, reparto, promotores, Telegram/WhatsApp).
+- El plan del piloto (`docs/plans/red-economica-casacoima.md`) marca qué fases están hechas, qué se construyó además y qué falta antes de abrirlo.
+- Eliminados por obsoletos o duplicados: `CAPACITOR_MOBILE_APP.md` (lo cubre `frontend/docs/CAPACITOR_APK_BUILD.md`), `docs/DEPLOYMENT_GUIDE.md` (lo cubre `docs/DEPLOY.md`, que ahora incluye la tabla de recursos), `docs/CODECOV_SETUP.md` (el error que describía ya no frena el CI; queda una nota en `.github/workflows/README.md`), `AUDITORIA_V1_FUNCIONAL.md` y `WORKPLACE_STATUS_FEEDBACK.md` (fotografías de agosto/noviembre superadas). Se corrigieron los enlaces que apuntaban a ellos.
+
 ### Avisar al repartidor de una asignación por WhatsApp (2026-12-26)
 - En la lista de entregas, bajo el nombre del repartidor asignado, **«Avisarle por WhatsApp»** abre su chat con el mensaje listo: pedido, dirección de entrega y nota, y que la abra en «Mis entregas». Útil para el repartidor que no tiene la app abierta ni Telegram vinculado.
 - **No lleva el teléfono del cliente** (el repartidor lo ve en la app) y solo aparece con entrega activa y teléfono válido del repartidor.
