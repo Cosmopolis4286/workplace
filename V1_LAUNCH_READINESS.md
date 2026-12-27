@@ -6,7 +6,7 @@ Marketplace de servicios con **cuatro roles activos**: `FREELANCER` (proveedor),
 (cliente), `ADMIN` y `SUPERADMIN` (operación de la plataforma). `COMMERCE` queda fuera de
 alcance. No hay alta pública de `FREELANCER` — es una decisión de producto explícita, ver
 sección 1 abajo. Se lanza en **web (Nuxt 3 SPA) y Android (Capacitor APK)** — ver
-[`CAPACITOR_MOBILE_APP.md`](./CAPACITOR_MOBILE_APP.md) para el estado detallado de la app móvil,
+[`frontend/docs/CAPACITOR_APK_BUILD.md`](./frontend/docs/CAPACITOR_APK_BUILD.md) para compilar la app móvil;
 no se repite aquí.
 
 Este documento cubre el estado de **negocio/producto/dinero real** para lanzar. Se actualiza a
@@ -15,7 +15,10 @@ manualmente** (no solo implementado y con tests unitarios).
 
 ---
 
-> **Auditoría v1 (2026-11-12):** ver `AUDITORIA_V1_FUNCIONAL.md` para lo que falta lanzar.
+> **Contexto del piloto (2026-12):** el alcance «solo FREELANCER/NORMAL» de este documento quedó
+> superado: el piloto de Casacoima incluye comercios, lotes, reparto y promotores (ver
+> [`docs/plans/red-economica-casacoima.md`](./docs/plans/red-economica-casacoima.md)). Esta lista
+> sigue valiendo como **checklist de infraestructura y seguridad** previa a producción.
 
 ## 🔄 Estado al 2026-11-02 — cobro tipo Cashea y flujos de v1 (PRs #78, #80, #84 y siguientes)
 
@@ -346,7 +349,7 @@ las notificaciones push ya funcionan. Documentado explícitamente para que no se
 - [ ] `TELEGRAM_WEBHOOK_SECRET` configurado en producción antes de registrar el webhook con
       Telegram (`setWebhook` con `secret_token`) — ver ítem 8
 - [ ] `NUXT_PUBLIC_API_URL` de producción confirmado apuntando a la URL pública real (no
-      `localhost`) en el pipeline de build del APK — ver `CAPACITOR_MOBILE_APP.md`
+      `localhost`) en el pipeline de build del APK — ver `frontend/docs/CAPACITOR_APK_BUILD.md`
 - [ ] Todas las migraciones de Prisma aplicadas en la base de datos de producción — **nota**: el
       el repositorio conserva 56 directorios de migración Prisma (verificado el 2026-10-31);
       no está squasheado a una única migración `..._init`. CI valida la cadena desde una base

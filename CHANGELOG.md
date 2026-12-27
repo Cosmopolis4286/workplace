@@ -4,6 +4,35 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Documentación: índice, estado real del piloto y limpieza (2026-12-26)
+- Nuevo `docs/README.md` con el índice de todo; el `README.md` raíz describe ahora el piloto de Casacoima y qué funciones existen (lotes, red de comida, reparto, promotores, Telegram/WhatsApp).
+- El plan del piloto (`docs/plans/red-economica-casacoima.md`) marca qué fases están hechas, qué se construyó además y qué falta antes de abrirlo.
+- Eliminados por obsoletos o duplicados: `CAPACITOR_MOBILE_APP.md` (lo cubre `frontend/docs/CAPACITOR_APK_BUILD.md`), `docs/DEPLOYMENT_GUIDE.md` (lo cubre `docs/DEPLOY.md`, que ahora incluye la tabla de recursos), `docs/CODECOV_SETUP.md` (el error que describía ya no frena el CI; queda una nota en `.github/workflows/README.md`), `AUDITORIA_V1_FUNCIONAL.md` y `WORKPLACE_STATUS_FEEDBACK.md` (fotografías de agosto/noviembre superadas). Se corrigieron los enlaces que apuntaban a ellos.
+
+### Al cancelar un pedido, se cancela su entrega (2026-12-26)
+- **Antes:** cancelar un pedido de catálogo dejaba abierta la entrega creada desde él, y el repartidor seguía yendo a llevar algo que ya no existía.
+- **Ahora**, cancele el comercio, el comprador o la expiración automática, la entrega ligada se cancela (queda el motivo «El pedido se canceló»), el repartidor queda libre para otra entrega y **recibe el aviso** (con Telegram si lo tiene vinculado) de que ya no tiene que llevarlo.
+- No toca entregas ya entregadas, canceladas o fallidas, ni pedidos sin entrega. Si falla, **la cancelación del pedido no se deshace** (reembolso y stock siguen igual).
+- Catálogo y entregas se hablan por `DELIVERY_FACADE`, sin imports cruzados nuevos.
+- Pendiente: lo inverso (cerrar el pedido cuando la entrega se completa).
+
+### Avisar al repartidor de una asignación por WhatsApp (2026-12-26)
+- En la lista de entregas, bajo el nombre del repartidor asignado, **«Avisarle por WhatsApp»** abre su chat con el mensaje listo: pedido, dirección de entrega y nota, y que la abra en «Mis entregas». Útil para el repartidor que no tiene la app abierta ni Telegram vinculado.
+- **No lleva el teléfono del cliente** (el repartidor lo ve en la app) y solo aparece con entrega activa y teléfono válido del repartidor.
+- Sale del WhatsApp del comercio (`wa.me`): sin API ni costo.
+
+### Avisos de entregas también por Telegram (2026-12-26)
+- **Cliente con cuenta:** cada paso de su entrega (repartidor asignado, en camino, entregada, cancelada, fallida) le llega también por Telegram si lo vinculó, con el enlace de seguimiento. «Va a recoger» se queda solo en la app, para no hacer ruido.
+- **Repartidor:** la asignación, la reasignación y el cierre de rendición también por Telegram, con enlace a «Mis entregas». Antes solo llegaban a la app y el push, y con mala señal podían perderse.
+- Respeta las preferencias de cada quien: si apagó Telegram, no se manda. Los avisos que no son de entregas siguen igual (sin enlace extra).
+- Los clientes que solo existen como ficha del comercio ya recibían su aviso por Telegram con el código de entrega; eso no cambia.
+
+### Botones en el bot de Telegram (2026-12-26)
+- **Buscar y pedir con toques:** cada producto de la búsqueda trae su botón «🛒 Pedir N»; luego cantidad (1, 2, 3, 5), forma de entrega (retiro o cada zona con su costo) y **✅ Confirmar pedido / ❌ Cancelar**. Escribir el número, la cantidad o «SI» sigue funcionando igual.
+- **Los botones no se pueden usar mal:** cada uno solo vale en el paso para el que se mostró (uno viejo no salta pasos ni confirma un pedido que ya no está en curso), el botón de producto lleva el id del producto (no depende de la última búsqueda), y al tocar uno se quitan los botones del mensaje, así que un segundo toque no duplica nada. Los datos de los botones se validan (`[\w:.-]`, ≤ 64) antes de llegar a un manejador.
+- El webhook atiende `callback_query` con el mismo secreto y límite de frecuencia; Telegram ofrece `registerCallbackHandler` en `TELEGRAM_BOT_FACADE` para que cualquier dominio pueda mostrar botones sin imports cruzados.
+- Pendiente: botones para elegir entre más resultados, y pedir servicios.
+
 ### Canal de ofertas de la zona en Telegram (2026-12-26)
 - **Resumen diario** (8:00 hora de Caracas) en un canal de Telegram: hasta 8 ofertas reales (mayor descuento primero, con comercio, precio, «antes», % y fecha fin) y hasta 5 lotes abiertos con fecha de reserva y entrega, con enlaces a la búsqueda y a los lotes.
 - **Apagado por defecto:** solo funciona si se define `TELEGRAM_CHANNEL_ID` (`@canal` o id numérico) y el bot es administrador del canal. Sin canal no consulta ni publica nada.

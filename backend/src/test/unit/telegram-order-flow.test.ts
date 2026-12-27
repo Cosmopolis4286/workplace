@@ -70,7 +70,19 @@ function setup(over: { user?: any; product?: any; settings?: any } = {}) {
     catalog as any,
     kyc as any
   );
-  return { flow, store, prisma, catalog, kyc, redis };
+  // Los pasos que llevan botones responden { text, buttons }: los tests de
+  // texto comparan solo el texto; `raw` conserva la respuesta completa.
+  const rawHandle = flow.handle.bind(flow);
+  (flow as any).handle = async (chat: string, text: string) => {
+    const r = await rawHandle(chat, text);
+    return r && typeof r === 'object' ? r.text : r;
+  };
+  const rawCallback = flow.handleCallback.bind(flow);
+  (flow as any).handleCallback = async (chat: string, data: string) => {
+    const r = await rawCallback(chat, data);
+    return r && typeof r === 'object' ? r.text : r;
+  };
+  return { flow, store, prisma, catalog, kyc, redis, rawHandle, rawCallback };
 }
 
 describe('pedido por Telegram', () => {
@@ -256,5 +268,125 @@ describe('pedido por Telegram', () => {
     const qty = await flow.handle(CHAT, '1');
     expect(qty).toContain('1. Entrega a domicilio');
     expect(qty).not.toContain('Retiro');
+  });
+});
+
+describe('pedido por Telegram con botones', () => {
+  const buttonsOf = (r: any) =>
+    typeof r === 'object' && r ? r.buttons : undefined;
+
+  it('cada paso muestra sus botones', async () => {
+    const { rawHandle } = setup();
+    const qty = await rawHandle(CHAT, '1');
+    expect(buttonsOf(qty)).toEqual([
+      [
+        { text: '1', data: 'o:q:1' },
+        { text: '2', data: 'o:q:2' },
+        { text: '3', data: 'o:q:3' },
+        { text: '5', data: 'o:q:5' },
+      ],
+      [{ text: '❌ Cancelar', data: 'o:no' }],
+    ]);
+
+    const delivery = await rawHandle(CHAT, '2');
+    expect(buttonsOf(delivery)).toEqual([
+      [{ text: '1. Retiro en el local', data: 'o:d:0' }],
+      [{ text: '2. Entrega a Centro (+$1.50)', data: 'o:d:1' }],
+      [{ text: '❌ Cancelar', data: 'o:no' }],
+    ]);
+
+    const summary = await rawHandle(CHAT, '1');
+    expect(buttonsOf(summary)).toEqual([
+      [
+        { text: '✅ Confirmar pedido', data: 'o:ok' },
+        { text: '❌ Cancelar', data: 'o:no' },
+      ],
+    ]);
+  });
+
+  it('el pedido completo se puede hacer solo tocando botones', async () => {
+    const { flow, catalog } = setup();
+    expect(await flow.handleCallback(CHAT, 'o:p:prod-1')).toContain(
+      '¿Cuántas unidades'
+    );
+    expect(await flow.handleCallback(CHAT, 'o:q:2')).toContain(
+      '¿Cómo lo recibes?'
+    );
+    expect(await flow.handleCallback(CHAT, 'o:d:0')).toContain(
+      'Confirma tu pedido'
+    );
+    expect(await flow.handleCallback(CHAT, 'o:ok')).toContain('Pedido enviado');
+    expect(catalog.createOrder).toHaveBeenCalledTimes(1);
+    expect(catalog.createOrder.mock.calls[0][0]).toMatchObject({
+      items: [{ productId: 'prod-1', quantity: 2 }],
+      deliveryType: 'PICKUP',
+    });
+  });
+
+  it('el botón de producto lleva el id: sirve aunque la lista guardada sea otra', async () => {
+    const { flow, store, prisma } = setup();
+    store.set('telegram:search:chat-1', JSON.stringify(['otro']));
+    await flow.handleCallback(CHAT, 'o:p:prod-1');
+    expect(prisma.product.findUnique).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: 'prod-1' } })
+    );
+  });
+
+  it('el botón de producto exige cuenta vinculada igual que el número', async () => {
+    const { flow, catalog } = setup({ user: null });
+    expect(await flow.handleCallback(CHAT, 'o:p:prod-1')).toContain(
+      'vincula tu cuenta'
+    );
+    expect(catalog.createOrder).not.toHaveBeenCalled();
+  });
+
+  it('un botón viejo no salta pasos: confirmar sin pedido en curso no crea nada', async () => {
+    const { flow, catalog } = setup();
+    expect(await flow.handleCallback(CHAT, 'o:ok')).toContain(
+      'Ese paso ya pasó'
+    );
+    expect(catalog.createOrder).not.toHaveBeenCalled();
+  });
+
+  it('un botón de otro paso no cuenta: «confirmar» estando en cantidad no confirma', async () => {
+    const { flow, catalog } = setup();
+    await flow.handleCallback(CHAT, 'o:p:prod-1');
+    expect(await flow.handleCallback(CHAT, 'o:ok')).toContain(
+      'Ese paso ya pasó'
+    );
+    expect(await flow.handleCallback(CHAT, 'o:d:0')).toContain(
+      'Ese paso ya pasó'
+    );
+    expect(catalog.createOrder).not.toHaveBeenCalled();
+  });
+
+  it('cancelar por botón borra el borrador', async () => {
+    const { flow, store } = setup();
+    await flow.handleCallback(CHAT, 'o:p:prod-1');
+    expect(await flow.handleCallback(CHAT, 'o:no')).toContain(
+      'Pedido cancelado'
+    );
+    expect(store.has('telegram:order:chat-1')).toBe(false);
+  });
+
+  it('un segundo toque en confirmar no duplica el pedido', async () => {
+    const { flow, catalog } = setup();
+    await flow.handleCallback(CHAT, 'o:p:prod-1');
+    await flow.handleCallback(CHAT, 'o:q:1');
+    await flow.handleCallback(CHAT, 'o:d:0');
+    await flow.handleCallback(CHAT, 'o:ok');
+    expect(await flow.handleCallback(CHAT, 'o:ok')).toContain(
+      'Ese paso ya pasó'
+    );
+    expect(catalog.createOrder).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignora datos que no son de pedidos o con id raro', async () => {
+    const { flow, prisma } = setup();
+    expect(await flow.handleCallback(CHAT, 'x:p:prod-1')).toBeNull();
+    expect(await flow.handleCallback(CHAT, 'o:p:../../etc')).toContain(
+      'Ese paso ya pasó'
+    );
+    expect(prisma.product.findUnique).not.toHaveBeenCalled();
   });
 });

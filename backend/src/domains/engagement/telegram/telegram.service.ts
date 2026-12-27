@@ -3,7 +3,13 @@ import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { randomBytes } from 'crypto';
 import { RedisService } from '../../../redis/redis.service';
-import type { TelegramBotFacade, TelegramTextHandler } from './telegram.facade';
+import type {
+  TelegramBotFacade,
+  TelegramButton,
+  TelegramCallbackHandler,
+  TelegramReply,
+  TelegramTextHandler,
+} from './telegram.facade';
 
 @Injectable()
 export class TelegramService implements TelegramBotFacade {
@@ -26,8 +32,40 @@ export class TelegramService implements TelegramBotFacade {
     this.textHandlers.push(handler);
   }
 
+  private readonly callbackHandlers: TelegramCallbackHandler[] = [];
+
+  registerCallbackHandler(handler: TelegramCallbackHandler): void {
+    this.callbackHandlers.push(handler);
+  }
+
+  /** Telegram solo admite en callback_data hasta 64 bytes; aquí, solo [\w:.-]. */
+  static isValidCallbackData(data: unknown): data is string {
+    return typeof data === 'string' && /^[\w:.-]{1,64}$/.test(data);
+  }
+
+  /** Atiende un botón tocado con el primer manejador que lo reconozca. */
+  async handleCallback(
+    chatId: string,
+    data: string
+  ): Promise<TelegramReply | null> {
+    if (!TelegramService.isValidCallbackData(data)) return null;
+    for (const handler of this.callbackHandlers) {
+      try {
+        const reply = await handler(chatId, data);
+        if (reply) return reply;
+      } catch (e) {
+        this.logger.warn(`Telegram callback error: ${(e as Error).message}`);
+        return '⚠️ No pude procesar esa opción ahora. Intenta de nuevo en un momento.';
+      }
+    }
+    return 'Esa opción ya no está disponible. Escribe lo que buscas para empezar de nuevo.';
+  }
+
   /** Responde un texto libre con el primer manejador que lo reconozca. */
-  async handleText(chatId: string, text: string): Promise<string | null> {
+  async handleText(
+    chatId: string,
+    text: string
+  ): Promise<TelegramReply | null> {
     for (const handler of this.textHandlers) {
       try {
         const reply = await handler(chatId, text);
@@ -42,13 +80,69 @@ export class TelegramService implements TelegramBotFacade {
 
   // ─── Send a message to a specific chat ──────────────────────────────────────
 
-  async sendMessage(chatId: string, text: string): Promise<void> {
+  /** Envía una respuesta de un manejador: texto solo o con botones. */
+  async sendReply(chatId: string, reply: TelegramReply): Promise<void> {
+    if (typeof reply === 'string') return this.sendMessage(chatId, reply);
+    return this.sendMessage(chatId, reply.text, reply.buttons);
+  }
+
+  /** Quita el aviso de «cargando» del botón tocado. */
+  async answerCallbackQuery(callbackQueryId: string): Promise<void> {
+    if (!this.botToken) return;
+    await this.call('answerCallbackQuery', {
+      callback_query_id: callbackQueryId,
+    });
+  }
+
+  /** Quita los botones de un mensaje (para que no se toquen dos veces). */
+  async clearButtons(chatId: string, messageId: number): Promise<void> {
+    if (!this.botToken) return;
+    await this.call('editMessageReplyMarkup', {
+      chat_id: chatId,
+      message_id: messageId,
+      reply_markup: { inline_keyboard: [] },
+    });
+  }
+
+  private async call(method: string, payload: object): Promise<void> {
+    try {
+      const res = await fetch(`${this.apiBase}/${method}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) {
+        this.logger.warn(`Telegram ${method} failed: ${await res.text()}`);
+      }
+    } catch (e) {
+      this.logger.warn(`Telegram ${method} error: ${(e as Error).message}`);
+    }
+  }
+
+  async sendMessage(
+    chatId: string,
+    text: string,
+    buttons?: TelegramButton[][]
+  ): Promise<void> {
     if (!this.botToken) return;
     try {
       const res = await fetch(`${this.apiBase}/sendMessage`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ chat_id: chatId, text, parse_mode: 'HTML' }),
+        body: JSON.stringify({
+          chat_id: chatId,
+          text,
+          parse_mode: 'HTML',
+          ...(buttons?.length
+            ? {
+                reply_markup: {
+                  inline_keyboard: buttons.map((row) =>
+                    row.map((b) => ({ text: b.text, callback_data: b.data }))
+                  ),
+                },
+              }
+            : {}),
+        }),
       });
       if (!res.ok) {
         const err = await res.text();

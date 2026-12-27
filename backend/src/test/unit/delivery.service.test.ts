@@ -1186,4 +1186,122 @@ describe('DeliveryService — driver invitations & assignability', () => {
       ).not.toHaveBeenCalled();
     });
   });
+
+  describe('cancelForCatalogOrder (el pedido se canceló)', () => {
+    const flush = () => new Promise((r) => setImmediate(r));
+    const open = (o: Partial<any> = {}) => ({
+      id: 'del-1',
+      status: 'ASSIGNED',
+      driverId: 'drv-1',
+      pickedUpAt: null,
+      orderNumber: 'C-AB12',
+      customerPhone: null,
+      deliveryCode: null,
+      commerceId: 'commerce-1',
+      driver: { userId: 'u-driver' },
+      ...o,
+    });
+
+    beforeEach(() => {
+      (mockNotificationsService as any).notifyDriverDeliveryCancelled = jest
+        .fn()
+        .mockResolvedValue(undefined);
+      mockPrismaService.delivery.findUniqueOrThrow.mockResolvedValue({
+        id: 'del-1',
+        status: 'CANCELLED',
+        customerUserId: null,
+        failureReason: 'El pedido se canceló',
+      });
+    });
+
+    it('cancela la entrega abierta, libera al repartidor y le avisa', async () => {
+      mockPrismaService.delivery.findUnique.mockResolvedValue(open());
+      const res = await service.cancelForCatalogOrder(
+        'order-1',
+        'El pedido se canceló'
+      );
+      await flush();
+      expect(res).toEqual({ cancelled: true });
+      expect(mockPrismaService.delivery.findUnique).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { catalogOrderId: 'order-1' } })
+      );
+      expect(mockPrismaService.delivery.updateMany).toHaveBeenCalledWith({
+        where: { id: 'del-1', status: 'ASSIGNED' },
+        data: expect.objectContaining({
+          status: 'CANCELLED',
+          failureReason: 'El pedido se canceló',
+        }),
+      });
+      expect(mockPrismaService.driver.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({ data: { status: 'AVAILABLE' } })
+      );
+      expect(
+        (mockNotificationsService as any).notifyDriverDeliveryCancelled
+      ).toHaveBeenCalledWith('u-driver', { orderNumber: 'C-AB12' });
+    });
+
+    it('sin entrega ligada no hace nada', async () => {
+      mockPrismaService.delivery.findUnique.mockResolvedValue(null);
+      expect(await service.cancelForCatalogOrder('o', 'x')).toEqual({
+        cancelled: false,
+      });
+      expect(mockPrismaService.delivery.updateMany).not.toHaveBeenCalled();
+    });
+
+    it.each(['DELIVERED', 'CANCELLED', 'FAILED'])(
+      'una entrega %s no se toca',
+      async (status) => {
+        mockPrismaService.delivery.findUnique.mockResolvedValue(
+          open({ status })
+        );
+        expect(await service.cancelForCatalogOrder('o', 'x')).toEqual({
+          cancelled: false,
+        });
+        expect(mockPrismaService.delivery.updateMany).not.toHaveBeenCalled();
+      }
+    );
+
+    it('sin repartidor asignado cancela sin avisar a nadie', async () => {
+      mockPrismaService.delivery.findUnique.mockResolvedValue(
+        open({ status: 'PENDING', driverId: null, driver: null })
+      );
+      expect(await service.cancelForCatalogOrder('o', 'x')).toEqual({
+        cancelled: true,
+      });
+      await flush();
+      expect(
+        (mockNotificationsService as any).notifyDriverDeliveryCancelled
+      ).not.toHaveBeenCalled();
+    });
+
+    it('repartidor sin cuenta: se cancela y no hay a quién avisar', async () => {
+      mockPrismaService.delivery.findUnique.mockResolvedValue(
+        open({ driver: { userId: null } })
+      );
+      expect(await service.cancelForCatalogOrder('o', 'x')).toEqual({
+        cancelled: true,
+      });
+      await flush();
+      expect(
+        (mockNotificationsService as any).notifyDriverDeliveryCancelled
+      ).not.toHaveBeenCalled();
+    });
+
+    it('nunca lanza: si falla, devuelve cancelled false', async () => {
+      mockPrismaService.delivery.findUnique.mockRejectedValue(
+        new Error('db caída')
+      );
+      await expect(service.cancelForCatalogOrder('o', 'x')).resolves.toEqual({
+        cancelled: false,
+      });
+    });
+
+    it('si otra petición cambió el estado antes, no lanza', async () => {
+      mockPrismaService.delivery.findUnique.mockResolvedValue(open());
+      mockPrismaService.delivery.updateMany.mockResolvedValue({ count: 0 });
+      await expect(service.cancelForCatalogOrder('o', 'x')).resolves.toEqual({
+        cancelled: false,
+      });
+    });
+  });
 });

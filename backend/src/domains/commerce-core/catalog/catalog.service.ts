@@ -258,6 +258,11 @@ export function deliveryOffer(
   };
 }
 
+import {
+  DELIVERY_FACADE,
+  type DeliveryFacade,
+} from '../../operations/delivery/delivery.facade';
+
 @Injectable()
 export class CatalogService {
   private readonly logger = new Logger(CatalogService.name);
@@ -266,7 +271,8 @@ export class CatalogService {
     private prisma: PrismaService,
     private notifications: NotificationsService,
     @Inject(ESCROW_FACADE) private escrow: EscrowFacade,
-    @Inject(PLATFORM_FEES_FACADE) private platformFees: PlatformFeesFacade
+    @Inject(PLATFORM_FEES_FACADE) private platformFees: PlatformFeesFacade,
+    @Inject(DELIVERY_FACADE) private deliveries: DeliveryFacade
   ) {}
 
   async getCategories(
@@ -2543,6 +2549,12 @@ export class CatalogService {
     if (order.deliveryRideId) {
       await this.releasePlatformRide(order.deliveryRideId).catch(() => {});
     }
+
+    // La entrega ligada al pedido (si ya se creó) se cancela también y el
+    // repartidor se entera: antes quedaba abierta y el repartidor iba igual.
+    await this.deliveries
+      .cancelForCatalogOrder(order.id, 'El pedido se canceló')
+      .catch(() => {});
 
     await this.restoreStock(order.id).catch((err) =>
       this.logger.error(

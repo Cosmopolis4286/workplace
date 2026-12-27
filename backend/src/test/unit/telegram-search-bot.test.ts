@@ -98,18 +98,49 @@ describe('TelegramSearchBot', () => {
     };
     bot = new TelegramSearchBot(search as any, orders as any, redis as any, {
       registerTextHandler: jest.fn(),
+      registerCallbackHandler: jest.fn(),
     });
   });
 
   it('busca el texto normalizado y guarda la lista numerada del chat', async () => {
-    const reply = await bot.handle('  pollo   asado  ', 'chat-1');
+    const reply: any = await bot.handle('  pollo   asado  ', 'chat-1');
     expect(search.suggest).toHaveBeenCalledWith('pollo asado');
-    expect(reply).toContain('Pollo asado');
+    expect(reply.text).toContain('Pollo asado');
     expect(redis.setex).toHaveBeenCalledWith(
       'telegram:search:chat-1',
       900,
       JSON.stringify(['p1'])
     );
+  });
+
+  it('los productos salen con un botón «Pedir» que lleva su id', async () => {
+    search.suggest.mockResolvedValue({
+      suggestions: ['a', 'b', 'c', 'd'].map((id) => sug({ id, title: id })),
+    });
+    const reply: any = await bot.handle('pollo', 'chat-1');
+    expect(reply.buttons).toEqual([
+      [
+        { text: '🛒 Pedir 1', data: 'o:p:a' },
+        { text: '🛒 Pedir 2', data: 'o:p:b' },
+        { text: '🛒 Pedir 3', data: 'o:p:c' },
+      ],
+    ]);
+  });
+
+  it('sin productos no hay botones: la respuesta es solo texto', async () => {
+    search.suggest.mockResolvedValue({
+      suggestions: [sug({ tab: 'servicios', title: 'Plomería' })],
+    });
+    expect(typeof (await bot.handle('plomero', 'chat-1'))).toBe('string');
+  });
+
+  it('un id demasiado largo no genera un botón inválido', () => {
+    const { buttons } = formatSearchReply(
+      'x',
+      [sug({ id: 'a'.repeat(80) })],
+      'https://app.test'
+    );
+    expect(buttons).toEqual([]);
   });
 
   it('si el flujo de pedido responde, no busca', async () => {
@@ -136,13 +167,26 @@ describe('TelegramSearchBot', () => {
     expect(search.suggest.mock.calls[0][0]).toHaveLength(80);
   });
 
+  it('registra el manejador de botones y le pasa los datos al flujo de pedido', async () => {
+    const registerCallbackHandler = jest.fn();
+    const b = new TelegramSearchBot(
+      search as any,
+      { ...orders, handleCallback: jest.fn().mockResolvedValue('ok') } as any,
+      redis as any,
+      { registerTextHandler: jest.fn(), registerCallbackHandler }
+    );
+    b.onModuleInit();
+    const handler = registerCallbackHandler.mock.calls[0][0];
+    expect(await handler('chat-1', 'o:ok')).toBe('ok');
+  });
+
   it('se registra como manejador al iniciar', () => {
     const registerTextHandler = jest.fn();
     const b = new TelegramSearchBot(
       search as any,
       orders as any,
       redis as any,
-      { registerTextHandler }
+      { registerTextHandler, registerCallbackHandler: jest.fn() }
     );
     b.onModuleInit();
     expect(registerTextHandler).toHaveBeenCalledTimes(1);
@@ -175,5 +219,88 @@ describe('TelegramService.handleText', () => {
       throw new Error('boom');
     });
     expect(await svc.handleText('1', 'x')).toContain('No pude procesar');
+  });
+});
+
+describe('TelegramService — botones', () => {
+  const make = () =>
+    new TelegramService(
+      { get: jest.fn().mockReturnValue('') } as any,
+      {} as any,
+      {} as any
+    );
+
+  it('valida el dato del botón: solo [\\w:.-] y hasta 64', () => {
+    expect(TelegramService.isValidCallbackData('o:p:abc-123')).toBe(true);
+    expect(TelegramService.isValidCallbackData('')).toBe(false);
+    expect(TelegramService.isValidCallbackData('a'.repeat(65))).toBe(false);
+    expect(TelegramService.isValidCallbackData('o:p:<script>')).toBe(false);
+    expect(TelegramService.isValidCallbackData(42)).toBe(false);
+  });
+
+  it('un dato inválido no llega a ningún manejador', async () => {
+    const svc = make();
+    const handler = jest.fn().mockResolvedValue('x');
+    svc.registerCallbackHandler(handler);
+    expect(await svc.handleCallback('1', 'o:p:<x>')).toBeNull();
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  it('usa el primer manejador que responda', async () => {
+    const svc = make();
+    svc.registerCallbackHandler(async () => null);
+    svc.registerCallbackHandler(async () => 'B');
+    expect(await svc.handleCallback('1', 'o:ok')).toBe('B');
+  });
+
+  it('sin manejador que lo reconozca, avisa que la opción venció', async () => {
+    const svc = make();
+    svc.registerCallbackHandler(async () => null);
+    expect(await svc.handleCallback('1', 'zz:1')).toContain(
+      'ya no está disponible'
+    );
+  });
+
+  it('si un manejador falla, responde un aviso genérico', async () => {
+    const svc = make();
+    svc.registerCallbackHandler(async () => {
+      throw new Error('boom');
+    });
+    expect(await svc.handleCallback('1', 'o:ok')).toContain('No pude procesar');
+  });
+
+  it('sendMessage arma el teclado en línea con callback_data', async () => {
+    const svc = new TelegramService(
+      {
+        get: jest.fn((k: string) => (k === 'TELEGRAM_BOT_TOKEN' ? 'tok' : '')),
+      } as any,
+      {} as any,
+      {} as any
+    );
+    const fetchMock = jest
+      .spyOn(global, 'fetch' as any)
+      .mockResolvedValue({ ok: true, text: async () => '' } as any);
+    await svc.sendReply('55', {
+      text: 'Hola',
+      buttons: [
+        [
+          { text: 'Sí', data: 'o:ok' },
+          { text: 'No', data: 'o:no' },
+        ],
+      ],
+    });
+    const body = JSON.parse((fetchMock.mock.calls[0][1] as any).body);
+    expect(body.reply_markup).toEqual({
+      inline_keyboard: [
+        [
+          { text: 'Sí', callback_data: 'o:ok' },
+          { text: 'No', callback_data: 'o:no' },
+        ],
+      ],
+    });
+    await svc.sendReply('55', 'solo texto');
+    const plain = JSON.parse((fetchMock.mock.calls[1][1] as any).body);
+    expect(plain.reply_markup).toBeUndefined();
+    fetchMock.mockRestore();
   });
 });
