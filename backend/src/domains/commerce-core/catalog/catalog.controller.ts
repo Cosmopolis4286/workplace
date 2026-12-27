@@ -38,12 +38,18 @@ import { RequireCapability } from '../../../common/decorators/require-capability
 import { PermissionsGuard } from '../../../common/guards/permissions.guard';
 import { RequirePermission } from '../../../common/decorators/require-permission.decorator';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
-import { CatalogOrderStatus } from '@prisma/client';
+import { CatalogOrderStatus, CommerceSector } from '@prisma/client';
 import { CommerceResolverService } from '../../../common/commerce-resolver/commerce-resolver.service';
 
 function parseKind(kind?: string): CatalogKind | undefined {
   return kind === CatalogKind.PREPARED || kind === CatalogKind.GROCERY
     ? kind
+    : undefined;
+}
+
+function parseSector(sector?: string): CommerceSector | undefined {
+  return Object.values(CommerceSector).includes(sector as CommerceSector)
+    ? (sector as CommerceSector)
     : undefined;
 }
 
@@ -64,19 +70,33 @@ export class CatalogController {
   getCategories(
     @Query('kind') kind?: CatalogKind,
     @Query('commerceId') commerceId?: string,
-    @CurrentUser() user?: any
+    @CurrentUser() user?: any,
+    @Query('sector') sector?: string
   ) {
     return this.catalogService.getCategories(
       parseKind(kind),
       commerceId && commerceId.length <= 64 ? commerceId : undefined,
-      user?.id
+      user?.id,
+      parseSector(sector)
     );
   }
 
   @Get('commerces')
   @UseGuards(OptionalJwtAuthGuard)
-  getCommerces(@Query('kind') kind?: CatalogKind) {
-    return this.catalogService.getCommerces(parseKind(kind));
+  getCommerces(
+    @Query('kind') kind?: CatalogKind,
+    @Query('sector') sector?: string
+  ) {
+    return this.catalogService.getCommerces(
+      parseKind(kind),
+      parseSector(sector)
+    );
+  }
+
+  @Get('sector-counts')
+  @UseGuards(OptionalJwtAuthGuard)
+  getSectorCounts() {
+    return this.catalogService.getSectorCounts();
   }
 
   @Get('kind-counts')

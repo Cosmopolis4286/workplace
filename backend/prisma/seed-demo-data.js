@@ -298,6 +298,7 @@ const FERRETERIA = {
 const COMIDA_RAPIDA = {
   email: 'comidarapida@demo.com',
   createCommerce: 'Comida Rápida María',
+  commerceSector: 'FOOD',
   slug: 'comida-rapida-maria',
   description: 'Hamburguesas, perros calientes y empanadas para llevar en Barquisimeto.',
   phone: '0424-6667788',
@@ -415,7 +416,7 @@ async function ensureCommerce(prisma, user, def) {
   let commerce = user.commerce
   if (!commerce && def.createCommerce) {
     commerce = await prisma.commerce.create({
-      data: { name: def.createCommerce, userId: user.id, country: user.country, state: user.state, city: user.city, municipality: user.municipality, parish: user.parish },
+      data: { name: def.createCommerce, ...(def.commerceSector && { sector: def.commerceSector }), userId: user.id, country: user.country, state: user.state, city: user.city, municipality: user.municipality, parish: user.parish },
     })
   }
   if (!commerce) return null

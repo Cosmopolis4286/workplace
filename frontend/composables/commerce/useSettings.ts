@@ -1,5 +1,6 @@
 import { ref } from 'vue'
 import { useApi } from '../core/useApi'
+import type { CommerceSector } from '~/utils/commerceSectors'
 
 export interface SocialLinks {
   instagram?: string
@@ -12,6 +13,7 @@ export interface CommerceInfo {
   id: string
   name: string
   type?: string
+  sector?: CommerceSector
   address?: string
   phone?: string
   email?: string

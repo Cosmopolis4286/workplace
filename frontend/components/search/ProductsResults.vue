@@ -100,11 +100,11 @@
         ¿No lo encuentras? Publica lo que buscas y los comercios te responden
       </NuxtLink>
       <button
-        v-if="!showFavoritesOnly && activeKind"
+        v-if="!showFavoritesOnly && activeSector"
         class="mb-4 text-xs font-semibold text-red-600 underline underline-offset-2"
-        @click="$emit('clear-kind')"
+        @click="$emit('clear-sector')"
       >
-        Buscar también en {{ activeKind === 'prepared' ? 'mercado y despensa' : 'comida preparada' }} (ver todo)
+        Estás viendo solo {{ sectorMeta(activeSector)?.label.toLowerCase() ?? 'un ramo' }}: buscar también en los demás ramos
       </button>
       <p v-if="!showFavoritesOnly && activeChips.length" class="text-xs text-gray-400 mb-4 px-4">
         Tienes {{ activeChips.length }} {{ activeChips.length === 1 ? 'filtro activo' : 'filtros activos' }}; quitarlos puede mostrar más resultados.
@@ -136,6 +136,7 @@
 
 <script setup lang="ts">
 import CatalogProductCard from '~/components/catalog/CatalogProductCard.vue'
+import { sectorMeta } from '~/utils/commerceSectors'
 import ActiveFilterChips from '~/components/search/ActiveFilterChips.vue'
 import TagChips from '~/components/search/TagChips.vue'
 import RecentlyViewedStrip from '~/components/search/RecentlyViewedStrip.vue'
@@ -165,13 +166,13 @@ const props = defineProps<{
   sponsored?: CatalogProduct | null
   showFavoritesOnly: boolean
   searchInput: string
-  activeKind?: string
+  activeSector?: string
   isOwnProduct: (product: CatalogProduct) => boolean
   isFavorite: (id: string) => boolean
 }>()
 
 defineEmits<{
-  'clear-kind': []
+  'clear-sector': []
   'search-word': [word: string]
   'apply-sort': [value: string]
   'reset-filters': []

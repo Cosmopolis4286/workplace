@@ -10,6 +10,7 @@ import { PrismaService } from '../../../prisma/prisma.service';
 import {
   CatalogDeliveryType,
   CatalogOrderStatus,
+  CommerceSector,
   NotificationType,
   Prisma,
   ProductStatus,
@@ -179,12 +180,13 @@ function attachProductRating<
 // búsqueda y el catálogo: antes una tienda oculta seguía vendiendo por
 // /catalog/products y desde la pestaña Catálogo del perfil.
 // El dueño (viewerId) sí ve su propia tienda oculta, para previsualizarla.
-export function publicProductWhere(viewerId?: string) {
+export function publicProductWhere(viewerId?: string, sector?: CommerceSector) {
   return {
     status: ProductStatus.AVAILABLE,
     forSale: true,
     commerce: {
       user: { isActive: true },
+      ...(sector ? { sector } : {}),
       ...(viewerId
         ? { OR: [{ isPublic: true }, { userId: viewerId }] }
         : { isPublic: true }),
@@ -278,15 +280,16 @@ export class CatalogService {
   async getCategories(
     kind?: CatalogKind,
     commerceId?: string,
-    viewerId?: string
+    viewerId?: string,
+    sector?: CommerceSector
   ) {
     // Return distinct category names that have at least 1 AVAILABLE product for sale.
     // Con `commerceId` solo cuenta lo de esa tienda (filtros de /loja/:slug); el
     // dueño que previsualiza su tienda oculta (viewerId) también la ve.
     const productFilter = {
       ...(commerceId
-        ? { ...publicProductWhere(viewerId), commerceId }
-        : PUBLIC_PRODUCT_FILTER),
+        ? { ...publicProductWhere(viewerId, sector), commerceId }
+        : publicProductWhere(undefined, sector)),
       ...kindWhere(kind),
     };
     const categories = await this.prisma.category.findMany({
@@ -346,6 +349,30 @@ export class CatalogService {
     return { data: { prepared, grocery, all: prepared + grocery } };
   }
 
+  /**
+   * Cuántos productos en venta hay por ramo del comercio, para el selector de
+   * /search. Solo se cuentan ramos con algo para mostrar; `all` es el total.
+   */
+  async getSectorCounts() {
+    const sectors = Object.values(CommerceSector);
+    const counts = await Promise.all(
+      sectors.map((sector) =>
+        this.prisma.product.count({
+          where: publicProductWhere(undefined, sector),
+        })
+      )
+    );
+    const bySector = Object.fromEntries(
+      sectors.map((s, i) => [s, counts[i]])
+    ) as Record<CommerceSector, number>;
+    return {
+      data: {
+        ...bySector,
+        all: counts.reduce((a, b) => a + b, 0),
+      },
+    };
+  }
+
   // Top tags reales (por frecuencia) entre productos en venta, opcionalmente
   // filtrados por substring `q` para autocompletado. Se trae solo la columna
   // `tags` y se cuenta en memoria: evita mantener una tabla maestra aparte.
@@ -369,8 +396,11 @@ export class CatalogService {
       .map(([tag, count]) => ({ tag, count }));
   }
 
-  async getCommerces(kind?: CatalogKind) {
-    const productFilter = { ...PUBLIC_PRODUCT_FILTER, ...kindWhere(kind) };
+  async getCommerces(kind?: CatalogKind, sector?: CommerceSector) {
+    const productFilter = {
+      ...publicProductWhere(undefined, sector),
+      ...kindWhere(kind),
+    };
     const commerces = await this.prisma.commerce.findMany({
       where: {
         user: { isActive: true },
@@ -1091,7 +1121,7 @@ export class CatalogService {
     try {
       const now = new Date();
       const where: Record<string, unknown> = {
-        ...publicProductWhere(viewerId),
+        ...publicProductWhere(viewerId, dto.sector),
         ...kindWhere(dto.kind),
         sponsoredPlacements: {
           some: { startsAt: { lte: now }, endsAt: { gt: now } },
@@ -1202,6 +1232,7 @@ export class CatalogService {
       categoryName,
       commerceId,
       kind,
+      sector,
       priceMin,
       priceMax,
       page = 1,
@@ -1216,7 +1247,7 @@ export class CatalogService {
     const skip = (page - 1) * limit;
 
     const where: Record<string, unknown> = {
-      ...publicProductWhere(viewerId),
+      ...publicProductWhere(viewerId, sector),
       ...kindWhere(kind),
     };
 

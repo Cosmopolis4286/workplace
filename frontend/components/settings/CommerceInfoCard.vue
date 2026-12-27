@@ -13,6 +13,13 @@
         <input v-model="form.name" type="text" maxlength="80" class="input-field" placeholder="Mi Comercio">
       </div>
       <div>
+        <label for="commerce-sector" class="block text-sm font-semibold text-gray-700 mb-2">Ramo de tu negocio</label>
+        <select id="commerce-sector" v-model="form.sector" class="input-field">
+          <option v-for="s in COMMERCE_SECTORS" :key="s.value" :value="s.value">{{ s.emoji }} {{ s.label }}</option>
+        </select>
+        <p class="mt-1 text-xs text-gray-500">{{ sectorMeta(form.sector)?.hint }}. Decide en qué grupo te encuentran los clientes al buscar.</p>
+      </div>
+      <div>
         <label class="block text-sm font-semibold text-gray-700 mb-2">Tipo de Establecimiento</label>
         <input v-model="form.type" type="text" class="input-field" placeholder="Restaurante, Tienda, Servicio...">
       </div>
@@ -203,10 +210,12 @@ import SearchableSelect from '~/components/ui/SearchableSelect.vue'
 import { useVeLocations, type VeMunicipio, type VeCiudad } from '~/composables/location/useVeLocations'
 import { useLocationData } from '~/composables/location/useLocationData'
 import type { CommerceInfo, SocialLinks } from '~/composables/commerce/useSettings'
+import { COMMERCE_SECTORS, sectorMeta, type CommerceSector } from '~/utils/commerceSectors'
 
 export interface CommerceInfoForm {
   name: string
   type: string
+  sector: CommerceSector
   address: string
   phone: string
   email: string
@@ -234,7 +243,7 @@ const emit = defineEmits<{
 
 function emptyForm(): CommerceInfoForm {
   return {
-    name: '', type: '', address: '', phone: '', email: '', schedule: '',
+    name: '', type: '', sector: 'OTHER', address: '', phone: '', email: '', schedule: '',
     country: '', state: '', city: '', municipality: '', parish: '',
     description: '', isPublic: true, showPublicContact: true, socialLinks: {}, businessHours: null,
   }
@@ -249,6 +258,7 @@ watch(() => props.commerce, (commerce) => {
   form.value = {
     name: commerce.name ?? '',
     type: commerce.type ?? '',
+    sector: commerce.sector ?? 'OTHER',
     address: commerce.address ?? '',
     phone: commerce.phone ?? '',
     email: commerce.email ?? '',

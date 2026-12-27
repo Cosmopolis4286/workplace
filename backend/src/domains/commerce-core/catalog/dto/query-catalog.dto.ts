@@ -10,6 +10,7 @@ import {
   Min,
 } from 'class-validator';
 import { Transform, Type } from 'class-transformer';
+import { CommerceSector } from '@prisma/client';
 
 export enum CatalogSortBy {
   RELEVANCE = 'relevance',
@@ -37,6 +38,11 @@ export class QueryCatalogDto {
   @IsOptional()
   @IsEnum(CatalogKind)
   kind?: CatalogKind;
+
+  // Ramo del comercio (comida, bodega, ferretería…): agrupa las tiendas en /search.
+  @IsOptional()
+  @IsEnum(CommerceSector)
+  sector?: CommerceSector;
 
   @IsOptional()
   @IsString()
