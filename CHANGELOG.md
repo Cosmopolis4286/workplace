@@ -4,6 +4,13 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Búsqueda por ramos de negocio, como las verticales de iFood (2026-12-28)
+- **Ramo del negocio:** cada tienda pertenece a un ramo: Comida preparada, Bodega y abasto, Ferretería y construcción, Farmacia y salud, Agro y pesca, Hogar y ropa u Otros. El dueño lo elige en Configuración (campo «Ramo de tu negocio»).
+- **/search se organiza por ramos** en lugar de «Comida preparada / Mercado y despensa». Antes todo lo que no tenía tiempo de preparación caía en «Mercado y despensa» y mezclaba pinturas y herramientas con charcutería. Ahora el selector muestra solo los ramos con productos y, dentro de cada ramo, solo sus categorías y sus tiendas. En «Todo» no se muestran categorías mezcladas.
+- **Comercios existentes clasificados al migrar** por su tipo o nombre, por las categorías de sus productos y por si venden platos preparados; los que tienen productos y no encajan quedan en «Bodega y abasto» (lo que ya veían) y los que no tienen productos en «Otros». El dueño puede corregirlo.
+- API: `GET /catalog/sector-counts` y el parámetro `sector` en productos, categorías y comercios (el filtro anterior por `kind` sigue funcionando).
+- Migración `20261228200000_commerce_sector`: un valor por comercio con índice, sin borrar datos. El seed asigna ramo a los comercios demo.
+
 ### Recordatorio de recompra: «¿Repetimos tu pedido?» (2026-12-27)
 - **Si alguien suele pedir en una tienda con cierto ritmo** (al menos dos pedidos terminados; el ritmo es la mediana de los días entre ellos, acotada a 3–45 días) y ya le toca, recibe un aviso por bandeja/push y Telegram: «Hace 14 días pediste ahí. Con un toque armas el mismo pedido con los precios de hoy».
 - **Un toque:** el enlace abre *Mis Pedidos → Catálogo* y arma el carrito con «Pedir de nuevo» (precios y disponibilidad de hoy). La dirección se limpia para que recargar no lo repita; el id del enlace se valida.

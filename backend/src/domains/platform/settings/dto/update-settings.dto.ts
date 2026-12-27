@@ -1,5 +1,6 @@
 import {
   IsEmail,
+  IsEnum,
   Matches,
   MinLength,
   ValidateIf,
@@ -18,6 +19,7 @@ import {
   IsDateString,
 } from 'class-validator';
 import { Type } from 'class-transformer';
+import { CommerceSector } from '@prisma/client';
 import {
   MAX_ANNOUNCEMENT_LENGTH,
   STORE_BRAND_COLORS,
@@ -65,6 +67,11 @@ export class UpdateCommerceInfoDto {
   @IsString()
   @MaxLength(60)
   type?: string;
+
+  // Ramo del negocio: decide en qué grupo aparece la tienda en /search.
+  @IsOptional()
+  @IsEnum(CommerceSector, { message: 'Elige un ramo de la lista' })
+  sector?: CommerceSector;
 
   @IsOptional()
   @IsString()

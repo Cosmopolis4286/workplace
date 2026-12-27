@@ -246,10 +246,23 @@ model UserSubcategory {
 // (originalmente solo restaurantes); `type` ya distingue el rubro y ningún
 // campo es específico de comida, así que se renombró a Commerce para
 // reflejar lo que el dato ya representaba.
+// Ramo del negocio: agrupa las tiendas en /search (como las verticales de iFood).
+// Lo elige el dueño; los comercios anteriores se clasificaron al migrar.
+enum CommerceSector {
+  FOOD
+  GROCERY
+  HARDWARE
+  PHARMACY
+  AGRO
+  HOME_FASHION
+  OTHER
+}
+
 model Commerce {
   id       String  @id @default(uuid())
   name     String
   type     String?
+  sector   CommerceSector @default(OTHER)
   address  String?
   phone    String?
   email    String?
@@ -373,6 +386,7 @@ model Commerce {
 
   @@index([avgRating])
   @@index([slug])
+  @@index([sector])
   @@index([createdByPromoterId])
   @@map("commerces")
   sponsoredPlacements SponsoredPlacement[]
