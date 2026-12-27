@@ -72,6 +72,18 @@ import {
 // Ventana de revisión desde la primera declaración de finalización.
 // Si la otra parte no responde y no hay disputa, se aplica el cierre automático.
 export const AUTO_CLOSE_AFTER_MS = 72 * 60 * 60 * 1000;
+
+// Estados desde los que una parte puede declarar que el servicio terminó.
+const DECLARABLE_STATUSES = [
+  'CONTACTED',
+  'SCHEDULED',
+  'PREPARING',
+  'ON_THE_WAY',
+  'IN_PROGRESS',
+  'PAUSED',
+  'AWAITING_DELIVERY',
+  'COMPLETION_PENDING',
+];
 // Plazo para pagar una garantía pendiente (Pago Protegido por operación).
 export const GUARANTEE_PAYMENT_WINDOW_MS = 72 * 60 * 60 * 1000;
 
@@ -2414,44 +2426,17 @@ export class ServicesService {
       throw new ConflictException(
         'Hay una disputa abierta: soporte está revisando el caso'
       );
-    if (req.requesterCompletedAt) {
-      if (req.providerCompletedAt) {
-        return this.finalizeServiceRequestCompletion(id, userId);
-      }
-      return req;
+    const declared = await this.declareCompletion(
+      id,
+      'requester',
+      userId,
+      'El cliente declaró que recibió el servicio'
+    );
+    if (declared.alreadyBoth) {
+      return this.finalizeServiceRequestCompletion(id, userId);
     }
-
-    const now = new Date();
-    const nextStatus = 'COMPLETION_PENDING';
-    const updated = await this.prisma.serviceRequest.update({
-      where: { id },
-      data: {
-        requesterCompletedAt: now,
-        completionDeadlineAt:
-          req.completionDeadlineAt ??
-          new Date(now.getTime() + AUTO_CLOSE_AFTER_MS),
-        status: nextStatus,
-        statusUpdatedAt: req.status === nextStatus ? req.statusUpdatedAt : now,
-      },
-    });
-    if (req.status !== nextStatus) {
-      await this.prisma.serviceRequestStatusHistory.create({
-        data: {
-          serviceRequestId: id,
-          previousStatus: req.status,
-          newStatus: nextStatus,
-          changedBy: userId,
-          reason: 'El cliente declaró que recibió el servicio',
-        },
-      });
-    }
-    const latest = await this.prisma.serviceRequest.findUnique({
-      where: { id },
-    });
-    if (
-      req.providerCompletedAt ||
-      (latest?.providerCompletedAt && latest?.requesterCompletedAt)
-    ) {
+    if (!declared.declared) return declared.request;
+    if (declared.bothDeclared) {
       return this.finalizeServiceRequestCompletion(id, userId);
     }
     this.notifications
@@ -2462,13 +2447,103 @@ export class ServicesService {
         id
       )
       .catch(() => {});
-    return {
-      ...req,
-      ...updated,
-      ...latest,
-      requesterCompletedAt: now,
-      status: nextStatus,
-    };
+    return declared.request;
+  }
+
+  /**
+   * Registra la declaración de finalización de una de las partes con
+   * compare-and-set: la fila solo cambia si esa parte todavía no declaró y la
+   * solicitud sigue en el estado que se leyó (y sin disputa). El cambio de
+   * estado y su historial van en una sola transacción. Si la otra parte
+   * declaró a la vez y movió el estado, se vuelve a leer y se reintenta, así
+   * que las dos declaraciones simultáneas convergen sin pisarse.
+   */
+  private async declareCompletion(
+    id: string,
+    role: 'requester' | 'provider',
+    actorId: string,
+    reason: string
+  ): Promise<{
+    declared: boolean;
+    bothDeclared: boolean;
+    alreadyBoth: boolean;
+    request: any;
+  }> {
+    const field =
+      role === 'requester' ? 'requesterCompletedAt' : 'providerCompletedAt';
+    const otherField =
+      role === 'requester' ? 'providerCompletedAt' : 'requesterCompletedAt';
+    const nextStatus = 'COMPLETION_PENDING';
+
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const req: any = await this.prisma.serviceRequest.findUnique({
+        where: { id },
+      });
+      if (!req) throw new NotFoundException('Solicitud no encontrada');
+      // Ya declaró (otra petición, o esta misma repetida): no se escribe nada.
+      if (req[field]) {
+        return {
+          declared: false,
+          bothDeclared: false,
+          alreadyBoth: Boolean(req[otherField]) && req.status !== 'CLOSED',
+          request: req,
+        };
+      }
+      if (!DECLARABLE_STATUSES.includes(req.status))
+        throw new ConflictException('La solicitud ya cambió de estado');
+      if (req.escrowStatus === 'DISPUTED')
+        throw new ConflictException(
+          'Hay una disputa abierta: soporte está revisando el caso'
+        );
+
+      const now = new Date();
+      const won = await this.prisma.$transaction(async (tx) => {
+        const claim = await tx.serviceRequest.updateMany({
+          where: {
+            id,
+            status: req.status,
+            escrowStatus: req.escrowStatus,
+            [field]: null,
+          },
+          data: {
+            [field]: now,
+            completionDeadlineAt:
+              req.completionDeadlineAt ??
+              new Date(now.getTime() + AUTO_CLOSE_AFTER_MS),
+            status: nextStatus,
+            statusUpdatedAt:
+              req.status === nextStatus ? req.statusUpdatedAt : now,
+          },
+        });
+        if (claim.count !== 1) return false;
+        if (req.status !== nextStatus) {
+          await tx.serviceRequestStatusHistory.create({
+            data: {
+              serviceRequestId: id,
+              previousStatus: req.status,
+              newStatus: nextStatus,
+              changedBy: actorId,
+              reason,
+            },
+          });
+        }
+        return true;
+      });
+      if (!won) continue; // la otra parte cambió el estado a la vez: reintenta
+
+      const latest: any = await this.prisma.serviceRequest.findUnique({
+        where: { id },
+      });
+      return {
+        declared: true,
+        bothDeclared: Boolean(latest?.[otherField] ?? req[otherField]),
+        alreadyBoth: false,
+        request: { ...req, ...latest, [field]: now, status: nextStatus },
+      };
+    }
+    throw new ConflictException(
+      'La solicitud está cambiando; intenta de nuevo en un momento'
+    );
   }
 
   private async finalizeServiceRequestCompletion(
@@ -2487,6 +2562,11 @@ export class ServicesService {
       throw new ForbiddenException(
         'Solo puedes finalizar un servicio en curso'
       );
+    // Con una disputa abierta no se cierra por ninguna vía (manual o cron).
+    if (req.escrowStatus === 'DISPUTED')
+      throw new ConflictException(
+        'Hay una disputa abierta: soporte está revisando el caso'
+      );
     const autoCloseAt =
       req.completionDeadlineAt ??
       (req.providerCompletedAt
@@ -2497,7 +2577,6 @@ export class ServicesService {
     if (
       options.auto &&
       ((!bothPartiesConfirmed && (!autoCloseAt || autoCloseAt > new Date())) ||
-        req.escrowStatus === 'DISPUTED' ||
         req.escrowStatus === 'PENDING_FUNDS')
     ) {
       throw new ConflictException(
@@ -2540,75 +2619,62 @@ export class ServicesService {
     if (claimed.count !== 1) {
       throw new ConflictException('La solicitud ya cambió de estado');
     }
+    let updated: any;
     try {
-      // Solicitud aceptada con cargo por oportunidad (créditos de uso): la
-      // comisión se descuenta en créditos. Con garantía retenida se sigue
-      // descontando de lo liberado; sin créditos suficientes, cae al estado de
-      // cuenta (abajo) — al cliente no se le bloquea el cierre.
-      const paidInCredits =
-        !escrowHeld &&
-        (await this.leadFees.chargeSuccessFeeInCredits({
-          serviceRequestId: id,
-          providerId: req.providerId,
-          feeAmount:
-            feeData?.feeAmount ?? (clientFee ? toNumber(clientFee) : 0),
-          metadata: {
-            serviceRequestId: id,
-            ...(clientFee ? { payer: 'CLIENT' } : {}),
+      await this.settleCompletionFinancials(
+        req,
+        feeData,
+        escrowHeld,
+        clientFee
+      );
+
+      // Si el escrow seguía PENDING_FUNDS (el cliente nunca alcanzó a cubrir la
+      // garantía) hay que cerrarlo acá mismo — de lo contrario el cron/hook de
+      // reintento seguiría encontrando esta solicitud ya CLOSED y le cobraría al
+      // cliente retroactivamente un servicio ya cerrado, sin volver a liberar
+      // nada al proveedor (releaseEscrow solo se dispara desde este método).
+      const escrowResolution =
+        req.escrowStatus === 'HELD'
+          ? { escrowStatus: 'RELEASED' as const }
+          : req.escrowStatus === 'PENDING_FUNDS'
+            ? { escrowStatus: 'NONE' as const, escrowAmount: null }
+            : {};
+
+      // Cierre y registro de historial juntos: o quedan los dos o ninguno.
+      updated = await this.prisma.$transaction(async (tx) => {
+        const row = await tx.serviceRequest.update({
+          where: { id },
+          data: {
+            status: 'CLOSED',
+            statusUpdatedAt: new Date(),
+            ...escrowResolution,
+            ...(feeData
+              ? {
+                  platformFeeRate: feeData.feeConfig.rate,
+                  platformFeeAmount: feeData.feeAmount,
+                  platformFeePayer: 'PROVIDER',
+                }
+              : {}),
           },
-        }));
-
-      // Charge fee and update status atomically — if fee charge fails, status stays CONTACTED
-      if (feeData && !paidInCredits) {
-        // Con garantía retenida, la comisión se descuenta de lo que se libera
-        // (abajo): ya queda cobrada y no va al estado de cuenta.
-        await this.platformFees.chargeProviderFee(
-          'SERVICE_REQUEST',
-          req.providerId,
-          feeData.feeAmount,
-          `FEE-SVC-${id}`,
-          { serviceRequestId: id },
-          {
-            collected:
-              req.escrowStatus === 'HELD' && isPositive(req.escrowAmount),
-          }
-        );
-      }
-
-      // Comisión que pagó el cliente (ya incluida en el precio): el proveedor
-      // la recibió junto con el pago, así que se le registra a él. Con garantía
-      // se descuenta de lo liberado (COLLECTED); sin garantía va a su estado de
-      // cuenta. Antes no se registraba en ningún lado y la plataforma nunca la
-      // cobraba.
-      if (clientFee && !paidInCredits) {
-        await this.platformFees.chargeProviderFee(
-          'SERVICE_REQUEST',
-          req.providerId,
-          toNumber(clientFee),
-          `FEE-SVC-${id}`,
-          { serviceRequestId: id, payer: 'CLIENT' },
-          { collected: escrowHeld }
-        );
-      }
-
-      // Libera el escrow al proveedor, neto de la comisión (la paguen el
-      // proveedor o el cliente): esa retención ES el cobro (registrado arriba
-      // como COLLECTED), no se factura de nuevo en su estado de cuenta.
-      if (escrowHeld) {
-        const feeWithheld = feeData?.feeAmount ?? clientFee ?? 0;
-        const releaseAmount = sub(req.escrowAmount!, feeWithheld);
-        if (gt(releaseAmount, 0)) {
-          await this.escrow.release({
-            entityType: 'SERVICE_REQUEST',
-            entityId: id,
-            payeeId: req.providerId,
-            amount: releaseAmount,
-          });
-        }
-      }
+        });
+        await tx.serviceRequestStatusHistory.create({
+          data: {
+            serviceRequestId: id,
+            previousStatus: req.status,
+            newStatus: 'CLOSED',
+            // null = cierre automático (ver el modelo).
+            changedBy: options.auto ? null : actorId,
+          },
+        });
+        return row;
+      });
     } catch (err) {
-      // El dinero no se movió (o falló a medias): se devuelve la solicitud al
-      // estado anterior para poder reintentar el cierre.
+      // El cierre no se completó: se devuelve la solicitud al estado anterior
+      // para reintentar. Reintentar es seguro: la comisión se registra con una
+      // referencia única (FEE-SVC-<id>) y la garantía ya liberada se detecta y
+      // no se libera dos veces (ver settleCompletionFinancials). Si ni siquiera
+      // se puede devolver, queda CLOSED con la garantía retenida y el cron
+      // (recoverStuckClosures) la termina de resolver.
       await this.prisma.serviceRequest
         .updateMany({
           where: { id, status: 'CLOSED' },
@@ -2618,44 +2684,6 @@ export class ServicesService {
       throw err;
     }
 
-    // Si el escrow seguía PENDING_FUNDS (el cliente nunca alcanzó a cubrir la
-    // garantía) hay que cerrarlo acá mismo — de lo contrario el cron/hook de
-    // reintento seguiría encontrando esta solicitud ya CLOSED y le cobraría al
-    // cliente retroactivamente un servicio ya cerrado, sin volver a liberar
-    // nada al proveedor (releaseEscrow solo se dispara desde este método).
-    const escrowResolution =
-      req.escrowStatus === 'HELD'
-        ? { escrowStatus: 'RELEASED' as const }
-        : req.escrowStatus === 'PENDING_FUNDS'
-          ? { escrowStatus: 'NONE' as const, escrowAmount: null }
-          : {};
-
-    const updated = await this.prisma.serviceRequest.update({
-      where: { id },
-      data: {
-        status: 'CLOSED',
-        statusUpdatedAt: new Date(),
-        ...escrowResolution,
-        ...(feeData
-          ? {
-              platformFeeRate: feeData.feeConfig.rate,
-              platformFeeAmount: feeData.feeAmount,
-              platformFeePayer: 'PROVIDER',
-            }
-          : {}),
-      },
-    });
-
-    await this.prisma.serviceRequestStatusHistory.create({
-      data: {
-        serviceRequestId: id,
-        previousStatus: req.status,
-        newStatus: 'CLOSED',
-        // null = cierre automático (ver el modelo).
-        changedBy: options.auto ? null : actorId,
-      },
-    });
-
     const clientId = req.requesterId;
     if (clientId) {
       this.sendReviewReminder(clientId, req.providerId, req.providerName).catch(
@@ -2664,6 +2692,166 @@ export class ServicesService {
     }
 
     return updated;
+  }
+
+  /**
+   * Mueve el dinero del cierre. Cada efecto es idempotente, así que repetirlo
+   * tras un fallo parcial no duplica nada:
+   *  - comisión: referencia única FEE-SVC-<id> (y la de créditos consulta la
+   *    misma referencia antes de descontar);
+   *  - garantía: si ya figura liberada (se liberó y falló un paso posterior),
+   *    no se vuelve a liberar.
+   */
+  private async settleCompletionFinancials(
+    req: any,
+    feeData: { feeAmount: number; feeConfig: any } | null,
+    escrowHeld: boolean,
+    clientFee: any
+  ) {
+    const id = req.id as string;
+    // Solicitud aceptada con cargo por oportunidad (créditos de uso): la
+    // comisión se descuenta en créditos. Con garantía retenida se sigue
+    // descontando de lo liberado; sin créditos suficientes, cae al estado de
+    // cuenta — al cliente no se le bloquea el cierre.
+    const paidInCredits =
+      !escrowHeld &&
+      (await this.leadFees.chargeSuccessFeeInCredits({
+        serviceRequestId: id,
+        providerId: req.providerId,
+        feeAmount: feeData?.feeAmount ?? (clientFee ? toNumber(clientFee) : 0),
+        metadata: {
+          serviceRequestId: id,
+          ...(clientFee ? { payer: 'CLIENT' } : {}),
+        },
+      }));
+
+    // Con garantía retenida, la comisión se descuenta de lo que se libera
+    // (abajo): ya queda cobrada y no va al estado de cuenta.
+    if (feeData && !paidInCredits) {
+      await this.platformFees.chargeProviderFee(
+        'SERVICE_REQUEST',
+        req.providerId,
+        feeData.feeAmount,
+        `FEE-SVC-${id}`,
+        { serviceRequestId: id },
+        { collected: escrowHeld }
+      );
+    }
+
+    // Comisión que pagó el cliente (ya incluida en el precio): el proveedor la
+    // recibió junto con el pago, así que se le registra a él. Con garantía se
+    // descuenta de lo liberado (COLLECTED); sin garantía va a su estado de
+    // cuenta.
+    if (clientFee && !paidInCredits) {
+      await this.platformFees.chargeProviderFee(
+        'SERVICE_REQUEST',
+        req.providerId,
+        toNumber(clientFee),
+        `FEE-SVC-${id}`,
+        { serviceRequestId: id, payer: 'CLIENT' },
+        { collected: escrowHeld }
+      );
+    }
+
+    // Libera la garantía al proveedor, neto de la comisión (la paguen el
+    // proveedor o el cliente): esa retención ES el cobro (registrado arriba
+    // como COLLECTED), no se factura de nuevo en su estado de cuenta.
+    if (escrowHeld) {
+      const projection = await this.escrow
+        .getByEntity('SERVICE_REQUEST', id)
+        .catch(() => null);
+      if (projection?.status === 'RELEASED') return; // ya liberada: no repetir
+      const feeWithheld = feeData?.feeAmount ?? clientFee ?? 0;
+      const releaseAmount = sub(req.escrowAmount!, feeWithheld);
+      if (gt(releaseAmount, 0)) {
+        await this.escrow.release({
+          entityType: 'SERVICE_REQUEST',
+          entityId: id,
+          payeeId: req.providerId,
+          amount: releaseAmount,
+        });
+      }
+    }
+  }
+
+  /**
+   * Cron: solicitudes que quedaron CLOSED con la garantía todavía retenida
+   * (el cierre se interrumpió y ni siquiera se pudo devolver al estado
+   * anterior). Se reintenta el movimiento de dinero —idempotente— y se deja
+   * la garantía resuelta; hasta entonces la solicitud sigue identificable por
+   * ese estado y no se da por resuelta financieramente.
+   */
+  async recoverStuckClosures(now = new Date()) {
+    const stuck = await this.prisma.serviceRequest.findMany({
+      where: {
+        status: 'CLOSED',
+        escrowStatus: 'HELD',
+        // Margen para no pisar un cierre que todavía está en curso.
+        statusUpdatedAt: { lte: new Date(now.getTime() - 10 * 60 * 1000) },
+      },
+      take: 100,
+    });
+    let recovered = 0;
+    for (const req of stuck) {
+      try {
+        let feeData: { feeAmount: number; feeConfig: any } | null = null;
+        if (!req.platformFeePayer && isPositive(req.price)) {
+          const feeConfig = await this.platformFees.resolveFeeConfig(
+            'SERVICE_REQUEST',
+            req.providerId
+          );
+          if (feeConfig?.payer === 'PROVIDER') {
+            feeData = {
+              feeAmount: this.platformFees.calculateFee(req.price, feeConfig)
+                .feeAmount,
+              feeConfig,
+            };
+          }
+        }
+        const clientFee =
+          req.platformFeePayer === 'CLIENT' && isPositive(req.platformFeeAmount)
+            ? req.platformFeeAmount
+            : null;
+        await this.settleCompletionFinancials(req, feeData, true, clientFee);
+        const closedBefore =
+          await this.prisma.serviceRequestStatusHistory.findFirst({
+            where: { serviceRequestId: req.id, newStatus: 'CLOSED' },
+            select: { id: true },
+          });
+        await this.prisma.$transaction(async (tx) => {
+          const done = await tx.serviceRequest.updateMany({
+            where: { id: req.id, status: 'CLOSED', escrowStatus: 'HELD' },
+            data: {
+              escrowStatus: 'RELEASED',
+              ...(feeData
+                ? {
+                    platformFeeRate: feeData.feeConfig.rate,
+                    platformFeeAmount: feeData.feeAmount,
+                    platformFeePayer: 'PROVIDER',
+                  }
+                : {}),
+            },
+          });
+          if (done.count === 1 && !closedBefore) {
+            await tx.serviceRequestStatusHistory.create({
+              data: {
+                serviceRequestId: req.id,
+                previousStatus: 'COMPLETION_PENDING',
+                newStatus: 'CLOSED',
+                changedBy: null,
+                reason: 'Cierre recuperado tras un fallo parcial',
+              },
+            });
+          }
+        });
+        recovered++;
+      } catch (err) {
+        this.logger.warn(
+          `No se pudo recuperar el cierre de la solicitud ${req.id}: ${(err as Error).message}`
+        );
+      }
+    }
+    return { checked: stuck.length, recovered };
   }
 
   // El cliente (requester) cancela su propia solicitud antes de que el proveedor
@@ -3013,36 +3201,16 @@ export class ServicesService {
         'Hay una disputa abierta: soporte la está revisando'
       );
     }
-    if (req.providerCompletedAt) {
-      if (req.requesterCompletedAt)
-        return this.finalizeServiceRequestCompletion(id, providerId);
-      return req;
+    const declared = await this.declareCompletion(
+      id,
+      'provider',
+      providerId,
+      'El prestador declaró que terminó el trabajo'
+    );
+    if (declared.alreadyBoth) {
+      return this.finalizeServiceRequestCompletion(id, providerId);
     }
-
-    const now = new Date();
-    const nextStatus = 'COMPLETION_PENDING';
-    const updated = await this.prisma.serviceRequest.update({
-      where: { id },
-      data: {
-        providerCompletedAt: now,
-        completionDeadlineAt:
-          req.completionDeadlineAt ??
-          new Date(now.getTime() + AUTO_CLOSE_AFTER_MS),
-        status: nextStatus,
-        statusUpdatedAt: req.status === nextStatus ? req.statusUpdatedAt : now,
-      },
-    });
-    if (req.status !== nextStatus) {
-      await this.prisma.serviceRequestStatusHistory.create({
-        data: {
-          serviceRequestId: id,
-          previousStatus: req.status,
-          newStatus: nextStatus,
-          changedBy: providerId,
-          reason: 'El prestador declaró que terminó el trabajo',
-        },
-      });
-    }
+    if (!declared.declared) return declared.request;
     if (req.requesterId) {
       this.notifications
         .notifyServiceRequestProviderCompleted(
@@ -3054,22 +3222,10 @@ export class ServicesService {
         )
         .catch(() => {});
     }
-    const latest = await this.prisma.serviceRequest.findUnique({
-      where: { id },
-    });
-    if (
-      req.requesterCompletedAt ||
-      (latest?.providerCompletedAt && latest?.requesterCompletedAt)
-    ) {
+    if (declared.bothDeclared) {
       return this.finalizeServiceRequestCompletion(id, providerId);
     }
-    return {
-      ...req,
-      ...updated,
-      ...latest,
-      providerCompletedAt: now,
-      status: nextStatus,
-    };
+    return declared.request;
   }
 
   // Cron: finaliza solicitudes con ambas declaraciones o cuyo plazo de revisión
@@ -3124,6 +3280,9 @@ export class ServicesService {
         );
       }
     }
+    await this.recoverStuckClosures(now).catch((err) =>
+      this.logger.warn(`Recuperación de cierres falló: ${err.message}`)
+    );
     return { checked: due.length, closed };
   }
 

@@ -195,6 +195,7 @@ describe('ServicesService — service request status transitions', () => {
     mockEscrowService = {
       hold: jest.fn().mockResolvedValue({}),
       release: jest.fn().mockResolvedValue({}),
+      getByEntity: jest.fn().mockResolvedValue(null),
       refund: jest.fn().mockResolvedValue({}),
       openDispute: jest.fn().mockResolvedValue({}),
       resolveDispute: jest.fn(),
@@ -1484,9 +1485,11 @@ describe('ServicesService — service request status transitions', () => {
           escrowAmount: 50,
         })
       );
-      mockPrismaService.serviceRequest.updateMany.mockResolvedValueOnce({
-        count: 0,
-      });
+      // 1.ª escritura: la declaración del cliente; 2.ª: la toma del cierre,
+      // que otro cierre ya ganó.
+      mockPrismaService.serviceRequest.updateMany
+        .mockResolvedValueOnce({ count: 1 })
+        .mockResolvedValueOnce({ count: 0 });
 
       await expect(
         service.confirmServiceRequestCompletion('req-1', 'client-1')
@@ -1729,6 +1732,304 @@ describe('ServicesService — service request status transitions', () => {
       );
     });
   });
+  describe('cierre bilateral: concurrencia e idempotencia', () => {
+    const declarationCalls = () =>
+      mockPrismaService.serviceRequest.updateMany.mock.calls.filter(
+        ([a]: any[]) => a.data?.status === 'COMPLETION_PENDING'
+      );
+
+    it('la declaración es compare-and-set: solo escribe si esa parte aún no declaró y el estado no cambió', async () => {
+      mockPrismaService.serviceRequest.findUnique.mockResolvedValue(
+        baseRequest({ status: 'IN_PROGRESS', escrowStatus: 'NONE' })
+      );
+      await service.confirmServiceRequestCompletion('req-1', 'client-1');
+      const [call] = declarationCalls();
+      expect(call[0].where).toEqual({
+        id: 'req-1',
+        status: 'IN_PROGRESS',
+        escrowStatus: 'NONE',
+        requesterCompletedAt: null,
+      });
+    });
+
+    it('el cambio de estado y su historial van en una sola transacción', async () => {
+      mockPrismaService.serviceRequest.findUnique.mockResolvedValue(
+        baseRequest({ status: 'IN_PROGRESS', escrowStatus: 'NONE' })
+      );
+      await service.markServiceRequestDone('req-1', 'provider-1');
+      expect(mockPrismaService.$transaction).toHaveBeenCalled();
+      expect(
+        mockPrismaService.serviceRequestStatusHistory.create
+      ).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          previousStatus: 'IN_PROGRESS',
+          newStatus: 'COMPLETION_PENDING',
+          changedBy: 'provider-1',
+        }),
+      });
+    });
+
+    it('si la fila cambió justo antes (la otra parte declaró), relee y reintenta sin pisarla', async () => {
+      mockPrismaService.serviceRequest.findUnique
+        .mockResolvedValueOnce(
+          baseRequest({ status: 'IN_PROGRESS', escrowStatus: 'NONE' })
+        ) // pre-chequeo
+        .mockResolvedValueOnce(
+          baseRequest({ status: 'IN_PROGRESS', escrowStatus: 'NONE' })
+        ) // 1.er intento: pierde la carrera
+        .mockResolvedValue(
+          baseRequest({
+            status: 'COMPLETION_PENDING',
+            escrowStatus: 'NONE',
+            providerCompletedAt: new Date(),
+          })
+        );
+      mockPrismaService.serviceRequest.updateMany
+        .mockResolvedValueOnce({ count: 0 }) // CAS perdido
+        .mockResolvedValue({ count: 1 });
+
+      const res = await service.confirmServiceRequestCompletion(
+        'req-1',
+        'client-1'
+      );
+
+      // 2.º intento parte del estado nuevo (COMPLETION_PENDING) y ve la
+      // declaración del prestador: converge a un único cierre.
+      const calls = declarationCalls();
+      expect(calls[1][0].where.status).toBe('COMPLETION_PENDING');
+      expect(res.status).toBe('CLOSED');
+      expect(
+        mockPrismaService.serviceRequestStatusHistory.create
+      ).toHaveBeenCalledTimes(1); // solo el CLOSED: sin historial doble
+    });
+
+    it('repetir la misma declaración no escribe ni notifica otra vez', async () => {
+      mockPrismaService.serviceRequest.findUnique.mockResolvedValue(
+        baseRequest({
+          status: 'COMPLETION_PENDING',
+          requesterCompletedAt: new Date(),
+          escrowStatus: 'NONE',
+        })
+      );
+      await service.confirmServiceRequestCompletion('req-1', 'client-1');
+      expect(declarationCalls()).toHaveLength(0);
+      expect(
+        mockNotificationsService.notifyServiceRequestRequesterCompleted
+      ).not.toHaveBeenCalled();
+    });
+
+    it('si pierde la carrera todas las veces, avisa en vez de simular éxito', async () => {
+      mockPrismaService.serviceRequest.findUnique.mockResolvedValue(
+        baseRequest({ status: 'IN_PROGRESS', escrowStatus: 'NONE' })
+      );
+      mockPrismaService.serviceRequest.updateMany.mockResolvedValue({
+        count: 0,
+      });
+      await expect(
+        service.confirmServiceRequestCompletion('req-1', 'client-1')
+      ).rejects.toThrow(ConflictException);
+    });
+
+    it('no declara si se abrió una disputa entre la lectura y la escritura', async () => {
+      mockPrismaService.serviceRequest.findUnique
+        .mockResolvedValueOnce(
+          baseRequest({ status: 'IN_PROGRESS', escrowStatus: 'HELD' })
+        )
+        .mockResolvedValue(
+          baseRequest({ status: 'IN_PROGRESS', escrowStatus: 'DISPUTED' })
+        );
+      await expect(
+        service.confirmServiceRequestCompletion('req-1', 'client-1')
+      ).rejects.toThrow(ConflictException);
+      expect(mockEscrowService.release).not.toHaveBeenCalled();
+    });
+
+    describe('finalizar', () => {
+      const held = () =>
+        baseRequest({
+          status: 'COMPLETION_PENDING',
+          providerCompletedAt: new Date(),
+          requesterCompletedAt: new Date(),
+          escrowStatus: 'HELD',
+          escrowAmount: 50,
+        });
+
+      it('el cierre automático no cierra una solicitud en disputa', async () => {
+        mockPrismaService.serviceRequest.findUnique.mockResolvedValue(
+          baseRequest({
+            status: 'COMPLETION_PENDING',
+            providerCompletedAt: new Date(),
+            requesterCompletedAt: new Date(),
+            escrowStatus: 'DISPUTED',
+            escrowAmount: 50,
+          })
+        );
+        await expect(
+          service.confirmServiceRequestCompletion('req-1', null, {
+            auto: true,
+          })
+        ).rejects.toThrow(ConflictException);
+        expect(mockEscrowService.release).not.toHaveBeenCalled();
+      });
+
+      it('el cierre y su historial se escriben juntos, en una transacción', async () => {
+        mockPrismaService.serviceRequest.findUnique.mockResolvedValue(held());
+        await service.confirmServiceRequestCompletion('req-1', 'client-1', {});
+        expect(mockPrismaService.$transaction).toHaveBeenCalled();
+        expect(mockPrismaService.serviceRequest.update).toHaveBeenCalledWith(
+          expect.objectContaining({
+            data: expect.objectContaining({
+              status: 'CLOSED',
+              escrowStatus: 'RELEASED',
+            }),
+          })
+        );
+      });
+
+      it('si falla el cierre final tras liberar, vuelve al estado anterior y no queda como cerrada', async () => {
+        mockPrismaService.serviceRequest.findUnique.mockResolvedValue(held());
+        mockPrismaService.serviceRequest.update.mockRejectedValueOnce(
+          new Error('base caída')
+        );
+        await expect(
+          service.confirmServiceRequestCompletion('req-1', 'client-1')
+        ).rejects.toThrow('base caída');
+        expect(
+          mockPrismaService.serviceRequest.updateMany
+        ).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            where: { id: 'req-1', status: 'CLOSED' },
+            data: expect.objectContaining({ status: 'COMPLETION_PENDING' }),
+          })
+        );
+        expect(
+          mockPrismaService.serviceRequestStatusHistory.create
+        ).not.toHaveBeenCalled();
+      });
+
+      it('el reintento tras ese fallo no libera dos veces la garantía', async () => {
+        mockPrismaService.serviceRequest.findUnique.mockResolvedValue(held());
+        (mockEscrowService.getByEntity as jest.Mock).mockResolvedValue({
+          status: 'RELEASED',
+        });
+        const res = await service.confirmServiceRequestCompletion(
+          'req-1',
+          'client-1'
+        );
+        expect(res.status).toBe('CLOSED');
+        expect(mockEscrowService.release).not.toHaveBeenCalled();
+      });
+
+      it('la comisión se registra siempre con la misma referencia (idempotente al reintentar)', async () => {
+        mockPrismaService.serviceRequest.findUnique.mockResolvedValue({
+          ...held(),
+          escrowStatus: 'NONE',
+          escrowAmount: null,
+          price: 55,
+          platformFeePayer: 'CLIENT',
+          platformFeeAmount: 5,
+        });
+        await service.confirmServiceRequestCompletion('req-1', 'client-1');
+        await service.confirmServiceRequestCompletion('req-1', 'client-1');
+        const refs = (
+          mockPlatformFeesService.chargeProviderFee as jest.Mock
+        ).mock.calls.map((c) => c[3]);
+        expect(new Set(refs)).toEqual(new Set(['FEE-SVC-req-1']));
+      });
+
+      it('manual y cron a la vez: solo uno toma el cierre y mueve dinero', async () => {
+        mockPrismaService.serviceRequest.findUnique.mockResolvedValue(held());
+        // El cliente ya declaró y el prestador también: el cierre manual gana
+        // la toma, el cron la pierde.
+        mockPrismaService.serviceRequest.updateMany
+          .mockResolvedValueOnce({ count: 1 }) // manual: toma el cierre
+          .mockResolvedValueOnce({ count: 0 }); // cron: ya tomada
+        const manual = await service.confirmServiceRequestCompletion(
+          'req-1',
+          'client-1'
+        );
+        await expect(
+          service.confirmServiceRequestCompletion('req-1', null, {
+            auto: true,
+          })
+        ).rejects.toThrow(ConflictException);
+        expect(manual.status).toBe('CLOSED');
+        expect(mockEscrowService.release).toHaveBeenCalledTimes(1);
+      });
+    });
+
+    describe('recoverStuckClosures', () => {
+      const stuck = () =>
+        baseRequest({
+          status: 'CLOSED',
+          escrowStatus: 'HELD',
+          escrowAmount: 50,
+          price: 50,
+          statusUpdatedAt: new Date(Date.now() - 60 * 60 * 1000),
+        });
+
+      it('termina de liberar una garantía que quedó retenida en una solicitud ya cerrada', async () => {
+        mockPrismaService.serviceRequest.findMany.mockResolvedValue([stuck()]);
+        mockPrismaService.serviceRequestStatusHistory.findFirst = jest
+          .fn()
+          .mockResolvedValue(null);
+        const res = await service.recoverStuckClosures();
+        expect(res).toEqual({ checked: 1, recovered: 1 });
+        expect(mockEscrowService.release).toHaveBeenCalledTimes(1);
+        expect(
+          mockPrismaService.serviceRequest.updateMany
+        ).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: { id: 'req-1', status: 'CLOSED', escrowStatus: 'HELD' },
+            data: expect.objectContaining({ escrowStatus: 'RELEASED' }),
+          })
+        );
+      });
+
+      it('solo mira las cerradas hace más de 10 minutos (no pisa un cierre en curso)', async () => {
+        mockPrismaService.serviceRequest.findMany.mockResolvedValue([]);
+        const now = new Date('2026-12-27T12:00:00Z');
+        await service.recoverStuckClosures(now);
+        const where =
+          mockPrismaService.serviceRequest.findMany.mock.calls.at(-1)[0].where;
+        expect(where).toMatchObject({ status: 'CLOSED', escrowStatus: 'HELD' });
+        expect(where.statusUpdatedAt.lte).toEqual(
+          new Date('2026-12-27T11:50:00Z')
+        );
+      });
+
+      it('si la garantía ya estaba liberada, solo corrige el registro (no libera de nuevo)', async () => {
+        mockPrismaService.serviceRequest.findMany.mockResolvedValue([stuck()]);
+        mockPrismaService.serviceRequestStatusHistory.findFirst = jest
+          .fn()
+          .mockResolvedValue({ id: 'h1' });
+        (mockEscrowService.getByEntity as jest.Mock).mockResolvedValue({
+          status: 'RELEASED',
+        });
+        await service.recoverStuckClosures();
+        expect(mockEscrowService.release).not.toHaveBeenCalled();
+        expect(
+          mockPrismaService.serviceRequestStatusHistory.create
+        ).not.toHaveBeenCalled();
+      });
+
+      it('si falla uno, sigue con los demás y no dice que se recuperó', async () => {
+        mockPrismaService.serviceRequest.findMany.mockResolvedValue([
+          stuck(),
+          { ...stuck(), id: 'req-2' },
+        ]);
+        mockPrismaService.serviceRequestStatusHistory.findFirst = jest
+          .fn()
+          .mockResolvedValue({ id: 'h1' });
+        (mockEscrowService.release as jest.Mock).mockRejectedValueOnce(
+          new Error('wallet caído')
+        );
+        const res = await service.recoverStuckClosures();
+        expect(res).toEqual({ checked: 2, recovered: 1 });
+      });
+    });
+  });
+
   describe('cancelServiceRequest', () => {
     it('records status history when the client cancels', async () => {
       mockPrismaService.serviceRequest.findUnique.mockResolvedValue(
