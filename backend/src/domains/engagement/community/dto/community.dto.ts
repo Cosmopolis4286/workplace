@@ -1,0 +1,98 @@
+import { CommunityPostType } from '@prisma/client';
+import {
+  IsBoolean,
+  IsEnum,
+  IsIn,
+  IsNumber,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Max,
+  MaxLength,
+  Min,
+  MinLength,
+} from 'class-validator';
+import { Transform } from 'class-transformer';
+
+const trim = ({ value }: { value: unknown }) =>
+  typeof value === 'string' ? value.trim() : value;
+
+export class CreatePostDto {
+  @IsEnum(CommunityPostType)
+  type: CommunityPostType;
+
+  @Transform(trim)
+  @IsString()
+  @MinLength(3)
+  @MaxLength(100)
+  title: string;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(500)
+  body?: string;
+
+  // Solo se guarda en «Vendo».
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(1_000_000)
+  priceUsd?: number;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(80)
+  municipality?: string;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(80)
+  parish?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  allowWhatsapp?: boolean;
+}
+
+export class CommentDto {
+  @Transform(trim)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(200)
+  body: string;
+}
+
+export const REPORT_REASONS = [
+  'POLITICS_RELIGION',
+  'SCAM',
+  'OFFENSIVE',
+  'SPAM',
+  'OTHER',
+] as const;
+
+export class ReportDto {
+  @IsOptional()
+  @IsUUID()
+  postId?: string;
+
+  @IsOptional()
+  @IsUUID()
+  commentId?: string;
+
+  @IsIn(REPORT_REASONS as unknown as string[])
+  reason: (typeof REPORT_REASONS)[number];
+}
+
+export class ModerateDto {
+  @IsIn(['APPROVE', 'REMOVE'])
+  action: 'APPROVE' | 'REMOVE';
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(200)
+  reason?: string;
+}

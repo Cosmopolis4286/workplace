@@ -79,6 +79,7 @@ import { TodayModule } from './domains/engagement/today/today.module';
 import { AdminQueueModule } from './domains/platform/admin-queue/admin-queue.module';
 import { AiOrchestratorModule } from './domains/platform/ai-orchestrator/ai-orchestrator.module';
 import { GroupBuyingModule } from './domains/commerce-core/group-buying/group-buying.module';
+import { CommunityModule } from './domains/engagement/community/community.module';
 import { PreorderLotsModule } from './domains/commerce-core/preorder-lots/preorder-lots.module';
 import { ChannelDigestModule } from './domains/commerce-core/channel-digest/channel-digest.module';
 import { QuotesModule } from './domains/operations/quotes/quotes.module';
@@ -183,6 +184,7 @@ import { appConfig } from './config/app-config';
     ReputationModule,
     GroupBuyingModule,
     PreorderLotsModule,
+    CommunityModule,
     ChannelDigestModule,
     QuotesModule,
     StockLossesModule,

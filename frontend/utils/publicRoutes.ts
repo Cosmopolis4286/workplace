@@ -9,6 +9,8 @@ export const PUBLIC_ROUTES: string[] = [
   '/explorar',
   // Red de comida: quién vende comida preparada cerca y cómo la entrega.
   '/comida',
+  // Nexo: lo útil de la zona se lee con un enlace de WhatsApp, sin cuenta.
+  '/nexo',
   // Un dueño cuya cuenta creó un promotor la reclama sin tener sesión todavía.
   '/reclamar',
   // Buscar es de lectura: un visitante (por ejemplo desde un QR o un enlace de
@@ -21,6 +23,7 @@ export function isPublicRoute(path: string): boolean {
   return (
     PUBLIC_ROUTES.some(r => path === r) ||
     path.startsWith('/p/') ||
+    path.startsWith('/nexo/') ||
     path.startsWith('/loja/') ||
     path.startsWith('/servicio/') ||
     // El cliente abre el enlace del presupuesto y responde sin cuenta.

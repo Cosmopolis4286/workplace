@@ -189,6 +189,9 @@ export const PLATFORM_SETTINGS = {
   // administración lo enciende y además decide qué comercios participan u
   // organizan (ver GroupBuyingAccess).
   'groupBuying.enabled': { type: 'boolean', default: false, public: true },
+  // Nexo Comunidad (red de utilidad por zona). Apagado por defecto: la
+  // administración lo enciende cuando hay moderación lista en la zona.
+  'community.enabled': { type: 'boolean', default: false, public: true },
   'app.android': {
     type: 'object',
     default: DEFAULT_ANDROID_APP_RELEASE,

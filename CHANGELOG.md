@@ -4,6 +4,14 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Nexo Comunidad: red de utilidad por zona, etapa 1 (2026-12-27)
+- Nuevo dominio `community` y pantallas `/nexo` (feed por zona, «Hoy en tu zona») y `/nexo/:id` (detalle con respuestas). Lo ven los visitantes sin cuenta con un enlace de WhatsApp; publicar, responder y reportar piden sesión.
+- No hay muro libre: cada publicación tiene un tipo (Necesito, Ofrezco o regalo, Vendo, Aviso, Perdido o encontrado, Recomiendo) y vence sola según el tipo. Publicar exige teléfono verificado y tiene tope de 5 por día; los comentarios son de 200 caracteres.
+- Política, religión y enlaces: el texto dudoso queda en **revisión** (no se muestra) hasta que un administrador lo apruebe; con 3 reportes de vecinos distintos pasa igual. Cola en `/community-moderation`, con motivo, aviso al autor y auditoría.
+- «Hoy en tu zona» junta lo nuevo de la zona: publicaciones, avisos de disponibilidad de los comercios y lotes abiertos. El WhatsApp del autor solo lo ve alguien con sesión y solo si el autor lo permitió; no hay pagos dentro de Nexo.
+- Apagado por defecto: el ajuste `community.enabled` lo enciende un superadministrador en Ajustes de la plataforma. Los avisos de respuesta y de retiro también llegan por Telegram.
+- Pendiente (etapa 2): fotos, perfiles y seguidos, reconocimiento al vecino útil, resumen semanal, capitanes de zona como moderadores y enlaces con VTP.
+
 ### Documentación: índice, estado real del piloto y limpieza (2026-12-26)
 - Nuevo `docs/README.md` con el índice de todo; el `README.md` raíz describe ahora el piloto de Casacoima y qué funciones existen (lotes, red de comida, reparto, promotores, Telegram/WhatsApp).
 - El plan del piloto (`docs/plans/red-economica-casacoima.md`) marca qué fases están hechas, qué se construyó además y qué falta antes de abrirlo.
