@@ -4,6 +4,12 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Nexo Comunidad: avisos de respuestas que hacen volver (2026-12-28)
+- **El aviso trae lo que dijeron:** «Rosa en «Necesito un plomero»: «Conozco a uno muy bueno…»», para decidir sin abrir la app.
+- **La conversación sigue:** además de quien publicó, avisamos a quienes ya habían comentado cuando alguien más responde («También respondieron donde comentaste»), hasta 10 personas, sin avisar a quien escribe. Un comentario en revisión no avisa a nadie.
+- **Sin spam por Telegram:** la campana guarda todos los avisos, pero la copia por Telegram sale una sola vez por publicación cada 10 minutos.
+- **Invitación a vincular Telegram** en la publicación de quien espera respuesta o ya respondió, solo si el servidor tiene bot y la cuenta no lo vinculó; se puede descartar y no vuelve a salir. WhatsApp sigue siendo manual (enlaces); no hay envío automático por ese canal.
+
 ### Sidebar más ordenado y consistente (2026-12-27)
 - **Menús mejor agrupados:** «Operaciones» tenía 12 ítems mezclados; ahora son tres secciones: *Operaciones* (pedidos, delivery, agendamientos, clientes), *Caja y Finanzas* (caja, ventas del día, pagos recibidos, gastos, cuentas por cobrar/pagar) y *Compras y Proveedores* (proveedores, compras, compra agrupada, calculadoras). **Nexo** pasó de «Mi Actividad» a **Comunidad**, con «Se busca» e «Invitar». «Mis Pedidos» va primero en la actividad del comprador.
 - **Administración:** Ajustes de la plataforma pasaron a *Sistema* y la Moderación de Nexo a *Personas* (antes estaban en *Dinero*).

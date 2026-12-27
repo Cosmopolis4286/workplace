@@ -223,3 +223,13 @@ export function safeVtpUrl(value: unknown): string | null {
     return null;
   }
 }
+
+/** Ventana en la que varias respuestas a lo mismo se avisan una sola vez por Telegram. */
+export const REPLY_ALERT_WINDOW_MS = 10 * 60 * 1000;
+export const MAX_THREAD_ALERTS = 10;
+
+/** Recorta un texto para un aviso: una línea, con puntos suspensivos si no cabe. */
+export function snippet(text: string, max = 80): string {
+  const flat = text.replace(/\s+/g, ' ').trim();
+  return flat.length > max ? `${flat.slice(0, max - 1).trimEnd()}…` : flat;
+}

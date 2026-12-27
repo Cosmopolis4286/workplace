@@ -37,6 +37,7 @@ function build(opts: { enabled?: boolean; phoneVerified?: boolean } = {}) {
       findUnique: jest.fn(),
       update: jest.fn().mockResolvedValue({}),
     },
+    notification: { findFirst: jest.fn().mockResolvedValue(null) },
     communityFollow: {
       findUnique: jest.fn().mockResolvedValue(null),
       findMany: jest.fn().mockResolvedValue([]),
@@ -221,13 +222,56 @@ describe('CommunityService', () => {
         body: 'Yo puedo ayudarte',
       });
       expect(res.data.inReview).toBe(false);
-      await Promise.resolve();
-      await Promise.resolve();
+      await new Promise((r) => setImmediate(r));
       expect(notifications.createForUser).toHaveBeenCalledWith(
         'u9',
-        expect.objectContaining({ link: '/nexo/p1' }),
+        expect.objectContaining({
+          link: '/nexo/p1',
+          message: expect.stringContaining('Yo puedo ayudarte'),
+        }),
         { telegram: true }
       );
+    });
+
+    it('no repite Telegram si ya avisamos de esa publicación hace poco (la campana sí)', async () => {
+      const { service, prisma, notifications } = build();
+      prisma.communityPost.findUnique.mockResolvedValue(open);
+      prisma.notification.findFirst.mockResolvedValue({ id: 'n1' });
+      await service.comment('u2', 'p1', { body: 'Otra respuesta' });
+      await new Promise((r) => setImmediate(r));
+      expect(notifications.createForUser).toHaveBeenCalledWith(
+        'u9',
+        expect.anything(),
+        { telegram: false }
+      );
+    });
+
+    it('avisa también a quienes ya comentaron, sin avisarse a sí mismo ni al autor dos veces', async () => {
+      const { service, prisma, notifications } = build();
+      prisma.communityPost.findUnique.mockResolvedValue(open);
+      prisma.communityComment.findMany.mockResolvedValue([
+        { authorId: 'u5' },
+        { authorId: 'u6' },
+      ]);
+      await service.comment('u2', 'p1', { body: 'Yo también' });
+      await new Promise((r) => setImmediate(r));
+      const to = notifications.createForUser.mock.calls.map((c: any[]) => c[0]);
+      expect(to.sort()).toEqual(['u5', 'u6', 'u9']);
+      expect(
+        prisma.communityComment.findMany.mock.calls[0][0].where.authorId
+      ).toEqual({ notIn: ['u2', 'u9'] });
+      const hilo = notifications.createForUser.mock.calls.find(
+        (c: any[]) => c[0] === 'u5'
+      );
+      expect(hilo[1].title).toBe('También respondieron donde comentaste');
+    });
+
+    it('un comentario en revisión no avisa a nadie', async () => {
+      const { service, prisma, notifications } = build();
+      prisma.communityPost.findUnique.mockResolvedValue(open);
+      await service.comment('u2', 'p1', { body: 'mira https://spam.example' });
+      await new Promise((r) => setImmediate(r));
+      expect(notifications.createForUser).not.toHaveBeenCalled();
     });
 
     it('oculta y no avisa un comentario dudoso', async () => {
