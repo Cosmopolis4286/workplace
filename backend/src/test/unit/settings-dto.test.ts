@@ -72,3 +72,27 @@ describe('DTOs de "Mi negocio"', () => {
     ).toEqual(['paymentMethods']);
   });
 });
+
+describe('DTO de operaciones · tarjeta de sellos', () => {
+  it('acepta sellos de 3 a 30 y un premio corto', async () => {
+    expect(
+      await errorsOf(UpdateOperationSettingsDto, {
+        loyaltyEnabled: true,
+        loyaltyStampsRequired: 10,
+        loyaltyReward: 'Un café gratis',
+      })
+    ).toEqual([]);
+  });
+
+  it('rechaza sellos fuera de rango, decimales y premios largos o con contacto', async () => {
+    for (const body of [
+      { loyaltyStampsRequired: 2 },
+      { loyaltyStampsRequired: 31 },
+      { loyaltyStampsRequired: 5.5 },
+      { loyaltyReward: 'x'.repeat(81) },
+      { loyaltyReward: 'Escríbeme al 0414-1234567' },
+    ]) {
+      expect(await errorsOf(UpdateOperationSettingsDto, body)).not.toEqual([]);
+    }
+  });
+});

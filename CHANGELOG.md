@@ -10,6 +10,14 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 - Las apps o clientes anteriores que no lo envían siguen funcionando: el comercio queda en «Otros» hasta que el dueño lo elija en Configuración.
 - Migración `20261229100000_profile_pending_sector`: una columna opcional, sin tocar datos.
 
+### Tarjeta de sellos por comercio (2026-12-27)
+- **El comercio la activa en Ajustes → «Envío y retiro»:** elige cuántos sellos (3–30) y cuál es el premio (hasta 80 caracteres, sin datos de contacto). No se puede activar sin premio.
+- **Cada pedido de catálogo completado suma un sello** a quien lo compró, y le llega un aviso con el avance («Llevas 4 de 10») o, al completarla, «¡Completaste tu tarjeta!» con el premio.
+- **Canje en el siguiente pedido:** en el pedido aparece el avance y, con la tarjeta completa, la casilla «Usar mi premio». El premio queda anotado en las notas del pedido (el comercio lo entrega con ese pedido) y la tarjeta vuelve a empezar; el pedido del canje no suma sello. Si ese pedido se cancela, el premio vuelve a estar disponible.
+- **Sin trampas:** el canje se valida dentro de la misma transacción que crea el pedido (si falla, no se crea y la garantía se devuelve) y un índice único (persona, tienda, ciclo) impide canjear el mismo premio con dos pedidos simultáneos.
+- **«Mis Pedidos → Catálogo»** muestra *Mis tarjetas de sellos* con una barra de avance por tienda (solo tiendas públicas donde ya compró y que tienen programa).
+- Migración `20261227200000_loyalty_stamps` (3 columnas en `commerce_settings` y la tabla `loyalty_redemptions`).
+
 ### Búsqueda por ramos de negocio, como las verticales de iFood (2026-12-28)
 - **Ramo del negocio:** cada tienda pertenece a un ramo: Comida preparada, Bodega y abasto, Ferretería y construcción, Farmacia y salud, Agro y pesca, Hogar y ropa u Otros. El dueño lo elige en Configuración (campo «Ramo de tu negocio»).
 - **/search se organiza por ramos** en lugar de «Comida preparada / Mercado y despensa». Antes todo lo que no tenía tiempo de preparación caía en «Mercado y despensa» y mezclaba pinturas y herramientas con charcutería. Ahora el selector muestra solo los ramos con productos y, dentro de cada ramo, solo sus categorías y sus tiendas. En «Todo» no se muestran categorías mezcladas.

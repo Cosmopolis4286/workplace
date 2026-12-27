@@ -234,6 +234,16 @@
                 />
               </div>
 
+              <!-- Tarjeta de sellos de la tienda -->
+              <div v-if="loyalty" class="rounded-xl border border-green-200 bg-green-50 px-3 py-2.5 text-xs text-green-900">
+                <p class="font-semibold">🎟️ Tarjeta de sellos · {{ loyaltyProgressText(loyalty) }}</p>
+                <label v-if="loyalty.canRedeem" class="mt-1.5 flex items-start gap-2 cursor-pointer">
+                  <input v-model="form.redeemLoyalty" type="checkbox" class="mt-0.5 rounded border-green-300 text-green-600 focus:ring-green-500">
+                  <span><strong>Usar mi premio en este pedido:</strong> {{ loyalty.reward }}</span>
+                </label>
+                <p v-else class="mt-0.5 text-green-800">Cada pedido completado suma un sello. Al completarla: {{ loyalty.reward }}.</p>
+              </div>
+
               <!-- KYC banner -->
               <p v-if="kycStatus && kycStatus !== 'APPROVED'" class="text-xs text-gray-600 bg-gray-50 px-3 py-2 rounded-xl">
                 Puedes pedir sin verificar tu identidad. Para pagos grandes te la pediremos:
@@ -283,6 +293,7 @@ import { useApi } from '~/composables/core/useApi'
 import { useAuth } from '~/composables/auth/useAuth'
 import { useKyc } from '~/composables/kyc/useKyc'
 import { useCheckoutResume } from '~/composables/catalog/useCheckoutResume'
+import { loyaltyProgressText, type LoyaltyCard } from '~/utils/loyalty'
 import { cartCount, cartToOrderItems, cartTotal, type CartLine } from '~/utils/storeCart'
 import { PICKUP_WINDOWS, pickupWindowFor, type PickupWindow } from '~/utils/pickupWindows'
 
@@ -322,8 +333,27 @@ const { myStatus: myKycStatus, fetchMyStatus: fetchMyKycStatus } = useKyc()
 const kycStatus = computed(() => myKycStatus.value?.kycStatus)
 const { saveCheckoutDraft } = useCheckoutResume()
 
+// Tarjeta de sellos de la tienda (solo con sesión): avance y, si está completa,
+// la opción de canjear el premio en este pedido.
+const loyalty = ref<(LoyaltyCard & { enabled: true }) | null>(null)
+async function loadLoyalty() {
+  loyalty.value = null
+  const commerceId = cartMode.value ? props.commerceId : props.product?.commerce.id
+  if (!user.value || !commerceId) return
+  try {
+    const { get } = useApi()
+    const res = await get<{ enabled: boolean } & Partial<LoyaltyCard>>(`/catalog/loyalty/store/${commerceId}`)
+    loyalty.value = res.enabled ? (res as LoyaltyCard & { enabled: true }) : null
+  } catch {
+    loyalty.value = null
+  }
+}
+
 watch(() => props.modelValue, (open) => {
-  if (open) fetchMyKycStatus()
+  if (open) {
+    fetchMyKycStatus()
+    loadLoyalty()
+  }
 })
 
 const deliveryOptions: { value: 'HOME_DELIVERY' | 'PICKUP' | 'DIGITAL'; label: string; emoji: string }[] = [
@@ -343,6 +373,7 @@ const defaultForm = () => ({
   buyerEmail: user.value?.email ?? '',
   notes: '',
   pickupWindow: '' as PickupWindow | '',
+  redeemLoyalty: false,
 })
 
 const form = ref(defaultForm())
@@ -455,6 +486,7 @@ async function submit() {
       buyerPhone: form.value.buyerPhone,
       buyerEmail: form.value.buyerEmail || undefined,
       notes: form.value.notes || undefined,
+      redeemLoyalty: loyalty.value?.canRedeem && form.value.redeemLoyalty ? true : undefined,
       pickupWindow: pickupWindowFor(form.value.deliveryType, form.value.pickupWindow),
     })
     emit('update:modelValue', false)

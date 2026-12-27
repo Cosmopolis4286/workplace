@@ -1337,6 +1337,32 @@ export class NotificationsService {
 
   // Oferta nueva de una tienda que el usuario sigue. Solo a la bandeja: sin
   // push ni correo, para que seguir una tienda no se vuelva ruido.
+  /** Sello nuevo en la tarjeta de fidelidad de una tienda (o tarjeta completa). */
+  async notifyLoyaltyStamp(
+    userId: string,
+    info: {
+      storeName: string;
+      stamps: number;
+      required: number;
+      reward: string;
+      complete: boolean;
+    }
+  ) {
+    return this.createForUser(userId, {
+      type: NotificationType.SYSTEM,
+      icon: 'TicketIcon',
+      color: 'green',
+      title: info.complete
+        ? `🎁 ¡Completaste tu tarjeta de ${info.storeName}!`
+        : `🎟️ Sumaste un sello en ${info.storeName}`,
+      message: info.complete
+        ? `Tu premio: ${info.reward}. Canjéalo en tu próximo pedido.`
+        : `Llevas ${info.stamps} de ${info.required}. Al completar la tarjeta: ${info.reward}.`,
+      link: '/my-orders?tab=catalog',
+      metadata: { loyalty: true },
+    });
+  }
+
   /** «¿Repetimos tu pedido?»: el ritmo de compra de la persona ya se cumplió. */
   async notifyReorderReminder(
     userId: string,

@@ -6,6 +6,7 @@ import {
   ValidateIf,
   IsString,
   IsNumber,
+  IsInt,
   IsBoolean,
   IsOptional,
   IsObject,
@@ -19,6 +20,7 @@ import {
   IsDateString,
 } from 'class-validator';
 import { Type } from 'class-transformer';
+import { NoContactInfo } from '../../../../common/validators/no-contact-info.validator';
 import { CommerceSector } from '@prisma/client';
 import {
   MAX_ANNOUNCEMENT_LENGTH,
@@ -264,6 +266,23 @@ export class UpdateOperationSettingsDto {
   @IsOptional()
   @IsBoolean()
   platformDelivery?: boolean;
+
+  // Tarjeta de sellos (fidelidad): cuántos pedidos completados dan el premio.
+  @IsOptional()
+  @IsBoolean()
+  loyaltyEnabled?: boolean;
+
+  @IsOptional()
+  @IsInt()
+  @Min(3)
+  @Max(30)
+  loyaltyStampsRequired?: number;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  @NoContactInfo()
+  loyaltyReward?: string;
 }
 
 export class DeliveryZoneDto {

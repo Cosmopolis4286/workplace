@@ -252,6 +252,25 @@ export class SettingsService {
         );
       }
     }
+    // Con la tarjeta de sellos encendida hace falta decir cuál es el premio.
+    if (rest.loyaltyEnabled !== undefined || rest.loyaltyReward !== undefined) {
+      const current = await this.prisma.commerceSettings.findUnique({
+        where: { commerceId: commerce.id },
+        select: { loyaltyEnabled: true, loyaltyReward: true },
+      });
+      const enabled = rest.loyaltyEnabled ?? current?.loyaltyEnabled ?? false;
+      const reward = (
+        rest.loyaltyReward ??
+        current?.loyaltyReward ??
+        ''
+      ).trim();
+      if (enabled && !reward) {
+        throw new BadRequestException(
+          'Para activar la tarjeta de sellos escribe cuál es el premio'
+        );
+      }
+      if (rest.loyaltyReward !== undefined) rest.loyaltyReward = reward;
+    }
     return this.prisma.commerceSettings.update({
       where: { commerceId: commerce.id },
       data: {

@@ -104,6 +104,10 @@ describe('CatalogService', () => {
       productBundleItem: { findMany: jest.fn().mockResolvedValue([]) },
       productRecipeItem: { findMany: jest.fn().mockResolvedValue([]) },
       commerce: { findUnique: jest.fn() },
+      loyaltyRedemption: {
+        findFirst: jest.fn().mockResolvedValue(null),
+        create: jest.fn().mockResolvedValue({}),
+      },
       follow: { findUnique: jest.fn().mockResolvedValue(null) },
       platformSetting: { findUnique: jest.fn().mockResolvedValue(null) },
       $transaction: jest.fn((callback: (tx: any) => unknown) =>
@@ -111,6 +115,7 @@ describe('CatalogService', () => {
       ),
     };
     mockNotificationsService = {
+      notifyLoyaltyStamp: jest.fn().mockResolvedValue(undefined),
       notifyNewCatalogOrder: jest.fn().mockResolvedValue(undefined),
       notifyLowStock: jest.fn().mockResolvedValue(undefined),
       notifyEscrowDisputeOpened: jest.fn().mockResolvedValue(undefined),
@@ -404,6 +409,122 @@ describe('CatalogService', () => {
         unitPrice: 25,
         quantity: 2,
         isBundle: false,
+      });
+    });
+
+    describe('tarjeta de sellos al pedir', () => {
+      const settings = {
+        loyaltyEnabled: true,
+        loyaltyStampsRequired: 10,
+        loyaltyReward: 'Un café gratis',
+      };
+      function prepare(over: any = {}) {
+        mockPrismaService.product.findMany.mockImplementation(
+          ({ select }: any) =>
+            Promise.resolve(
+              select?.minStock
+                ? [{ id: PRODUCT_ID, minStock: 5, name: 'Torta de chocolate' }]
+                : [baseProduct()]
+            )
+        );
+        mockPrismaService.product.updateMany.mockResolvedValue({ count: 1 });
+        mockPrismaService.commerce.findUnique.mockResolvedValue({
+          userId: 'owner-1',
+          settings: { ...settings, ...over },
+        });
+        mockPrismaService.catalogOrder.create.mockImplementation(
+          ({ data }: any) =>
+            Promise.resolve({
+              id: 'order-1',
+              ...data,
+              items: data.items.create,
+            })
+        );
+      }
+      // catalogOrder.count también lo usa el límite de pedidos sin atender.
+      const withStamps = (stamps: number) =>
+        mockPrismaService.catalogOrder.count.mockImplementation(
+          ({ where }: any) =>
+            Promise.resolve(where.status === 'CLOSED' ? stamps : 0)
+        );
+      const redeem = () =>
+        service.createOrder(
+          { ...baseDto(), redeemLoyalty: true, notes: 'Sin azúcar' } as any,
+          REQUESTER_ID
+        );
+
+      it('con la tarjeta completa canjea el premio: lo anota en el pedido y registra el canje', async () => {
+        prepare();
+        withStamps(10);
+        const result = await redeem();
+        expect(result.data.notes).toBe(
+          'Sin azúcar\n🎁 Premio de la tarjeta de sellos: Un café gratis'
+        );
+        expect(mockPrismaService.loyaltyRedemption.create).toHaveBeenCalledWith(
+          {
+            data: {
+              userId: REQUESTER_ID,
+              commerceId: COMMERCE_ID,
+              orderId: expect.any(String),
+              reward: 'Un café gratis',
+              cycle: 1,
+            },
+          }
+        );
+      });
+
+      it('con sellos de más sigue siendo un solo canje', async () => {
+        prepare();
+        withStamps(14);
+        await redeem();
+        expect(
+          mockPrismaService.loyaltyRedemption.create
+        ).toHaveBeenCalledTimes(1);
+      });
+
+      it('si faltan sellos el pedido no se crea', async () => {
+        prepare();
+        withStamps(9);
+        await expect(redeem()).rejects.toThrow(
+          'Todavía no completas tu tarjeta de sellos'
+        );
+        expect(mockPrismaService.catalogOrder.create).not.toHaveBeenCalled();
+        expect(
+          mockPrismaService.loyaltyRedemption.create
+        ).not.toHaveBeenCalled();
+      });
+
+      it('una tienda sin programa (apagado o sin premio) no admite canje', async () => {
+        for (const over of [
+          { loyaltyEnabled: false },
+          { loyaltyReward: '  ' },
+        ]) {
+          prepare(over);
+          await expect(redeem()).rejects.toThrow('no tiene tarjeta de sellos');
+        }
+      });
+
+      it('si otro pedido canjeó a la vez (índice único), se rechaza con un mensaje claro', async () => {
+        prepare();
+        withStamps(10);
+        mockPrismaService.loyaltyRedemption.create.mockRejectedValue({
+          code: 'P2002',
+        });
+        await expect(redeem()).rejects.toThrow(
+          'Ya estás canjeando tu premio en otro pedido'
+        );
+      });
+
+      it('sin pedir canje el pedido no toca la tarjeta', async () => {
+        prepare();
+        const result = await service.createOrder(
+          baseDto() as any,
+          REQUESTER_ID
+        );
+        expect(result.data.notes).toBeNull();
+        expect(
+          mockPrismaService.loyaltyRedemption.create
+        ).not.toHaveBeenCalled();
       });
     });
 
@@ -853,6 +974,74 @@ describe('CatalogService', () => {
         update: jest.fn(),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       };
+    });
+
+    describe('sello de la tarjeta al completar el pedido', () => {
+      const flush = () => new Promise((r) => setImmediate(r));
+      const settings = {
+        loyaltyEnabled: true,
+        loyaltyStampsRequired: 5,
+        loyaltyReward: 'Pan gratis',
+      };
+      function prepare(stamps: number, settingsOver: any = settings) {
+        mockPrismaService.catalogOrder.findUnique.mockResolvedValue(
+          baseOrder()
+        );
+        mockPrismaService.commerce.findUnique.mockResolvedValue({
+          userId: 'owner-1',
+          name: 'Panadería Ana',
+          settings: settingsOver,
+        });
+        mockPrismaService.catalogOrder.update.mockImplementation(
+          ({ data }: any) => Promise.resolve({ ...data })
+        );
+        mockPrismaService.catalogOrder.count.mockResolvedValue(stamps);
+      }
+
+      it('avisa el sello nuevo con el avance', async () => {
+        prepare(3);
+        await service.confirmOrderCompletion('order-1', REQUESTER_ID);
+        await flush();
+        expect(
+          mockNotificationsService.notifyLoyaltyStamp
+        ).toHaveBeenCalledWith(REQUESTER_ID, {
+          storeName: 'Panadería Ana',
+          stamps: 3,
+          required: 5,
+          reward: 'Pan gratis',
+          complete: false,
+        });
+      });
+
+      it('al completar la tarjeta avisa que el premio está listo', async () => {
+        prepare(5);
+        await service.confirmOrderCompletion('order-1', REQUESTER_ID);
+        await flush();
+        expect(
+          mockNotificationsService.notifyLoyaltyStamp
+        ).toHaveBeenCalledWith(
+          REQUESTER_ID,
+          expect.objectContaining({ stamps: 5, complete: true })
+        );
+      });
+
+      it('sin programa no avisa, y si el aviso falla el pedido igual se cierra', async () => {
+        prepare(3, { loyaltyEnabled: false, loyaltyReward: 'Pan' });
+        await service.confirmOrderCompletion('order-1', REQUESTER_ID);
+        await flush();
+        expect(
+          mockNotificationsService.notifyLoyaltyStamp
+        ).not.toHaveBeenCalled();
+
+        prepare(3);
+        (
+          mockNotificationsService.notifyLoyaltyStamp as jest.Mock
+        ).mockRejectedValue(new Error('down'));
+        await expect(
+          service.confirmOrderCompletion('order-1', REQUESTER_ID)
+        ).resolves.toBeDefined();
+        await flush();
+      });
     });
 
     it('withholds the buyer-paid fee from the release and records it as collected', async () => {
