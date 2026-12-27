@@ -750,13 +750,18 @@ describe('NavigationService', () => {
     it('Comunidad: Nexo y "Se busca" los ve quien compra, "Invitar" toda cuenta; el admin solo ve Invitar', async () => {
       for (const role of [Role.NORMAL, Role.PROFESIONAL]) {
         const res = await service.buildNavigationForUser({ id: 'u1', role });
-        expect(idsOf(res, 'community')).toEqual(['nexo', 'wanted', 'invite']);
+        expect(idsOf(res, 'community')).toEqual([
+          'nexo',
+          'wanted',
+          'invite',
+          'directory',
+        ]);
       }
       const admin = await service.buildNavigationForUser({
         id: 'a1',
         role: Role.ADMIN,
       });
-      expect(idsOf(admin, 'community')).toEqual(['invite']);
+      expect(idsOf(admin, 'community')).toEqual(['invite', 'directory']);
     });
 
     it('Comunidad va entre Mi Actividad y Ventas, con ícono', async () => {

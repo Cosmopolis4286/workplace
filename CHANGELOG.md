@@ -4,6 +4,14 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Directorio útil de la zona (2026-12-27)
+- **Nueva página pública «Directorio útil»** (`/directorio`, sin cuenta; también en Comunidad): farmacias, salud, emergencias, oficinas, servicios, transporte y bancos con teléfono, WhatsApp, dirección, zona y horario. Busca por nombre, zona o dirección, filtra por categoría y por **«De turno ahora»**.
+- **Farmacias de turno:** el equipo marca «de turno hasta» una fecha y hora (hora de Caracas); mientras no pase, el lugar sale primero con la etiqueta «De turno hasta el 28/12 8:00», y al vencer deja de aparecer como de turno solo, sin que nadie tenga que apagarlo.
+- **Botones para llamar** (`tel:`) y para abrir WhatsApp (solo con móviles venezolanos reconocibles).
+- **Administración:** pantalla «Directorio útil» (permiso nuevo `directory:manage`, para admin y superadmin) para agregar, editar, ocultar y borrar lugares. Los teléfonos se validan (solo dígitos, +, espacios, guiones y paréntesis).
+- El directorio **empieza vacío**: no se cargaron teléfonos ni farmacias, porque los datos reales los pone el equipo.
+- Migración `20261227220000_useful_places` (tabla `useful_places` y enum de categorías).
+
 ### El ramo se pide al crear la tienda (2026-12-28)
 - **Onboarding** (paso «Cuéntanos sobre tu negocio» y la versión rápida): un selector de ramo, obligatorio para negocios, para que la tienda aparezca desde el primer día en el grupo correcto de /search. Las cuentas profesionales no lo piden.
 - **Activar un perfil de negocio** y **alta de un comercio por un promotor**: también piden el ramo. Con la activación, el ramo se guarda con la solicitud (`pendingCommerceSector`) y se aplica cuando el comercio se crea al aprobarla.

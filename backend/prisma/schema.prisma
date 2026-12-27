@@ -5422,3 +5422,40 @@ model StockLoss {
   @@index([commerceId, lostAt(sort: Desc)])
   @@map("stock_losses")
 }
+
+// Directorio útil de la zona: farmacias (con su turno), clínicas, emergencias,
+// servicios y oficinas, con teléfono y horario. Lo mantiene el equipo de la
+// plataforma; es público para que cualquiera lo consulte sin cuenta.
+enum UsefulPlaceCategory {
+  PHARMACY
+  HEALTH
+  EMERGENCY
+  GOVERNMENT
+  UTILITY
+  TRANSPORT
+  BANK
+  OTHER
+}
+
+model UsefulPlace {
+  id          String              @id @default(uuid())
+  name        String
+  category    UsefulPlaceCategory
+  phone       String?
+  whatsapp    String?
+  address     String?
+  // Zona o localidad ("Curiapo", "Casacoima centro"): texto libre para filtrar.
+  area        String?
+  // Horario en texto ("Lun–Sáb 8:00–18:00").
+  hours       String?
+  notes       String?
+  // Farmacia de turno: hasta cuándo lo está. Pasada la fecha deja de mostrarse como de turno.
+  onDutyUntil DateTime?
+  isActive    Boolean             @default(true)
+  sortOrder   Int                 @default(0)
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+
+  @@index([isActive, category])
+  @@map("useful_places")
+}

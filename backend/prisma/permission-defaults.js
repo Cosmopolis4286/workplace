@@ -113,6 +113,7 @@ const PERMISSIONS = [
   { key: 'reviews:moderate',         module: 'reviews',        action: 'moderate',      label: 'Moderar Reseñas Reportadas',   isSystem: true },
   { key: 'locations:view',           module: 'locations',      action: 'view',          label: 'Ver Catálogo de Ubicaciones (VE)', isSystem: true },
   { key: 'locations:manage',         module: 'locations',      action: 'manage',        label: 'Gestionar Catálogo de Ubicaciones (VE)', isSystem: true },
+  { key: 'directory:manage',         module: 'directory',      action: 'manage',        label: 'Gestionar el Directorio útil de la zona', isSystem: true },
   // Vistas agregadas de TODA la plataforma (todos los comercios/usuarios) —
   // ej. /orders/platform-stats, /orders/platform-recent. Deliberadamente
   // separado de orders:view/menu:view/etc: esos permisos siguen significando
@@ -275,6 +276,7 @@ const ROLE_DEFAULTS = {
     'reviews:moderate',
     'categories_user:manage',
     'locations:view', 'locations:manage',
+    'directory:manage',
     'platform:monitor',
   ],
   PROFESIONAL: PROFESIONAL_BASE_KEYS,
