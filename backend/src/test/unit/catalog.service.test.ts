@@ -19,6 +19,7 @@ import {
 import { InsufficientEscrowFundsError } from '../../domains/money/wallets/wallet.errors';
 import { money } from '../money-matcher';
 
+import { DELIVERY_FACADE } from '../../domains/operations/delivery/delivery.facade';
 describe('CatalogService', () => {
   // Estas pruebas cubren el Pago Protegido encendido; el modo apagado (por
   // defecto) se prueba en protected-payments-disabled.test.ts.
@@ -132,6 +133,14 @@ describe('CatalogService', () => {
         { provide: NotificationsService, useValue: mockNotificationsService },
         { provide: ESCROW_FACADE, useValue: mockEscrowService },
         { provide: PLATFORM_FEES_FACADE, useValue: mockPlatformFeesService },
+        {
+          provide: DELIVERY_FACADE,
+          useValue: {
+            cancelForCatalogOrder: jest
+              .fn()
+              .mockResolvedValue({ cancelled: false }),
+          },
+        },
       ],
     }).compile();
 
@@ -1411,7 +1420,17 @@ describe('CatalogService.getSitemapEntries', () => {
           .mockResolvedValue([{ id: 's1', updatedAt: new Date('2026-12-04') }]),
       },
     };
-    const service = new CatalogService(prisma, {} as any, {} as any, {} as any);
+    const service = new CatalogService(
+      prisma,
+      {} as any,
+      {} as any,
+      {} as any,
+      {
+        cancelForCatalogOrder: jest
+          .fn()
+          .mockResolvedValue({ cancelled: false }),
+      } as any
+    );
 
     const res = await service.getSitemapEntries();
     expect(prisma.service.findMany.mock.calls[0][0].where).toEqual({
@@ -1482,7 +1501,17 @@ describe('CatalogService — mismo producto en otras tiendas', () => {
   let service: CatalogService;
   beforeEach(() => {
     prisma = { product: { findFirst: jest.fn(), findMany: jest.fn() } };
-    service = new CatalogService(prisma, {} as any, {} as any, {} as any);
+    service = new CatalogService(
+      prisma,
+      {} as any,
+      {} as any,
+      {} as any,
+      {
+        cancelForCatalogOrder: jest
+          .fn()
+          .mockResolvedValue({ cancelled: false }),
+      } as any
+    );
   });
 
   it('getProductOffers: otras tiendas, la más barata de cada una, ordenadas por precio', async () => {
@@ -1597,7 +1626,17 @@ describe('CatalogService.recordStoreView', () => {
     };
     return {
       prisma,
-      service: new CatalogService(prisma, {} as any, {} as any, {} as any),
+      service: new CatalogService(
+        prisma,
+        {} as any,
+        {} as any,
+        {} as any,
+        {
+          cancelForCatalogOrder: jest
+            .fn()
+            .mockResolvedValue({ cancelled: false }),
+        } as any
+      ),
     };
   }
 
@@ -1652,7 +1691,17 @@ describe('CatalogService.recordStoreView', () => {
 describe('CatalogService.getStoreStats', () => {
   const dayAgo = (n: number) =>
     (
-      new CatalogService({} as any, {} as any, {} as any, {} as any) as any
+      new CatalogService(
+        {} as any,
+        {} as any,
+        {} as any,
+        {} as any,
+        {
+          cancelForCatalogOrder: jest
+            .fn()
+            .mockResolvedValue({ cancelled: false }),
+        } as any
+      ) as any
     ).storeDay(new Date(Date.now() - n * 86400000));
   const at = (n: number) => new Date(`${dayAgo(n)}T00:00:00Z`);
 
@@ -1674,7 +1723,17 @@ describe('CatalogService.getStoreStats', () => {
     };
     return {
       prisma,
-      service: new CatalogService(prisma, {} as any, {} as any, {} as any),
+      service: new CatalogService(
+        prisma,
+        {} as any,
+        {} as any,
+        {} as any,
+        {
+          cancelForCatalogOrder: jest
+            .fn()
+            .mockResolvedValue({ cancelled: false }),
+        } as any
+      ),
     };
   }
 
@@ -1789,7 +1848,17 @@ describe('CatalogService — filtro "abierto ahora"', () => {
         ]),
       },
     };
-    service = new CatalogService(prisma, {} as any, {} as any, {} as any);
+    service = new CatalogService(
+      prisma,
+      {} as any,
+      {} as any,
+      {} as any,
+      {
+        cancelForCatalogOrder: jest
+          .fn()
+          .mockResolvedValue({ cancelled: false }),
+      } as any
+    );
   });
 
   it('con openNow solo busca productos de las tiendas abiertas', async () => {
@@ -1832,7 +1901,17 @@ describe('CatalogService — orden "más rápido" y "más cerca"', () => {
           .mockResolvedValue({ latitude: 10.5, longitude: -66.9 }),
       },
     };
-    service = new CatalogService(prisma, {} as any, {} as any, {} as any);
+    service = new CatalogService(
+      prisma,
+      {} as any,
+      {} as any,
+      {} as any,
+      {
+        cancelForCatalogOrder: jest
+          .fn()
+          .mockResolvedValue({ cancelled: false }),
+      } as any
+    );
     prisma.product.findMany.mockImplementation(async (args: any) => {
       if (args.take) {
         return [
@@ -1915,7 +1994,17 @@ describe('CatalogService — mismo producto por código de barras', () => {
         ]),
       },
     };
-    const service = new CatalogService(prisma, {} as any, {} as any, {} as any);
+    const service = new CatalogService(
+      prisma,
+      {} as any,
+      {} as any,
+      {} as any,
+      {
+        cancelForCatalogOrder: jest
+          .fn()
+          .mockResolvedValue({ cancelled: false }),
+      } as any
+    );
     const res = await service.getProductOffers('p1');
     expect(res.data.map((o: any) => o.productId)).toEqual(['p2']);
     const where = prisma.product.findMany.mock.calls[0][0].where;
@@ -1930,7 +2019,17 @@ describe('CatalogService — erratas y sinónimos en la búsqueda', () => {
     prisma = {
       product: { findMany: jest.fn(), count: jest.fn() },
     };
-    service = new CatalogService(prisma, {} as any, {} as any, {} as any);
+    service = new CatalogService(
+      prisma,
+      {} as any,
+      {} as any,
+      {} as any,
+      {
+        cancelForCatalogOrder: jest
+          .fn()
+          .mockResolvedValue({ cancelled: false }),
+      } as any
+    );
   });
 
   it('los sinónimos amplían las condiciones de cada palabra', async () => {
@@ -2043,7 +2142,17 @@ describe('CatalogService — producto patrocinado en la búsqueda', () => {
         count: jest.fn().mockResolvedValue(2),
       },
     };
-    service = new CatalogService(prisma, {} as any, {} as any, {} as any);
+    service = new CatalogService(
+      prisma,
+      {} as any,
+      {} as any,
+      {} as any,
+      {
+        cancelForCatalogOrder: jest
+          .fn()
+          .mockResolvedValue({ cancelled: false }),
+      } as any
+    );
   });
 
   it('con texto de búsqueda en la página 1 devuelve uno patrocinado (no cerrado) y lo quita de la lista', async () => {
@@ -2126,7 +2235,17 @@ describe('CatalogService.getDirectory', () => {
     };
     return {
       prisma,
-      service: new CatalogService(prisma, {} as any, {} as any, {} as any),
+      service: new CatalogService(
+        prisma,
+        {} as any,
+        {} as any,
+        {} as any,
+        {
+          cancelForCatalogOrder: jest
+            .fn()
+            .mockResolvedValue({ cancelled: false }),
+        } as any
+      ),
     };
   }
 

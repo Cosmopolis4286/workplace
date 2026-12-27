@@ -25,6 +25,7 @@ describe('CatalogService — cancelación, stock y plazos de garantía', () => {
   let escrow: any;
   let notifications: any;
   let fees: any;
+  let deliveries: { cancelForCatalogOrder: jest.Mock };
   let service: CatalogService;
 
   beforeEach(() => {
@@ -83,7 +84,41 @@ describe('CatalogService — cancelación, stock y plazos de garantía', () => {
       calculateFee: jest.fn(),
       chargeProviderFee: jest.fn(),
     };
-    service = new CatalogService(prisma, notifications, escrow, fees);
+    deliveries = {
+      cancelForCatalogOrder: jest.fn().mockResolvedValue({ cancelled: true }),
+    };
+    service = new CatalogService(
+      prisma,
+      notifications,
+      escrow,
+      fees,
+      deliveries as any
+    );
+  });
+
+  describe('la entrega ligada se cancela con el pedido', () => {
+    it('al cancelar el comprador, cancela la entrega del pedido', async () => {
+      await service.cancelOrderByBuyer('order-1', REQUESTER_ID);
+      expect(deliveries.cancelForCatalogOrder).toHaveBeenCalledWith(
+        'order-1',
+        'El pedido se canceló'
+      );
+    });
+
+    it('un fallo al cancelar la entrega no deshace la cancelación del pedido', async () => {
+      deliveries.cancelForCatalogOrder.mockRejectedValue(new Error('boom'));
+      const result = await service.cancelOrderByBuyer('order-1', REQUESTER_ID);
+      expect(result.data!.escrowStatus).toBe('REFUNDED');
+      expect(escrow.refund).toHaveBeenCalled();
+    });
+
+    it('si otra cancelación ganó la carrera, no toca la entrega', async () => {
+      prisma.catalogOrder.updateMany.mockResolvedValue({ count: 0 });
+      await expect(
+        service.cancelOrderByBuyer('order-1', REQUESTER_ID)
+      ).rejects.toThrow('ya cambió de estado');
+      expect(deliveries.cancelForCatalogOrder).not.toHaveBeenCalled();
+    });
   });
 
   describe('cancelOrderByBuyer', () => {

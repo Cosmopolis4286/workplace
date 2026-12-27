@@ -1023,6 +1023,26 @@ export class NotificationsService {
     );
   }
 
+  /** Al repartidor: el pedido se canceló y ya no hace falta llevarlo. */
+  async notifyDriverDeliveryCancelled(
+    driverUserId: string,
+    input: { orderNumber: string }
+  ) {
+    return this.createForUser(
+      driverUserId,
+      {
+        type: NotificationType.DELIVERY,
+        title: `❌ Entrega #${input.orderNumber} cancelada`,
+        message:
+          'El pedido se canceló: ya no tienes que llevarlo. Si ya lo tenías contigo, devuélvelo al comercio.',
+        color: 'red',
+        link: '/my-deliveries',
+        metadata: { orderNumber: input.orderNumber },
+      },
+      { telegram: true }
+    );
+  }
+
   /** Al repartidor: el comercio registró su rendición (con ganancia y diferencia). */
   async notifyDriverSettlement(
     driverUserId: string,
