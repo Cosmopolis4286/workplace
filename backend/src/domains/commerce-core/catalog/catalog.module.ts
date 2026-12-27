@@ -12,6 +12,7 @@ import { FeatureGrantsModule } from '../../money/feature-grants/feature-grants.m
 import { ReviewReminderScheduler } from './review-reminder.scheduler';
 import { ReorderReminderScheduler } from './reorder-reminder.scheduler';
 import { LoyaltyService } from './loyalty.service';
+import { WeeklyDigestScheduler } from './weekly-digest.scheduler';
 import { CatalogFreshnessScheduler } from './catalog-freshness.scheduler';
 import { SponsoredPlacementsService } from './sponsored-placements.service';
 import { StockNoticesService } from './stock-notices.service';
@@ -37,6 +38,7 @@ import { DeliveryModule } from '../../operations/delivery/delivery.module';
     ReviewReminderScheduler,
     ReorderReminderScheduler,
     LoyaltyService,
+    WeeklyDigestScheduler,
     CatalogFreshnessScheduler,
     SponsoredPlacementsService,
     StockNoticesService,

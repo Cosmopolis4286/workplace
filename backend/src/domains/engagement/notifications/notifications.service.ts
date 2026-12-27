@@ -1457,6 +1457,44 @@ export class NotificationsService {
     );
   }
 
+  // Resumen semanal: ofertas en favoritos y tiendas que sigue, en un solo aviso.
+  static readonly WEEKLY_DIGEST_TITLE = '🛍️ Tu resumen de la semana';
+  async notifyWeeklyDigest(
+    userId: string,
+    info: {
+      picks: {
+        name: string;
+        commerceName: string;
+        priceLabel: string;
+        percent: number;
+        favorite: boolean;
+      }[];
+      total: number;
+    }
+  ) {
+    const lines = info.picks.map(
+      (p) =>
+        `${p.favorite ? '💚' : '🏷️'} ${p.name} (${p.commerceName}): ${p.priceLabel}, -${p.percent}%`
+    );
+    const more =
+      info.total > info.picks.length
+        ? `\n…y ${info.total - info.picks.length} más.`
+        : '';
+    return this.createForUser(
+      userId,
+      {
+        type: NotificationType.SYSTEM,
+        icon: 'TagIcon',
+        color: 'green',
+        title: NotificationsService.WEEKLY_DIGEST_TITLE,
+        message: `Ofertas en lo que sigues:\n${lines.join('\n')}${more}`,
+        link: '/search',
+        metadata: { weeklyDigest: true },
+      },
+      { push: false, telegram: true }
+    );
+  }
+
   async notifyEscrowDisputeResolved(
     userId: string,
     entityName: string,
