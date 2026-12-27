@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { CatalogController } from './catalog.controller';
+import { FavoritesService } from './favorites.service';
 import { CatalogService } from './catalog.service';
 import { CatalogEscrowDeadlinesScheduler } from './catalog-escrow-deadlines.scheduler';
 import { NotificationsModule } from '../../engagement/notifications/notifications.module';
@@ -37,6 +38,7 @@ import { DeliveryModule } from '../../operations/delivery/delivery.module';
     StockNoticesService,
     WantedService,
     PlatformDeliveryService,
+    FavoritesService,
   ],
   exports: [CatalogService],
 })

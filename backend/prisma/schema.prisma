@@ -11,6 +11,7 @@ model User {
   id                String                   @id @default(uuid())
   catalogBlocksReceived CatalogBuyerBlock[] @relation("BlockedBuyer")
   wantedPosts           WantedPost[]
+  productFavorites      ProductFavorite[]
   communityPosts        CommunityPost[]    @relation("CommunityPostAuthor")
   communityComments     CommunityComment[] @relation("CommunityCommentAuthor")
   communityReports      CommunityReport[]  @relation("CommunityReporter")
@@ -887,6 +888,24 @@ model Product {
   @@map("products")
   sponsoredPlacements SponsoredPlacement[]
   dailyViews          ProductDailyView[]
+  favorites           ProductFavorite[]
+}
+
+// Productos que un cliente guardó para volver a ellos. Antes vivían solo en el
+// navegador (localStorage): se perdían al cambiar de teléfono y el filtro
+// "Favoritos" solo veía los de la página cargada.
+model ProductFavorite {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, productId])
+  @@index([userId, createdAt])
+  @@index([productId])
+  @@map("product_favorites")
 }
 
 // Componentes de un Product con isBundle=true. bundleProductId es el pack,

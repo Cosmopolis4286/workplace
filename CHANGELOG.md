@@ -16,6 +16,12 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 - **Rubro y subrubro propios validados** (`PATCH /users/:id`): un rubro inexistente daba un error 500 de clave foránea y se podía guardar un subrubro de otro rubro (que decide qué módulos se habilitan). Ahora el rubro debe existir, el subrubro pertenecer a él, y al cambiar de rubro sin indicar subrubro el anterior se quita.
 - **Publicaciones de cuentas suspendidas:** sus comentarios seguían abiertos con solo conocer el id de la publicación, y los comentarios de cuentas suspendidas se mostraban. Ahora ambos se ocultan, igual que su perfil y sus listas de seguidores.
 
+### Favoritos del cliente en la cuenta (2026-12-27)
+- **Antes:** los favoritos vivían solo en el navegador (`localStorage`): se perdían al cambiar de teléfono o borrar datos, y el filtro «Favoritos» solo veía los de la página ya cargada (los demás aparecían como «Aún no tienes favoritos»).
+- **Ahora, con sesión iniciada,** se guardan en la cuenta (`ProductFavorite`, hasta 200): `GET/PUT/DELETE /catalog/favorites` y `POST /catalog/favorites/sync`. Al entrar se juntan con los del navegador sin duplicar; guardar es optimista y se deshace si el servidor no lo acepta.
+- **El filtro «Favoritos» trae la lista completa** de la cuenta con el precio y la oferta de hoy. Solo se guardan y se muestran productos públicos: una tienda suspendida u oculta no se filtra por haberlo guardado antes. Sin sesión, todo sigue como antes (solo en el navegador).
+- Migración `20261227140000_product_favorites`.
+
 ### Servicios: cierre bilateral sin carreras ni cobros duplicados (2026-12-27)
 - **Declaraciones con compare-and-set:** cada parte registra su confirmación una sola vez; la fila solo cambia si esa parte aún no declaró, el estado no cambió y no hay disputa. Si la otra parte declaró a la vez, se relee y se reintenta: cliente y prestador simultáneos convergen en un único cierre, sin pisarse ni duplicar el historial.
 - **Estado + historial en una transacción**, tanto al declarar como al cerrar.

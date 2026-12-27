@@ -4,6 +4,7 @@ import {
   Get,
   HttpCode,
   Post,
+  Put,
   Delete,
   Patch,
   Param,
@@ -14,6 +15,8 @@ import {
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { CatalogService } from './catalog.service';
+import { FavoritesService } from './favorites.service';
+import { SyncFavoritesDto } from './dto/sync-favorites.dto';
 import { SponsoredPlacementsService } from './sponsored-placements.service';
 import { StockNoticesService } from './stock-notices.service';
 import { WantedService } from './wanted.service';
@@ -52,7 +55,8 @@ export class CatalogController {
     private readonly sponsored: SponsoredPlacementsService,
     private readonly stockNotices: StockNoticesService,
     private readonly wanted: WantedService,
-    private readonly platformDelivery: PlatformDeliveryService
+    private readonly platformDelivery: PlatformDeliveryService,
+    private readonly favorites: FavoritesService
   ) {}
 
   @Get('categories')
@@ -243,6 +247,38 @@ export class CatalogController {
   getProducts(@Query() dto: QueryCatalogDto, @CurrentUser() user: any) {
     assertGuestPage(user, dto.page);
     return this.catalogService.getProducts(dto, user?.id);
+  }
+
+  // ─── Favoritos del cliente (guardados en su cuenta) ─────────────────────
+  @Get('favorites')
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  @UseGuards(JwtAuthGuard)
+  listFavorites(@CurrentUser() user: any) {
+    return this.favorites.list(user.id);
+  }
+
+  @Post('favorites/sync')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @UseGuards(JwtAuthGuard)
+  syncFavorites(@CurrentUser() user: any, @Body() dto: SyncFavoritesDto) {
+    return this.favorites.sync(user.id, dto.productIds);
+  }
+
+  @Put('favorites/:productId')
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  @UseGuards(JwtAuthGuard)
+  addFavorite(@Param('productId') productId: string, @CurrentUser() user: any) {
+    return this.favorites.add(user.id, productId);
+  }
+
+  @Delete('favorites/:productId')
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  @UseGuards(JwtAuthGuard)
+  removeFavorite(
+    @Param('productId') productId: string,
+    @CurrentUser() user: any
+  ) {
+    return this.favorites.remove(user.id, productId);
   }
 
   @Get('products/:id/offers')
