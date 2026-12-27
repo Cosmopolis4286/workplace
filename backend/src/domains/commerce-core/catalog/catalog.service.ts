@@ -1046,6 +1046,25 @@ export class CatalogService {
   }
 
   /**
+   * Productos públicos por id, en el mismo orden pedido y con la misma forma
+   * que el listado (calificación, ofertas de otras tiendas). Los que ya no
+   * son públicos (tienda suspendida u oculta, sin stock a la venta) no salen.
+   */
+  async findPublicByIds(ids: string[], viewerId?: string) {
+    if (!ids.length) return [];
+    const rows = await this.prisma.product.findMany({
+      where: { ...publicProductWhere(viewerId), id: { in: ids } },
+      select: this.productSelect,
+    });
+    const byId = new Map(rows.map((r) => [r.id, attachProductRating(r)]));
+    const ordered = ids
+      .map((id) => byId.get(id))
+      .filter((p): p is NonNullable<typeof p> => Boolean(p));
+    const withOffers = await this.withOffers({ data: ordered }, viewerId);
+    return withOffers.data;
+  }
+
+  /**
    * Producto patrocinado de la búsqueda: uno solo, solo en la primera página
    * y solo cuando la búsqueda trae texto o categoría (no en el listado
    * general), de una tienda que no esté cerrada. Si hay varios, se rota al

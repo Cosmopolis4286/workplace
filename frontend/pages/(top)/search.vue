@@ -424,6 +424,7 @@ const {
   filterByLocation: pFilterByLocation, toggleOpenNow: pToggleOpenNow,
   kindCounts: pKindCounts, loadKindCounts: pLoadKindCounts, setKind: pSetKind, restoreKind: pRestoreKind,
   toggleFavorite, isFavorite, favorites: pFavorites,
+  favoriteProducts: pFavoriteProducts, loadFavoriteProducts: pLoadFavoriteProducts, syncFavorites: pSyncFavorites,
 } = useCatalog()
 
 // ─── Servicios ────────────────────────────────────────────────────────────────
@@ -452,7 +453,7 @@ const {
   filterByLocation: jFilterByLocation,
 } = useJobs()
 
-const { user } = useAuth()
+const { user, isAuthenticated } = useAuth()
 
 // Obtener tasa de cambio para conversión
 const { defaultRate, fetchRates } = useExchangeRates()
@@ -639,10 +640,14 @@ const suggestedJobCategory = computed(() => {
 })
 
 // ─── Favoritos ────────────────────────────────────────────────────────────────
+// Con sesión, los favoritos vienen completos de la cuenta (antes solo se veían
+// los que estaban en la página cargada); sin sesión, se filtra la página.
 const pVisibleProducts = computed(() => {
   if (!pShowFavoritesOnly.value) return pProducts.value
+  if (isAuthenticated.value) return pFavoriteProducts.value.filter(p => pFavorites.value.includes(p.id))
   return pProducts.value.filter(p => pFavorites.value.includes(p.id))
 })
+watch(pShowFavoritesOnly, (on) => { if (on) pLoadFavoriteProducts() })
 
 // ─── Búsquedas recientes ────────────────────────────────────────────────────────
 const { recentSearchesForTab, addRecentSearch, removeRecentSearch } = useRecentSearches(activeTab)
@@ -1024,6 +1029,7 @@ function scrollToTop() { window.scrollTo({ top: 0, behavior: 'smooth' }) }
 onMounted(async () => {
   window.addEventListener('scroll', handleScroll, { passive: true })
   pRestoreKind()
+  pSyncFavorites()
   await Promise.all([
     loadSearchTabs(),
     pLoadKindCounts(),

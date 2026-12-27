@@ -1,4 +1,5 @@
 import type { StoreDeliverySettings } from '~/utils/storeDelivery'
+import { parseStoredFavorites, toggleFavoriteId } from '~/utils/favorites'
 
 export interface CatalogCategory {
   id: string
@@ -120,14 +121,21 @@ const query = ref<CatalogQuery>({
 // ─── Favorites (localStorage) ─────────────────────────────────────────────
 const favorites = ref<string[]>([])
 
+// Con sesión iniciada los favoritos viven en la cuenta (se ven en cualquier
+// teléfono); el navegador queda como copia y como lista para visitantes.
+const favoriteProducts = ref<CatalogProduct[]>([])
+const favoriteUnavailable = ref(0)
+const loadingFavorites = ref(false)
+
+function persistFavorites() {
+  if (process.client) {
+    localStorage.setItem('catalog_favorites', JSON.stringify(favorites.value))
+  }
+}
+
 function initFavorites() {
   if (!process.client) return
-  try {
-    const stored = localStorage.getItem('catalog_favorites')
-    favorites.value = stored ? JSON.parse(stored) : []
-  } catch {
-    favorites.value = []
-  }
+  favorites.value = parseStoredFavorites(localStorage.getItem('catalog_favorites'))
 }
 
 if (process.client) initFavorites()
@@ -137,7 +145,7 @@ const KIND_STORAGE_KEY = 'catalog_kind'
 let searchTimeout: ReturnType<typeof setTimeout> | null = null
 
 export const useCatalog = () => {
-  const { get } = useApi()
+  const { get, post, put, del } = useApi()
 
   async function loadCategories() {
     loadingCategories.value = true
@@ -336,13 +344,51 @@ export const useCatalog = () => {
   }
 
   // ─── Favorites ────────────────────────────────────────────────────────────
-  function toggleFavorite(productId: string) {
-    const idx = favorites.value.indexOf(productId)
-    favorites.value = idx === -1
-      ? [...favorites.value, productId]
-      : favorites.value.filter(id => id !== productId)
-    if (process.client) {
-      localStorage.setItem('catalog_favorites', JSON.stringify(favorites.value))
+  const { isAuthenticated: favAuthed } = useAuth()
+
+  /** Junta los favoritos del navegador con los de la cuenta (al iniciar sesión). */
+  async function syncFavorites() {
+    if (!favAuthed.value) return
+    try {
+      const res = await post<{ ids: string[] }>('/catalog/favorites/sync', { productIds: favorites.value })
+      favorites.value = res.ids
+      persistFavorites()
+    } catch {
+      // sin conexión: se queda con la lista del navegador
+    }
+  }
+
+  /** Productos favoritos completos (con precio y oferta de hoy), desde la cuenta. */
+  async function loadFavoriteProducts() {
+    if (!favAuthed.value) return
+    loadingFavorites.value = true
+    try {
+      const res = await get<{ data: CatalogProduct[]; ids: string[]; unavailable: number }>('/catalog/favorites')
+      favoriteProducts.value = res.data
+      favoriteUnavailable.value = res.unavailable
+      favorites.value = res.ids
+      persistFavorites()
+    } catch {
+      // se mantiene lo que ya había
+    } finally {
+      loadingFavorites.value = false
+    }
+  }
+
+  async function toggleFavorite(productId: string) {
+    const before = favorites.value
+    const { ids, added } = toggleFavoriteId(before, productId)
+    favorites.value = ids
+    persistFavorites()
+    if (!added) favoriteProducts.value = favoriteProducts.value.filter(p => p.id !== productId)
+    if (!favAuthed.value) return
+    try {
+      if (added) await put(`/catalog/favorites/${encodeURIComponent(productId)}`, {})
+      else await del(`/catalog/favorites/${encodeURIComponent(productId)}`)
+    } catch {
+      // el servidor no lo aceptó (producto ya no disponible, tope, sin red): se deshace
+      favorites.value = before
+      persistFavorites()
     }
   }
 
@@ -351,8 +397,13 @@ export const useCatalog = () => {
   }
 
   function clearAllFavorites() {
+    const ids = favorites.value
     favorites.value = []
+    favoriteProducts.value = []
     if (process.client) localStorage.removeItem('catalog_favorites')
+    if (favAuthed.value) {
+      ids.forEach(id => { del(`/catalog/favorites/${encodeURIComponent(id)}`).catch(() => {}) })
+    }
   }
 
   return {
@@ -373,6 +424,11 @@ export const useCatalog = () => {
     totalPages: readonly(totalPages),
     query: readonly(query),
     favorites: readonly(favorites),
+    favoriteProducts: readonly(favoriteProducts),
+    favoriteUnavailable: readonly(favoriteUnavailable),
+    loadingFavorites: readonly(loadingFavorites),
+    syncFavorites,
+    loadFavoriteProducts,
     locationTier: readonly(locationTier),
     correction: readonly(correction),
     sponsored: readonly(sponsored),
