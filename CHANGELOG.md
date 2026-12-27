@@ -4,6 +4,12 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Resumen semanal personalizado (2026-12-27)
+- **Un solo aviso por semana** (sábados 10:00, hora de Caracas) con las ofertas vigentes en lo que a la persona le importa: sus **productos favoritos** y los productos de las **tiendas que sigue**. Hasta 5 líneas (favoritos primero, luego mayor descuento) y «…y N más».
+- Solo cuenta ofertas reales (descuento de 10 % o más, sin vencer, producto disponible, tienda pública con dueño activo); precio en $ o Bs según la tienda.
+- **Sin ofertas que le importen no se manda nada**, y nadie recibe más de un resumen en 6 días. Llega por la campana y por Telegram, y se silencia desde las preferencias de notificaciones.
+- Sin migración.
+
 ### Tarjeta de sellos por comercio (2026-12-27)
 - **El comercio la activa en Ajustes → «Envío y retiro»:** elige cuántos sellos (3–30) y cuál es el premio (hasta 80 caracteres, sin datos de contacto). No se puede activar sin premio.
 - **Cada pedido de catálogo completado suma un sello** a quien lo compró, y le llega un aviso con el avance («Llevas 4 de 10») o, al completarla, «¡Completaste tu tarjeta!» con el premio.
