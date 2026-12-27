@@ -55,7 +55,17 @@ describe('Contacto público de la tienda', () => {
         count: jest.fn().mockResolvedValue(1),
       },
     };
-    service = new CatalogService(prisma, {} as any, {} as any, {} as any);
+    service = new CatalogService(
+      prisma,
+      {} as any,
+      {} as any,
+      {} as any,
+      {
+        cancelForCatalogOrder: jest
+          .fn()
+          .mockResolvedValue({ cancelled: false }),
+      } as any
+    );
   });
 
   it('visible por defecto (admin y comercio lo permiten)', async () => {

@@ -1,12 +1,14 @@
 import {
   Injectable,
   Inject,
+  Logger,
   NotFoundException,
   ForbiddenException,
   BadRequestException,
   ConflictException,
 } from '@nestjs/common';
 import { I18nService } from 'nestjs-i18n';
+import type { DeliveryFacade } from './delivery.facade';
 import { v4 as uuidv4 } from 'uuid';
 import { randomInt } from 'crypto';
 import { round } from '../../../common/money/money';
@@ -78,7 +80,9 @@ export function generateDeliveryCode(): string {
 }
 
 @Injectable()
-export class DeliveryService {
+export class DeliveryService implements DeliveryFacade {
+  private readonly logger = new Logger(DeliveryService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly commerceResolver: CommerceResolverService,
@@ -1044,6 +1048,62 @@ export class DeliveryService {
     // Igual que en "Mis entregas": el repartidor nunca recibe el código.
     const { deliveryCode, ...rest } = updated;
     return { ...rest, hasDeliveryCode: !!deliveryCode };
+  }
+
+  /**
+   * El pedido de catálogo se canceló: la entrega ligada se cancela también (y
+   * el repartidor, si lo hay, queda libre y se entera). Nunca lanza: un fallo
+   * aquí no debe deshacer la cancelación del pedido.
+   */
+  async cancelForCatalogOrder(
+    catalogOrderId: string,
+    reason: string
+  ): Promise<{ cancelled: boolean }> {
+    try {
+      const delivery = await this.prisma.delivery.findUnique({
+        where: { catalogOrderId },
+        select: {
+          id: true,
+          status: true,
+          driverId: true,
+          pickedUpAt: true,
+          orderNumber: true,
+          customerPhone: true,
+          deliveryCode: true,
+          commerceId: true,
+          driver: { select: { userId: true } },
+        },
+      });
+      if (
+        !delivery ||
+        delivery.status === DeliveryStatus.DELIVERED ||
+        delivery.status === DeliveryStatus.CANCELLED ||
+        delivery.status === DeliveryStatus.FAILED
+      ) {
+        return { cancelled: false };
+      }
+      await this.applyStatus(
+        delivery,
+        delivery.commerceId,
+        DeliveryStatus.CANCELLED,
+        {
+          failureReason: reason,
+        }
+      );
+      if (delivery.driver?.userId) {
+        this.notifications
+          .notifyDriverDeliveryCancelled(delivery.driver.userId, {
+            orderNumber: delivery.orderNumber,
+          })
+          .catch(() => null);
+      }
+      return { cancelled: true };
+    } catch (e) {
+      this.logger.warn(
+        `No se pudo cancelar la entrega del pedido ${catalogOrderId}: ${(e as Error).message}`
+      );
+      return { cancelled: false };
+    }
   }
 
   // Cambio de estado común al comercio y al repartidor: fechas, liberar al

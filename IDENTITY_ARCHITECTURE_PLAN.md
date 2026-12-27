@@ -9,7 +9,7 @@
 > - **`FreelancerApplication` quedó deprecado** (alta → 410), sin borrar la tabla.
 > - El frontend ya no decide acceso con `accountType`: usa `can()`, módulos y `capabilities` (de `GET /auth/me` y `GET /navigation → routeCapabilities`).
 >
-> Resumen vigente del modelo: `WORKPLACE_STATUS_FEEDBACK.md` §3.
+> Resumen vigente del modelo: sección «Modelo de identidad y acceso» del [`README.md`](./README.md).
 
 ---
 
