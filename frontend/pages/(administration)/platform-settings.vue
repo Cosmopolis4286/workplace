@@ -92,6 +92,31 @@
 
     <section class="card-premium space-y-4 p-6">
       <div>
+        <h2 class="font-semibold text-gray-900">Nexo Comunidad</h2>
+        <p class="mt-1 text-sm text-gray-500">
+          Red de utilidad por zona (pedidos, ofertas, ventas, avisos y perdidos). Enciéndela cuando haya alguien que
+          revise la cola en <NuxtLink to="/community-moderation" class="underline font-semibold">Moderación de Nexo</NuxtLink>.
+        </p>
+      </div>
+      <div class="flex items-center justify-between gap-4">
+        <span class="text-sm text-gray-700">{{ communityEnabled ? 'Activa' : 'Apagada' }}</span>
+        <button
+          type="button"
+          role="switch"
+          aria-label="Activar Nexo Comunidad"
+          :aria-checked="communityEnabled"
+          :disabled="!isSuperAdmin || saving"
+          class="relative inline-flex h-6 w-11 items-center rounded-full transition-colors disabled:opacity-50"
+          :class="communityEnabled ? 'bg-blue-600' : 'bg-gray-300'"
+          @click="toggleCommunity"
+        >
+          <span class="inline-block h-4 w-4 transform rounded-full bg-white transition-transform" :class="communityEnabled ? 'translate-x-6' : 'translate-x-1'" />
+        </button>
+      </div>
+    </section>
+
+    <section class="card-premium space-y-4 p-6">
+      <div>
         <h2 class="font-semibold text-gray-900">Contacto público de tiendas</h2>
         <p class="mt-1 text-sm text-gray-500">Control global de teléfono, correo y WhatsApp en páginas públicas.</p>
       </div>
@@ -288,6 +313,7 @@ const policy = reactive<Policy>({
   },
 })
 const publicContact = ref(true)
+const communityEnabled = ref(false)
 const staffTwoFactor = ref(false)
 const reason = ref('')
 const buyerThreshold = ref(50)
@@ -351,6 +377,7 @@ async function load() {
     const stored = settings['identity.kycPolicy'] as Policy | undefined
     if (stored?.version === 1 && stored.operations) Object.assign(policy.operations, stored.operations)
     publicContact.value = settings['store.publicContact'] !== false
+    communityEnabled.value = settings['community.enabled'] === true
     staffTwoFactor.value = settings['security.staffTwoFactorRequired'] === true
     const storedRelease = settings['app.android'] as Partial<typeof androidRelease> | undefined
     if (storedRelease) Object.assign(androidRelease, storedRelease)
@@ -398,6 +425,22 @@ async function toggleStaffTwoFactor() {
     success.value = staffTwoFactor.value
       ? 'Desde ahora el equipo necesita 2FA para usar el panel.'
       : 'La verificación en dos pasos vuelve a ser opcional para el equipo.'
+  } catch (e) {
+    error.value = getApiErrorMessage(e, 'No se pudo guardar el ajuste')
+  } finally {
+    saving.value = false
+  }
+}
+
+async function toggleCommunity() {
+  if (!isSuperAdmin.value || saving.value) return
+  saving.value = true
+  error.value = null
+  try {
+    const settings = await patch<Record<string, unknown>>('/platform-settings/community.enabled', {
+      value: !communityEnabled.value,
+    })
+    communityEnabled.value = settings['community.enabled'] === true
   } catch (e) {
     error.value = getApiErrorMessage(e, 'No se pudo guardar el ajuste')
   } finally {

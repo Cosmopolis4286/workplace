@@ -123,6 +123,7 @@ describe('PlatformSettingsService', () => {
       'identity.kycPolicy': DEFAULT_KYC_PROGRESSIVE_POLICY,
       'kyc.buyerThresholdUsd': 50,
       'groupBuying.enabled': false,
+      'community.enabled': false,
       'app.android': DEFAULT_ANDROID_APP_RELEASE,
       'app.ota': DEFAULT_ANDROID_OTA_BUNDLE,
       'security.staffTwoFactorRequired': false,

@@ -184,6 +184,7 @@ WorkPlace se prueba como **red económica local**: primero conectar, después fa
 | Lotes de pescado/marisco por preventa, con cadena de frío y **reserva sin cuenta** por enlace de WhatsApp | `/lotes`, `/lote/:id`, `/reserva/:token` |
 | Promotores que dan de alta comercios en nombre del dueño (auditado) | `/promotor`, `/promotores`, `/reclamar` |
 | Panel del piloto por localidad y metas | `/pilot-admin` |
+| **Nexo**: red de utilidad por zona (necesito, ofrezco, vendo, avisos, perdidos, recomendaciones), con moderación | `/nexo`; se enciende en Ajustes de la plataforma |
 | Ventas rápidas sin señal, caja, fiados con cola de cobro, inventario con stock fraccionario, vencimientos y mermas | `/quick-sales`, `/mermas` y módulos de operaciones |
 | Calculadoras (viaje, cotización, reposición), presupuestos con enlace, ingresos y gastos, cierre del día | Calculadoras y reportes |
 | Avisos: push, correo y **Telegram** (bot que vincula el chat del usuario); **WhatsApp solo como enlaces `wa.me`** con el mensaje listo | Configuración → Notificaciones |

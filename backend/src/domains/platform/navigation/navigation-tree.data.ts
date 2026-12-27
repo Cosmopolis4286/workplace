@@ -180,6 +180,20 @@ export const NAVIGATION_TREE: NavSectionDef[] = [
           requiresFeature: 'protectedPayments',
         },
       },
+      // Nexo Comunidad: red de utilidad por zona (pedidos, ofertas, ventas, avisos).
+      // Leer es público; publicar pide teléfono verificado y lo valida la API. Si la
+      // administración no lo activó, la pantalla lo explica.
+      {
+        id: 'nexo',
+        to: '/nexo',
+        label: 'Nexo',
+        icon: 'customers',
+        order: 7.4,
+        condition: {
+          permission: null,
+          excludeRoles: [Role.SUPERADMIN, Role.ADMIN],
+        },
+      },
       // Preventa por lotes: reservar kilos de lo que alguien trae de otro lugar
       // (cadena de frío opcional). Reservar es de cualquiera con sesión y no
       // mueve dinero; ORGANIZAR exige comercio y módulo y lo valida la API.
@@ -759,6 +773,17 @@ export const NAVIGATION_TREE: NavSectionDef[] = [
         label: 'Ajustes de la plataforma',
         icon: 'settings',
         order: 3.5,
+        condition: {
+          permission: null,
+          rolesOnly: [Role.SUPERADMIN, Role.ADMIN],
+        },
+      },
+      {
+        id: 'admin-community-moderation',
+        to: '/community-moderation',
+        label: 'Moderación de Nexo',
+        icon: 'settings',
+        order: 3.6,
         condition: {
           permission: null,
           rolesOnly: [Role.SUPERADMIN, Role.ADMIN],
