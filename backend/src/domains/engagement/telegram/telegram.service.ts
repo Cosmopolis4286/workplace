@@ -153,6 +153,30 @@ export class TelegramService implements TelegramBotFacade {
     }
   }
 
+  /** Publica en un chat o canal y dice si Telegram lo aceptó. */
+  async postMessage(chatId: string, text: string): Promise<boolean> {
+    if (!this.botToken) return false;
+    try {
+      const res = await fetch(`${this.apiBase}/sendMessage`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          chat_id: chatId,
+          text,
+          parse_mode: 'HTML',
+          disable_web_page_preview: true,
+        }),
+      });
+      if (!res.ok) {
+        this.logger.warn(`Telegram postMessage failed: ${await res.text()}`);
+      }
+      return res.ok;
+    } catch (e) {
+      this.logger.warn(`Telegram postMessage error: ${(e as Error).message}`);
+      return false;
+    }
+  }
+
   // ─── Notify a customer linked to a specific order ────────────────────────────
 
   async notifyCustomer(customerId: string, text: string): Promise<void> {

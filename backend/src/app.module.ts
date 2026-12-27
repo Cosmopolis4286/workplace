@@ -81,6 +81,7 @@ import { AiOrchestratorModule } from './domains/platform/ai-orchestrator/ai-orch
 import { GroupBuyingModule } from './domains/commerce-core/group-buying/group-buying.module';
 import { CommunityModule } from './domains/engagement/community/community.module';
 import { PreorderLotsModule } from './domains/commerce-core/preorder-lots/preorder-lots.module';
+import { ChannelDigestModule } from './domains/commerce-core/channel-digest/channel-digest.module';
 import { QuotesModule } from './domains/operations/quotes/quotes.module';
 import { StockLossesModule } from './domains/operations/stock-losses/stock-losses.module';
 import { MatchingModule } from './domains/commerce-core/matching/matching.module';
@@ -184,6 +185,7 @@ import { appConfig } from './config/app-config';
     GroupBuyingModule,
     PreorderLotsModule,
     CommunityModule,
+    ChannelDigestModule,
     QuotesModule,
     StockLossesModule,
     MatchingModule,
