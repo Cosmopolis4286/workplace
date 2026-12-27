@@ -2572,6 +2572,56 @@ export class CatalogService {
     };
   }
 
+  /**
+   * «Pedir de nuevo» de un pedido de comida (el que el comercio registró a
+   * nombre de la persona, enlazado por correo verificado): lo mismo que
+   * `getReorder`, para llenar el carrito con el precio y la disponibilidad de
+   * hoy. Sin correo verificado nadie puede leer pedidos ajenos.
+   */
+  async getReorderFromFoodOrder(
+    orderId: string,
+    user: { id: string; email: string; emailVerified?: boolean }
+  ) {
+    if (!user.emailVerified)
+      throw new NotFoundException('Pedido no encontrado');
+    const order = await this.prisma.order.findFirst({
+      where: {
+        id: orderId,
+        customerEmail: { equals: user.email, mode: 'insensitive' },
+      },
+      select: {
+        commerce: { select: { id: true, name: true } },
+        items: {
+          select: {
+            productId: true,
+            productName: true,
+            unitPrice: true,
+            quantity: true,
+          },
+        },
+      },
+    });
+    if (!order) throw new NotFoundException('Pedido no encontrado');
+    // Una línea sin producto (borrado o cobro suelto) no se puede repetir.
+    const linked = order.items.filter(
+      (i): i is typeof i & { productId: string } => !!i.productId
+    );
+    const orphans = order.items
+      .filter((i) => !i.productId)
+      .map((i) => i.productName);
+    const products = await this.findPublicByIds(
+      linked.map((i) => i.productId),
+      user.id
+    );
+    const plan = planReorder(linked, products);
+    return {
+      commerceId: order.commerce.id,
+      commerceName: order.commerce.name,
+      ...plan,
+      unavailable: [...plan.unavailable, ...orphans],
+    };
+  }
+
   private static readonly CATALOG_ORDER_TERMINAL_STATUSES = [
     'CLOSED',
     'CANCELLED',

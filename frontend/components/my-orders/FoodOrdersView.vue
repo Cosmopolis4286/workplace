@@ -102,12 +102,20 @@
                     {{ order.deliveryAddress }}
                   </span>
                 </div>
-                <button
-                  class="text-[11px] text-gray-400 hover:text-red-500 font-medium mt-1.5"
-                  @click.stop="$emit('report', order)"
-                >
-                  ¿Tuviste un problema? Reportarlo
-                </button>
+                <div class="flex flex-wrap items-center gap-3 mt-1.5">
+                  <button
+                    v-if="canReorder(order)"
+                    class="text-xs font-semibold text-red-600 hover:text-red-700 disabled:opacity-50"
+                    :disabled="reorderingId === order.id"
+                    @click.stop="reorder(order)"
+                  >🔁 {{ reorderingId === order.id ? 'Armando…' : 'Pedir de nuevo' }}</button>
+                  <button
+                    class="text-[11px] text-gray-400 hover:text-red-500 font-medium"
+                    @click.stop="$emit('report', order)"
+                  >
+                    ¿Tuviste un problema? Reportarlo
+                  </button>
+                </div>
               </div>
 
               <!-- Chevron expandible -->
@@ -216,6 +224,10 @@
 import { ref, computed } from 'vue'
 import { ShoppingBagIcon, ArchiveBoxIcon, CurrencyDollarIcon, CalendarIcon, BoltIcon, MapPinIcon, ChevronDownIcon } from '@heroicons/vue/24/outline'
 import { useDateFormat } from '~/composables/core/useDateFormat'
+import { useApi } from '~/composables/core/useApi'
+import { useCart } from '~/composables/catalog/useCart'
+import { useToast } from '~/composables/ui/useToast'
+import { reorderSummary, type ReorderResponse } from '~/utils/reorder'
 
 export interface OrderItem {
   id: string; productId: string; productName: string
@@ -255,6 +267,30 @@ defineEmits<{
 }>()
 
 const { formatDate: fmtDate } = useDateFormat()
+
+const cart = useCart()
+const notify = useToast()
+const reorderingId = ref<string | null>(null)
+
+// Solo pedidos ya terminados: con uno en curso, repetirlo lo duplicaría.
+const canReorder = (o: FoodOrder) => (o.status === 'DELIVERED' || o.status === 'CANCELLED') && !!o.items?.length
+
+async function reorder(order: FoodOrder) {
+  if (reorderingId.value) return
+  reorderingId.value = order.id
+  try {
+    const { get } = useApi()
+    const res = await get<ReorderResponse>(`/catalog/food-orders/${order.id}/reorder`)
+    for (const it of res.items) cart.addItem(it.product as any, it.quantity)
+    const summary = reorderSummary(res)
+    notify[summary.kind](summary.title, summary.detail)
+    if (res.items.length) cart.openCart()
+  } catch (e: any) {
+    notify.error('No se pudo armar el pedido', e?.data?.message ?? e?.message ?? 'Intenta de nuevo')
+  } finally {
+    reorderingId.value = null
+  }
+}
 
 const STATUS_LABELS: Record<FoodOrder['status'], string> = {
   PENDING: 'Pendiente', CONFIRMED: 'Confirmado', PREPARING: 'Preparando',

@@ -4,6 +4,13 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Pedir de nuevo en los pedidos de comida (2026-12-27)
+- **Botón «🔁 Pedir de nuevo»** en *Mis Pedidos → Comida* para los pedidos entregados o cancelados: llena el carrito con lo que se pidió, con el **precio y la disponibilidad de hoy** (nunca el precio viejo), y avisa de lo que ya no está o cambió de precio. Es lo mismo que ya existía para los pedidos de catálogo.
+- Los pedidos en curso no tienen el botón (repetirlos duplicaría el pedido).
+- **Privacidad:** el pedido de comida se enlaza a la persona por su correo, así que solo se puede repetir con el correo verificado; con otro correo responde «Pedido no encontrado», igual que si no existiera.
+- Una línea que el comercio cobró suelta (sin producto del menú) no se puede repetir y se avisa por su nombre.
+- Sin migración.
+
 ### Directorio útil de la zona (2026-12-27)
 - **Nueva página pública «Directorio útil»** (`/directorio`, sin cuenta; también en Comunidad): farmacias, salud, emergencias, oficinas, servicios, transporte y bancos con teléfono, WhatsApp, dirección, zona y horario. Busca por nombre, zona o dirección, filtra por categoría y por **«De turno ahora»**.
 - **Farmacias de turno:** el equipo marca «de turno hasta» una fecha y hora (hora de Caracas); mientras no pase, el lugar sale primero con la etiqueta «De turno hasta el 28/12 8:00», y al vencer deja de aparecer como de turno solo, sin que nadie tenga que apagarlo.
