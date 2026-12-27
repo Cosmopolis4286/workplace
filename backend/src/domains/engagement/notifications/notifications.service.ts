@@ -206,15 +206,12 @@ export class NotificationsService {
       v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     // Avisos de entregas: con el enlace (seguimiento o «Mis entregas») para
     // abrirlo desde el chat.
+    const meta = (dto.metadata ?? {}) as Record<string, unknown>;
     const link =
       (dto.type === NotificationType.DELIVERY ||
-        (
-          dto.metadata as
-            | { favoritePriceDrop?: boolean; reorderReminder?: boolean }
-            | undefined
-        )?.favoritePriceDrop ||
-        (dto.metadata as { reorderReminder?: boolean } | undefined)
-          ?.reorderReminder) &&
+        meta.favoritePriceDrop ||
+        meta.reorderReminder ||
+        meta.debtDueSoon) &&
       dto.link?.startsWith('/')
         ? `\n${escape(appConfig.frontendUrl())}${escape(dto.link)}`
         : '';
@@ -686,6 +683,29 @@ export class NotificationsService {
         metadata: { customers, totalUsd },
       },
       { push: false }
+    );
+  }
+
+  // A quien le fiaron: su cuenta vence pronto (recordatorio amable, sin presión).
+  static readonly DEBT_DUE_TITLE = '🗓️ Tu fiado vence pronto';
+  async notifyDebtDueSoon(
+    userId: string,
+    info: { count: number; totalUsd: number; stores: string[] }
+  ) {
+    const where =
+      info.stores.length === 1
+        ? info.stores[0]
+        : `${info.stores.length} comercios`;
+    return this.createForUser(
+      userId,
+      {
+        type: NotificationType.ACTIVITY,
+        title: NotificationsService.DEBT_DUE_TITLE,
+        message: `Tienes ${info.count === 1 ? 'una cuenta' : `${info.count} cuentas`} con ${where} que vence${info.count === 1 ? '' : 'n'} en los próximos días (en total $${info.totalUsd.toFixed(2)}). Revisa tu libreta para llegar al día.`,
+        link: '/my-ledger',
+        metadata: { debtDueSoon: true },
+      },
+      { push: false, telegram: true }
     );
   }
 

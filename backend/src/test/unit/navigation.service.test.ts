@@ -917,6 +917,20 @@ describe('NavigationService', () => {
       expect(ids.indexOf('purchasing')).toBe(ids.indexOf('finance') + 1);
     });
 
+    it('Mi Libreta la ve quien tiene cuenta normal, no el staff de plataforma', async () => {
+      currentCapabilities = NONE;
+      const normal = await service.buildNavigationForUser({
+        id: 'u1',
+        role: Role.NORMAL,
+      });
+      expect(idsOf(normal, 'activity')).toContain('my-ledger');
+      const admin = await service.buildNavigationForUser({
+        id: 'u2',
+        role: Role.ADMIN,
+      });
+      expect(idsOf(admin, 'activity')).not.toContain('my-ledger');
+    });
+
     it('Mis entregas solo la ve quien está vinculado como repartidor', async () => {
       currentCapabilities = NONE;
       const without = await service.buildNavigationForUser({
