@@ -1,5 +1,6 @@
 import type { StoreDeliverySettings } from '~/utils/storeDelivery'
 import { parseStoredFavorites, toggleFavoriteId } from '~/utils/favorites'
+import { isCommerceSector, type CommerceSector, type SectorCounts } from '~/utils/commerceSectors'
 
 export interface CatalogCategory {
   id: string
@@ -58,10 +59,13 @@ export interface CatalogProductDetail extends CatalogProduct {
 export type CatalogSortBy = 'relevance' | 'price_asc' | 'price_desc' | 'name' | 'rating_desc' | 'best_seller' | 'newest' | 'fastest' | 'nearest'
 
 export type CatalogPurchaseKind = '' | 'prepared' | 'grocery'
+export type CatalogSectorFilter = CommerceSector | ''
 
 export interface CatalogQuery {
   search: string
   kind: CatalogPurchaseKind
+  /** Ramo del comercio (comida, bodega, ferretería…). */
+  sector: CatalogSectorFilter
   categoryName: string
   commerceId: string
   priceMin: number | null
@@ -99,9 +103,11 @@ const locationTier = ref<LocationTier>(null)
 const sponsored = ref<CatalogProduct | null>(null)
 const correction = ref<{ from: string; to: string } | null>(null)
 const kindCounts = ref<{ prepared: number; grocery: number; all: number } | null>(null)
+const sectorCounts = ref<SectorCounts | null>(null)
 const query = ref<CatalogQuery>({
   search: '',
   kind: '',
+  sector: '',
   categoryName: '',
   commerceId: '',
   priceMin: null,
@@ -141,17 +147,26 @@ function initFavorites() {
 if (process.client) initFavorites()
 
 const KIND_STORAGE_KEY = 'catalog_kind'
+const SECTOR_STORAGE_KEY = 'catalog_sector'
 
 let searchTimeout: ReturnType<typeof setTimeout> | null = null
 
 export const useCatalog = () => {
   const { get, post, put, del } = useApi()
 
+  /** Query string del alcance actual (tipo de compra y ramo), con «?» si hay algo. */
+  function scopeQs(): string {
+    const params = new URLSearchParams()
+    if (query.value.kind) params.set('kind', query.value.kind)
+    if (query.value.sector) params.set('sector', query.value.sector)
+    const qs = params.toString()
+    return qs ? `?${qs}` : ''
+  }
+
   async function loadCategories() {
     loadingCategories.value = true
     try {
-      const kindQs = query.value.kind ? `?kind=${query.value.kind}` : ''
-      const res = await get<{ data: CatalogCategory[] }>(`/catalog/categories${kindQs}`)
+      const res = await get<{ data: CatalogCategory[] }>(`/catalog/categories${scopeQs()}`)
       categories.value = res.data
     } catch {
       // non-fatal
@@ -162,8 +177,7 @@ export const useCatalog = () => {
 
   async function loadCommerces() {
     try {
-      const kindQs = query.value.kind ? `?kind=${query.value.kind}` : ''
-      const res = await get<{ data: CatalogCommerce[] }>(`/catalog/commerces${kindQs}`)
+      const res = await get<{ data: CatalogCommerce[] }>(`/catalog/commerces${scopeQs()}`)
       commerces.value = res.data
     } catch {
       // non-fatal
@@ -179,6 +193,15 @@ export const useCatalog = () => {
     }
   }
 
+  async function loadSectorCounts() {
+    try {
+      const res = await get<{ data: SectorCounts }>('/catalog/sector-counts')
+      sectorCounts.value = res.data
+    } catch {
+      // non-fatal
+    }
+  }
+
   async function loadProducts() {
     loading.value = true
     error.value = null
@@ -187,6 +210,7 @@ export const useCatalog = () => {
       const params = new URLSearchParams()
       if (q.search) params.set('search', q.search)
       if (q.kind) params.set('kind', q.kind)
+      if (q.sector) params.set('sector', q.sector)
       if (q.categoryName) params.set('categoryName', q.categoryName)
       if (q.commerceId) params.set('commerceId', q.commerceId)
       if (q.priceMin !== null) params.set('priceMin', String(q.priceMin))
@@ -270,6 +294,27 @@ export const useCatalog = () => {
     return Promise.all([loadCategories(), loadCommerces(), loadProducts()])
   }
 
+  // Cambia de ramo. Las categorías y los comercios son propios de cada ramo,
+  // así que se recargan y se descartan las selecciones previas.
+  function setSector(sector: CatalogSectorFilter) {
+    query.value.sector = sector
+    query.value.categoryName = ''
+    query.value.commerceId = ''
+    query.value.page = 1
+    if (process.client) {
+      try { localStorage.setItem(SECTOR_STORAGE_KEY, sector) } catch { /* sin storage */ }
+    }
+    return Promise.all([loadCategories(), loadCommerces(), loadProducts()])
+  }
+
+  function restoreSector() {
+    if (!process.client) return
+    try {
+      const saved = localStorage.getItem(SECTOR_STORAGE_KEY)
+      if (isCommerceSector(saved)) query.value.sector = saved
+    } catch { /* sin storage */ }
+  }
+
   function restoreKind() {
     if (!process.client) return
     try {
@@ -311,7 +356,7 @@ export const useCatalog = () => {
 
   function resetFilters() {
     query.value = {
-      search: '', kind: query.value.kind, categoryName: '', commerceId: '', priceMin: null, priceMax: null,
+      search: '', kind: query.value.kind, sector: query.value.sector, categoryName: '', commerceId: '', priceMin: null, priceMax: null,
       page: 1, limit: 20, sort: 'relevance', nearMe: false, openNow: false,
       country: '', state: '', city: '', municipality: '', parish: '',
     }
@@ -412,6 +457,10 @@ export const useCatalog = () => {
     categories: readonly(categories),
     kindCounts: readonly(kindCounts),
     loadKindCounts,
+    sectorCounts: readonly(sectorCounts),
+    loadSectorCounts,
+    setSector,
+    restoreSector,
     setKind,
     restoreKind,
     commerces: readonly(commerces),

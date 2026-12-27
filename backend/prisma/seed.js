@@ -52,6 +52,7 @@ const DEMO_USERS = [
     firstName: 'Comercio',
     lastName: 'Demo',
     commerceName: 'Restaurante Demo',
+    commerceSector: 'FOOD',
     categoryName: 'Comida',
     subcategoryName: 'Restaurante',
     country: 'Venezuela', state: 'Miranda', municipality: 'Chacao', city: 'Chacao', parish: 'Chacao',
@@ -120,6 +121,7 @@ const DEMO_USERS = [
     // Repara máquinas Y vende repuestos: su subcategoría tiene techo con
     // venta de producto (inventario/pedidos), así que le corresponde tienda.
     commerceName: 'Repuestos y Máquinas de Coser Rivas',
+    commerceSector: 'HOME_FASHION',
     categoryName: 'Reparación y Oficios Técnicos',
     subcategoryName: 'Máquinas de Coser',
     country: 'Venezuela', state: 'Táchira', municipality: 'San Cristóbal', city: 'San Cristóbal', parish: 'La Concordia',
@@ -134,6 +136,7 @@ const DEMO_USERS = [
     firstName: 'Rosa',
     lastName: 'Medina',
     commerceName: 'Bodega El Triunfo',
+    commerceSector: 'GROCERY',
     categoryName: 'Comercio',
     subcategoryName: 'Retail',
     country: 'Venezuela', state: 'Delta Amacuro', municipality: 'Casacoima', city: 'Sierra Imataca',
@@ -148,6 +151,7 @@ const DEMO_USERS = [
     firstName: 'Héctor',
     lastName: 'Lezama',
     commerceName: 'Ferretería El Triunfo',
+    commerceSector: 'HARDWARE',
     categoryName: 'Comercio',
     subcategoryName: 'Retail',
     country: 'Venezuela', state: 'Delta Amacuro', municipality: 'Casacoima', city: 'El Triunfo',
@@ -1474,6 +1478,7 @@ async function main() {
             data: {
               userId: existing.id,
               name: demo.commerceName,
+              ...(demo.commerceSector && { sector: demo.commerceSector }),
               country: demo.country, state: demo.state, city: demo.city,
               municipality: demo.municipality, parish: demo.parish,
             },
@@ -1485,6 +1490,7 @@ async function main() {
         await prisma.commerce.updateMany({
           where: { user: { email: demo.email } },
           data: {
+            ...(demo.commerceSector && { sector: demo.commerceSector }),
             ...(demo.country && { country: demo.country }),
             ...(demo.state && { state: demo.state }),
             ...(demo.city && { city: demo.city }),
@@ -1547,7 +1553,7 @@ async function main() {
         ...(demo.municipality && { municipality: demo.municipality }),
         ...(demo.parish && { parish: demo.parish }),
         ...(demo.commerceName
-          ? { commerce: { create: { name: demo.commerceName, country: demo.country, state: demo.state, city: demo.city, municipality: demo.municipality, parish: demo.parish } } }
+          ? { commerce: { create: { name: demo.commerceName, ...(demo.commerceSector && { sector: demo.commerceSector }), country: demo.country, state: demo.state, city: demo.city, municipality: demo.municipality, parish: demo.parish } } }
           : {}),
       },
       include: { commerce: true, category: true, subcategory: true },

@@ -1340,6 +1340,69 @@ describe('CatalogService', () => {
     });
   });
 
+  describe('ramo del comercio (comida, bodega, ferretería…)', () => {
+    beforeEach(() => {
+      mockPrismaService.product.findMany.mockReset();
+      mockPrismaService.product.findMany.mockResolvedValue([]);
+      mockPrismaService.product.count = jest.fn().mockResolvedValue(0);
+    });
+
+    it('sector filtra por el ramo del comercio sin perder el filtro público', async () => {
+      await service.getProducts({
+        page: 1,
+        limit: 10,
+        sector: 'HARDWARE',
+      } as any);
+      const where = mockPrismaService.product.findMany.mock.calls[0][0].where;
+      expect(where.commerce).toMatchObject({
+        sector: 'HARDWARE',
+        user: { isActive: true },
+        isPublic: true,
+      });
+    });
+
+    it('sin sector no restringe por ramo', async () => {
+      await service.getProducts({ page: 1, limit: 10 } as any);
+      const where = mockPrismaService.product.findMany.mock.calls[0][0].where;
+      expect(where.commerce).not.toHaveProperty('sector');
+    });
+
+    it('getCategories solo cuenta las categorías de ese ramo', async () => {
+      const findMany = jest.fn().mockResolvedValue([]);
+      mockPrismaService.category = { findMany };
+      await service.getCategories(
+        undefined,
+        undefined,
+        undefined,
+        'HARDWARE' as any
+      );
+      const args = findMany.mock.calls[0][0];
+      expect(args.where.products.some.commerce.sector).toBe('HARDWARE');
+      expect(args.select._count.select.products.where.commerce.sector).toBe(
+        'HARDWARE'
+      );
+    });
+
+    it('getSectorCounts cuenta por ramo y suma el total', async () => {
+      const counts: Record<string, number> = {
+        FOOD: 13,
+        GROCERY: 5,
+        HARDWARE: 8,
+        PHARMACY: 0,
+        AGRO: 2,
+        HOME_FASHION: 1,
+        OTHER: 0,
+      };
+      mockPrismaService.product.count = jest
+        .fn()
+        .mockImplementation(({ where }: any) =>
+          Promise.resolve(counts[where.commerce.sector])
+        );
+      const res = await service.getSectorCounts();
+      expect(res.data).toEqual({ ...counts, all: 29 });
+    });
+  });
+
   describe('cuentas suspendidas no aparecen en el catálogo público', () => {
     const OWNER_ACTIVE = {
       commerce: { user: { isActive: true }, isPublic: true },

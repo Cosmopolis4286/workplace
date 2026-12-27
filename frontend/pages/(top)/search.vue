@@ -24,11 +24,11 @@
       @remove-recent-search="removeRecentSearch"
     />
 
-    <KindSwitcher
+    <SectorSwitcher
       v-if="activeTab === 'productos'"
-      :model-value="pQuery.kind"
-      :counts="pKindCounts"
-      @update:model-value="pSetKind"
+      :model-value="pQuery.sector"
+      :counts="pSectorCounts"
+      @update:model-value="pSetSector"
     />
 
     <div v-if="activeTab === 'productos'" class="max-w-6xl mx-auto px-4 sm:px-6 pt-3">
@@ -48,8 +48,8 @@
       :active-tab="activeTab"
       :can-propose-category="canProposeCategory"
       :p-active-category="pActiveCategory"
-      :p-categories="pCategories"
-      :p-loading-categories="pLoadingCategories"
+      :p-categories="showProductCategories ? pCategories : []"
+      :p-loading-categories="showProductCategories && pLoadingCategories"
       :p-favorites="pFavorites"
       :p-show-favorites-only="pShowFavoritesOnly"
       :s-active-category-id="sActiveCategoryId"
@@ -162,8 +162,8 @@
           :is-favorite="isFavorite"
           @apply-sort="pApplySort"
           @reset-filters="pResetFilters"
-          :active-kind="pQuery.kind"
-          @clear-kind="pSetKind('')"
+          :active-sector="pQuery.sector"
+          @clear-sector="pSetSector('')"
           @search-word="onSearchInputChange"
           @tag-click="tag => onTagClick('productos', tag)"
           @open-recently-viewed="openRecentlyViewed"
@@ -390,7 +390,7 @@ import { useConfirm } from '~/composables/ui/useConfirm'
 import SearchHero from '~/components/search/SearchHero.vue'
 import CrossTabHint from '~/components/search/CrossTabHint.vue'
 import { useCrossTabCounts } from '~/composables/search/useCrossTabCounts'
-import KindSwitcher from '~/components/search/KindSwitcher.vue'
+import SectorSwitcher from '~/components/search/SectorSwitcher.vue'
 import CategoryTabsBar from '~/components/search/CategoryTabsBar.vue'
 import ProductsSidebar from '~/components/search/ProductsSidebar.vue'
 import ServicesSidebar from '~/components/search/ServicesSidebar.vue'
@@ -422,7 +422,7 @@ const {
   filterByPriceRange: pFilterByPriceRange,
   changePage: pChangePage, changeSort: pChangeSort, resetFilters: pResetFilters,
   filterByLocation: pFilterByLocation, toggleOpenNow: pToggleOpenNow,
-  kindCounts: pKindCounts, loadKindCounts: pLoadKindCounts, setKind: pSetKind, restoreKind: pRestoreKind,
+  sectorCounts: pSectorCounts, loadSectorCounts: pLoadSectorCounts, setSector: pSetSector, restoreSector: pRestoreSector,
   toggleFavorite, isFavorite, favorites: pFavorites,
   favoriteProducts: pFavoriteProducts, loadFavoriteProducts: pLoadFavoriteProducts, syncFavorites: pSyncFavorites,
 } = useCatalog()
@@ -1025,14 +1025,19 @@ function trackProfileVisit(srv: CatalogService) {
 function handleScroll() { showScrollTop.value = window.scrollY > 400 }
 function scrollToTop() { window.scrollTo({ top: 0, behavior: 'smooth' }) }
 
+// Las categorías de producto son propias de cada ramo (Herramientas no tiene
+// sentido junto a Arepas), así que solo se muestran dentro de un ramo o cuando
+// ya hay una categoría elegida. En «Todo» la navegación son los ramos.
+const showProductCategories = computed(() => !!pQuery.value.sector || !!pQuery.value.categoryName)
+
 // ─── Lifecycle ────────────────────────────────────────────────────────────────
 onMounted(async () => {
   window.addEventListener('scroll', handleScroll, { passive: true })
-  pRestoreKind()
+  pRestoreSector()
   pSyncFavorites()
   await Promise.all([
     loadSearchTabs(),
-    pLoadKindCounts(),
+    pLoadSectorCounts(),
     pLoadCategories(), pLoadCommerces(), pLoadProducts(),
     sLoadCategories(), sLoadProviders(), sLoadServices(),
     jLoadCategories(), jLoadJobs(),
