@@ -218,6 +218,18 @@ export const NAVIGATION_TREE: NavSectionDef[] = [
           excludeRoles: [Role.SUPERADMIN, Role.ADMIN],
         },
       },
+      // Lo que la persona debe en los comercios que le fiaron (solo lectura).
+      {
+        id: 'my-ledger',
+        to: '/my-ledger',
+        label: 'Mi Libreta',
+        icon: 'ledger',
+        order: 10,
+        condition: {
+          permission: null,
+          excludeRoles: [Role.SUPERADMIN, Role.ADMIN],
+        },
+      },
       {
         id: 'my-orders',
         to: '/my-orders',
