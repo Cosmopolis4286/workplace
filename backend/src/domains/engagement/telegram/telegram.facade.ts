@@ -1,16 +1,33 @@
 /**
- * Contrato público del bot para otros dominios: permiten registrar un manejador
- * de mensajes de texto libre (p. ej. la búsqueda) sin que Telegram importe
- * esos dominios (evita ciclos de módulos y imports cruzados).
+ * Contrato público del bot para otros dominios: permiten registrar manejadores
+ * de texto libre y de botones (p. ej. la búsqueda y el pedido) sin que
+ * Telegram importe esos dominios (evita ciclos de módulos e imports cruzados).
  */
 export const TELEGRAM_BOT_FACADE = Symbol('TELEGRAM_BOT_FACADE');
+
+/** Botón en línea: `data` vuelve al manejador al tocarlo (máx. 64 bytes en Telegram). */
+export interface TelegramButton {
+  text: string;
+  data: string;
+}
+
+/** Texto solo, o texto con filas de botones en línea. */
+export type TelegramReply =
+  string | { text: string; buttons?: TelegramButton[][] };
 
 export type TelegramTextHandler = (
   chatId: string,
   text: string
-) => Promise<string | null>;
+) => Promise<TelegramReply | null>;
+
+export type TelegramCallbackHandler = (
+  chatId: string,
+  data: string
+) => Promise<TelegramReply | null>;
 
 export interface TelegramBotFacade {
-  /** El primer manejador que devuelva texto responde; null = no es para mí. */
+  /** El primer manejador que devuelva respuesta responde; null = no es para mí. */
   registerTextHandler(handler: TelegramTextHandler): void;
+  /** Igual, para los botones (`data` del botón tocado). */
+  registerCallbackHandler(handler: TelegramCallbackHandler): void;
 }

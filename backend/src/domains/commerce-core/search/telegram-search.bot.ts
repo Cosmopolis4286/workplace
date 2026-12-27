@@ -4,6 +4,8 @@ import { RedisService } from '../../../redis/redis.service';
 import {
   TELEGRAM_BOT_FACADE,
   TelegramBotFacade,
+  TelegramButton,
+  TelegramReply,
 } from '../../engagement/telegram/telegram.facade';
 import { SearchService, SearchSuggestion } from './search.service';
 import { TelegramOrderFlow, searchListKey } from './telegram-order.flow';
@@ -43,11 +45,12 @@ export function formatSearchReply(
   query: string,
   suggestions: SearchSuggestion[],
   webUrl: string
-): { text: string; productIds: string[] } {
+): { text: string; productIds: string[]; buttons: TelegramButton[][] } {
   if (!suggestions.length) {
     return {
       text: `No encontré resultados para «${escapeHtml(query)}». Prueba con otra palabra (por ejemplo: <i>comida</i>, <i>moto</i>, <i>plomero</i>).`,
       productIds: [],
+      buttons: [],
     };
   }
   const productIds: string[] = [];
@@ -64,11 +67,21 @@ export function formatSearchReply(
   }
   const link = `${webUrl}/search?q=${encodeURIComponent(query)}`;
   const order = productIds.length
-    ? `\n\n👉 Para pedir un producto, responde con su número (por ejemplo: <b>1</b>).`
+    ? `\n\n👉 Para pedir un producto, toca su botón o responde con su número (por ejemplo: <b>1</b>).`
     : '';
+  // Un botón «Pedir N» por producto, de a tres por fila; el id va en el botón
+  // para que apunte siempre a este resultado aunque busquen otra cosa después.
+  const orderable = productIds
+    .map((id, i) => ({ text: `🛒 Pedir ${i + 1}`, data: `o:p:${id}` }))
+    .filter((b) => b.data.length <= 64);
+  const buttons: TelegramButton[][] = [];
+  for (let i = 0; i < orderable.length; i += 3) {
+    buttons.push(orderable.slice(i, i + 3));
+  }
   return {
     text: `🔎 Resultados para «${escapeHtml(query)}»\n\n${blocks.join('\n\n')}${order}\n\nVer todo: ${link}`,
     productIds,
+    buttons,
   };
 }
 
@@ -88,9 +101,12 @@ export class TelegramSearchBot implements OnModuleInit {
 
   onModuleInit(): void {
     this.bot.registerTextHandler((chatId, text) => this.handle(text, chatId));
+    this.bot.registerCallbackHandler((chatId, data) =>
+      this.orders.handleCallback(chatId, data)
+    );
   }
 
-  async handle(text: string, chatId: string): Promise<string | null> {
+  async handle(text: string, chatId: string): Promise<TelegramReply | null> {
     const fromOrder = await this.orders.handle(chatId, text);
     if (fromOrder) return fromOrder;
 
@@ -114,6 +130,8 @@ export class TelegramSearchBot implements OnModuleInit {
     } else {
       await this.redis.del(searchListKey(chatId));
     }
-    return reply.text;
+    return reply.buttons.length
+      ? { text: reply.text, buttons: reply.buttons }
+      : reply.text;
   }
 }
