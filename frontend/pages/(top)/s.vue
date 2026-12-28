@@ -29,20 +29,19 @@
       :model-value="pQuery.sector"
       :counts="pSectorCounts"
       @update:model-value="pSetSector"
-    />
-
-    <div v-if="activeTab === 'productos'" class="max-w-6xl mx-auto px-4 sm:px-6 pt-3">
+    >
+      <span class="h-6 w-px flex-shrink-0 bg-gray-200" aria-hidden="true" />
       <button
         type="button"
         :aria-pressed="pQuery.openNow"
-        class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 min-h-[44px] sm:min-h-0 text-xs font-semibold transition-colors"
+        class="inline-flex flex-shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 min-h-[44px] sm:min-h-0 text-xs font-semibold whitespace-nowrap transition-colors"
         :class="pQuery.openNow ? 'border-green-600 bg-green-50 text-green-800' : 'border-gray-200 bg-white text-gray-600 hover:border-gray-300'"
         @click="pToggleOpenNow"
       >
         <span class="h-2 w-2 rounded-full" :class="pQuery.openNow ? 'bg-green-600' : 'bg-gray-300'" />
         Abierto ahora
       </button>
-    </div>
+    </SectorSwitcher>
 
     <CategoryTabsBar
       :active-tab="activeTab"

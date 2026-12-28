@@ -4,6 +4,11 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Descubrir muestra los productos antes (2026-12-28)
+- **Encabezado más bajo:** el bloque rojo pasó de unos 380 px a unos 210 px. Quedan el título, las pestañas, el buscador y una línea de resumen («Buenas tardes, Usuario · 42 productos en 4 comercios») en lugar de las dos tarjetas grandes de estadísticas.
+- **Una sola caja de búsqueda:** en `/s` se oculta el buscador de la cabecera, porque la página ya trae el suyo (con búsquedas recientes).
+- **«Abierto ahora» junto a los ramos:** pasa a la misma fila que Todo / Comida preparada / Bodega…, separado por una línea; se gana una fila entera. En móvil queda al final de esa fila, que se desliza.
+
 ### Descubrir pasa de `/search` a `/s` (2026-12-28)
 - La página de Descubrir (productos, servicios, empleos y negocios) ahora vive en **`/s`**, como en las tiendas en línea (`/s?tab=servicios&q=plomero`). Se actualizaron el menú, la barra inferior, la cabecera, los accesos del dashboard, las notificaciones, el resumen del canal y los enlaces del bot de Telegram.
 - **Los enlaces viejos siguen funcionando:** `/search?…` redirige a `/s?…` conservando la búsqueda y la pestaña, también para quien llega sin sesión. La API (`/api/search/suggest`) no cambia.

@@ -39,7 +39,8 @@
 
         <!-- Search -->
         <div class="flex-1 flex items-center justify-center px-2 sm:px-6">
-          <div class="w-full max-w-2xl">
+          <!-- En Descubrir (/s) la página trae su propio buscador: dos cajas confunden. -->
+          <div v-if="route.path !== '/s'" class="w-full max-w-2xl">
             <GlobalSearchBar />
           </div>
         </div>
