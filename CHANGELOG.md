@@ -8,6 +8,13 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 - El seed demo ahora carga Nexo de Casacoima: 9 publicaciones de todos los tipos (una resuelta y una en revisión para probar la moderación), comentarios con un «me ayudó», vecinos que se siguen, un capitán de zona y un aviso de existencias de la bodega. Así «Hoy en Casacoima» y la cola del capitán no salen vacíos.
 - Es idempotente y no pisa nada: si ya está la publicación demo de referencia no repite, y Nexo solo se enciende si nadie había definido el ajuste.
 
+### El pedido pasa a «entregado» solo cuando el repartidor completa la entrega (2026-12-28)
+- **Antes:** cuando el repartidor entregaba un pedido de catálogo, el pedido seguía «en curso» hasta que el comercio se acordara de marcarlo entregado; mientras tanto el comprador no recibía aviso y el plazo para confirmar no empezaba.
+- **Ahora:** cada 10 minutos se revisan los pedidos en curso cuya entrega ya fue completada: se marcan entregados (con la hora real de la entrega) y el comprador recibe «Tu pedido fue entregado» con el plazo de 72 h para confirmar o reportar un problema.
+- **No cierra el pedido ni libera la garantía:** eso sigue siendo del comprador (o del cierre automático a las 72 h), y un reporte o una disputa abierta lo frenan igual que antes. Un pedido en disputa no se marca.
+- Si el comercio lo marca a mano al mismo tiempo, no se avisa dos veces.
+- Sin migración.
+
 ### Pedir de nuevo en los pedidos de comida (2026-12-27)
 - **Botón «🔁 Pedir de nuevo»** en *Mis Pedidos → Comida* para los pedidos entregados o cancelados: llena el carrito con lo que se pidió, con el **precio y la disponibilidad de hoy** (nunca el precio viejo), y avisa de lo que ya no está o cambió de precio. Es lo mismo que ya existía para los pedidos de catálogo.
 - Los pedidos en curso no tienen el botón (repetirlos duplicaría el pedido).
