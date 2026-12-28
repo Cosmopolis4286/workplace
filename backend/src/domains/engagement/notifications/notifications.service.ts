@@ -1060,6 +1060,34 @@ export class NotificationsService {
     );
   }
 
+  // Entrega nueva sin repartidor: avisa a los libres del comercio para que la tomen.
+  async notifyDeliveryAvailable(
+    driverUserId: string,
+    input: {
+      deliveryId: string;
+      orderNumber: string;
+      commerceName: string;
+      address: string;
+      fee: number;
+    }
+  ) {
+    return this.createForUser(
+      driverUserId,
+      {
+        type: NotificationType.DELIVERY,
+        title: `🛵 Entrega disponible #${input.orderNumber}`,
+        message: `${input.commerceName} tiene una entrega en ${input.address.slice(0, 80)}${input.fee > 0 ? ` (envío $${input.fee.toFixed(2)})` : ''}. Tómala desde Mis Entregas.`,
+        color: 'blue',
+        link: '/my-deliveries',
+        metadata: {
+          deliveryId: input.deliveryId,
+          orderNumber: input.orderNumber,
+        },
+      },
+      { telegram: true }
+    );
+  }
+
   async notifyDriverAssigned(
     driverUserId: string,
     input: {

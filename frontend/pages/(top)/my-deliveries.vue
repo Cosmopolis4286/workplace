@@ -2,7 +2,7 @@
   <div>
     <PageHeader
       title="Mis Entregas"
-      description="Entregas activas asignadas a ti"
+      description="Tus entregas activas y las que puedes tomar"
       :icon="TruckIcon"
       :breadcrumb="[{ label: 'Mis Entregas' }]"
     />
@@ -24,6 +24,9 @@
         Enviar este resumen al comercio por WhatsApp
       </a>
     </div>
+
+    <!-- Entregas del comercio que nadie ha tomado: el repartidor se las asigna solo -->
+    <DriverAvailableDeliveries @claimed="fetchMyDeliveries" />
 
     <div v-if="loading" class="grid grid-cols-1 md:grid-cols-2 gap-4">
       <div v-for="i in 2" :key="i" class="h-56 bg-gray-100 rounded-xl animate-pulse" />
@@ -79,6 +82,7 @@
 import { deliveryWhatsappUrl, driverSettlementText } from '~/utils/deliveryWhatsapp'
 import { TruckIcon } from '@heroicons/vue/24/outline'
 import DriverDeliveryActions from '~/components/delivery/DriverDeliveryActions.vue'
+import DriverAvailableDeliveries from '~/components/delivery/DriverAvailableDeliveries.vue'
 import ConversationChat from '~/components/conversations/ConversationChat.vue'
 import ReportProblemModal from '~/components/modals/ReportProblemModal.vue'
 import { useAuth } from '~/composables/auth/useAuth'
