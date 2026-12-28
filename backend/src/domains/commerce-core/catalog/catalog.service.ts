@@ -44,6 +44,7 @@ import {
   isComparableProduct,
   productMatchKey,
 } from '../../../common/utils/product-match.util';
+import { buildReorderSuggestions } from './reorder-suggestions.util';
 import {
   distanceMeters,
   estimatedMinutes,
@@ -2636,6 +2637,60 @@ export class CatalogService {
       page,
       limit,
       totalPages: Math.ceil(total / limit),
+    };
+  }
+
+  /**
+   * Tarjetas «Volver a pedir» de Descubrir: una por tienda donde el comprador ya
+   * pidió, con lo del último pedido y el estado actual de la tienda. Para
+   * repetir el pedido se usa `getReorder`, que revalida precio y disponibilidad.
+   */
+  async getReorderSuggestions(userId: string) {
+    const orders = await this.prisma.catalogOrder.findMany({
+      where: { requesterId: userId },
+      orderBy: { createdAt: 'desc' },
+      take: 60,
+      select: {
+        id: true,
+        commerceId: true,
+        createdAt: true,
+        status: true,
+        items: { select: { productName: true, quantity: true } },
+      },
+    });
+    const picks = buildReorderSuggestions(orders);
+    if (!picks.length) return { data: [] };
+
+    const stores = await this.prisma.commerce.findMany({
+      where: {
+        id: { in: picks.map((p) => p.commerceId) },
+        user: { isActive: true },
+      },
+      select: {
+        id: true,
+        name: true,
+        slug: true,
+        isPublic: true,
+        storeLogo: true,
+        businessHours: true,
+      },
+    });
+    const byId = new Map(stores.map((s) => [s.id, s]));
+    return {
+      data: picks.flatMap((p) => {
+        const s = byId.get(p.commerceId);
+        // Tienda borrada o suspendida: no se ofrece repetir un pedido allí.
+        if (!s) return [];
+        return [
+          {
+            ...p,
+            commerceName: s.name,
+            slug: s.isPublic ? s.slug : null,
+            storeLogo: s.storeLogo,
+            openNow: isOpenNow(s.businessHours),
+          },
+        ];
+      }),
     };
   }
 

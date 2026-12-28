@@ -82,6 +82,12 @@
         :tab-labels="tabLabels"
         @go="goToTabKeepingQuery"
       />
+      <ReorderStrip
+        v-if="showReorder"
+        :suggestions="reorderSuggestions"
+        :reordering-id="reorderingId"
+        @reorder="reorderFromSuggestion"
+      />
       <NearbyStoresStrip
         v-if="showNearbyStores"
         :stores="nearbyStores"
@@ -403,6 +409,8 @@ import ServicesSidebar from '~/components/search/ServicesSidebar.vue'
 import JobsSidebar from '~/components/search/JobsSidebar.vue'
 import ProductsResults from '~/components/search/ProductsResults.vue'
 import NearbyStoresStrip from '~/components/search/NearbyStoresStrip.vue'
+import ReorderStrip from '~/components/search/ReorderStrip.vue'
+import { useReorderSuggestions } from '~/composables/catalog/useReorderSuggestions'
 import { useNearbyStores } from '~/composables/catalog/useNearbyStores'
 import ServicesResults from '~/components/search/ServicesResults.vue'
 import JobsResults from '~/components/search/JobsResults.vue'
@@ -1045,8 +1053,12 @@ const showNearbyStores = computed(() =>
   activeTab.value === 'productos' && !searchInput.value.trim() && !pShowFavoritesOnly.value,
 )
 
+const { suggestions: reorderSuggestions, reorderingId, load: loadReorder, reorder: reorderFromSuggestion } = useReorderSuggestions()
+const showReorder = computed(() => showNearbyStores.value && isAuthenticated.value && reorderSuggestions.value.length > 0)
+
 // ─── Lifecycle ────────────────────────────────────────────────────────────────
 onMounted(async () => {
+  if (isAuthenticated.value) loadReorder()
   window.addEventListener('scroll', handleScroll, { passive: true })
   pRestoreSector()
   pSyncFavorites()
