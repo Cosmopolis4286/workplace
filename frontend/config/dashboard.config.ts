@@ -233,7 +233,7 @@ export const QUICK_ACTIONS: QuickActionConfig[] = [
   },
   {
     id: 'rides',
-    name: 'Corridas y Fletes',
+    name: 'Transporte y Fletes',
     icon: 'TruckIcon',
     route: '/rides',
     roles: ['PROFESIONAL'],
