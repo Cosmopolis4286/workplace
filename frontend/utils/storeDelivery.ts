@@ -60,3 +60,34 @@ export function buildDeliveryChips(
 
   return chips
 }
+
+/**
+ * Línea de envío para una tarjeta de producto, corta para que no se corte en
+ * pantallas angostas: «Envío desde $1 · ~30 min · Gratis desde $20». El número
+ * de zonas se queda para la página de la tienda.
+ */
+export function cardDeliveryLine(
+  settings: StoreDeliverySettings | null | undefined,
+  money: (amount: number) => string,
+): string {
+  const chips = buildDeliveryChips(settings, money)
+  const by = (key: string) => chips.find(c => c.key === key)?.text
+  const parts: string[] = []
+  const delivery = by('delivery')?.replace(/ · \d+ zonas?$/, '')
+  if (delivery) parts.push(delivery)
+  const eta = Number(settings?.avgDeliveryTime ?? 0)
+  if (delivery && eta > 0) parts.push(`~${eta} min`)
+  const free = by('free')?.replace(/^Envío gratis desde/, 'Gratis desde')
+  if (free) parts.push(free)
+  return parts.join(' · ')
+}
+
+/** Precio de una tarjeta: sin decimales si es entero («$10») y con dos si no («$2,10»; antes salía «$2,1»). */
+export function cardPrice(value: number): string {
+  if (!Number.isFinite(value)) return '—'
+  const whole = Math.abs(value % 1) < 0.005
+  return new Intl.NumberFormat('es-VE', {
+    minimumFractionDigits: whole ? 0 : 2,
+    maximumFractionDigits: whole ? 0 : 2,
+  }).format(value)
+}
