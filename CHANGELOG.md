@@ -4,6 +4,12 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Solicitar un servicio desde Telegram (2026-12-29)
+- **En el bot de búsqueda,** cada servicio que aparece en los resultados trae un botón «🛠️ nombre del servicio». Al tocarlo, el bot pregunta paso a paso: **día** (botones Hoy / Mañana / Pasado mañana, o escribes «25/12»), **dirección** (solo si el servicio es presencial) y **detalles** (opcional), muestra un resumen y envía la solicitud con «✅ Enviar solicitud».
+- **Mismas reglas que en la web:** cuenta vinculada con correo verificado y teléfono, la política de verificación de «solicitar servicio», no puedes pedirte tu propio servicio, una solicitud abierta por servicio y tope de solicitudes seguidas. Si algo lo impide, el bot lo explica en lugar de fallar.
+- **Seguridad:** no deja pasar teléfonos, correos ni enlaces en los detalles (la conversación se hace dentro de WorkPlace); la fecha se cuenta con el calendario de Caracas, hasta 90 días adelante; confirmar dos veces no envía dos solicitudes; un botón viejo no puede saltarse pasos.
+- El prestador recibe el aviso de siempre y te avisamos por Telegram cuando responda. Sin migración.
+
 ### El repartidor toma las entregas pendientes de su comercio (2026-12-28)
 - **Antes:** una entrega nueva sin repartidor esperaba a que el comercio se la asignara a mano, uno por uno.
 - **Ahora, en «Mis Entregas»:** bloque «Entregas por tomar» con las entregas pendientes de su comercio (dirección, zona, envío, cuánto llevan esperando) y un botón **Tomar**. La primera persona que la toma se la queda; si otra se adelantó, se lo dice.

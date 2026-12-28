@@ -8,6 +8,7 @@ import { MatchingModule } from '../matching/matching.module';
 import { TelegramModule } from '../../engagement/telegram/telegram.module';
 import { TelegramSearchBot } from './telegram-search.bot';
 import { TelegramOrderFlow } from './telegram-order.flow';
+import { TelegramServiceFlow } from './telegram-service.flow';
 
 @Module({
   imports: [
@@ -18,6 +19,11 @@ import { TelegramOrderFlow } from './telegram-order.flow';
     TelegramModule,
   ],
   controllers: [SearchController],
-  providers: [SearchService, TelegramSearchBot, TelegramOrderFlow],
+  providers: [
+    SearchService,
+    TelegramSearchBot,
+    TelegramOrderFlow,
+    TelegramServiceFlow,
+  ],
 })
 export class SearchModule {}
