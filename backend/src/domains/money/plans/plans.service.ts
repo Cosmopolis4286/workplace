@@ -20,6 +20,7 @@ import {
   ProfileType,
   ProfessionalSubtype,
   ProfileStatus,
+  Role,
 } from '@prisma/client';
 import { RoleResolverService } from '../../../common/account-type/role-resolver.service';
 import { AccountTypeResolver } from '../../../common/account-type/account-type.resolver';
@@ -305,6 +306,17 @@ export class PlansService {
   ) {
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!user) throw new NotFoundException('Usuario no encontrado');
+
+    // Un cliente sin perfil de negocio ni profesional no tiene qué suscribir:
+    // para elegir un plan primero pide su perfil (profile-activations lo
+    // lleva con el plan elegido).
+    if (
+      user.role === Role.NORMAL &&
+      !(await this.accountTypeResolver.resolve(userId))
+    )
+      throw new ForbiddenException(
+        'Para elegir un plan primero activa tu perfil de negocio o profesional.'
+      );
 
     const plan = await this.prisma.plan.findUnique({
       where: { id: dto.planId },
