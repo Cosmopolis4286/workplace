@@ -8,6 +8,10 @@
  */
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const defaults = require('../../../prisma/permission-defaults.js');
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const fs = require('fs');
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const path = require('path');
 
 const {
   PERMISSIONS,
@@ -151,5 +155,41 @@ describe('permission-defaults', () => {
         (k) => !BUSINESS_PROFILE_KEYS.includes(k)
       )
     ).toEqual([]);
+  });
+});
+
+// Una casilla de la matriz que nada comprueba engaña a quien la desmarca: parece
+// que bloquea y no bloquea. Cada permiso no-sistema debe aparecer en el código
+// (un @RequirePermission, el menú o un servicio). Los que hoy no se comprueban en
+// ninguna parte se listan aquí; si agregas uno nuevo sin usarlo, este test falla.
+describe('cada permiso de la matriz se comprueba en algún lado', () => {
+  const NO_SE_COMPRUEBAN = [
+    'catalog:view',
+    'notifications:view',
+    'search:view',
+  ];
+
+  const sourceFiles = (dir: string): string[] =>
+    fs.readdirSync(dir, { withFileTypes: true }).flatMap((e: any) => {
+      const full = path.join(dir, e.name);
+      if (e.isDirectory()) return e.name === 'test' ? [] : sourceFiles(full);
+      return e.name.endsWith('.ts') ? [full] : [];
+    });
+
+  const code = sourceFiles(path.join(__dirname, '../..'))
+    .map((f: string) => fs.readFileSync(f, 'utf8'))
+    .join('\n');
+
+  it('ningún permiso queda sin comprobar fuera de la lista conocida', () => {
+    const sinUso = (PERMISSIONS as Array<{ key: string; isSystem?: boolean }>)
+      .filter((p) => !p.isSystem && !code.includes(`'${p.key}'`))
+      .map((p) => p.key)
+      .sort();
+    expect(sinUso).toEqual([...NO_SE_COMPRUEBAN].sort());
+  });
+
+  it('opportunities:view y services:view se exigen en sus rutas', () => {
+    expect(code).toContain("@RequirePermission('opportunities:view')");
+    expect(code).toContain("@RequirePermission('services:view')");
   });
 });

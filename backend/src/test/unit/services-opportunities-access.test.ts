@@ -1,5 +1,9 @@
 import { ForbiddenException } from '@nestjs/common';
 import { Role } from '@prisma/client';
+import { GUARDS_METADATA } from '@nestjs/common/constants';
+import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
+import { PermissionsGuard } from '../../common/guards/permissions.guard';
+import { ProfileContextGuard } from '../../common/guards/profile-context.guard';
 import { ServicesController } from '../../domains/commerce-core/services/services.controller';
 
 // Oportunidades: demanda por categoría para quien ofrece. Un cliente sin
@@ -43,4 +47,23 @@ describe('ServicesController.getOpportunities', () => {
     expect(capabilities.resolve).not.toHaveBeenCalled();
     expect(servicesService.getOpportunities).toHaveBeenCalled();
   });
+});
+
+// PermissionsGuard lee el perfil que resuelve ProfileContextGuard: si corre
+// antes, responde 403 «No se resolvió un perfil compatible» a todo el mundo.
+describe('Mis servicios: orden de guards', () => {
+  it.each(['getMine', 'getMineStats'])(
+    '%s resuelve el perfil antes de comprobar el permiso',
+    (method) => {
+      const guards = Reflect.getMetadata(
+        GUARDS_METADATA,
+        (ServicesController.prototype as any)[method]
+      );
+      expect(guards).toEqual([
+        JwtAuthGuard,
+        ProfileContextGuard,
+        PermissionsGuard,
+      ]);
+    }
+  );
 });

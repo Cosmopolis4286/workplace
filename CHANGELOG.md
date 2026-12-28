@@ -4,6 +4,11 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Permisos de comercio y profesional: auditoría y ajustes (2026-12-28)
+- **Recibos:** `POST /receipts` crea un recibo y ahora exige `orders:edit` en vez de `orders:view` (ambos perfiles ya lo tienen, no cambia nada para ellos).
+- **Oportunidades y Mis servicios:** `GET /services/opportunities` exige `opportunities:view` y `GET /services/mine` y `mine/stats` exigen `services:view`; antes desmarcar esas casillas en la matriz solo ocultaba el menú y la API seguía respondiendo.
+- **Contrato:** un test comprueba que cada permiso de la matriz se use en el código; los tres que hoy no se comprueban en ninguna parte (`catalog:view`, `notifications:view`, `search:view`) quedan listados a propósito y el test falla si aparece uno nuevo sin usar.
+
 ### El cliente deja de traer permisos de vendedor y de empleador (2026-12-28)
 - **Permisos por defecto del cliente (rol NORMAL):** ya no incluyen publicar/editar/borrar vacantes (`jobs:create/edit/delete`), ver Oportunidades (`opportunities:view`) ni gestionar pedidos de un comercio (`orders:view`). Esos permisos llegan con el perfil de negocio o profesional, así que al activarlo no se pierde nada. `jobs:view` se queda para poder postularse. Migración `20261229130000_cliente_sin_permisos_de_negocio`: solo apaga esas cinco claves para el rol cliente y respeta cualquier otro ajuste de la matriz.
 - **Oportunidades en la API:** `GET /services/opportunities` ya no es público: pide sesión y un perfil de negocio o profesional (la administración la sigue viendo).
