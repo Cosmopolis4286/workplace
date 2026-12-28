@@ -4,6 +4,11 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Descubrir: resultados vacíos de servicios y empleos que llevan a algo (2026-12-28)
+- **Servicios sin resultado:** igual que en productos, aparece **«¿No encuentras quién lo haga? Que te respondan los prestadores»** con un botón para publicar lo que buscas en «Se busca» (les llega a prestadores y comercios de tu zona). Además, la búsqueda de servicios sin resultado cuenta como demanda en Oportunidades (anónima, una vez por texto y visita).
+- **Empleos sin resultado:** nueva tarjeta **«¿Todavía no hay? Que te avisemos»** con **Avísame cuando haya**. Guardas la búsqueda («cajero», «chef en Caracas») y, cuando alguien publica un empleo que incluye todas esas palabras (en título, descripción, etiquetas o lugar, sin importar tildes), te llega una notificación que abre la búsqueda. Hasta 5 alertas por persona; se ven y se quitan desde la misma tarjeta. Una persona recibe un solo aviso por empleo, nunca el empleador por su propio empleo, y un fallo al avisar no frena la publicación.
+- API nueva: `GET /jobs/alerts/mine`, `POST /jobs/alerts` (idempotente) y `DELETE /jobs/alerts/:id`; solo cada persona ve y borra las suyas. Migración `20261229150000_job_alerts`.
+
 ### Descubrir: tarjetas de producto más limpias (2026-12-28)
 - **Precios consistentes:** «$2,1», «$7,2» y «$9,5» ahora salen «$2,10», «$7,20» y «$9,50» (enteros siguen sin decimales: «$10»). También en el envío y en «otras tiendas desde…».
 - **El envío ya no se corta:** «Envío desde $1 · 2 zonas · Envi…» pasa a «🛵 Envío desde $1 · ~30 min · Gratis desde $20», sin el número de zonas (queda en la página de la tienda) y con hasta dos líneas.

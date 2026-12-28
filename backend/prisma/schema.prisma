@@ -13,6 +13,7 @@ model User {
   wantedPosts           WantedPost[]
   wantedResponses       WantedResponse[] @relation("WantedResponseProvider")
   productFavorites      ProductFavorite[]
+  jobAlerts             JobAlert[]
   communityPosts        CommunityPost[]    @relation("CommunityPostAuthor")
   communityComments     CommunityComment[] @relation("CommunityCommentAuthor")
   communityReports      CommunityReport[]  @relation("CommunityReporter")
@@ -3884,6 +3885,22 @@ model Job {
   @@index([modality])
   @@index([createdAt(sort: Desc)])
   @@map("jobs")
+}
+
+/// «Avísame cuando publiquen un empleo como este»: búsqueda guardada de una
+/// persona. Al publicarse un empleo cuyas palabras cumplen todas las de la
+/// búsqueda se le manda una notificación.
+model JobAlert {
+  id             String    @id @default(uuid())
+  userId         String
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  query          String    @db.VarChar(80)
+  lastNotifiedAt DateTime?
+  createdAt      DateTime  @default(now())
+
+  @@unique([userId, query])
+  @@index([userId])
+  @@map("job_alerts")
 }
 
 model JobApplication {

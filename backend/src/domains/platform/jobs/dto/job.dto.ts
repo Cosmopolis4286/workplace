@@ -27,6 +27,14 @@ import {
 // `commerceId`, `id` o `status` y escribirlos tal cual en la base.
 const MAX_SALARY = 1_000_000_000;
 
+export class CreateJobAlertDto {
+  /** Lo que busca: «cajero», «chef en Caracas». */
+  @IsString()
+  @MinLength(3)
+  @MaxLength(80)
+  query!: string;
+}
+
 export class CreateJobDto {
   @IsString()
   @MinLength(3)

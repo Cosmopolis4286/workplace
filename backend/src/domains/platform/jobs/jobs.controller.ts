@@ -9,10 +9,13 @@ import {
   Query,
   UseGuards,
   NotFoundException,
+  HttpCode,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 import { JobsService, type JobQuery } from './jobs.service';
 import {
   CreateApplicationDto,
+  CreateJobAlertDto,
   CreateJobCategoryDto,
   CreateJobDto,
   UpdateApplicationStatusDto,
@@ -121,6 +124,36 @@ export class JobsController {
     const job = await this.jobsService.getJobById(id);
     if (!job) throw new NotFoundException('Empleo no encontrado');
     return { data: job };
+  }
+
+  // ─── Alertas de empleo («avísame cuando haya») ────────────────────────────────
+  // Dos segmentos (alerts/mine, alerts/:id) para no chocar con `:id`; cada
+  // persona solo ve y borra las suyas.
+
+  @UseGuards(JwtAuthGuard)
+  @Get('alerts/mine')
+  listAlerts(@CurrentUser() user: { id: string }) {
+    return this.jobsService.listAlerts(user.id);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('alerts')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  createAlert(
+    @Body() dto: CreateJobAlertDto,
+    @CurrentUser() user: { id: string }
+  ) {
+    return this.jobsService.createAlert(user.id, dto.query);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Delete('alerts/:id')
+  @HttpCode(204)
+  async deleteAlert(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: { id: string }
+  ) {
+    await this.jobsService.deleteAlert(user.id, id);
   }
 
   // ─── My Jobs (Authenticated) ──────────────────────────────────────────────────
