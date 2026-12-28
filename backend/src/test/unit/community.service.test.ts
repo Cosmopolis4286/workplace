@@ -107,6 +107,18 @@ describe('CommunityService', () => {
     expect(data.expiresAt.getTime()).toBeGreaterThan(Date.now());
   });
 
+  it('manda a revisión una publicación con groserías, con el motivo para el capitán', async () => {
+    const { service, prisma } = build();
+    const res = await service.create('u1', {
+      type: 'NOTICE',
+      title: 'Aviso para los marico del barrio',
+    });
+    expect(res.data.inReview).toBe(true);
+    const data = prisma.communityPost.create.mock.calls[0][0].data;
+    expect(data.status).toBe('REVIEW');
+    expect(data.reviewReason).toBe('posible lenguaje inapropiado');
+  });
+
   it('manda a revisión lo que parece política o religión', async () => {
     const { service, prisma } = build();
     const res = await service.create('u1', {
@@ -279,6 +291,19 @@ describe('CommunityService', () => {
       prisma.communityPost.findUnique.mockResolvedValue(open);
       const res = await service.comment('u2', 'p1', {
         body: 'Vota por el candidato',
+      });
+      expect(res.data.inReview).toBe(true);
+      expect(prisma.communityComment.create.mock.calls[0][0].data.hidden).toBe(
+        true
+      );
+      expect(notifications.createForUser).not.toHaveBeenCalled();
+    });
+
+    it('oculta un comentario con groserías', async () => {
+      const { service, prisma, notifications } = build();
+      prisma.communityPost.findUnique.mockResolvedValue(open);
+      const res = await service.comment('u2', 'p1', {
+        body: 'Eres un idiota',
       });
       expect(res.data.inReview).toBe(true);
       expect(prisma.communityComment.create.mock.calls[0][0].data.hidden).toBe(

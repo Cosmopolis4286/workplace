@@ -4,6 +4,11 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Nexo Comunidad también revisa groserías (2026-12-29)
+- Las publicaciones y comentarios con groserías o insultos ahora quedan **en revisión** (igual que ya pasaba con política, religión o enlaces): no se muestran a los vecinos hasta que un capitán de zona o un administrador los apruebe, y el capitán ve el motivo «posible lenguaje inapropiado». Un comentario con groserías queda oculto y no avisa a nadie.
+- Reconoce tildes, mayúsculas y letras repetidas («puuuta») y solo palabras completas, así que «cono de helado» o «perra cachorro» no se marcan. La lista es la misma que usa «Se busca».
+- Sin migración.
+
 ### Los prestadores de servicios sin tienda ya pueden responder en «Se busca» (2026-12-29)
 - **Antes** el aviso de «Se busca» llegaba a prestadores de servicios, pero solo quien tenía comercio podía responder.
 - **Ahora** cualquier persona con al menos un servicio activo ve «Lo que buscan en tu zona» en la página **Se busca** (las búsquedas abiertas de su municipio, la de su parroquia primero) y puede responder con «Lo tengo» y un mensaje opcional.
