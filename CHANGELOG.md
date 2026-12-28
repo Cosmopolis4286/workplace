@@ -4,6 +4,11 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Descubrir: «Tiendas cerca de ti» (2026-12-28)
+- Sobre los productos aparece una tira de tiendas con su **distancia** («a 1,6 km»), si están abiertas, cómo reparten y cuánto cuesta (reparto desde $0.50 · ~50 min), su valoración y cuántos productos tienen. Abiertas primero y, dentro de cada grupo, la más cercana. Tocar una tarjeta filtra los productos por esa tienda; «Ver tienda» abre su página.
+- La distancia sale de la **ubicación que el comprador guardó** en Configuración. Sin ella (o sin sesión) no se inventa nada: la tira se muestra sin distancias y, con sesión, invita a guardarla. Se respeta el ramo elegido y la tira se oculta al escribir una búsqueda o ver favoritos.
+- **Privacidad:** la API nueva `GET /catalog/nearby-commerces` nunca devuelve las coordenadas de la tienda, solo la distancia redondeada a 100 m, y no entrega el `slug` de tiendas no públicas.
+
 ### Descubrir muestra los productos antes (2026-12-28)
 - **Encabezado más bajo:** el bloque rojo pasó de unos 380 px a unos 210 px. Quedan el título, las pestañas, el buscador y una línea de resumen («Buenas tardes, Usuario · 42 productos en 4 comercios») en lugar de las dos tarjetas grandes de estadísticas.
 - **Una sola caja de búsqueda:** en `/s` se oculta el buscador de la cabecera, porque la página ya trae el suyo (con búsquedas recientes).

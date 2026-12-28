@@ -1735,6 +1735,76 @@ describe('CatalogService', () => {
       ).rejects.toBeInstanceOf(NotFoundException);
     });
 
+    describe('getNearbyCommerces', () => {
+      const store = (id: string, extra: Partial<any> = {}) => ({
+        id,
+        name: id,
+        slug: id,
+        isPublic: true,
+        type: 'Bodega',
+        storeLogo: null,
+        avgRating: 4.5,
+        reviewsCount: 3,
+        latitude: null,
+        longitude: null,
+        businessHours: null,
+        createdAt: new Date('2026-01-01'),
+        settings: null,
+        _count: { products: 4 },
+        ...extra,
+      });
+
+      it('ordena por cercanía, redondea la distancia a 100 m y no expone coordenadas', async () => {
+        mockPrismaService.commerce.findMany = jest
+          .fn()
+          .mockResolvedValue([
+            store('lejos', { latitude: 10.5, longitude: -66.9 }),
+            store('cerca', { latitude: 10.0, longitude: -66.0003 }),
+          ]);
+        mockPrismaService.user = {
+          findUnique: jest
+            .fn()
+            .mockResolvedValue({ latitude: 10.0, longitude: -66.0 }),
+        };
+
+        const res = await service.getNearbyCommerces('buyer-1');
+
+        expect(res.located).toBe(true);
+        expect(res.data.map((c: any) => c.id)).toEqual(['cerca', 'lejos']);
+        expect(res.data[0].distanceMeters % 100).toBe(0);
+        expect(res.data[0].distanceMeters).toBeLessThan(200);
+        for (const c of res.data) {
+          expect(c).not.toHaveProperty('latitude');
+          expect(c).not.toHaveProperty('longitude');
+        }
+      });
+
+      it('sin ubicación del comprador no inventa distancias', async () => {
+        mockPrismaService.commerce.findMany = jest
+          .fn()
+          .mockResolvedValue([store('a', { latitude: 10, longitude: -66 })]);
+
+        const res = await service.getNearbyCommerces(undefined);
+
+        expect(res.located).toBe(false);
+        expect(res.data[0].distanceMeters).toBeNull();
+      });
+
+      it('la tienda no pública no entrega su slug y el límite se acota a 12', async () => {
+        mockPrismaService.commerce.findMany = jest
+          .fn()
+          .mockResolvedValue([store('a', { isPublic: false })]);
+        const res = await service.getNearbyCommerces(
+          undefined,
+          undefined,
+          undefined,
+          999
+        );
+        expect(res.data[0].slug).toBeNull();
+        expect(res.data.length).toBeLessThanOrEqual(12);
+      });
+    });
+
     it('el listado de comercios solo incluye cuentas activas', async () => {
       mockPrismaService.commerce.findMany = jest.fn().mockResolvedValue([]);
       await service.getCommerces();

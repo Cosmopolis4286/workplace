@@ -95,6 +95,24 @@ export class CatalogController {
     );
   }
 
+  // Tira «Tiendas cerca» de Descubrir: ordenadas por cercanía a la ubicación
+  // guardada del comprador (o lo más reciente si no la tiene).
+  @Get('nearby-commerces')
+  @UseGuards(OptionalJwtAuthGuard)
+  getNearbyCommerces(
+    @CurrentUser() user?: { id: string },
+    @Query('kind') kind?: CatalogKind,
+    @Query('sector') sector?: string,
+    @Query('limit') limit?: string
+  ) {
+    return this.catalogService.getNearbyCommerces(
+      user?.id,
+      parseKind(kind),
+      parseSector(sector),
+      limit ? Number(limit) : undefined
+    );
+  }
+
   @Get('sector-counts')
   @UseGuards(OptionalJwtAuthGuard)
   getSectorCounts() {
