@@ -4,6 +4,11 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Descubrir: compartir una búsqueda por WhatsApp (2026-12-28)
+- Cuando hay algo concreto que compartir (un texto buscado o un ramo elegido), sobre los resultados aparecen **Compartir por WhatsApp** y **Copiar enlace**. El mensaje dice qué se encontró («Mira lo que encontré en WorkPlace: «queso» 👉 …») y el enlace abre Descubrir con la misma búsqueda.
+- El enlace lleva el texto, la pestaña (si no es productos) y el **ramo** (`/s?q=queso&sector=GROCERY`); quien lo abre —con o sin cuenta— ve lo mismo. Un ramo que llega por enlace manda sobre el que la persona tenía guardado, sin cambiárselo.
+- Sin cambios en el servidor.
+
 ### Oportunidades: la demanda de productos cierra el ciclo con Descubrir (2026-12-28)
 - **Nueva sección «Lo que piden en “Se busca”»** en Oportunidades: lo que los compradores publicaron a propósito, agrupado (iguales aunque cambien mayúsculas, tildes o espacios) y con cuántas personas lo piden, con enlace a **Ver y responder**. Respeta el filtro de ciudad (compara con municipio y parroquia). Nunca muestra quién lo pidió.
 - **Las búsquedas de productos sin resultado en Descubrir ahora cuentan como demanda.** Cuando la persona deja de escribir y la búsqueda sigue sin resultados (y el único filtro es el texto), la página avisa una sola vez por visita a `POST /catalog/unmet-search`. Es anónimo: guarda solo el texto y la ciudad de la cuenta; descarta textos con groserías, política, enlaces o datos de contacto, y no cuenta dos veces lo que la búsqueda global ya registró.
