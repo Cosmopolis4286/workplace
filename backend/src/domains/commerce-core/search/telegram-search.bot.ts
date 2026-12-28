@@ -9,6 +9,7 @@ import {
 } from '../../engagement/telegram/telegram.facade';
 import { SearchService, SearchSuggestion } from './search.service';
 import { TelegramOrderFlow, searchListKey } from './telegram-order.flow';
+import { TelegramServiceFlow } from './telegram-service.flow';
 
 const MAX_QUERY = 80;
 const MAX_PER_TAB = 3;
@@ -65,9 +66,15 @@ export function formatSearchReply(
     });
     blocks.push(`${TAB_LABEL[tab]}\n${lines.join('\n')}`);
   }
+  const serviceRows = suggestions
+    .filter((s) => s.tab === 'servicios')
+    .slice(0, MAX_PER_TAB);
   const link = `${webUrl}/search?q=${encodeURIComponent(query)}`;
   const order = productIds.length
     ? `\n\n👉 Para pedir un producto, toca su botón o responde con su número (por ejemplo: <b>1</b>).`
+    : '';
+  const request = serviceRows.length
+    ? `\n\n🛠️ Para solicitar un servicio, toca su botón.`
     : '';
   // Un botón «Pedir N» por producto, de a tres por fila; el id va en el botón
   // para que apunte siempre a este resultado aunque busquen otra cosa después.
@@ -78,8 +85,14 @@ export function formatSearchReply(
   for (let i = 0; i < orderable.length; i += 3) {
     buttons.push(orderable.slice(i, i + 3));
   }
+  // Un botón por servicio (el id va en el botón, como en los productos).
+  for (const row of serviceRows) {
+    const data = `s:p:${row.id}`;
+    if (data.length > 64) continue;
+    buttons.push([{ text: `🛠️ ${row.title.slice(0, 28)}`, data }]);
+  }
   return {
-    text: `🔎 Resultados para «${escapeHtml(query)}»\n\n${blocks.join('\n\n')}${order}\n\nVer todo: ${link}`,
+    text: `🔎 Resultados para «${escapeHtml(query)}»\n\n${blocks.join('\n\n')}${order}${request}\n\nVer todo: ${link}`,
     productIds,
     buttons,
   };
@@ -95,18 +108,24 @@ export class TelegramSearchBot implements OnModuleInit {
   constructor(
     private readonly search: SearchService,
     private readonly orders: TelegramOrderFlow,
+    private readonly serviceRequests: TelegramServiceFlow,
     private readonly redis: RedisService,
     @Inject(TELEGRAM_BOT_FACADE) private readonly bot: TelegramBotFacade
   ) {}
 
   onModuleInit(): void {
     this.bot.registerTextHandler((chatId, text) => this.handle(text, chatId));
-    this.bot.registerCallbackHandler((chatId, data) =>
-      this.orders.handleCallback(chatId, data)
+    this.bot.registerCallbackHandler(
+      async (chatId, data) =>
+        (await this.serviceRequests.handleCallback(chatId, data)) ??
+        this.orders.handleCallback(chatId, data)
     );
   }
 
   async handle(text: string, chatId: string): Promise<TelegramReply | null> {
+    // Una solicitud de servicio en curso tiene prioridad sobre el resto.
+    const fromService = await this.serviceRequests.handle(chatId, text);
+    if (fromService) return fromService;
     const fromOrder = await this.orders.handle(chatId, text);
     if (fromOrder) return fromOrder;
 

@@ -82,6 +82,7 @@ describe('formato de resultados', () => {
 describe('TelegramSearchBot', () => {
   let search: { suggest: jest.Mock };
   let orders: { handle: jest.Mock };
+  let serviceFlow: { handle: jest.Mock; handleCallback: jest.Mock };
   let redis: { setex: jest.Mock; del: jest.Mock };
   let bot: TelegramSearchBot;
 
@@ -92,14 +93,24 @@ describe('TelegramSearchBot', () => {
         .mockResolvedValue({ suggestions: [sug({ id: 'p1' })] }),
     };
     orders = { handle: jest.fn().mockResolvedValue(null) };
+    serviceFlow = {
+      handle: jest.fn().mockResolvedValue(null),
+      handleCallback: jest.fn().mockResolvedValue(null),
+    };
     redis = {
       setex: jest.fn().mockResolvedValue(undefined),
       del: jest.fn().mockResolvedValue(undefined),
     };
-    bot = new TelegramSearchBot(search as any, orders as any, redis as any, {
-      registerTextHandler: jest.fn(),
-      registerCallbackHandler: jest.fn(),
-    });
+    bot = new TelegramSearchBot(
+      search as any,
+      orders as any,
+      serviceFlow as any,
+      redis as any,
+      {
+        registerTextHandler: jest.fn(),
+        registerCallbackHandler: jest.fn(),
+      }
+    );
   });
 
   it('busca el texto normalizado y guarda la lista numerada del chat', async () => {
@@ -127,11 +138,27 @@ describe('TelegramSearchBot', () => {
     ]);
   });
 
-  it('sin productos no hay botones: la respuesta es solo texto', async () => {
+  it('sin productos ni servicios no hay botones: la respuesta es solo texto', async () => {
     search.suggest.mockResolvedValue({
-      suggestions: [sug({ tab: 'servicios', title: 'Plomería' })],
+      suggestions: [sug({ tab: 'empleos', title: 'Cocinero' })],
     });
-    expect(typeof (await bot.handle('plomero', 'chat-1'))).toBe('string');
+    expect(typeof (await bot.handle('cocinero', 'chat-1'))).toBe('string');
+  });
+
+  it('cada servicio lleva su botón para solicitarlo (con el id del servicio)', () => {
+    const { buttons, text } = formatSearchReply(
+      'plomero',
+      [
+        sug({ tab: 'servicios', id: 'svc-1', title: 'Plomería a domicilio' }),
+        sug({ tab: 'servicios', id: 'svc-2', title: 'Electricidad' }),
+      ],
+      'https://app.test'
+    );
+    expect(buttons).toEqual([
+      [{ text: '🛠️ Plomería a domicilio', data: 's:p:svc-1' }],
+      [{ text: '🛠️ Electricidad', data: 's:p:svc-2' }],
+    ]);
+    expect(text).toContain('Para solicitar un servicio');
   });
 
   it('un id demasiado largo no genera un botón inválido', () => {
@@ -172,6 +199,7 @@ describe('TelegramSearchBot', () => {
     const b = new TelegramSearchBot(
       search as any,
       { ...orders, handleCallback: jest.fn().mockResolvedValue('ok') } as any,
+      serviceFlow as any,
       redis as any,
       { registerTextHandler: jest.fn(), registerCallbackHandler }
     );
@@ -180,11 +208,41 @@ describe('TelegramSearchBot', () => {
     expect(await handler('chat-1', 'o:ok')).toBe('ok');
   });
 
+  it('una solicitud de servicio en curso tiene prioridad sobre la búsqueda y el pedido', async () => {
+    serviceFlow.handle.mockResolvedValue('paso del servicio');
+    expect(await bot.handle('25/12', 'chat-1')).toBe('paso del servicio');
+    expect(orders.handle).not.toHaveBeenCalled();
+    expect(search.suggest).not.toHaveBeenCalled();
+  });
+
+  it('los botones s:… van al flujo de servicios y los demás al de pedidos', async () => {
+    const registerCallbackHandler = jest.fn();
+    serviceFlow.handleCallback.mockImplementation(
+      async (_c: string, d: string) => (d.startsWith('s:') ? 'servicio' : null)
+    );
+    const ordersWithCb = {
+      ...orders,
+      handleCallback: jest.fn().mockResolvedValue('pedido'),
+    };
+    const b = new TelegramSearchBot(
+      search as any,
+      ordersWithCb as any,
+      serviceFlow as any,
+      redis as any,
+      { registerTextHandler: jest.fn(), registerCallbackHandler }
+    );
+    b.onModuleInit();
+    const handler = registerCallbackHandler.mock.calls[0][0];
+    expect(await handler('c', 's:p:abc')).toBe('servicio');
+    expect(await handler('c', 'o:ok')).toBe('pedido');
+  });
+
   it('se registra como manejador al iniciar', () => {
     const registerTextHandler = jest.fn();
     const b = new TelegramSearchBot(
       search as any,
       orders as any,
+      serviceFlow as any,
       redis as any,
       { registerTextHandler, registerCallbackHandler: jest.fn() }
     );

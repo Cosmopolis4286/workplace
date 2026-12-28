@@ -4,6 +4,12 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Solicitar un servicio desde Telegram (2026-12-29)
+- **En el bot de búsqueda,** cada servicio que aparece en los resultados trae un botón «🛠️ nombre del servicio». Al tocarlo, el bot pregunta paso a paso: **día** (botones Hoy / Mañana / Pasado mañana, o escribes «25/12»), **dirección** (solo si el servicio es presencial) y **detalles** (opcional), muestra un resumen y envía la solicitud con «✅ Enviar solicitud».
+- **Mismas reglas que en la web:** cuenta vinculada con correo verificado y teléfono, la política de verificación de «solicitar servicio», no puedes pedirte tu propio servicio, una solicitud abierta por servicio y tope de solicitudes seguidas. Si algo lo impide, el bot lo explica en lugar de fallar.
+- **Seguridad:** no deja pasar teléfonos, correos ni enlaces en los detalles (la conversación se hace dentro de WorkPlace); la fecha se cuenta con el calendario de Caracas, hasta 90 días adelante; confirmar dos veces no envía dos solicitudes; un botón viejo no puede saltarse pasos.
+- El prestador recibe el aviso de siempre y te avisamos por Telegram cuando responda. Sin migración.
+
 ### Auditoría de accesos de un usuario normal (2026-12-28)
 - **Oportunidades** (demanda de servicios por zona) y **Presupuestos** ya no aparecen en el menú de un cliente sin perfil: son herramientas de quien vende o presta un servicio. Se muestran si la cuenta tiene un comercio, un perfil de negocio o uno profesional.
 - **`/jobs` («Mis Empleos», publicar vacantes) se abría escribiendo la dirección** aunque el menú la escondía, porque el filtro de módulos del frontend deja pasar a los clientes. Ahora la ruta también exige un perfil y un cliente vuelve al inicio. Lo mismo para `/opportunities` y `/presupuestos`.
