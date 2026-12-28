@@ -403,6 +403,45 @@ describe('PlansService', () => {
         .mockResolvedValue([{ id: 'plan-free' }, { id: 'plan-pro' }] as any);
     });
 
+    it('un cliente sin perfil de negocio ni profesional no puede suscribirse a un plan', async () => {
+      mockPrismaService.user.findUnique.mockResolvedValue({
+        id: 'user-123',
+        role: 'NORMAL',
+      });
+      jest
+        .spyOn((service as any).accountTypeResolver, 'resolve')
+        .mockResolvedValue(null);
+
+      await expect(
+        service.selfSubscribe('user-123', { planId: 'plan-free' })
+      ).rejects.toThrow(/activa tu perfil/);
+      expect(mockPrismaService.subscription.create).not.toHaveBeenCalled();
+    });
+
+    it('un NORMAL con perfil activo sí puede cambiar de plan', async () => {
+      mockPrismaService.user.findUnique.mockResolvedValue({
+        id: 'user-123',
+        role: 'NORMAL',
+      });
+      jest
+        .spyOn((service as any).accountTypeResolver, 'resolve')
+        .mockResolvedValue('COMMERCE');
+      mockPrismaService.plan.findUnique.mockResolvedValue({
+        id: 'plan-free',
+        status: 'ACTIVE',
+        price: 0,
+      });
+      mockPrismaService.subscription.updateMany.mockResolvedValue({ count: 0 });
+      mockPrismaService.subscription.create.mockImplementation(
+        ({ data }: any) => Promise.resolve({ id: 'sub-1', ...data })
+      );
+
+      const result = await service.selfSubscribe('user-123', {
+        planId: 'plan-free',
+      });
+      expect(result.status).toBe('ACTIVE');
+    });
+
     it('activa un plan gratuito de inmediato (status ACTIVE, sin aprobación)', async () => {
       mockPrismaService.user.findUnique.mockResolvedValue({ id: 'user-123' });
       mockPrismaService.plan.findUnique.mockResolvedValue({

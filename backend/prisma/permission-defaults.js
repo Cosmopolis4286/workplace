@@ -280,7 +280,12 @@ const ROLE_DEFAULTS = {
     'platform:monitor',
   ],
   PROFESIONAL: PROFESIONAL_BASE_KEYS,
-  NORMAL: ['catalog:view', 'notifications:view', 'service_requests:view', 'opportunities:view', 'jobs:view', 'jobs:create', 'jobs:edit', 'jobs:delete', 'dashboard:view', 'corridas:view', 'corridas:create', 'orders:view', 'wallets:use'],
+  // Cliente sin perfil de negocio: lo que un comprador usa. Publicar vacantes
+  // (jobs:create/edit/delete), ver Oportunidades y gestionar pedidos de un
+  // comercio (orders:view) llegan con el perfil de negocio o profesional
+  // (PROFILE_PERMISSION_DEFAULTS), no con el rol. jobs:view se queda: sirve
+  // para postularse a una vacante.
+  NORMAL: ['catalog:view', 'notifications:view', 'service_requests:view', 'jobs:view', 'dashboard:view', 'corridas:view', 'corridas:create', 'wallets:use'],
 }
 
 module.exports = {

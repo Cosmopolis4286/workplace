@@ -4,6 +4,11 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### El cliente deja de traer permisos de vendedor y de empleador (2026-12-28)
+- **Permisos por defecto del cliente (rol NORMAL):** ya no incluyen publicar/editar/borrar vacantes (`jobs:create/edit/delete`), ver Oportunidades (`opportunities:view`) ni gestionar pedidos de un comercio (`orders:view`). Esos permisos llegan con el perfil de negocio o profesional, así que al activarlo no se pierde nada. `jobs:view` se queda para poder postularse. Migración `20261229130000_cliente_sin_permisos_de_negocio`: solo apaga esas cinco claves para el rol cliente y respeta cualquier otro ajuste de la matriz.
+- **Oportunidades en la API:** `GET /services/opportunities` ya no es público: pide sesión y un perfil de negocio o profesional (la administración la sigue viendo).
+- **Planes:** un cliente sin perfil ya no se suscribe por `POST /plans/self-subscribe`; para elegir un plan activa primero su perfil (el flujo de «Planes y precios» ya lo hacía así).
+
 ### Solicitar un servicio desde Telegram (2026-12-29)
 - **En el bot de búsqueda,** cada servicio que aparece en los resultados trae un botón «🛠️ nombre del servicio». Al tocarlo, el bot pregunta paso a paso: **día** (botones Hoy / Mañana / Pasado mañana, o escribes «25/12»), **dirección** (solo si el servicio es presencial) y **detalles** (opcional), muestra un resumen y envía la solicitud con «✅ Enviar solicitud».
 - **Mismas reglas que en la web:** cuenta vinculada con correo verificado y teléfono, la política de verificación de «solicitar servicio», no puedes pedirte tu propio servicio, una solicitud abierta por servicio y tope de solicitudes seguidas. Si algo lo impide, el bot lo explica en lugar de fallar.
