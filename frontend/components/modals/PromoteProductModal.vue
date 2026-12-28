@@ -77,7 +77,7 @@ import { ref, computed, watch } from 'vue'
 import { useApi } from '~/composables/core/useApi'
 import { getApiErrorMessage } from '~/composables/core/useApiErrors'
 
-// Compra de un puesto patrocinado en /search para un producto: se paga con
+// Compra de un puesto patrocinado en /s para un producto: se paga con
 // créditos de uso o sale incluido si el plan del comercio lo trae.
 interface Quote {
   canPurchase: boolean

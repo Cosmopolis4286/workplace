@@ -75,9 +75,9 @@
       </div>
 
       <template v-else>
-      <!-- Descubrir (/search): el buscador de productos, servicios y negocios.
+      <!-- Descubrir (/s): el buscador de productos, servicios y negocios.
            Con otro nombre e icono que el filtro del menú (la lupa de arriba). -->
-      <NavLink to="/search" label="Descubrir" :dark="dark" :collapsed="collapsed" @click="$emit('navigate')">
+      <NavLink to="/s" label="Descubrir" :dark="dark" :collapsed="collapsed" @click="$emit('navigate')">
         <template #icon><GlobeAltIcon class="h-5 w-5" /></template>
       </NavLink>
 
@@ -233,7 +233,7 @@ function sectionHasActiveRoute(section: { items: { to: string }[] }): boolean {
 
 // Ítem activo de TODO el menú: el de ruta más específica (así /users/123
 // enciende "Usuarios" y nunca se prenden dos a la vez). El buscador de
-// Descubrir (/search) no es un ítem del árbol y se compara aparte.
+// Descubrir (/s) no es un ítem del árbol y se compara aparte.
 const allItems = computed(() => sections.value.flatMap((s) => s.items))
 const activeTo = computed(() => findActiveTo(route.path, allItems.value))
 

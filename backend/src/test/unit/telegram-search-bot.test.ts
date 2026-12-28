@@ -44,7 +44,7 @@ describe('formato de resultados', () => {
     expect(formatSuggestion(s)).toContain('· 100–150 USD');
   });
 
-  it('agrupa por pestaña, limita a 3, numera solo productos y enlaza a /search', () => {
+  it('agrupa por pestaña, limita a 3, numera solo productos y enlaza a /s', () => {
     const rows = Array.from({ length: 5 }, (_, i) =>
       sug({ id: `p${i}`, title: `P${i}` })
     );
@@ -59,7 +59,7 @@ describe('formato de resultados', () => {
     expect(text).not.toContain('P3');
     expect(text).toContain('• <b>Plomería</b>');
     expect(text).toContain('responde con su número');
-    expect(text).toContain('https://app.test/search?q=pollo%20asado');
+    expect(text).toContain('https://app.test/s?q=pollo%20asado');
   });
 
   it('sin productos no invita a pedir', () => {

@@ -69,7 +69,7 @@ export function formatSearchReply(
   const serviceRows = suggestions
     .filter((s) => s.tab === 'servicios')
     .slice(0, MAX_PER_TAB);
-  const link = `${webUrl}/search?q=${encodeURIComponent(query)}`;
+  const link = `${webUrl}/s?q=${encodeURIComponent(query)}`;
   const order = productIds.length
     ? `\n\n👉 Para pedir un producto, toca su botón o responde con su número (por ejemplo: <b>1</b>).`
     : '';
@@ -100,7 +100,7 @@ export function formatSearchReply(
 
 /**
  * Búsqueda y pedidos por Telegram: el texto libre se busca igual que en
- * /search; si hay un pedido en curso o el mensaje es el número de un
+ * /s; si hay un pedido en curso o el mensaje es el número de un
  * resultado, lo atiende el flujo de pedido (requiere cuenta vinculada).
  */
 @Injectable()

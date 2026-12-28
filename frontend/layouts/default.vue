@@ -9,9 +9,9 @@
        visitantes anónimos), no mostramos sidebar/header de usuario — solo
        el contenido de la página, igual que el layout 'public'. -->
   <div v-else-if="!isAuthenticated" class="min-h-app">
-    <!-- /search es pública (solo lectura): el visitante ve una barra mínima con
+    <!-- /s (Descubrir) es pública (solo lectura): el visitante ve una barra mínima con
          entrar/registrarse y el carrito, no el backoffice. -->
-    <template v-if="route.path === '/search'">
+    <template v-if="route.path === '/s'">
       <GuestTopBar />
       <main class="py-8">
         <div class="px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">

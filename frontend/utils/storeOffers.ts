@@ -1,4 +1,4 @@
-// "Mismo producto en otras tiendas" (/search): resumen para la tarjeta y filas
+// "Mismo producto en otras tiendas" (/s): resumen para la tarjeta y filas
 // comparables para el detalle, como la comparación de iFood o Uber Eats.
 
 import { getOpenStatus, parseBusinessHours, type OpenStatus } from './businessHours'

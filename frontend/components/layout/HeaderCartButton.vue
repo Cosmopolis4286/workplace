@@ -23,8 +23,8 @@ import { useRoute } from 'vue-router'
 import { ShoppingCartIcon } from '@heroicons/vue/24/outline'
 import { useCart } from '~/composables/catalog/useCart'
 
-// Siempre a mano en /search; en el resto de páginas solo si hay algo en el carrito.
+// Siempre a mano en /s; en el resto de páginas solo si hay algo en el carrito.
 const route = useRoute()
 const { totalItems, openCart } = useCart()
-const visible = computed(() => totalItems.value > 0 || route.path.startsWith('/search'))
+const visible = computed(() => totalItems.value > 0 || route.path === '/s')
 </script>

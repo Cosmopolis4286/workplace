@@ -4,6 +4,10 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Descubrir pasa de `/search` a `/s` (2026-12-28)
+- La página de Descubrir (productos, servicios, empleos y negocios) ahora vive en **`/s`**, como en las tiendas en línea (`/s?tab=servicios&q=plomero`). Se actualizaron el menú, la barra inferior, la cabecera, los accesos del dashboard, las notificaciones, el resumen del canal y los enlaces del bot de Telegram.
+- **Los enlaces viejos siguen funcionando:** `/search?…` redirige a `/s?…` conservando la búsqueda y la pestaña, también para quien llega sin sesión. La API (`/api/search/suggest`) no cambia.
+
 ### «Búsqueda» pasa a llamarse «Descubrir» (2026-12-28)
 - En el menú lateral había dos lupas seguidas: el campo «Buscar en el menú…» y el ítem «Búsqueda» (`/search`). El ítem ahora se llama **Descubrir** y usa un icono de globo; el campo del menú conserva la lupa. Cambia igual en la barra inferior del móvil y en el título de la cabecera. La ruta sigue siendo `/search` (los enlaces compartidos no se rompen).
 - Se renombró `waitingLabel` de `utils/driverAvailable.ts` a `deliveryWaitingLabel`: chocaba con el de `useWorkQueue` y Nuxt avisaba de importaciones duplicadas.

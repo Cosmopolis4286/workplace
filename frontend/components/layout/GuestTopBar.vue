@@ -34,7 +34,7 @@ import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 
 // Barra mínima para quien llega sin sesión a una página pública con el layout
-// del backoffice (hoy: /search). Tras entrar vuelve a la misma búsqueda.
+// del backoffice (hoy: /s). Tras entrar vuelve a la misma búsqueda.
 const route = useRoute()
 const loginTo = computed(() => `/login?redirect=${encodeURIComponent(route.fullPath)}`)
 </script>

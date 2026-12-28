@@ -467,7 +467,7 @@
               </NuxtLink>
               <NuxtLink
                 v-if="req.status === 'CLOSED' && req.serviceId"
-                :to="`/search?tab=servicios&service=${req.serviceId}`"
+                :to="`/s?tab=servicios&service=${req.serviceId}`"
                 class="flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold bg-white text-blue-700 ring-1 ring-blue-200 hover:bg-blue-50 flex-shrink-0"
               >
                 Volver a contratar

@@ -191,14 +191,14 @@ export function useGlobalSearch() {
   function goToSuggestion(s: SearchSuggestion) {
     addRecentTerm(s.title)
     clear()
-    navigateTo(`/search?tab=${s.tab}&q=${encodeURIComponent(s.title)}`)
+    navigateTo(`/s?tab=${s.tab}&q=${encodeURIComponent(s.title)}`)
   }
 
   function goToTabWithQuery(tab: SearchTabKey) {
     const q = query.value.trim()
     if (q) addRecentTerm(q)
     clear()
-    navigateTo(`/search?tab=${tab}${q ? `&q=${encodeURIComponent(q)}` : ''}`)
+    navigateTo(`/s?tab=${tab}${q ? `&q=${encodeURIComponent(q)}` : ''}`)
   }
 
   function applyRecentTerm(term: string) {

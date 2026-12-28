@@ -29,7 +29,7 @@
       <p class="text-sm font-medium text-gray-700">No tienes pedidos aún</p>
       <p class="text-xs text-gray-400 mt-1">Cuando hagas un pedido, aparecerá aquí</p>
       <NuxtLink
-        to="/search"
+        to="/s"
         class="inline-flex items-center gap-1 mt-3 text-xs font-semibold text-blue-600 hover:text-blue-700"
       >
         <MagnifyingGlassIcon class="w-3.5 h-3.5" />

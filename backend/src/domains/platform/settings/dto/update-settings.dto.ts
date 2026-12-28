@@ -70,7 +70,7 @@ export class UpdateCommerceInfoDto {
   @MaxLength(60)
   type?: string;
 
-  // Ramo del negocio: decide en qué grupo aparece la tienda en /search.
+  // Ramo del negocio: decide en qué grupo aparece la tienda en /s.
   @IsOptional()
   @IsEnum(CommerceSector, { message: 'Elige un ramo de la lista' })
   sector?: CommerceSector;

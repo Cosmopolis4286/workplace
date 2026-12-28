@@ -247,7 +247,7 @@
       @save="handleSaveProduct"
     />
 
-    <!-- Patrocinar un producto en /search -->
+    <!-- Patrocinar un producto en /s -->
     <PromoteProductModal
       :is-open="promoteProduct !== null"
       :product="promoteProduct"
