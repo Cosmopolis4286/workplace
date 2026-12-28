@@ -9,7 +9,7 @@ export interface AvailableDelivery {
 }
 
 /** Cuánto lleva esperando repartidor: «recién», «hace 12 min», «hace 2 h», «hace 3 días». */
-export function waitingLabel(createdAt: string, now: Date = new Date()): string {
+export function deliveryWaitingLabel(createdAt: string, now: Date = new Date()): string {
   const minutes = Math.max(0, Math.floor((now.getTime() - new Date(createdAt).getTime()) / 60_000))
   if (minutes < 2) return 'recién'
   if (minutes < 60) return `hace ${minutes} min`

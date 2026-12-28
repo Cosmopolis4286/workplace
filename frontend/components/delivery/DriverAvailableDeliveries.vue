@@ -8,7 +8,7 @@
           <p class="text-sm font-medium text-gray-900 truncate">#{{ d.orderNumber }} · {{ d.commerceName }}</p>
           <p class="text-xs text-gray-500 truncate">📍 {{ d.deliveryAddress }}</p>
           <p class="text-xs text-gray-400">
-            {{ waitingLabel(d.createdAt) }}<template v-if="Number(d.deliveryFee) > 0"> · envío ${{ Number(d.deliveryFee).toFixed(2) }}</template><template v-if="d.estimatedTime"> · ~{{ d.estimatedTime }} min</template>
+            {{ deliveryWaitingLabel(d.createdAt) }}<template v-if="Number(d.deliveryFee) > 0"> · envío ${{ Number(d.deliveryFee).toFixed(2) }}</template><template v-if="d.estimatedTime"> · ~{{ d.estimatedTime }} min</template>
           </p>
         </div>
         <button
@@ -25,7 +25,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useApi } from '~/composables/core/useApi'
-import { claimErrorMessage, waitingLabel, type AvailableDelivery } from '~/utils/driverAvailable'
+import { claimErrorMessage, deliveryWaitingLabel, type AvailableDelivery } from '~/utils/driverAvailable'
 
 const emit = defineEmits<{ claimed: [] }>()
 

@@ -75,13 +75,10 @@
       </div>
 
       <template v-else>
-      <!-- Búsqueda -->
-      <NavLink to="/search" label="Búsqueda" :dark="dark" :collapsed="collapsed" @click="$emit('navigate')">
-        <template #icon>
-          <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
-          </svg>
-        </template>
+      <!-- Descubrir (/search): el buscador de productos, servicios y negocios.
+           Con otro nombre e icono que el filtro del menú (la lupa de arriba). -->
+      <NavLink to="/search" label="Descubrir" :dark="dark" :collapsed="collapsed" @click="$emit('navigate')">
+        <template #icon><GlobeAltIcon class="h-5 w-5" /></template>
       </NavLink>
 
       <!-- Top-level items -->
@@ -99,7 +96,7 @@
         </NavLink>
       </template>
 
-      <!-- Separa lo fijo (Búsqueda/Dashboard/IA) de las secciones colapsables -->
+      <!-- Separa lo fijo (Descubrir/Dashboard/IA) de las secciones colapsables -->
       <div v-if="!collapsed && groupSections.length > 0" class="my-2 mx-1.5 h-px" :class="dark ? 'bg-white/10' : 'bg-gray-100'" />
 
       <!-- Grouped sections (Mi Catálogo, Mi Actividad, Ventas & Analytics, Operaciones, Empresa) -->
@@ -191,7 +188,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
-import { MagnifyingGlassIcon } from '@heroicons/vue/24/outline'
+import { GlobeAltIcon, MagnifyingGlassIcon } from '@heroicons/vue/24/outline'
 import { useRoute } from 'vue-router'
 import { MAX_QUICK_ACCESS, type QuickAccessCandidate } from '~/composables/dashboard/useQuickAccess'
 import { NAV_ICONS } from '~/config/sidebarNavIcons'
@@ -236,7 +233,7 @@ function sectionHasActiveRoute(section: { items: { to: string }[] }): boolean {
 
 // Ítem activo de TODO el menú: el de ruta más específica (así /users/123
 // enciende "Usuarios" y nunca se prenden dos a la vez). El buscador de
-// Búsqueda (/search) no es un ítem del árbol y se compara aparte.
+// Descubrir (/search) no es un ítem del árbol y se compara aparte.
 const allItems = computed(() => sections.value.flatMap((s) => s.items))
 const activeTo = computed(() => findActiveTo(route.path, allItems.value))
 
