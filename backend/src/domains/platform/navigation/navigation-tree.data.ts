@@ -174,7 +174,7 @@ export const NAVIGATION_TREE: NavSectionDef[] = [
       {
         id: 'rides',
         to: '/rides',
-        label: 'Corridas y Fletes',
+        label: 'Transporte y Fletes',
         icon: 'rides',
         order: 4,
         // Sin requiresModule: PEDIR una corrida o flete es de cualquier

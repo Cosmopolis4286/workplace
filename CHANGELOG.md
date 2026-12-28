@@ -9,6 +9,9 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 - **Empleos sin resultado:** nueva tarjeta **«¿Todavía no hay? Que te avisemos»** con **Avísame cuando haya**. Guardas la búsqueda («cajero», «chef en Caracas») y, cuando alguien publica un empleo que incluye todas esas palabras (en título, descripción, etiquetas o lugar, sin importar tildes), te llega una notificación que abre la búsqueda. Hasta 5 alertas por persona; se ven y se quitan desde la misma tarjeta. Una persona recibe un solo aviso por empleo, nunca el empleador por su propio empleo, y un fallo al avisar no frena la publicación.
 - API nueva: `GET /jobs/alerts/mine`, `POST /jobs/alerts` (idempotente) y `DELETE /jobs/alerts/:id`; solo cada persona ve y borra las suyas. Migración `20261229150000_job_alerts`.
 
+### «Corridas y Fletes» pasa a llamarse «Transporte y Fletes» (2026-12-29)
+- El menú, el encabezado de la página y el panel principal usan ahora el nombre «Transporte y Fletes»; es solo el nombre, la ruta y el funcionamiento no cambian.
+
 ### Descubrir: compartir una búsqueda por WhatsApp (2026-12-28)
 - Cuando hay algo concreto que compartir (un texto buscado o un ramo elegido), sobre los resultados aparecen **Compartir por WhatsApp** y **Copiar enlace**. El mensaje dice qué se encontró («Mira lo que encontré en WorkPlace: «queso» 👉 …») y el enlace abre Descubrir con la misma búsqueda.
 - El enlace lleva el texto, la pestaña (si no es productos) y el **ramo** (`/s?q=queso&sector=GROCERY`); quien lo abre —con o sin cuenta— ve lo mismo. Un ramo que llega por enlace manda sobre el que la persona tenía guardado, sin cambiárselo.
