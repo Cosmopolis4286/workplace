@@ -9,6 +9,11 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 - **Empleos sin resultado:** nueva tarjeta **«¿Todavía no hay? Que te avisemos»** con **Avísame cuando haya**. Guardas la búsqueda («cajero», «chef en Caracas») y, cuando alguien publica un empleo que incluye todas esas palabras (en título, descripción, etiquetas o lugar, sin importar tildes), te llega una notificación que abre la búsqueda. Hasta 5 alertas por persona; se ven y se quitan desde la misma tarjeta. Una persona recibe un solo aviso por empleo, nunca el empleador por su propio empleo, y un fallo al avisar no frena la publicación.
 - API nueva: `GET /jobs/alerts/mine`, `POST /jobs/alerts` (idempotente) y `DELETE /jobs/alerts/:id`; solo cada persona ve y borra las suyas. Migración `20261229150000_job_alerts`.
 
+### Descubrir: tarjetas de producto más limpias (2026-12-28)
+- **Precios consistentes:** «$2,1», «$7,2» y «$9,5» ahora salen «$2,10», «$7,20» y «$9,50» (enteros siguen sin decimales: «$10»). También en el envío y en «otras tiendas desde…».
+- **El envío ya no se corta:** «Envío desde $1 · 2 zonas · Envi…» pasa a «🛵 Envío desde $1 · ~30 min · Gratis desde $20», sin el número de zonas (queda en la página de la tienda) y con hasta dos líneas.
+- **Etiquetas sin pisarse:** la categoría y «Nuevo/Popular» comparten fila; un nombre largo («Plomería y electricidad») se recorta en lugar de montarse sobre el otro, y ya no sale una etiqueta vacía si el producto no tiene categoría.
+
 ### «Corridas y Fletes» pasa a llamarse «Transporte y Fletes» (2026-12-29)
 - El menú, el encabezado de la página y el panel principal usan ahora el nombre «Transporte y Fletes»; es solo el nombre, la ruta y el funcionamiento no cambian.
 

@@ -29,20 +29,20 @@
         class="absolute bottom-2 left-2 rounded-full bg-black/70 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white"
       >Patrocinado</span>
 
-      <!-- Categoría badge (top-left) -->
-      <div class="absolute top-2 left-2">
+      <!-- Categoría (izquierda) y Nuevo / Popular (derecha, determinístico): en
+           una sola fila para que un nombre largo se recorte en vez de pisar al otro -->
+      <div v-if="product.category?.name || badge" class="absolute inset-x-2 top-2 flex items-start justify-between gap-1">
         <span
-          class="text-[10px] font-bold px-2 py-0.5 rounded-full text-white shadow-sm"
+          v-if="product.category?.name"
+          class="min-w-0 truncate text-[10px] font-bold px-2 py-0.5 rounded-full text-white shadow-sm"
           :style="{ backgroundColor: product.category?.color || '#ef4444' }"
+          :title="product.category.name"
         >
-          {{ product.category?.name }}
+          {{ product.category.name }}
         </span>
-      </div>
-
-      <!-- Badge Nuevo / Popular (top-right, determinístico) -->
-      <div v-if="badge" class="absolute top-2 right-2">
         <span
-          class="text-[10px] font-bold px-2 py-0.5 rounded-full text-white shadow-sm"
+          v-if="badge"
+          class="ml-auto flex-shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full text-white shadow-sm"
           :class="badge === 'Nuevo' ? 'bg-emerald-500' : 'bg-orange-500'"
         >
           {{ badge }}
@@ -108,7 +108,7 @@
           <span class="h-1.5 w-1.5 rounded-full flex-shrink-0" :class="openStatus.open ? 'bg-green-500' : 'bg-gray-400'" aria-hidden="true" />
           <span class="truncate">{{ openStatus.label }}</span>
         </p>
-        <p v-if="deliverySummary" class="text-[11px] text-gray-500 truncate">{{ deliverySummary }}</p>
+        <p v-if="deliverySummary" class="text-[11px] leading-snug text-gray-500 line-clamp-2">🛵 {{ deliverySummary }}</p>
         <p
           v-if="otherStoresLabel"
           class="text-[11px] font-semibold truncate"
@@ -225,7 +225,7 @@ import { useExchangeRates } from '~/composables/wallets/useExchangeRates'
 import { useCart } from '~/composables/catalog/useCart'
 import OwnerActionsBar from '~/components/search/OwnerActionsBar.vue'
 import { getOpenStatus, parseBusinessHours } from '~/utils/businessHours'
-import { buildDeliveryChips } from '~/utils/storeDelivery'
+import { cardDeliveryLine, cardPrice } from '~/utils/storeDelivery'
 import { isCheaperElsewhere, offersLabel } from '~/utils/storeOffers'
 
 import { discountPercent, previousPrice } from '~/utils/promo'
@@ -268,11 +268,7 @@ const storeLink = computed(() => {
 const openStatus = computed(() => getOpenStatus(parseBusinessHours(props.product.commerce?.businessHours)))
 const isClosed = computed(() => openStatus.value?.open === false)
 const deliverySummary = computed(() =>
-  buildDeliveryChips(props.product.commerce?.settings, (n: number) => `$${formatPrice(n)}`)
-    .filter(c => c.key === 'delivery' || c.key === 'free' || c.key === 'eta')
-    .slice(0, 2)
-    .map(c => c.text)
-    .join(' · '),
+  cardDeliveryLine(props.product.commerce?.settings, (n: number) => `$${formatPrice(n)}`),
 )
 
 const otherStoresLabel = computed(() => offersLabel(props.product.offers, n => `$${formatPrice(n)}`))
@@ -300,7 +296,5 @@ const convertedPrice = computed(() => {
   return props.product.price * defaultRate.value.rateToUsd
 })
 
-function formatPrice(price: number): string {
-  return new Intl.NumberFormat('es-CO', { minimumFractionDigits: 0 }).format(price)
-}
+const formatPrice = cardPrice
 </script>
