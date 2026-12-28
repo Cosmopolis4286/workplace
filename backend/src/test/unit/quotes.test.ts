@@ -84,7 +84,14 @@ describe('QuotesService', () => {
     },
   };
   const notifications: any = { createForUser: jest.fn() };
-  const service = new QuotesService(prisma, notifications);
+  const capabilities: any = {
+    resolve: jest.fn().mockResolvedValue({
+      HAS_COMMERCE: true,
+      HAS_BUSINESS_PROFILE: true,
+      HAS_PROFESSIONAL_PROFILE: false,
+    }),
+  };
+  const service = new QuotesService(prisma, notifications, capabilities);
   const future = new Date(Date.now() + 3 * 86_400_000);
   const row = (over: Record<string, unknown> = {}) => ({
     id: 'q1',
@@ -137,6 +144,20 @@ describe('QuotesService', () => {
       } as any)
     ).rejects.toThrow(/presupuestos abiertos/);
     expect(prisma.quote.create).not.toHaveBeenCalled();
+  });
+
+  it('un usuario sin perfil de negocio ni profesional no puede armar presupuestos', async () => {
+    capabilities.resolve.mockResolvedValueOnce({
+      HAS_COMMERCE: false,
+      HAS_BUSINESS_PROFILE: false,
+      HAS_PROFESSIONAL_PROFILE: false,
+    });
+    await expect(
+      service.create('u1', {
+        title: 'Instalación',
+        items: [{ name: 'Mano de obra', quantity: 1, unitPrice: 40 }],
+      } as any)
+    ).rejects.toThrow(/negocios y profesionales/);
   });
 
   it('la vista pública no expone el dueño ni sus datos de contacto', async () => {

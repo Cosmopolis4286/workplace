@@ -355,6 +355,46 @@ describe('NavigationService', () => {
     expect(companySection?.items.find((i) => i.id === 'jobs')).toBeDefined();
   });
 
+  it('un cliente sin perfil no ve Oportunidades ni Presupuestos; quien ofrece sí', async () => {
+    permissionsService.getRolePermissions.mockResolvedValue([
+      'opportunities:view',
+    ]);
+    planLimitsService.getPlanLimits.mockResolvedValue({
+      effectiveModules: [],
+      categoryName: null,
+    });
+    const ids = async (role: Role, caps: CapabilityMap) => {
+      currentCapabilities = caps;
+      const r = await service.buildNavigationForUser({ id: 'u1', role });
+      return r.sections.flatMap((sec) => sec.items.map((i) => i.id));
+    };
+
+    const cliente = await ids(Role.NORMAL, NONE);
+    expect(cliente).not.toContain('opportunities');
+    expect(cliente).not.toContain('quotes');
+
+    const independiente = await ids(
+      Role.PROFESIONAL,
+      PROFESSIONAL_WITHOUT_COMMERCE
+    );
+    expect(independiente).toContain('opportunities');
+    expect(independiente).toContain('quotes');
+
+    const comercio = await ids(Role.PROFESIONAL, BUSINESS_WITH_COMMERCE);
+    expect(comercio).toContain('quotes');
+  });
+
+  it('el acceso directo por URL también exige un perfil: /jobs, /opportunities y /presupuestos', () => {
+    // El middleware de módulos del frontend deja pasar a NORMAL, así que el
+    // bloqueo de la ruta tiene que venir de las capacidades.
+    const { routeAnyCapabilities } = service.getRouteMaps();
+    for (const route of ['/jobs', '/opportunities', '/presupuestos']) {
+      expect(routeAnyCapabilities[route]).toEqual(
+        expect.arrayContaining(['HAS_COMMERCE', 'HAS_PROFESSIONAL_PROFILE'])
+      );
+    }
+  });
+
   it('excludes NORMAL from /orders but includes /my-orders (rolesOnly)', async () => {
     permissionsService.getRolePermissions.mockResolvedValue(['orders:view']);
     planLimitsService.getPlanLimits.mockResolvedValue({

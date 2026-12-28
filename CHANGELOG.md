@@ -10,6 +10,12 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 - **Seguridad:** no deja pasar teléfonos, correos ni enlaces en los detalles (la conversación se hace dentro de WorkPlace); la fecha se cuenta con el calendario de Caracas, hasta 90 días adelante; confirmar dos veces no envía dos solicitudes; un botón viejo no puede saltarse pasos.
 - El prestador recibe el aviso de siempre y te avisamos por Telegram cuando responda. Sin migración.
 
+### Auditoría de accesos de un usuario normal (2026-12-28)
+- **Oportunidades** (demanda de servicios por zona) y **Presupuestos** ya no aparecen en el menú de un cliente sin perfil: son herramientas de quien vende o presta un servicio. Se muestran si la cuenta tiene un comercio, un perfil de negocio o uno profesional.
+- **`/jobs` («Mis Empleos», publicar vacantes) se abría escribiendo la dirección** aunque el menú la escondía, porque el filtro de módulos del frontend deja pasar a los clientes. Ahora la ruta también exige un perfil y un cliente vuelve al inicio. Lo mismo para `/opportunities` y `/presupuestos`.
+- **Crear un presupuesto** por la API también exige ese perfil (antes cualquier cuenta podía): responde 403 con un mensaje claro.
+- Sin cambios para comercios y profesionales; probado con la bodega y el independiente demo.
+
 ### El repartidor toma las entregas pendientes de su comercio (2026-12-28)
 - **Antes:** una entrega nueva sin repartidor esperaba a que el comercio se la asignara a mano, uno por uno.
 - **Ahora, en «Mis Entregas»:** bloque «Entregas por tomar» con las entregas pendientes de su comercio (dirección, zona, envío, cuánto llevan esperando) y un botón **Tomar**. La primera persona que la toma se la queda; si otra se adelantó, se lo dice.
