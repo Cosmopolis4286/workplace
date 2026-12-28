@@ -1220,6 +1220,10 @@ model Delivery {
   // repartidor. Sin él, el repartidor no puede marcarla entregada (el
   // comercio sí, desde su panel).
   deliveryCode    String?
+  // Avisos de demora ya enviados (uno de cada tipo por entrega, ver LateDeliveryScheduler):
+  // sin repartidor tras un rato, y en curso pasada su hora estimada.
+  unassignedAlertSentAt DateTime?
+  lateAlertSentAt       DateTime?
   // Motivo cuando el repartidor la marca FAILED (cliente ausente, dirección errada...).
   failureReason   String?
   // Lo que el repartidor dice haber cobrado al entregar, para conciliar con

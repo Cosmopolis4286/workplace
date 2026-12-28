@@ -1006,6 +1006,60 @@ export class NotificationsService {
    * Al repartidor (a su cuenta, no al comercio): le asignaron una entrega. Sin
    * este aviso solo se enteraba si abría "Mis entregas" por su cuenta.
    */
+  // Entrega que lleva rato sin repartidor: al comercio.
+  async notifyDeliveryUnassigned(
+    commerceId: string,
+    input: { orderNumber: string; minutes: number }
+  ) {
+    return this.create(commerceId, {
+      type: NotificationType.DELIVERY,
+      title: `⏳ Entrega #${input.orderNumber} sin repartidor`,
+      message: `Lleva ${input.minutes} min sin que nadie la tome. Asígnala a un repartidor o espera a que alguno la tome.`,
+      color: 'yellow',
+      link: '/delivery',
+      metadata: { orderNumber: input.orderNumber, lateKind: 'UNASSIGNED' },
+    });
+  }
+
+  // Entrega en curso que pasó su tiempo previsto: al comercio.
+  async notifyDeliveryDelayed(
+    commerceId: string,
+    input: { orderNumber: string; driverName: string | null }
+  ) {
+    return this.create(commerceId, {
+      type: NotificationType.DELIVERY,
+      title: `⏰ Entrega #${input.orderNumber} demorada`,
+      message: `Pasó el tiempo previsto${input.driverName ? ` y ${input.driverName} aún no la entrega` : ''}. Puedes escribirle por el chat de la entrega.`,
+      color: 'red',
+      link: '/delivery',
+      metadata: { orderNumber: input.orderNumber, lateKind: 'LATE' },
+    });
+  }
+
+  // Al cliente: que no tenga que adivinar si su pedido se perdió.
+  async notifyCustomerDeliveryDelayed(
+    customerUserId: string,
+    input: { deliveryId: string; orderNumber: string; commerceName: string }
+  ) {
+    return this.createForUser(
+      customerUserId,
+      {
+        type: NotificationType.DELIVERY,
+        title: `⏰ Tu pedido #${input.orderNumber} de ${input.commerceName} se está demorando`,
+        message:
+          'Va más lento de lo previsto. Mira dónde va en el seguimiento o escríbele al repartidor por el chat.',
+        color: 'yellow',
+        link: `/delivery-tracking/${input.deliveryId}`,
+        metadata: {
+          deliveryId: input.deliveryId,
+          orderNumber: input.orderNumber,
+          lateKind: 'LATE',
+        },
+      },
+      { telegram: true }
+    );
+  }
+
   async notifyDriverAssigned(
     driverUserId: string,
     input: {
