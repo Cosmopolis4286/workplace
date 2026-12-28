@@ -112,6 +112,8 @@ export interface Delivery {
   failureReason?: string | null
   amountCollected?: number | null
   collectedMethod?: DeliveryCollectionMethod | null
+  /** Nombre del archivo de la foto de prueba (solo indica que existe). */
+  proofPhoto?: string | null
   createdAt: string
   updatedAt: string
 }

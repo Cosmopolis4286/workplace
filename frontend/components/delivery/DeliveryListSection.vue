@@ -103,6 +103,12 @@
           <p v-if="delivery.status === 'DELIVERED' && delivery.collectedMethod" class="text-green-700">
             Cobrado: {{ DELIVERY_COLLECTION_LABELS[delivery.collectedMethod] }}<template v-if="delivery.collectedMethod !== 'PREPAID'"> · ${{ Number(delivery.amountCollected ?? 0).toFixed(2) }}</template>
           </p>
+          <button
+            v-if="delivery.proofPhoto"
+            type="button"
+            class="text-blue-600 hover:underline"
+            @click="openProof(delivery.id)"
+          >📷 Ver foto de la entrega</button>
           <p v-if="delivery.status === 'FAILED' && delivery.failureReason" class="text-red-600">
             No entregada: "{{ delivery.failureReason }}"
           </p>
@@ -150,6 +156,7 @@
 
 <script setup lang="ts">
 import { toWhatsappNumber } from '~/utils/fiadoReminder'
+import { useDeliveryProof } from '~/composables/delivery/useDeliveryProof'
 import { commerceToCustomerText, commerceToDriverText, deliveryWhatsappUrl } from '~/utils/deliveryWhatsapp'
 import {
   TruckIcon, MapPinIcon, ClockIcon, PlusIcon, UserPlusIcon,
@@ -190,6 +197,8 @@ function driverWhatsappUrl(delivery: Delivery): string | null {
     }),
   )
 }
+
+const { openProof } = useDeliveryProof()
 
 defineProps<{
   deliveries: Delivery[]

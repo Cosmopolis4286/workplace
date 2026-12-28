@@ -1220,6 +1220,8 @@ model Delivery {
   // repartidor. Sin él, el repartidor no puede marcarla entregada (el
   // comercio sí, desde su panel).
   deliveryCode    String?
+  // Foto de prueba de entrega (nombre de archivo en private-uploads/delivery-proofs)
+  proofPhoto      String?
   // Avisos de demora ya enviados (uno de cada tipo por entrega, ver LateDeliveryScheduler):
   // sin repartidor tras un rato, y en curso pasada su hora estimada.
   unassignedAlertSentAt DateTime?
