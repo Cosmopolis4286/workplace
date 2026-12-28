@@ -4,6 +4,10 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Datos demo para Nexo Comunidad (2026-12-28)
+- El seed demo ahora carga Nexo de Casacoima: 9 publicaciones de todos los tipos (una resuelta y una en revisión para probar la moderación), comentarios con un «me ayudó», vecinos que se siguen, un capitán de zona y un aviso de existencias de la bodega. Así «Hoy en Casacoima» y la cola del capitán no salen vacíos.
+- Es idempotente y no pisa nada: si ya está la publicación demo de referencia no repite, y Nexo solo se enciende si nadie había definido el ajuste.
+
 ### Pedir de nuevo en los pedidos de comida (2026-12-27)
 - **Botón «🔁 Pedir de nuevo»** en *Mis Pedidos → Comida* para los pedidos entregados o cancelados: llena el carrito con lo que se pidió, con el **precio y la disponibilidad de hoy** (nunca el precio viejo), y avisa de lo que ya no está o cambió de precio. Es lo mismo que ya existía para los pedidos de catálogo.
 - Los pedidos en curso no tienen el botón (repetirlos duplicaría el pedido).
