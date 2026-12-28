@@ -36,6 +36,23 @@ describe('community.util', () => {
     it('no marca una palabra que solo contiene la raíz', () => {
       // «pastoreo» o «misal» no son «pastor» / «misa» como palabra completa.
       expect(reviewReasonFor('Vendo pastoreo de cabras')).toBeNull();
+    });
+
+    it('las groserías e insultos van a revisión, con o sin tildes y letras repetidas', () => {
+      expect(reviewReasonFor('Vendo moto, el que no compre es un IDIOTA')).toBe(
+        'posible lenguaje inapropiado'
+      );
+      expect(reviewReasonFor('qué puuuuta vaina')).toBe(
+        'posible lenguaje inapropiado'
+      );
+      expect(reviewReasonFor('Eres un estúpido')).toMatch(/inapropiado/);
+    });
+
+    it('no marca palabras inocentes que se parecen', () => {
+      expect(
+        reviewReasonFor('Vendo cono de helado y una perra cachorro')
+      ).toBeNull();
+      expect(reviewReasonFor('Computadora usada, sin disputa')).toBeNull();
       expect(reviewReasonFor('Gracias a Dios llegó el gas')).toBeNull();
     });
 
