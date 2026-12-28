@@ -4,6 +4,12 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Avisos de entregas demoradas o sin repartidor (2026-12-28)
+- **Sin repartidor:** si una entrega lleva 15 min pendiente sin que nadie la tome, el comercio recibe «Entrega sin repartidor» para que la asigne o llame a alguien.
+- **Demorada:** si una entrega ya en curso pasa su tiempo previsto (45 min si no se indicó) más 15 min de margen, el comercio recibe «Entrega demorada» y el cliente con cuenta un aviso (campana y Telegram) con el enlace al seguimiento, para que no tenga que adivinar si su pedido se perdió.
+- **Un solo aviso de cada tipo por entrega** (compuerta atómica en la base de datos, sin duplicados aunque haya dos instancias). No avisa de entregas entregadas, canceladas o falladas, ni de las abiertas hace más de 12 h (datos olvidados).
+- Revisión cada 5 minutos. Migración: dos columnas nuevas en `deliveries` (`unassignedAlertSentAt`, `lateAlertSentAt`), sin riesgo para los datos existentes.
+
 ### El pedido pasa a «entregado» solo cuando el repartidor completa la entrega (2026-12-28)
 - **Antes:** cuando el repartidor entregaba un pedido de catálogo, el pedido seguía «en curso» hasta que el comercio se acordara de marcarlo entregado; mientras tanto el comprador no recibía aviso y el plazo para confirmar no empezaba.
 - **Ahora:** cada 10 minutos se revisan los pedidos en curso cuya entrega ya fue completada: se marcan entregados (con la hora real de la entrega) y el comprador recibe «Tu pedido fue entregado» con el plazo de 72 h para confirmar o reportar un problema.
