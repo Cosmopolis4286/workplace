@@ -45,6 +45,8 @@ import {
   productMatchKey,
 } from '../../../common/utils/product-match.util';
 import {
+  distanceMeters,
+  estimatedMinutes,
   sortByLogistics,
   type LogisticsCandidate,
 } from './catalog-logistics.util';
@@ -151,6 +153,8 @@ export const CATALOG_AUTO_CLOSE_HOURS = 72;
 
 // Cuántas coincidencias se puntúan por relevancia antes de paginar.
 const RELEVANCE_CANDIDATES = 300;
+// Tiendas que se ordenan en memoria para la tira «cerca de ti».
+const NEARBY_CANDIDATES = 200;
 
 function attachProductRating<
   T extends {
@@ -437,6 +441,102 @@ export class CatalogService {
         type: c.type,
         productCount: c._count.products,
       })),
+    };
+  }
+
+  /**
+   * Tiendas cerca del comprador para la tira de Descubrir: abiertas primero y,
+   * dentro de cada grupo, la más cercana. La distancia sale de la ubicación que
+   * el comprador guardó en su cuenta; sin ella (o sin sesión) no se inventa:
+   * `located` es false, `distanceMeters` va en null y el orden cae a lo más
+   * reciente. Nunca se devuelven las coordenadas de la tienda, solo la distancia
+   * redondeada a 100 m.
+   */
+  async getNearbyCommerces(
+    viewerId: string | undefined,
+    kind?: CatalogKind,
+    sector?: CommerceSector,
+    limitRaw?: number
+  ) {
+    const limit = Math.min(12, Math.max(1, Math.floor(limitRaw ?? 8) || 8));
+    const productFilter = {
+      ...publicProductWhere(undefined, sector),
+      ...kindWhere(kind),
+    };
+    const [rows, viewer] = await Promise.all([
+      this.prisma.commerce.findMany({
+        where: {
+          user: { isActive: true },
+          products: { some: productFilter },
+        },
+        take: NEARBY_CANDIDATES,
+        orderBy: { createdAt: 'desc' },
+        select: {
+          id: true,
+          name: true,
+          slug: true,
+          isPublic: true,
+          type: true,
+          storeLogo: true,
+          avgRating: true,
+          reviewsCount: true,
+          latitude: true,
+          longitude: true,
+          businessHours: true,
+          createdAt: true,
+          settings: {
+            select: {
+              platformDelivery: true,
+              pickupEnabled: true,
+              deliveryZones: true,
+              avgPrepTime: true,
+              avgDeliveryTime: true,
+            },
+          },
+          _count: { select: { products: { where: productFilter } } },
+        },
+      }),
+      viewerId
+        ? this.prisma.user.findUnique({
+            where: { id: viewerId },
+            select: { latitude: true, longitude: true },
+          })
+        : Promise.resolve(null),
+    ]);
+
+    const from =
+      viewer?.latitude != null && viewer?.longitude != null
+        ? { lat: viewer.latitude, lng: viewer.longitude }
+        : null;
+
+    const candidates = rows.map((c) => ({
+      ...c,
+      openNow: isOpenNow(c.businessHours),
+      avgPrepTime: c.settings?.avgPrepTime,
+      avgDeliveryTime: c.settings?.avgDeliveryTime,
+    }));
+    const ranked = sortByLogistics(candidates, 'nearest', from).slice(0, limit);
+
+    return {
+      located: from !== null,
+      data: ranked.map((c) => {
+        const meters = distanceMeters(from, c);
+        return {
+          id: c.id,
+          name: c.name,
+          slug: c.isPublic ? c.slug : null,
+          type: c.type,
+          storeLogo: c.storeLogo,
+          avgRating: c.avgRating,
+          reviewsCount: c.reviewsCount,
+          openNow: c.openNow,
+          distanceMeters:
+            meters === null ? null : Math.round(meters / 100) * 100,
+          etaMinutes: estimatedMinutes(c),
+          delivery: deliveryOffer(c.settings),
+          productCount: c._count.products,
+        };
+      }),
     };
   }
 

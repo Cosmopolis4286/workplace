@@ -82,6 +82,13 @@
         :tab-labels="tabLabels"
         @go="goToTabKeepingQuery"
       />
+      <NearbyStoresStrip
+        v-if="showNearbyStores"
+        :stores="nearbyStores"
+        :located="nearbyLocated"
+        :active-commerce-id="pActiveCommerceId"
+        @select="pFilterByCommerce"
+      />
       <div class="flex gap-6 items-start">
 
         <ProductsSidebar
@@ -395,6 +402,8 @@ import ProductsSidebar from '~/components/search/ProductsSidebar.vue'
 import ServicesSidebar from '~/components/search/ServicesSidebar.vue'
 import JobsSidebar from '~/components/search/JobsSidebar.vue'
 import ProductsResults from '~/components/search/ProductsResults.vue'
+import NearbyStoresStrip from '~/components/search/NearbyStoresStrip.vue'
+import { useNearbyStores } from '~/composables/catalog/useNearbyStores'
 import ServicesResults from '~/components/search/ServicesResults.vue'
 import JobsResults from '~/components/search/JobsResults.vue'
 import ProductDetailModal from '~/components/search/ProductDetailModal.vue'
@@ -1028,6 +1037,13 @@ function scrollToTop() { window.scrollTo({ top: 0, behavior: 'smooth' }) }
 // sentido junto a Arepas), así que solo se muestran dentro de un ramo o cuando
 // ya hay una categoría elegida. En «Todo» la navegación son los ramos.
 const showProductCategories = computed(() => !!pQuery.value.sector || !!pQuery.value.categoryName)
+
+// ─── Tiendas cerca ───────────────────────────────────────────────────────────
+// Solo al explorar: con texto escrito o en favoritos la tira estorba.
+const { stores: nearbyStores, located: nearbyLocated } = useNearbyStores(computed(() => pQuery.value.sector))
+const showNearbyStores = computed(() =>
+  activeTab.value === 'productos' && !searchInput.value.trim() && !pShowFavoritesOnly.value,
+)
 
 // ─── Lifecycle ────────────────────────────────────────────────────────────────
 onMounted(async () => {
