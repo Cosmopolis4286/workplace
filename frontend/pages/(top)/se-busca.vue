@@ -2,7 +2,7 @@
   <div>
     <PageHeader
       title="Se busca"
-      description="Cuenta qué necesitas y los comercios de tu municipio que lo tengan te responden. Tu búsqueda dura 7 días."
+      description="Cuenta qué necesitas y los comercios y prestadores de tu municipio que lo tengan te responden. Tu búsqueda dura 7 días."
       :icon="MagnifyingGlassIcon"
     />
 
@@ -22,6 +22,9 @@
       </div>
       <p v-if="error" class="text-xs text-red-600">{{ error }}</p>
     </form>
+
+    <!-- Para quien ofrece algo (comercio o servicio): lo que buscan en su zona -->
+    <WantedFeedCard class="mb-6" />
 
     <div v-if="loading" class="text-center text-gray-400 py-12">Cargando…</div>
     <p v-else-if="!posts.length" class="text-center text-gray-400 py-12">Todavía no has publicado ninguna búsqueda.</p>
@@ -45,10 +48,10 @@
         <ul v-if="p.responses.length" class="mt-3 divide-y divide-gray-100 border-t border-gray-100">
           <li v-for="r in p.responses" :key="r.id" class="py-2.5 flex items-center justify-between gap-3">
             <div class="min-w-0">
-              <p class="text-sm font-semibold text-gray-900 truncate">{{ r.commerce.name }}</p>
+              <p class="text-sm font-semibold text-gray-900 truncate">{{ responderName(r) }}</p>
               <p v-if="r.message" class="text-xs text-gray-600">{{ r.message }}</p>
             </div>
-            <NuxtLink v-if="storeLink(r)" :to="storeLink(r)!" class="text-xs font-semibold text-workplace-red flex-shrink-0">Ver tienda</NuxtLink>
+            <NuxtLink v-if="storeLink(r)" :to="storeLink(r)!" class="text-xs font-semibold text-workplace-red flex-shrink-0">{{ wantedLinkLabel(r) }}</NuxtLink>
           </li>
         </ul>
       </li>
@@ -62,9 +65,10 @@ definePageMeta({ middleware: 'auth' })
 import { computed, onMounted, ref } from 'vue'
 import { MagnifyingGlassIcon } from '@heroicons/vue/24/outline'
 import PageHeader from '~/components/ui/PageHeader.vue'
+import WantedFeedCard from '~/components/store/WantedFeedCard.vue'
 import { useApi } from '~/composables/core/useApi'
 import { getApiErrorMessage } from '~/composables/core/useApiErrors'
-import { isValidWantedText, isWantedOpen, wantedStateLabel, wantedStoreLink, type WantedPostRow, type WantedResponseRow } from '~/utils/wanted'
+import { isValidWantedText, isWantedOpen, wantedLinkLabel, wantedResponderName, wantedStateLabel, wantedStoreLink, type WantedPostRow, type WantedResponseRow } from '~/utils/wanted'
 
 const api = useApi()
 const toast = useToast()
@@ -80,6 +84,7 @@ const canPublish = computed(() => isValidWantedText(text.value))
 const isOpen = (p: WantedPostRow) => isWantedOpen(p)
 const stateLabel = (p: WantedPostRow) => wantedStateLabel(p)
 const storeLink = (r: WantedResponseRow) => wantedStoreLink(r)
+const responderName = (r: WantedResponseRow) => wantedResponderName(r)
 
 async function load() {
   try {

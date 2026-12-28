@@ -2,7 +2,10 @@ export interface WantedResponseRow {
   id: string
   message: string | null
   createdAt: string
-  commerce: { id: string; name: string; slug: string | null }
+  /** Responde un comercio (commerce) o un prestador sin tienda (service). */
+  commerce: { id: string; name: string; slug: string | null } | null
+  service?: { id: string; name: string } | null
+  provider?: { firstName: string } | null
 }
 
 export interface WantedPostRow {
@@ -38,7 +41,7 @@ export function wantedStateLabel(post: Pick<WantedPostRow, 'status' | 'expiresAt
   const days = Math.ceil(ms / 86400000)
   const left = days === 1 ? 'vence mañana' : `quedan ${days} días`
   const n = post.responses.length
-  const who = n === 0 ? 'sin respuestas todavía' : n === 1 ? '1 comercio respondió' : `${n} comercios respondieron`
+  const who = n === 0 ? 'sin respuestas todavía' : n === 1 ? '1 respuesta' : `${n} respuestas`
   return `${who} · ${left}`
 }
 
@@ -47,7 +50,20 @@ export function isWantedOpen(post: Pick<WantedPostRow, 'status' | 'expiresAt'>, 
   return post.status === 'OPEN' && new Date(post.expiresAt).getTime() > now
 }
 
-/** Enlace de la tienda que respondió; sin slug no hay página pública. */
-export function wantedStoreLink(r: Pick<WantedResponseRow, 'commerce'>): string | null {
-  return r.commerce.slug ? `/loja/${r.commerce.slug}` : null
+/** Enlace de quien respondió: su tienda (si tiene slug) o su servicio. */
+export function wantedStoreLink(r: Pick<WantedResponseRow, 'commerce' | 'service'>): string | null {
+  if (r.commerce) return r.commerce.slug ? `/loja/${r.commerce.slug}` : null
+  return r.service ? `/servicio/${r.service.id}` : null
+}
+
+/** Quién respondió: el comercio, o el prestador con el nombre de su servicio. */
+export function wantedResponderName(r: Pick<WantedResponseRow, 'commerce' | 'service' | 'provider'>): string {
+  if (r.commerce) return r.commerce.name
+  const who = r.provider?.firstName ?? 'Un prestador'
+  return r.service ? `${who} · ${r.service.name}` : who
+}
+
+/** Texto del enlace según quién respondió. */
+export function wantedLinkLabel(r: Pick<WantedResponseRow, 'commerce'>): string {
+  return r.commerce ? 'Ver tienda' : 'Ver servicio'
 }

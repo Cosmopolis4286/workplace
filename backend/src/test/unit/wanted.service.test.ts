@@ -43,7 +43,10 @@ function build() {
       }),
     },
   };
-  const resolver: any = { resolve: jest.fn().mockResolvedValue('c1') };
+  const resolver: any = {
+    resolve: jest.fn().mockResolvedValue('c1'),
+    find: jest.fn().mockResolvedValue('c1'),
+  };
   const notifications: any = {
     createForUser: jest.fn().mockResolvedValue({}),
   };
@@ -51,6 +54,7 @@ function build() {
     service: new WantedService(prisma, resolver, notifications),
     prisma,
     notifications,
+    resolver,
   };
 }
 
@@ -64,6 +68,137 @@ describe('wantedKeywords', () => {
       'neveras',
     ]);
     expect(wantedKeywords('a y o')).toEqual([]);
+  });
+});
+
+describe('WantedService — prestadores sin tienda', () => {
+  const openPost = {
+    id: 'p1',
+    userId: 'buyer',
+    text: 'Alguien que arregle neveras',
+    status: 'OPEN',
+    expiresAt: new Date(Date.now() + 86400000),
+  };
+  const services = [
+    { id: 'sv-a', name: 'Pintura de casas', description: null, tags: [] },
+    { id: 'sv-b', name: 'Reparación de neveras', description: null, tags: [] },
+  ];
+
+  function asProvider(withServices = services) {
+    const t = build();
+    t.resolver.find.mockResolvedValue(null);
+    t.prisma.service.findMany.mockResolvedValue(withServices);
+    t.prisma.user.findUnique.mockResolvedValue({
+      firstName: 'Luis',
+      municipality: 'Casacoima',
+      parish: 'El Triunfo',
+    });
+    t.prisma.wantedPost.findUnique.mockResolvedValue(openPost);
+    return t;
+  }
+
+  it('sin comercio ni servicio activo no puede ver ni responder', async () => {
+    const t = asProvider([]);
+    await expect(t.service.feed('x')).rejects.toBeInstanceOf(
+      ForbiddenException
+    );
+    await expect(t.service.respond('x', 'p1')).rejects.toBeInstanceOf(
+      ForbiddenException
+    );
+    expect(t.prisma.wantedResponse.create).not.toHaveBeenCalled();
+  });
+
+  it('el prestador ve las búsquedas de SU municipio con su propio estado de respuesta', async () => {
+    const t = asProvider();
+    t.prisma.wantedPost.findMany.mockResolvedValue([
+      {
+        id: 'a',
+        text: 'x',
+        parish: null,
+        createdAt: new Date(),
+        responses: [{ id: 'r' }],
+      },
+    ]);
+    const res = await t.service.feed('prov1');
+    const arg = t.prisma.wantedPost.findMany.mock.calls[0][0];
+    expect(arg.where.municipality).toEqual({
+      equals: 'Casacoima',
+      mode: 'insensitive',
+    });
+    expect(arg.where.userId).toEqual({ not: 'prov1' });
+    expect(arg.select.responses.where).toEqual({ providerId: 'prov1' });
+    expect(res.data[0].responded).toBe(true);
+  });
+
+  it('sin municipio pide completarlo', async () => {
+    const t = asProvider();
+    t.prisma.user.findUnique.mockResolvedValue({
+      firstName: 'Luis',
+      municipality: null,
+      parish: null,
+    });
+    expect((await t.service.feed('prov1')).meta.needsLocation).toBe(true);
+  });
+
+  it('responde con el servicio que mejor coincide y avisa al comprador con su enlace', async () => {
+    const t = asProvider();
+    await t.service.respond('prov1', 'p1', 'Puedo ir mañana');
+    expect(t.prisma.wantedResponse.create).toHaveBeenCalledWith({
+      data: {
+        postId: 'p1',
+        providerId: 'prov1',
+        serviceId: 'sv-b',
+        message: 'Puedo ir mañana',
+      },
+    });
+    expect(t.notifications.createForUser).toHaveBeenCalledWith(
+      'buyer',
+      expect.objectContaining({
+        title: '✅ Luis ofrece lo que buscas',
+        link: '/servicio/sv-b',
+        message: 'Puedo ir mañana',
+      })
+    );
+  });
+
+  it('si ninguno coincide, usa su primer servicio', async () => {
+    const t = asProvider();
+    t.prisma.wantedPost.findUnique.mockResolvedValue({
+      ...openPost,
+      text: 'Alguien con camión de mudanza',
+    });
+    await t.service.respond('prov1', 'p1');
+    expect(t.prisma.wantedResponse.create.mock.calls[0][0].data.serviceId).toBe(
+      'sv-a'
+    );
+  });
+
+  it('no responde dos veces, ni su propia búsqueda, ni una cerrada', async () => {
+    let t = asProvider();
+    t.prisma.wantedResponse.findUnique.mockResolvedValue({ id: 'r1' });
+    await expect(t.service.respond('prov1', 'p1')).rejects.toBeInstanceOf(
+      ConflictException
+    );
+    t = asProvider();
+    await expect(t.service.respond('buyer', 'p1')).rejects.toBeInstanceOf(
+      ForbiddenException
+    );
+    t = asProvider();
+    t.prisma.wantedPost.findUnique.mockResolvedValue({
+      ...openPost,
+      status: 'CLOSED',
+    });
+    await expect(t.service.respond('prov1', 'p1')).rejects.toBeInstanceOf(
+      NotFoundException
+    );
+    expect(t.prisma.wantedResponse.create).not.toHaveBeenCalled();
+  });
+
+  it('el mensaje del prestador también pasa por el filtro de contenido', async () => {
+    const t = asProvider();
+    await expect(
+      t.service.respond('prov1', 'p1', 'llámame al 0414 123 4567')
+    ).rejects.toBeInstanceOf(BadRequestException);
   });
 });
 
@@ -144,7 +279,7 @@ describe('WantedService', () => {
     expect(calls[0][0]).toBe('plomero1');
     expect(calls[0][1]).toMatchObject({
       title: '🔎 Alguien busca un servicio como el tuyo',
-      link: '/service-requests',
+      link: '/se-busca',
       message: 'Alguien que arregle neveras',
     });
     expect(calls[1][1].link).toBe('/my-store');

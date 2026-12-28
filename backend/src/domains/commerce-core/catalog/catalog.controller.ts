@@ -237,16 +237,16 @@ export class CatalogController {
     return this.wanted.close(user.id, id);
   }
 
+  // Lo ve quien puede responder: un comercio o un prestador con servicio activo
+  // (WantedService.responder lo comprueba; cualquier otra cuenta recibe 403).
   @Get('wanted/feed')
-  @UseGuards(JwtAuthGuard, PermissionsGuard, CapabilityGuard)
-  @RequireCapability('HAS_COMMERCE')
+  @UseGuards(JwtAuthGuard)
   wantedFeed(@CurrentUser() user: any) {
     return this.wanted.feed(user.id);
   }
 
   @Post('wanted/:id/respond')
-  @UseGuards(JwtAuthGuard, PermissionsGuard, CapabilityGuard)
-  @RequireCapability('HAS_COMMERCE')
+  @UseGuards(JwtAuthGuard)
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
   respondWanted(
     @Param('id', ParseUUIDPipe) id: string,

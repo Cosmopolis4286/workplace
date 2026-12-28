@@ -147,8 +147,8 @@ export class WantedService {
       if (alerts.has(sv.userId)) continue;
       alerts.set(sv.userId, {
         title: '🔎 Alguien busca un servicio como el tuyo',
-        // Solo quien tiene comercio puede responder desde «Mi tienda».
-        link: sv.user.commerce ? '/my-store' : '/service-requests',
+        // Con comercio responde desde «Mi tienda»; sin él, desde «Se busca».
+        link: sv.user.commerce ? '/my-store' : '/se-busca',
       });
     }
 
@@ -165,7 +165,7 @@ export class WantedService {
     );
   }
 
-  /** Búsquedas del comprador con los comercios que respondieron. */
+  /** Búsquedas del comprador con los comercios y prestadores que respondieron. */
   async listMine(userId: string) {
     const data = await this.prisma.wantedPost.findMany({
       where: { userId },
@@ -179,6 +179,8 @@ export class WantedService {
             message: true,
             createdAt: true,
             commerce: { select: { id: true, name: true, slug: true } },
+            service: { select: { id: true, name: true } },
+            provider: { select: { firstName: true } },
           },
         },
       },
@@ -200,22 +202,78 @@ export class WantedService {
     return { ok: true };
   }
 
-  /** Lo que ve un comercio: búsquedas abiertas de su municipio (parroquia primero). */
+  /**
+   * Quién responde: el comercio de la cuenta o, si no tiene, un prestador con
+   * al menos un servicio activo. Cualquier otra cuenta no puede.
+   */
+  private async responder(userId: string): Promise<
+    | {
+        kind: 'commerce';
+        commerceId: string;
+        name: string;
+        slug: string | null;
+        municipality: string | null;
+        parish: string | null;
+      }
+    | {
+        kind: 'provider';
+        name: string;
+        municipality: string | null;
+        parish: string | null;
+        services: {
+          id: string;
+          name: string;
+          description: string | null;
+          tags: string[];
+        }[];
+      }
+  > {
+    const commerceId = await this.commerceResolver.find(userId);
+    if (commerceId) {
+      const commerce = await this.prisma.commerce.findUnique({
+        where: { id: commerceId },
+        select: { name: true, slug: true, municipality: true, parish: true },
+      });
+      if (!commerce) throw new NotFoundException('Comercio no encontrado');
+      return { kind: 'commerce', commerceId, ...commerce };
+    }
+    const [user, services] = await Promise.all([
+      this.prisma.user.findUnique({
+        where: { id: userId },
+        select: { firstName: true, municipality: true, parish: true },
+      }),
+      this.prisma.service.findMany({
+        where: { userId, status: 'ACTIVE' },
+        select: { id: true, name: true, description: true, tags: true },
+        orderBy: { createdAt: 'asc' },
+        take: 20,
+      }),
+    ]);
+    if (!user || !services.length) {
+      throw new ForbiddenException(
+        'Para responder búsquedas necesitas un comercio o un servicio activo.'
+      );
+    }
+    return {
+      kind: 'provider',
+      name: user.firstName,
+      municipality: user.municipality,
+      parish: user.parish,
+      services,
+    };
+  }
+
+  /** Lo que ve quien responde: búsquedas abiertas de su municipio (su parroquia primero). */
   async feed(userId: string) {
-    const commerceId = await this.commerceResolver.resolve(userId);
-    const commerce = await this.prisma.commerce.findUnique({
-      where: { id: commerceId },
-      select: { municipality: true, parish: true, userId: true },
-    });
-    if (!commerce?.municipality)
-      return { data: [], meta: { needsLocation: true } };
+    const who = await this.responder(userId);
+    if (!who.municipality) return { data: [], meta: { needsLocation: true } };
 
     const rows = await this.prisma.wantedPost.findMany({
       where: {
         status: 'OPEN',
         expiresAt: { gt: new Date() },
-        municipality: { equals: commerce.municipality, mode: 'insensitive' },
-        userId: { not: commerce.userId },
+        municipality: { equals: who.municipality, mode: 'insensitive' },
+        userId: { not: userId },
       },
       orderBy: { createdAt: 'desc' },
       take: 40,
@@ -224,10 +282,16 @@ export class WantedService {
         text: true,
         parish: true,
         createdAt: true,
-        responses: { where: { commerceId }, select: { id: true } },
+        responses: {
+          where:
+            who.kind === 'commerce'
+              ? { commerceId: who.commerceId }
+              : { providerId: userId },
+          select: { id: true },
+        },
       },
     });
-    const mine = (commerce.parish ?? '').toLowerCase();
+    const mine = (who.parish ?? '').toLowerCase();
     const data = rows
       .map((r) => ({
         id: r.id,
@@ -247,41 +311,84 @@ export class WantedService {
   async respond(userId: string, postId: string, message?: string) {
     const problem = message ? publicTextProblem(message) : null;
     if (problem) throw new BadRequestException(problem);
-    const commerceId = await this.commerceResolver.resolve(userId);
-    const [commerce, post] = await Promise.all([
-      this.prisma.commerce.findUnique({
-        where: { id: commerceId },
-        select: { name: true, slug: true, userId: true },
-      }),
+    const [who, post] = await Promise.all([
+      this.responder(userId),
       this.prisma.wantedPost.findUnique({ where: { id: postId } }),
     ]);
-    if (!commerce) throw new NotFoundException('Comercio no encontrado');
     if (!post || post.status !== 'OPEN' || post.expiresAt <= new Date()) {
       throw new NotFoundException('Esta búsqueda ya no está abierta');
     }
-    if (post.userId === commerce.userId) {
+    if (post.userId === userId) {
       throw new ForbiddenException('No puedes responder tu propia búsqueda');
     }
-    const existing = await this.prisma.wantedResponse.findUnique({
-      where: { postId_commerceId: { postId, commerceId } },
-      select: { id: true },
-    });
-    if (existing) {
-      throw new ConflictException('Ya respondiste esta búsqueda');
+
+    if (who.kind === 'commerce') {
+      const existing = await this.prisma.wantedResponse.findUnique({
+        where: { postId_commerceId: { postId, commerceId: who.commerceId } },
+        select: { id: true },
+      });
+      if (existing) throw new ConflictException('Ya respondiste esta búsqueda');
+      const created = await this.prisma.wantedResponse.create({
+        data: { postId, commerceId: who.commerceId, message: message || null },
+      });
+      await this.notifyBuyer(post, {
+        title: `✅ ${who.name} tiene lo que buscas`,
+        link: who.slug ? `/loja/${who.slug}` : '/se-busca',
+        message,
+        meta: { commerceId: who.commerceId },
+      });
+      return { data: created };
     }
 
-    const created = await this.prisma.wantedResponse.create({
-      data: { postId, commerceId, message: message || null },
+    // Prestador: se enlaza el servicio suyo que mejor coincide con lo buscado.
+    const words = wantedKeywords(post.text);
+    const service =
+      who.services.find((sv) =>
+        words.some((w) =>
+          `${sv.name} ${sv.description ?? ''} ${sv.tags.join(' ')}`
+            .toLowerCase()
+            .includes(w)
+        )
+      ) ?? who.services[0];
+    const existing = await this.prisma.wantedResponse.findUnique({
+      where: { postId_providerId: { postId, providerId: userId } },
+      select: { id: true },
     });
+    if (existing) throw new ConflictException('Ya respondiste esta búsqueda');
+    const created = await this.prisma.wantedResponse.create({
+      data: {
+        postId,
+        providerId: userId,
+        serviceId: service.id,
+        message: message || null,
+      },
+    });
+    await this.notifyBuyer(post, {
+      title: `✅ ${who.name} ofrece lo que buscas`,
+      link: `/servicio/${service.id}`,
+      message,
+      meta: { serviceId: service.id },
+    });
+    return { data: created };
+  }
+
+  private async notifyBuyer(
+    post: { id: string; userId: string; text: string },
+    n: {
+      title: string;
+      link: string;
+      message?: string;
+      meta: Record<string, string>;
+    }
+  ) {
     await this.notifications
       .createForUser(post.userId, {
         type: NotificationType.ACTIVITY,
-        title: `✅ ${commerce.name} tiene lo que buscas`,
-        message: message || post.text,
-        link: commerce.slug ? `/loja/${commerce.slug}` : '/se-busca',
-        metadata: { wantedPostId: postId, commerceId },
+        title: n.title,
+        message: n.message || post.text,
+        link: n.link,
+        metadata: { wantedPostId: post.id, ...n.meta },
       })
       .catch(() => undefined);
-    return { data: created };
   }
 }
