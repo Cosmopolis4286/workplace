@@ -26,6 +26,15 @@ export class CreateWantedDto {
   parish?: string;
 }
 
+export class UnmetSearchDto {
+  /** Lo que se buscó sin encontrar. */
+  @Transform(clean)
+  @IsString()
+  @MinLength(4)
+  @MaxLength(80)
+  query!: string;
+}
+
 export class RespondWantedDto {
   @IsOptional()
   @Transform(clean)

@@ -2,7 +2,7 @@
   <div>
     <PageHeader
       title="Oportunidades"
-      description="Demanda real de servicios en tu zona — decide qué ofrecer"
+      description="Lo que tu zona pide y no encuentra: productos y servicios — decide qué ofrecer"
       :icon="ArrowTrendingUpIcon"
       :breadcrumb="[{ label: 'Oportunidades' }]"
     />
@@ -73,6 +73,23 @@
         </div>
       </div>
 
+      <!-- Lo que compradores publicaron en «Se busca» -->
+      <div v-if="wantedDemand.length > 0" class="card p-5 mb-6">
+        <div class="mb-1 flex items-start justify-between gap-3">
+          <h3 class="text-sm font-bold text-gray-800">Lo que piden en «Se busca»</h3>
+          <NuxtLink to="/se-busca" class="flex-shrink-0 text-xs font-semibold text-workplace-red hover:underline">Ver y responder</NuxtLink>
+        </div>
+        <p class="text-xs text-gray-400 mb-4">Compradores que publicaron lo que necesitan: la señal más clara de qué vender</p>
+        <ul class="space-y-1.5">
+          <li v-for="w in wantedDemand" :key="w.query" class="flex items-center justify-between gap-3 text-sm">
+            <span class="truncate text-gray-800 first-letter:uppercase">{{ w.query }}</span>
+            <span class="flex-shrink-0 rounded-full bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-700">
+              {{ w.count }} {{ w.count === 1 ? 'persona' : 'personas' }}
+            </span>
+          </li>
+        </ul>
+      </div>
+
       <!-- Búsquedas sin resultado -->
       <div v-if="unmetQueries.length > 0" class="card p-5">
         <h3 class="text-sm font-bold text-gray-800 mb-1">La gente está buscando y no lo encuentra</h3>
@@ -101,7 +118,7 @@ import PageHeader from '~/components/ui/PageHeader.vue'
 import { useOpportunities } from '~/composables/services/useOpportunities'
 import { useAuth } from '~/composables/auth/useAuth'
 
-const { opportunities, unmetQueries, periodDays, loading, error, loadOpportunities } = useOpportunities()
+const { opportunities, unmetQueries, wantedDemand, periodDays, loading, error, loadOpportunities } = useOpportunities()
 const { user } = useAuth()
 
 const cityFilter = ref(user.value?.city ?? '')

@@ -55,6 +55,7 @@ import {
 import { relevanceScore, smoothedRating } from './service-ranking.util';
 import { fetchImageFromUrlSafely } from '../../../common/utils/safe-url-image-fetch.util';
 import { writeFile, mkdir } from 'fs/promises';
+import { groupDemandTerms } from './opportunity-demand.util';
 import { existsSync } from 'fs';
 import { join } from 'path';
 import {
@@ -4122,7 +4123,7 @@ export class ServicesService {
   async getOpportunities(city?: string) {
     const since = new Date(Date.now() - 30 * 86400_000);
 
-    const [requests, unmetSearches] = await Promise.all([
+    const [requests, unmetSearches, wantedPosts] = await Promise.all([
       this.prisma.serviceRequest.findMany({
         where: {
           createdAt: { gte: since },
@@ -4143,6 +4144,24 @@ export class ServicesService {
           ...(city ? { city: { equals: city, mode: 'insensitive' } } : {}),
         },
         select: { query: true },
+        take: 2000,
+      }),
+      // «Se busca»: lo que compradores publicaron a propósito, la señal más fuerte.
+      // `city` se compara con municipio y parroquia, que es lo que guarda cada búsqueda.
+      this.prisma.wantedPost.findMany({
+        where: {
+          createdAt: { gte: since },
+          ...(city
+            ? {
+                OR: [
+                  { municipality: { equals: city, mode: 'insensitive' } },
+                  { parish: { equals: city, mode: 'insensitive' } },
+                ],
+              }
+            : {}),
+        },
+        select: { text: true },
+        take: 2000,
       }),
     ]);
 
@@ -4189,20 +4208,13 @@ export class ServicesService {
     // Demanda insatisfecha: no se mapea a una ServiceCategory real (el
     // matching texto→categoría no existe todavía) — se muestra tal cual como
     // señal cruda de qué está buscando la gente sin encontrarlo.
-    const byQuery = new Map<string, number>();
-    for (const s of unmetSearches) {
-      const normalized = s.query.trim().toLowerCase();
-      if (!normalized) continue;
-      byQuery.set(normalized, (byQuery.get(normalized) ?? 0) + 1);
-    }
-    const unmetQueries = Array.from(byQuery.entries())
-      .map(([query, count]) => ({ query, count }))
-      .sort((a, b) => b.count - a.count)
-      .slice(0, 10);
+    const unmetQueries = groupDemandTerms(unmetSearches.map((s) => s.query));
+    const wantedDemand = groupDemandTerms(wantedPosts.map((p) => p.text));
 
     return {
       data: opportunities,
       unmetQueries,
+      wantedDemand,
       city: city ?? null,
       periodDays: 30,
     };
