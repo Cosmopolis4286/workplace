@@ -42,10 +42,19 @@
         ¿Cuánto cobraste?
         <input v-model.number="amount" type="number" min="0" step="0.01" class="input-field mt-1" />
       </label>
+      <!-- Foto de prueba (opcional): protege al repartidor si el cliente dice que no llegó -->
+      <div class="text-xs text-gray-700">
+        <label class="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-3 py-2 font-medium cursor-pointer hover:bg-gray-50">
+          📷 {{ proofDone ? 'Cambiar foto de la entrega' : 'Foto de la entrega (opcional)' }}
+          <input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" class="hidden" :disabled="uploadingProof" @change="onProofPicked" />
+        </label>
+        <span v-if="uploadingProof" class="ml-2 text-gray-500">Subiendo…</span>
+        <span v-else-if="proofDone" class="ml-2 text-green-700">✓ Foto adjunta</span>
+      </div>
       <p v-if="error" class="text-sm text-red-600">{{ error }}</p>
       <div class="flex justify-end gap-2">
         <button type="button" class="btn-secondary text-sm" :disabled="saving" @click="mode = null">Volver</button>
-        <button type="submit" class="btn-primary text-sm" :disabled="saving">{{ saving ? 'Guardando…' : 'Confirmar entrega' }}</button>
+        <button type="submit" class="btn-primary text-sm" :disabled="saving || uploadingProof">{{ saving ? 'Guardando…' : 'Confirmar entrega' }}</button>
       </div>
     </form>
 
@@ -89,6 +98,8 @@ import { useDriverDeliveries, type DriverStatusUpdate } from '~/composables/deli
 import { formatPaymentAmount } from '~/composables/payments/useDirectPayments'
 import { getApiErrorMessage } from '~/composables/core/useApiErrors'
 import { useAuth } from '~/composables/auth/useAuth'
+import { useDeliveryProof } from '~/composables/delivery/useDeliveryProof'
+import { proofFileError } from '~/utils/deliveryProof'
 import { toWhatsappNumber } from '~/utils/fiadoReminder'
 import { deliveryWhatsappUrl, driverToCustomerText } from '~/utils/deliveryWhatsapp'
 
@@ -96,6 +107,7 @@ const props = defineProps<{ delivery: Delivery }>()
 const emit = defineEmits<{ updated: [Delivery] }>()
 
 const { updateStatus } = useDriverDeliveries()
+const { uploadProof } = useDeliveryProof()
 const { user: authUser } = useAuth()
 
 // WhatsApp al cliente con el aviso listo; solo si su teléfono sirve.
@@ -118,6 +130,27 @@ const amount = ref<number | null>(null)
 const reason = ref('')
 const saving = ref(false)
 const error = ref<string | null>(null)
+const uploadingProof = ref(false)
+const proofDone = ref(!!props.delivery.proofPhoto)
+
+async function onProofPicked(e: Event) {
+  const input = e.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (!file) return
+  const problem = proofFileError(file)
+  if (problem) { error.value = problem; return }
+  uploadingProof.value = true
+  error.value = null
+  try {
+    await uploadProof(props.delivery.id, file)
+    proofDone.value = true
+  } catch (err) {
+    error.value = getApiErrorMessage(err, 'No se pudo subir la foto. Intenta de nuevo.')
+  } finally {
+    uploadingProof.value = false
+  }
+}
 
 const money = (v: number) => formatPaymentAmount(v, 'USD')
 

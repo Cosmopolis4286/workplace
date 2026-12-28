@@ -1,3 +1,4 @@
+import { promises as fsPromises } from 'fs';
 import { Test, TestingModule } from '@nestjs/testing';
 import {
   BadRequestException,
@@ -14,6 +15,14 @@ import { MailService } from '../../domains/engagement/mail/mail.service';
 import { REPUTATION_FACADE } from '../../domains/reputation/reputation.facade';
 import { TrackingService } from '../../domains/operations/delivery/tracking/tracking.service';
 import { TrackingGateway } from '../../domains/operations/delivery/tracking/tracking.gateway';
+
+jest.mock('../../domains/operations/delivery/delivery-proof.util', () => ({
+  ...jest.requireActual(
+    '../../domains/operations/delivery/delivery-proof.util'
+  ),
+  ensureProofDir: jest.fn(),
+  deleteProofFile: jest.fn().mockResolvedValue(undefined),
+}));
 
 describe('DeliveryService — driver invitations & assignability', () => {
   let service: DeliveryService;
@@ -1147,6 +1156,97 @@ describe('DeliveryService — driver invitations & assignability', () => {
         mockPrismaService.delivery.findMany.mock.calls[0][0].where.createdAt;
       expect(created.gte.toISOString()).toBe('2026-12-24T04:00:00.000Z');
       expect(created.lte.toISOString()).toBe('2026-12-25T03:59:59.999Z');
+    });
+  });
+
+  describe('foto de prueba de entrega', () => {
+    const proofUtil = jest.requireMock(
+      '../../domains/operations/delivery/delivery-proof.util'
+    );
+    const photo = (mimetype = 'image/jpeg') => ({
+      mimetype,
+      buffer: Buffer.from('x'),
+    });
+    let writeSpy: jest.SpyInstance;
+    beforeEach(() => {
+      writeSpy = jest
+        .spyOn(fsPromises, 'writeFile')
+        .mockResolvedValue(undefined);
+      proofUtil.deleteProofFile.mockClear();
+      mockPrismaService.driver.findUnique.mockResolvedValue({ id: 'driver-1' });
+      mockPrismaService.delivery.findUnique.mockResolvedValue({
+        id: 'del-1',
+        driverId: 'driver-1',
+        status: 'IN_TRANSIT',
+        proofPhoto: null,
+      });
+    });
+    afterEach(() => writeSpy.mockRestore());
+
+    it('el repartidor asignado adjunta la foto y queda guardado el nombre', async () => {
+      const res = await service.uploadProof('u-drv', 'del-1', photo());
+      expect(res).toEqual({ hasProof: true });
+      expect(writeSpy).toHaveBeenCalledTimes(1);
+      const data = mockPrismaService.delivery.update.mock.calls[0][0].data;
+      expect(data.proofPhoto).toMatch(/^\d+-\d+\.jpg$/);
+    });
+
+    it('al reemplazar, borra la foto anterior', async () => {
+      mockPrismaService.delivery.findUnique.mockResolvedValue({
+        id: 'del-1',
+        driverId: 'driver-1',
+        status: 'DELIVERED',
+        proofPhoto: 'vieja.jpg',
+      });
+      await service.uploadProof('u-drv', 'del-1', photo('image/png'));
+      expect(proofUtil.deleteProofFile).toHaveBeenCalledWith('vieja.jpg');
+    });
+
+    it('otro repartidor (o una cuenta sin perfil) no puede adjuntar', async () => {
+      mockPrismaService.delivery.findUnique.mockResolvedValue({
+        id: 'del-1',
+        driverId: 'otro',
+        status: 'IN_TRANSIT',
+        proofPhoto: null,
+      });
+      await expect(
+        service.uploadProof('u-drv', 'del-1', photo())
+      ).rejects.toThrow('Entrega no encontrada');
+      mockPrismaService.driver.findUnique.mockResolvedValue(null);
+      await expect(
+        service.uploadProof('u-x', 'del-1', photo())
+      ).rejects.toThrow('Entrega no encontrada');
+      expect(writeSpy).not.toHaveBeenCalled();
+    });
+
+    it('una entrega cancelada o fallida no admite foto', async () => {
+      mockPrismaService.delivery.findUnique.mockResolvedValue({
+        id: 'del-1',
+        driverId: 'driver-1',
+        status: 'CANCELLED',
+        proofPhoto: null,
+      });
+      await expect(
+        service.uploadProof('u-drv', 'del-1', photo())
+      ).rejects.toThrow('ya no admite foto');
+      expect(writeSpy).not.toHaveBeenCalled();
+    });
+
+    it('rechaza tipos que no son imagen (gif, pdf, html)', async () => {
+      for (const t of ['image/gif', 'application/pdf', 'text/html']) {
+        await expect(
+          service.uploadProof('u-drv', 'del-1', photo(t))
+        ).rejects.toThrow('Solo se permiten imágenes');
+      }
+      expect(writeSpy).not.toHaveBeenCalled();
+    });
+
+    it('si falla guardar en la base, borra el archivo recién escrito', async () => {
+      mockPrismaService.delivery.update.mockRejectedValue(new Error('db'));
+      await expect(
+        service.uploadProof('u-drv', 'del-1', photo())
+      ).rejects.toThrow('db');
+      expect(proofUtil.deleteProofFile).toHaveBeenCalledTimes(1);
     });
   });
 

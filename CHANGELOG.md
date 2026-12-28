@@ -4,6 +4,12 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Foto de prueba de entrega (2026-12-29)
+- **El repartidor puede adjuntar una foto al entregar** (botón «📷 Foto de la entrega», abre la cámara del celular). Es opcional y la protege a él si el cliente dice que no llegó, y al cliente y al comercio si hay un reclamo.
+- **Quién la ve:** el cliente (en el seguimiento de su entrega), el comercio (en la lista de entregas) y el propio repartidor. Nadie más: la foto es privada, no tiene enlace público y se sirve solo con sesión iniciada.
+- Solo JPG, PNG o WebP de hasta 5 MB; se verifica el contenido real del archivo, no solo su extensión. Se puede reemplazar mientras la entrega siga en curso o recién entregada; en una cancelada o fallida no.
+- Migración: una columna nueva en `deliveries` (`proofPhoto`).
+
 ### Datos demo para Nexo Comunidad (2026-12-28)
 - El seed demo ahora carga Nexo de Casacoima: 9 publicaciones de todos los tipos (una resuelta y una en revisión para probar la moderación), comentarios con un «me ayudó», vecinos que se siguen, un capitán de zona y un aviso de existencias de la bodega. Así «Hoy en Casacoima» y la cola del capitán no salen vacíos.
 - Es idempotente y no pisa nada: si ya está la publicación demo de referencia no repite, y Nexo solo se enciende si nadie había definido el ajuste.
