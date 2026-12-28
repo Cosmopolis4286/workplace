@@ -23,13 +23,13 @@ export function linkStatusInfo(status: LinkStatus): StatusInfo {
 }
 
 /** Días completos que le quedan a una autorización; null si no tiene fecha. */
-export function daysLeft(expiresAt: string | null | undefined, now: number = Date.now()): number | null {
+export function linkDaysLeft(expiresAt: string | null | undefined, now: number = Date.now()): number | null {
   if (!expiresAt) return null
   return Math.max(0, Math.ceil((new Date(expiresAt).getTime() - now) / DAY_MS))
 }
 
-export function expiryLabel(expiresAt: string | null | undefined, now: number = Date.now()): string {
-  const days = daysLeft(expiresAt, now)
+export function linkExpiryLabel(expiresAt: string | null | undefined, now: number = Date.now()): string {
+  const days = linkDaysLeft(expiresAt, now)
   if (days === null) return ''
   if (days === 0) return 'vence hoy'
   if (days === 1) return 'vence mañana'
@@ -91,7 +91,7 @@ function attentionRank(l: AttentionLink, now: number): number {
   if (l.status === 'EXPIRED') return 0
   if (l.status === 'PENDING') return 1
   if (l.status === 'ACTIVE') {
-    const days = daysLeft(l.expiresAt, now)
+    const days = linkDaysLeft(l.expiresAt, now)
     return days !== null && days <= EXPIRING_SOON_DAYS ? 2 : 3
   }
   return 4
@@ -102,7 +102,7 @@ export function sortLinksByAttention<T extends AttentionLink>(links: readonly T[
   return [...links].sort((a, b) => {
     const diff = attentionRank(a, now) - attentionRank(b, now)
     if (diff !== 0) return diff
-    return (daysLeft(a.expiresAt, now) ?? Infinity) - (daysLeft(b.expiresAt, now) ?? Infinity)
+    return (linkDaysLeft(a.expiresAt, now) ?? Infinity) - (linkDaysLeft(b.expiresAt, now) ?? Infinity)
   })
 }
 

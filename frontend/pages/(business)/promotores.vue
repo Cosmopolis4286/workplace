@@ -31,7 +31,7 @@
               <p class="font-semibold text-gray-900">{{ l.promoterName }} <span class="font-normal text-gray-500">· {{ l.locality }}</span></p>
               <p class="text-xs text-gray-500">
                 {{ l.commerceName }}
-                <template v-if="l.status === 'ACTIVE'"> · {{ expiryLabel(l.expiresAt) }}</template>
+                <template v-if="l.status === 'ACTIVE'"> · {{ linkExpiryLabel(l.expiresAt) }}</template>
               </p>
               <p v-if="l.status === 'PENDING'" class="text-xs text-amber-700 mt-1">
                 Pide ayudarte. Acepta solo si lo conoces y confías en él.
@@ -85,7 +85,7 @@ import { useApi } from '~/composables/core/useApi'
 import { useToast } from '~/composables/ui/useToast'
 import { useConfirm } from '~/composables/ui/useConfirm'
 import { getApiErrorMessage } from '~/composables/core/useApiErrors'
-import { activityState, expiryLabel, linkStatusInfo, type LinkStatus } from '~/utils/promoter'
+import { activityState, linkExpiryLabel, linkStatusInfo, type LinkStatus } from '~/utils/promoter'
 
 interface OwnerLink {
   id: string

@@ -55,7 +55,7 @@
                 <p class="font-semibold text-gray-900 truncate">{{ l.commerce.name }}</p>
                 <p class="text-xs text-gray-500">
                   Dueño: {{ l.owner.name }}{{ l.owner.hasAccount ? '' : ' (aún sin cuenta)' }}
-                  <template v-if="l.status === 'ACTIVE'"> · <span :class="isExpiringSoon(l) ? 'font-bold text-amber-700' : ''">{{ expiryLabel(l.expiresAt) }}</span></template>
+                  <template v-if="l.status === 'ACTIVE'"> · <span :class="isExpiringSoon(l) ? 'font-bold text-amber-700' : ''">{{ linkExpiryLabel(l.expiresAt) }}</span></template>
                 </p>
               </div>
               <span class="self-start sm:self-auto px-3 py-1 rounded-full text-xs font-bold" :class="linkStatusInfo(l.status).tone">
@@ -130,7 +130,7 @@ import { useApi } from '~/composables/core/useApi'
 import { useToast } from '~/composables/ui/useToast'
 import { useConfirm } from '~/composables/ui/useConfirm'
 import { getApiErrorMessage } from '~/composables/core/useApiErrors'
-import { EXPIRING_SOON_DAYS, daysLeft, expiryLabel, isValidConsentCode, linkStatusInfo, linkSummary, linkSummaryText, sortLinksByAttention, type LinkStatus } from '~/utils/promoter'
+import { EXPIRING_SOON_DAYS, linkDaysLeft, linkExpiryLabel, isValidConsentCode, linkStatusInfo, linkSummary, linkSummaryText, sortLinksByAttention, type LinkStatus } from '~/utils/promoter'
 
 interface Me { id: string; locality: string; maxActiveLinks: number }
 interface PromoterLinkRow {
@@ -157,7 +157,7 @@ const link = reactive({ slug: '', ownerPhone: '' })
 
 const orderedLinks = computed(() => sortLinksByAttention(links.value))
 const summaryText = computed(() => linkSummaryText(linkSummary(links.value)))
-const isExpiringSoon = (l: PromoterLinkRow) => l.status === 'ACTIVE' && (daysLeft(l.expiresAt) ?? Infinity) <= EXPIRING_SOON_DAYS
+const isExpiringSoon = (l: PromoterLinkRow) => l.status === 'ACTIVE' && (linkDaysLeft(l.expiresAt) ?? Infinity) <= EXPIRING_SOON_DAYS
 
 const activeCount = computed(() => links.value.filter((l) => l.status === 'ACTIVE' || l.status === 'PENDING').length)
 

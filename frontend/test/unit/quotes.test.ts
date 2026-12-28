@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { daysLeft, linesTotal, quoteShareText, quoteUrl } from '../../utils/quotes'
+import { daysLeft, quoteLinesTotal, quoteShareText, quoteUrl } from '../../utils/quotes'
 
 describe('quotes utils', () => {
   it('arma el enlace sin barras dobles', () => {
@@ -8,9 +8,9 @@ describe('quotes utils', () => {
   })
 
   it('total de líneas sin ruido de punto flotante', () => {
-    expect(linesTotal([{ quantity: 3, unitPrice: 0.1 }])).toBe(0.3)
-    expect(linesTotal([{ quantity: 1.5, unitPrice: 7.34 }, { quantity: 2, unitPrice: 1 }])).toBe(13.01)
-    expect(linesTotal([])).toBe(0)
+    expect(quoteLinesTotal([{ quantity: 3, unitPrice: 0.1 }])).toBe(0.3)
+    expect(quoteLinesTotal([{ quantity: 1.5, unitPrice: 7.34 }, { quantity: 2, unitPrice: 1 }])).toBe(13.01)
+    expect(quoteLinesTotal([])).toBe(0)
   })
 
   it('mensaje con nombre de pila, título, total, vigencia y enlace', () => {

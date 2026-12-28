@@ -72,13 +72,13 @@ import { useApi } from '~/composables/core/useApi'
 import { useAuth } from '~/composables/auth/useAuth'
 import { useConfirm } from '~/composables/ui/useConfirm'
 import { getApiErrorMessage } from '~/composables/core/useApiErrors'
-import { formatKg, ORDER_STATUS_LABEL, statusTone, type LotStatus, type OrderStatus } from '~/utils/preorderLots'
+import { formatKg, ORDER_STATUS_LABEL, statusTone, type LotStatus, type LotOrderStatus } from '~/utils/preorderLots'
 import { money } from '~/utils/lotMoney'
 import { guestOrderUrl, guestToOrganizerText, whatsappTo } from '~/utils/lotShare'
 
 interface GuestOrderView {
   order: {
-    id: string; status: OrderStatus; guestName: string | null; notes: string | null; depositConfirmed: boolean; total: number; depositDue: number
+    id: string; status: LotOrderStatus; guestName: string | null; notes: string | null; depositConfirmed: boolean; total: number; depositDue: number
     items: { id: string; name: string; currencyCode: string; requestedKg: number; finalKg: number | null; unitPrice: number }[]
   }
   lot: {
