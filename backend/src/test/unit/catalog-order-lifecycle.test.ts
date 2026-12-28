@@ -193,6 +193,63 @@ describe('CatalogService — cancelación, stock y plazos de garantía', () => {
     });
   });
 
+  describe('syncCarrierDeliveries (entrega completada por el repartidor)', () => {
+    const now = new Date('2026-12-28T12:00:00Z');
+    const delivered = new Date('2026-12-28T10:30:00Z');
+    const found = (over: any = {}) => ({
+      id: 'o1',
+      requesterId: 'buyer-1',
+      commerceName: 'Panadería Ana',
+      delivery: { deliveredAt: delivered },
+      ...over,
+    });
+
+    it('busca solo pedidos en curso, sin marcar, sin disputa y con la entrega ya completada', async () => {
+      await service.syncCarrierDeliveries(now);
+      expect(prisma.catalogOrder.findMany.mock.calls[0][0].where).toEqual({
+        status: 'CONTACTED',
+        commerceCompletedAt: null,
+        escrowStatus: { not: 'DISPUTED' },
+        delivery: { is: { status: 'DELIVERED' } },
+      });
+    });
+
+    it('lo marca entregado a la hora real de la entrega y avisa al comprador, sin cerrarlo', async () => {
+      prisma.catalogOrder.findMany.mockResolvedValue([found()]);
+      expect(await service.syncCarrierDeliveries(now)).toBe(1);
+      expect(prisma.catalogOrder.updateMany).toHaveBeenCalledWith({
+        where: { id: 'o1', status: 'CONTACTED', commerceCompletedAt: null },
+        data: { commerceCompletedAt: delivered },
+      });
+      expect(notifications.createForUser).toHaveBeenCalledWith(
+        'buyer-1',
+        expect.objectContaining({ title: 'Tu pedido fue entregado' })
+      );
+      expect(escrow.release).not.toHaveBeenCalled();
+    });
+
+    it('si el comercio lo marcó a la vez (la compuerta no gana), no avisa dos veces', async () => {
+      prisma.catalogOrder.findMany.mockResolvedValue([found()]);
+      prisma.catalogOrder.updateMany.mockResolvedValue({ count: 0 });
+      expect(await service.syncCarrierDeliveries(now)).toBe(0);
+      expect(notifications.createForUser).not.toHaveBeenCalled();
+    });
+
+    it('sin hora de entrega usa la actual; un fallo en un pedido no frena a los demás', async () => {
+      prisma.catalogOrder.findMany.mockResolvedValue([
+        found({ id: 'o1' }),
+        found({ id: 'o2', delivery: { deliveredAt: null } }),
+      ]);
+      prisma.catalogOrder.updateMany
+        .mockRejectedValueOnce(new Error('db'))
+        .mockResolvedValueOnce({ count: 1 });
+      expect(await service.syncCarrierDeliveries(now)).toBe(1);
+      expect(prisma.catalogOrder.updateMany.mock.calls[1][0].data).toEqual({
+        commerceCompletedAt: now,
+      });
+    });
+  });
+
   describe('enforceEscrowDeadlines', () => {
     it('reembolsa lo que el comercio no atendió y libera lo que el comprador no confirmó', async () => {
       const unanswered = order({ id: 'o-viejo', status: 'SEEN' });

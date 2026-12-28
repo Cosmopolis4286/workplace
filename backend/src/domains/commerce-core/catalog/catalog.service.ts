@@ -3129,6 +3129,64 @@ export class CatalogService {
     return { refunded, released };
   }
 
+  /**
+   * Cuando el repartidor completa la entrega de un pedido, el pedido pasa a
+   * «entregado» solo (antes el comercio tenía que acordarse de marcarlo) y
+   * empieza el plazo del comprador para confirmar o reportar. No cierra el
+   * pedido ni libera la garantía: eso sigue siendo del comprador (o del plazo).
+   * El plazo cuenta desde la hora real de la entrega. Devuelve cuántos pedidos
+   * pasaron a entregados.
+   */
+  async syncCarrierDeliveries(now = new Date()): Promise<number> {
+    const orders = await this.prisma.catalogOrder.findMany({
+      where: {
+        status: 'CONTACTED',
+        commerceCompletedAt: null,
+        escrowStatus: { not: 'DISPUTED' },
+        delivery: { is: { status: 'DELIVERED' } },
+      },
+      select: {
+        id: true,
+        requesterId: true,
+        commerceName: true,
+        delivery: { select: { deliveredAt: true } },
+      },
+      take: 100,
+    });
+    let marked = 0;
+    for (const order of orders) {
+      try {
+        // Compuerta atómica: si el comercio ya lo marcó (o cambió de estado)
+        // entre la lectura y ahora, no se toca ni se avisa dos veces.
+        const claimed = await this.prisma.catalogOrder.updateMany({
+          where: {
+            id: order.id,
+            status: 'CONTACTED',
+            commerceCompletedAt: null,
+          },
+          data: { commerceCompletedAt: order.delivery?.deliveredAt ?? now },
+        });
+        if (claimed.count !== 1) continue;
+        marked++;
+        if (order.requesterId) {
+          this.notifications
+            .createForUser(order.requesterId, {
+              type: NotificationType.ORDER,
+              title: 'Tu pedido fue entregado',
+              message: `El repartidor entregó tu pedido de ${order.commerceName}. Confírmalo o reporta un problema en las próximas ${CATALOG_AUTO_CLOSE_HOURS} h; si no, se cerrará automáticamente.`,
+              link: '/my-orders',
+            })
+            .catch(() => {});
+        }
+      } catch (err) {
+        this.logger.warn(
+          `No se pudo marcar entregado el pedido ${order.id}: ${(err as Error).message}`
+        );
+      }
+    }
+    return marked;
+  }
+
   // El comercio avisa que entregó el pedido. El comprador tiene
   // CATALOG_AUTO_CLOSE_HOURS para confirmar o reportar un problema; si no hace
   // nada, enforceEscrowDeadlines lo cierra (registra la comisión y, si había

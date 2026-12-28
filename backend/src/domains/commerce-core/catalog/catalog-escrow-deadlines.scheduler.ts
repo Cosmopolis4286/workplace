@@ -11,6 +11,19 @@ export class CatalogEscrowDeadlinesScheduler {
 
   constructor(private readonly catalog: CatalogService) {}
 
+  // Pedidos cuya entrega ya completó el repartidor: pasan a «entregado» solos.
+  @Cron(CronExpression.EVERY_10_MINUTES, { name: 'catalog-carrier-delivered' })
+  async syncDelivered() {
+    try {
+      const marked = await this.catalog.syncCarrierDeliveries();
+      if (marked) {
+        this.logger.log(`Pedidos entregados por el repartidor: ${marked}`);
+      }
+    } catch (error) {
+      this.logger.error('Falló la sincronización de entregas', error);
+    }
+  }
+
   @Cron(CronExpression.EVERY_HOUR, { name: 'catalog-escrow-deadlines' })
   async handle() {
     try {
