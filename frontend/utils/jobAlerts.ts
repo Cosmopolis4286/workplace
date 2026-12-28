@@ -17,3 +17,11 @@ export function hasJobAlert(alerts: readonly Pick<JobAlertRow, 'query'>[], text:
   const t = text.toLowerCase()
   return alerts.some(a => a.query.toLowerCase() === t)
 }
+
+/** «hoy», «ayer» o «hace N días» para la lista de alertas. */
+export function alertCreatedLabel(iso: string, now: Date = new Date()): string {
+  const days = Math.floor((now.getTime() - new Date(iso).getTime()) / 86_400_000)
+  if (!Number.isFinite(days) || days <= 0) return 'hoy'
+  if (days === 1) return 'ayer'
+  return `hace ${days} días`
+}
