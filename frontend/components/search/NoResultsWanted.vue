@@ -3,14 +3,14 @@
     <template v-if="published">
       <p class="text-sm font-bold text-green-700">✓ Publicamos tu búsqueda</p>
       <p class="mt-0.5 text-xs text-gray-600">
-        Avisamos a los comercios de tu zona que buscan «{{ text }}». Te avisamos cuando uno responda.
+        Avisamos a {{ copy.who }} de tu zona que buscas «{{ text }}». Te avisamos cuando uno responda.
       </p>
       <NuxtLink to="/se-busca" class="mt-2 inline-block text-xs font-semibold text-red-600 underline underline-offset-2">Ver mis búsquedas</NuxtLink>
     </template>
     <template v-else>
-      <p class="text-sm font-bold text-gray-900">¿No lo encuentras? Que te respondan los comercios</p>
+      <p class="text-sm font-bold text-gray-900">{{ copy.title }}</p>
       <p class="mt-0.5 text-xs text-gray-600">
-        Publica «{{ text }}» y avisamos a los comercios de tu zona que lo venden. Te llega un aviso cuando alguno responda.
+        Publica «{{ text }}» y avisamos a {{ copy.who }} de tu zona. Te llega un aviso cuando alguno responda.
       </p>
       <p v-if="error" class="mt-2 text-xs font-medium text-red-700" role="alert">
         {{ error }}
@@ -39,7 +39,13 @@ import { useAuth } from '~/composables/auth/useAuth'
 import { getApiErrorMessage } from '~/composables/core/useApiErrors'
 import { wantedTextFromSearch } from '~/utils/wanted'
 
-const props = defineProps<{ term: string }>()
+const props = withDefaults(defineProps<{ term: string; kind?: 'productos' | 'servicios' }>(), { kind: 'productos' })
+
+const copy = computed(() =>
+  props.kind === 'servicios'
+    ? { title: '¿No encuentras quién lo haga? Que te respondan los prestadores', who: 'los prestadores y comercios' }
+    : { title: '¿No lo encuentras? Que te respondan los comercios', who: 'los comercios' },
+)
 
 const api = useApi()
 const { isAuthenticated } = useAuth()

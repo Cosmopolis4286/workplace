@@ -6,7 +6,12 @@ import {
   ConflictException,
   BadRequestException,
 } from '@nestjs/common';
-import { Prisma, ProfileStatus, ProfileType } from '@prisma/client';
+import {
+  NotificationType,
+  Prisma,
+  ProfileStatus,
+  ProfileType,
+} from '@prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
 import type {
   Job,
@@ -25,6 +30,13 @@ import {
   PlanLimitsFacade,
   PLAN_LIMITS_FACADE,
 } from '../../money/plans/plan-limits.facade';
+import {
+  JOB_ALERT_MAX_LENGTH,
+  JOB_ALERT_MIN_LENGTH,
+  JOB_ALERTS_PER_USER,
+  normalizeAlertQuery,
+  usersToNotify,
+} from './job-alerts.util';
 import { NotificationsService } from '../../engagement/notifications/notifications.service';
 import { CategoryScopeService } from '../../../common/category-scope/category-scope.service';
 import {
@@ -226,13 +238,92 @@ export class JobsService {
   async createJob(userId: string, dto: CreateJobDto): Promise<Job> {
     this.assertSalaryRange(dto.salaryMin, dto.salaryMax);
     await this.planLimits.assertJobLimit(userId);
-    return this.prisma.job.create({
+    const job = await this.prisma.job.create({
       data: {
         title: dto.title,
         description: dto.description,
         ...pickJobFields(dto),
         employerId: userId,
       },
+    });
+    // Avisar a quienes guardaron una alerta es un extra: nunca debe frenar ni romper la publicación.
+    if (job.status === 'ACTIVE') this.notifyJobAlerts(job).catch(() => {});
+    return job;
+  }
+
+  // ─── Alertas de empleo («avísame cuando haya») ──────────────────────────────
+
+  async listAlerts(userId: string) {
+    const data = await this.prisma.jobAlert.findMany({
+      where: { userId },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true, query: true, createdAt: true },
+    });
+    return { data, max: JOB_ALERTS_PER_USER };
+  }
+
+  /** Idempotente: guardar dos veces la misma búsqueda devuelve la que ya existe. */
+  async createAlert(userId: string, rawQuery: string) {
+    const query = normalizeAlertQuery(rawQuery);
+    if (
+      query.length < JOB_ALERT_MIN_LENGTH ||
+      query.length > JOB_ALERT_MAX_LENGTH
+    )
+      throw new BadRequestException(
+        `Escribe entre ${JOB_ALERT_MIN_LENGTH} y ${JOB_ALERT_MAX_LENGTH} caracteres.`
+      );
+    const existing = await this.prisma.jobAlert.findUnique({
+      where: { userId_query: { userId, query } },
+      select: { id: true, query: true, createdAt: true },
+    });
+    if (existing) return { data: existing };
+    const count = await this.prisma.jobAlert.count({ where: { userId } });
+    if (count >= JOB_ALERTS_PER_USER)
+      throw new ConflictException(
+        `Ya tienes ${JOB_ALERTS_PER_USER} alertas. Quita una para guardar otra.`
+      );
+    const data = await this.prisma.jobAlert.create({
+      data: { userId, query },
+      select: { id: true, query: true, createdAt: true },
+    });
+    return { data };
+  }
+
+  async deleteAlert(userId: string, id: string) {
+    const { count } = await this.prisma.jobAlert.deleteMany({
+      where: { id, userId },
+    });
+    if (!count) throw new NotFoundException('Alerta no encontrada');
+  }
+
+  /** Avisa a quienes guardaron una búsqueda que este empleo cumple (una vez por persona). */
+  private async notifyJobAlerts(job: Job) {
+    const alerts = await this.prisma.jobAlert.findMany({
+      where: { userId: { not: job.employerId } },
+      take: 2000,
+      select: { id: true, userId: true, query: true },
+    });
+    const targets = usersToNotify(alerts, {
+      title: job.title,
+      description: job.description,
+      tags: job.tags,
+      location: job.location,
+    });
+    if (!targets.length) return;
+    await Promise.allSettled(
+      targets.map((t) =>
+        this.notifications.createForUser(t.userId, {
+          type: NotificationType.ACTIVITY,
+          title: 'Nuevo empleo que te puede interesar',
+          message: `${job.title} — coincide con tu alerta «${t.query}»`,
+          link: `/s?tab=empleos&q=${encodeURIComponent(t.query)}`,
+          metadata: { jobId: job.id, jobAlertId: t.alertId },
+        })
+      )
+    );
+    await this.prisma.jobAlert.updateMany({
+      where: { id: { in: targets.map((t) => t.alertId) } },
+      data: { lastNotifiedAt: new Date() },
     });
   }
 

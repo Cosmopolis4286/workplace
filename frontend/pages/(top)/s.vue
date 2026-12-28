@@ -1074,6 +1074,20 @@ useUnmetSearchReport({
   active: computed(() => activeTab.value === 'productos'),
 })
 
+// Lo mismo para servicios (Oportunidades es sobre todo de servicios): los filtros
+// cuentan igual que en productos, donde el texto buscado ya es uno.
+useUnmetSearchReport({
+  term: searchInput,
+  total: sTotal,
+  loading: sLoading,
+  filterCount: computed(() => 1 + [
+    sQuery.value.categoryId, sQuery.value.userId, sQuery.value.priceMin, sQuery.value.priceMax,
+    sQuery.value.modality, sQuery.value.minRating,
+  ].filter(v => v !== null && v !== undefined && v !== '').length),
+  favoritesOnly: ref(false),
+  active: computed(() => activeTab.value === 'servicios'),
+})
+
 // ─── Lifecycle ────────────────────────────────────────────────────────────────
 onMounted(async () => {
   if (isAuthenticated.value) loadReorder()

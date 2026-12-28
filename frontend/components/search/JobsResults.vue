@@ -82,6 +82,7 @@
       </div>
       <p class="text-base font-bold text-gray-800 mb-1">Sin empleos disponibles</p>
       <p class="text-sm text-gray-400 mb-6">{{ searchInput ? `No hay empleos para "${searchInput}"` : 'No hay empleos con estos filtros' }}</p>
+      <JobAlertCard v-if="searchInput" :term="searchInput" />
       <button class="px-5 py-2.5 bg-emerald-600 text-white text-sm font-bold rounded-xl hover:bg-emerald-700 transition-colors" @click="$emit('reset-filters')">Ver todos los empleos</button>
     </div>
 
@@ -168,6 +169,7 @@ import RecentlyViewedStrip from '~/components/search/RecentlyViewedStrip.vue'
 import SearchPagination from '~/components/search/SearchPagination.vue'
 import OwnerActionsBar from '~/components/search/OwnerActionsBar.vue'
 import type { Job, JobCategory, JobSortBy } from '~/composables/jobs/useJobs'
+import JobAlertCard from '~/components/search/JobAlertCard.vue'
 import type { RecentlyViewedItem } from '~/composables/search/useRecentlyViewed'
 
 defineProps<{

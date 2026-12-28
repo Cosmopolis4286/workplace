@@ -73,6 +73,7 @@
       </div>
       <p class="text-base font-bold text-gray-800 mb-1">Sin servicios disponibles</p>
       <p class="text-sm text-gray-400 mb-6">{{ searchInput ? `No hay servicios para "${searchInput}"` : 'No hay servicios con estos filtros' }}</p>
+      <NoResultsWanted v-if="searchInput" kind="servicios" :term="searchInput" />
       <button class="px-5 py-2.5 bg-blue-600 text-white text-sm font-bold rounded-xl hover:bg-blue-700 transition-colors" @click="$emit('reset-filters')">Ver todos los servicios</button>
     </div>
 
@@ -190,6 +191,7 @@ import RecentlyViewedStrip from '~/components/search/RecentlyViewedStrip.vue'
 import SearchPagination from '~/components/search/SearchPagination.vue'
 import OwnerActionsBar from '~/components/search/OwnerActionsBar.vue'
 import type { CatalogService, ServiceCategory, ServiceProvider, ServiceSortBy } from '~/composables/services/useServices'
+import NoResultsWanted from '~/components/search/NoResultsWanted.vue'
 import type { RecentlyViewedItem } from '~/composables/search/useRecentlyViewed'
 import type { ExchangeRate } from '~/composables/wallets/useExchangeRates'
 
