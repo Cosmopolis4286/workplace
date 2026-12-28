@@ -9,6 +9,9 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 - **El envío ya no se corta:** «Envío desde $1 · 2 zonas · Envi…» pasa a «🛵 Envío desde $1 · ~30 min · Gratis desde $20», sin el número de zonas (queda en la página de la tienda) y con hasta dos líneas.
 - **Etiquetas sin pisarse:** la categoría y «Nuevo/Popular» comparten fila; un nombre largo («Plomería y electricidad») se recorta en lugar de montarse sobre el otro, y ya no sale una etiqueta vacía si el producto no tiene categoría.
 
+### «Corridas y Fletes» pasa a llamarse «Transporte y Fletes» (2026-12-29)
+- El menú, el encabezado de la página y el panel principal usan ahora el nombre «Transporte y Fletes»; es solo el nombre, la ruta y el funcionamiento no cambian.
+
 ### Descubrir: compartir una búsqueda por WhatsApp (2026-12-28)
 - Cuando hay algo concreto que compartir (un texto buscado o un ramo elegido), sobre los resultados aparecen **Compartir por WhatsApp** y **Copiar enlace**. El mensaje dice qué se encontró («Mira lo que encontré en WorkPlace: «queso» 👉 …») y el enlace abre Descubrir con la misma búsqueda.
 - El enlace lleva el texto, la pestaña (si no es productos) y el **ramo** (`/s?q=queso&sector=GROCERY`); quien lo abre —con o sin cuenta— ve lo mismo. Un ramo que llega por enlace manda sobre el que la persona tenía guardado, sin cambiárselo.

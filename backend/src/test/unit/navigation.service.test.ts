@@ -275,7 +275,7 @@ describe('NavigationService', () => {
     expect(await menuLabel(null)).toBe('Productos');
   });
 
-  it('muestra "Corridas y Fletes" a un comercio aunque su rubro no traiga el módulo corridas', async () => {
+  it('muestra "Transporte y Fletes" a un comercio aunque su rubro no traiga el módulo corridas', async () => {
     permissionsService.getRolePermissions.mockResolvedValue(['corridas:view']);
     planLimitsService.getPlanLimits.mockResolvedValue({
       effectiveModules: ['menu', 'orders'],
