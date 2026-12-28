@@ -4,6 +4,11 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### El cliente deja de traer permisos de vendedor y de empleador (2026-12-28)
+- **Permisos por defecto del cliente (rol NORMAL):** ya no incluyen publicar/editar/borrar vacantes (`jobs:create/edit/delete`), ver Oportunidades (`opportunities:view`) ni gestionar pedidos de un comercio (`orders:view`). Esos permisos llegan con el perfil de negocio o profesional, así que al activarlo no se pierde nada. `jobs:view` se queda para poder postularse. Migración `20261229130000_cliente_sin_permisos_de_negocio`: solo apaga esas cinco claves para el rol cliente y respeta cualquier otro ajuste de la matriz.
+- **Oportunidades en la API:** `GET /services/opportunities` ya no es público: pide sesión y un perfil de negocio o profesional (la administración la sigue viendo).
+- **Planes:** un cliente sin perfil ya no se suscribe por `POST /plans/self-subscribe`; para elegir un plan activa primero su perfil (el flujo de «Planes y precios» ya lo hacía así).
+
 ### «Se busca» avisa a prestadores de servicios y filtra el contenido (2026-12-29)
 - **Prestadores:** además de los comercios con un producto parecido, ahora se avisa a quienes tienen un servicio activo del mismo municipio cuyo nombre, descripción o etiquetas coinciden (por ejemplo, «Alguien que arregle neveras»). Quien coincide por las dos vías recibe un solo aviso; el total sigue limitado a 30. Si el prestador tiene tienda, el aviso lo lleva a «Mi tienda» para responder; si no, a sus solicitudes de servicio.
 - **Filtro de contenido:** una búsqueda (y el mensaje con que un comercio responde) ya no se publica si contiene groserías o insultos, temas políticos o religiosos, enlaces, teléfonos o correos; en vez de publicarse se le explica a la persona qué cambiar. Reconoce tildes, mayúsculas y letras repetidas («puuuta»), y solo palabras completas, para no marcar palabras inocentes («cono de helado», «perra cachorro»).

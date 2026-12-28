@@ -15,6 +15,7 @@ import {
   UploadedFile,
   BadRequestException,
   NotFoundException,
+  ForbiddenException,
   HttpCode,
 } from '@nestjs/common';
 import type { Response } from 'express';
@@ -60,6 +61,7 @@ import { Throttle } from '@nestjs/throttler';
 import { assertGuestPage } from '../../../common/utils/guest-limits.util';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { OptionalJwtAuthGuard } from '../../../common/guards/optional-jwt-auth.guard';
+import { CapabilitiesService } from '../../../common/capabilities/capabilities.service';
 import { CategoryScopeGuard } from '../../../common/guards/category-scope.guard';
 import { RequireCategoryScope } from '../../../common/decorators/require-category-scope.decorator';
 import { extensionForMimetype } from '../../../common/utils/upload-extension.util';
@@ -83,7 +85,10 @@ function toPositiveInt(value: string | undefined, fallback: number): number {
 
 @Controller('services')
 export class ServicesController {
-  constructor(private readonly servicesService: ServicesService) {}
+  constructor(
+    private readonly servicesService: ServicesService,
+    private readonly capabilities: CapabilitiesService
+  ) {}
 
   // ─── Catalog (public) ─────────────────────────────────────────────────────
 
@@ -318,9 +323,25 @@ export class ServicesController {
 
   // ─── Tracking & Metrics ───────────────────────────────────────────────────
 
+  // Demanda por categoría para decidir qué ofrecer: es de quien vende o presta
+  // un servicio (o de la administración), no un dato público.
   @Get('opportunities')
-  @UseGuards(OptionalJwtAuthGuard)
-  getOpportunities(@Query('city') city?: string) {
+  @UseGuards(JwtAuthGuard)
+  async getOpportunities(
+    @CurrentUser() user: { id: string; role: Role },
+    @Query('city') city?: string
+  ) {
+    if (user.role !== Role.SUPERADMIN && user.role !== Role.ADMIN) {
+      const caps = await this.capabilities.resolve(user.id);
+      if (
+        !caps.HAS_COMMERCE &&
+        !caps.HAS_BUSINESS_PROFILE &&
+        !caps.HAS_PROFESSIONAL_PROFILE
+      )
+        throw new ForbiddenException(
+          'Las oportunidades son para negocios y profesionales. Activa tu perfil para verlas.'
+        );
+    }
     return this.servicesService.getOpportunities(city);
   }
 

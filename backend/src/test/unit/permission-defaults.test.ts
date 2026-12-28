@@ -50,6 +50,42 @@ describe('permission-defaults', () => {
     expect(ROLE_DEFAULTS.NORMAL).not.toContain('permissions:manage');
   });
 
+  it('el cliente (NORMAL) no trae permisos de quien vende o contrata personal', () => {
+    for (const key of [
+      'jobs:create',
+      'jobs:edit',
+      'jobs:delete',
+      'opportunities:view',
+      'orders:view',
+    ]) {
+      expect(ROLE_DEFAULTS.NORMAL).not.toContain(key);
+    }
+    // Lo que sí usa un comprador.
+    for (const key of [
+      'jobs:view',
+      'service_requests:view',
+      'corridas:create',
+    ]) {
+      expect(ROLE_DEFAULTS.NORMAL).toContain(key);
+    }
+  });
+
+  it('el perfil de negocio conserva los permisos que el cliente ya no trae', () => {
+    const business = PROFILE_PERMISSION_DEFAULTS.filter(
+      (p) => p.profileType === 'BUSINESS'
+    );
+    expect(business.length).toBeGreaterThan(0);
+    for (const p of business) {
+      expect(p.keys).toEqual(
+        expect.arrayContaining([
+          'opportunities:view',
+          'jobs:create',
+          'orders:view',
+        ])
+      );
+    }
+  });
+
   it('role PROFESIONAL grants only what EVERY business profile grants (intersection, not union)', () => {
     for (const profile of PROFILE_PERMISSION_DEFAULTS) {
       const missing = ROLE_DEFAULTS.PROFESIONAL.filter(
