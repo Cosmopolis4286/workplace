@@ -82,6 +82,7 @@
         <span v-if="showFavoritesOnly">Aún no tienes productos favoritos</span>
         <span v-else>{{ searchInput ? `No hay productos para "${searchInput}"` : 'No hay productos con estos filtros' }}</span>
       </p>
+      <NoResultsWanted v-if="!showFavoritesOnly && searchInput" :term="searchInput" />
       <div v-if="!showFavoritesOnly && wordSuggestions.length" class="mb-6 px-4">
         <p class="text-xs text-gray-400 mb-2">Prueba buscando solo una palabra:</p>
         <div class="flex flex-wrap justify-center gap-2">
@@ -92,13 +93,6 @@
           >{{ w }}</button>
         </div>
       </div>
-      <NuxtLink
-        v-if="!showFavoritesOnly && searchInput"
-        :to="`/se-busca?q=${encodeURIComponent(searchInput)}`"
-        class="mb-4 inline-block text-sm font-semibold text-red-600 underline underline-offset-2"
-      >
-        ¿No lo encuentras? Publica lo que buscas y los comercios te responden
-      </NuxtLink>
       <button
         v-if="!showFavoritesOnly && activeSector"
         class="mb-4 text-xs font-semibold text-red-600 underline underline-offset-2"
@@ -139,6 +133,7 @@ import CatalogProductCard from '~/components/catalog/CatalogProductCard.vue'
 import { sectorMeta } from '~/utils/commerceSectors'
 import ActiveFilterChips from '~/components/search/ActiveFilterChips.vue'
 import TagChips from '~/components/search/TagChips.vue'
+import NoResultsWanted from '~/components/search/NoResultsWanted.vue'
 import RecentlyViewedStrip from '~/components/search/RecentlyViewedStrip.vue'
 import SearchPagination from '~/components/search/SearchPagination.vue'
 import type { CatalogProduct, CatalogCommerce, CatalogSortBy } from '~/composables/catalog/useCatalog'

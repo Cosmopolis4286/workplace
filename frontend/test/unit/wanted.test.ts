@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { isValidWantedText, isWantedOpen, wantedLinkLabel, wantedResponderName, wantedStateLabel, wantedStoreLink } from '../../utils/wanted'
+import { isValidWantedText, isWantedOpen, wantedLinkLabel, wantedResponderName, wantedStateLabel, wantedStoreLink, wantedTextFromSearch } from '../../utils/wanted'
 
 const NOW = new Date('2026-12-19T12:00:00Z').getTime()
 const inDays = (d: number) => new Date(NOW + d * 86400000).toISOString()
@@ -44,5 +44,19 @@ describe('se busca', () => {
     const r = { commerce: { id: '1', name: 'Bodega Luz', slug: 'luz' }, service: null, provider: null }
     expect(wantedResponderName(r)).toBe('Bodega Luz')
     expect(wantedLinkLabel(r)).toBe('Ver tienda')
+  })
+})
+
+
+describe('wantedTextFromSearch', () => {
+  it('limpia espacios y acepta búsquedas de 4 o más letras', () => {
+    expect(wantedTextFromSearch('  cilindro   de gas  ')).toBe('cilindro de gas')
+  })
+  it('rechaza búsquedas demasiado cortas o vacías', () => {
+    expect(wantedTextFromSearch('ab')).toBeNull()
+    expect(wantedTextFromSearch('   ')).toBeNull()
+  })
+  it('recorta a 200 caracteres', () => {
+    expect(wantedTextFromSearch('a'.repeat(300))?.length).toBe(200)
   })
 })

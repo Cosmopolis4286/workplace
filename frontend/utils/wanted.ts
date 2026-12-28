@@ -67,3 +67,9 @@ export function wantedResponderName(r: Pick<WantedResponseRow, 'commerce' | 'ser
 export function wantedLinkLabel(r: Pick<WantedResponseRow, 'commerce'>): string {
   return r.commerce ? 'Ver tienda' : 'Ver servicio'
 }
+
+/** Texto de «Se busca» a partir de lo buscado: espacios limpios y tope de 200; null si no alcanza (menos de 4 letras). */
+export function wantedTextFromSearch(term: string): string | null {
+  const clean = term.replace(/\s+/g, ' ').trim().slice(0, 200).trim()
+  return isValidWantedText(clean) ? clean : null
+}

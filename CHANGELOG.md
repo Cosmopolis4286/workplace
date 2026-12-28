@@ -4,6 +4,11 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Descubrir: resultados vacíos que llevan a algo (2026-12-28)
+- Cuando una búsqueda de productos no da resultados, aparece una tarjeta **«¿No lo encuentras? Que te respondan los comercios»** con un botón **Publicar lo que busco**: publica la búsqueda en «Se busca» con un toque (antes era un enlace pequeño que llevaba a otra página), avisa a los comercios de tu zona y confirma «Publicamos tu búsqueda… te avisamos cuando uno responda».
+- Si no hay sesión invita a iniciarla; si falta el municipio del perfil o ya tienes el máximo de búsquedas abiertas, lo dice y enlaza a Configuración. Otra búsqueda sin resultados vuelve a ofrecer publicar; con menos de 4 letras no aparece.
+- Sin cambios en el servidor: usa la API existente de «Se busca», con sus mismos filtros de texto y límites.
+
 ### Descubrir: «Volver a pedir» y tiendas de siempre (2026-12-28)
 - Con sesión, sobre las tiendas cercanas aparece una tira **«Volver a pedir»**: una tarjeta por tienda donde ya pediste, con lo del último pedido («Queso blanco duro y 2 más»), cuándo fue y un botón **Pedir de nuevo** que llena el carrito con el precio y la disponibilidad de hoy (avisa de lo que ya no está o cambió de precio). Los pedidos cancelados no cuentan.
 - La tienda a la que ya le pediste **dos o más veces** se marca **♥ De siempre** y va primero. No hay que marcar nada: sale de tu historial.
