@@ -4,6 +4,10 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Datos demo para Nexo Comunidad (2026-12-28)
+- El seed demo ahora carga Nexo de Casacoima: 9 publicaciones de todos los tipos (una resuelta y una en revisión para probar la moderación), comentarios con un «me ayudó», vecinos que se siguen, un capitán de zona y un aviso de existencias de la bodega. Así «Hoy en Casacoima» y la cola del capitán no salen vacíos.
+- Es idempotente y no pisa nada: si ya está la publicación demo de referencia no repite, y Nexo solo se enciende si nadie había definido el ajuste.
+
 ### El pedido pasa a «entregado» solo cuando el repartidor completa la entrega (2026-12-28)
 - **Antes:** cuando el repartidor entregaba un pedido de catálogo, el pedido seguía «en curso» hasta que el comercio se acordara de marcarlo entregado; mientras tanto el comprador no recibía aviso y el plazo para confirmar no empezaba.
 - **Ahora:** cada 10 minutos se revisan los pedidos en curso cuya entrega ya fue completada: se marcan entregados (con la hora real de la entrega) y el comprador recibe «Tu pedido fue entregado» con el plazo de 72 h para confirmar o reportar un problema.
