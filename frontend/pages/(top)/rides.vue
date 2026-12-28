@@ -1,10 +1,10 @@
 <template>
   <div>
     <PageHeader
-      title="Corridas y Fletes"
+      title="Transporte y Fletes"
       :description="subtitleText"
       :icon="TruckIcon"
-      :breadcrumb="[{ label: 'Corridas y Fletes' }]"
+      :breadcrumb="[{ label: 'Transporte y Fletes' }]"
       :stats="headerStats"
     >
       <template #actions>
