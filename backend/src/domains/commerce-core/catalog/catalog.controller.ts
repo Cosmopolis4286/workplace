@@ -169,7 +169,7 @@ export class CatalogController {
     );
   }
 
-  // Productos patrocinados de /search: precios y saldo, mis puestos y compra.
+  // Productos patrocinados de /s: precios y saldo, mis puestos y compra.
   @Get('sponsored/quote')
   @UseGuards(JwtAuthGuard, PermissionsGuard, CapabilityGuard)
   @RequireCapability('HAS_COMMERCE')

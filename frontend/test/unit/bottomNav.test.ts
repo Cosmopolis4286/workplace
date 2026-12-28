@@ -34,7 +34,7 @@ describe('activeBottomNavId', () => {
   it('marca el destino que contiene la ruta', () => {
     expect(activeBottomNavId('/orders/123', items)).toBe('orders')
     expect(activeBottomNavId('/dashboard', items)).toBe('home')
-    expect(activeBottomNavId('/search', items)).toBe('search')
+    expect(activeBottomNavId('/s', items)).toBe('search')
   })
   it('en una ruta sin destino no marca ninguno (ni «Más»)', () => {
     expect(activeBottomNavId('/inventory', items)).toBeNull()

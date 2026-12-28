@@ -41,7 +41,7 @@ export function leadFeeUnits(serviceAmountUsd: Prisma.Decimal | number | null) {
 export const LEAD_FEE_POLICY_VERSION = '2026-11-v1';
 
 /**
- * Puesto patrocinado en /search ("Patrocinado" arriba de los resultados): se
+ * Puesto patrocinado en /s ("Patrocinado" arriba de los resultados): se
  * paga en créditos por día, o lo incluye el plan (feature "search_sponsor").
  */
 export const SPONSORED_SLOT_FEATURE_KEY = 'search_sponsor';

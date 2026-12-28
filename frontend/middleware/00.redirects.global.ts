@@ -41,6 +41,8 @@ const ROUTE_REDIRECTS: Record<string, string> = {
   '/solicitudes-servicio': '/service-requests',
   '/servicios': '/my-services',
   '/bnpl/simulado': '/bnpl/simulated',
+  // Descubrir era /search; el prefijo conserva ?tab=…&q=… de enlaces ya compartidos.
+  '/search': '/s',
 }
 
 // Prefijo más largo primero, para que '/permisos/usuarios' se pruebe antes que '/permisos'.

@@ -1,4 +1,4 @@
-// Ramos de negocio de la red. Es la primera división de /search (igual que las
+// Ramos de negocio de la red. Es la primera división de /s (igual que las
 // «verticales» de iFood): cada tienda pertenece a uno y sus categorías solo se
 // muestran dentro de él. La lista debe coincidir con el enum CommerceSector del
 // backend (prisma/schema.prisma).
@@ -34,7 +34,7 @@ export function isCommerceSector(value: unknown): value is CommerceSector {
 export type SectorCounts = Record<CommerceSector, number> & { all: number }
 
 /**
- * Opciones del selector de /search: «Todo» y solo los ramos que tienen algo
+ * Opciones del selector de /s: «Todo» y solo los ramos que tienen algo
  * para mostrar. El ramo activo se conserva aunque se quede en cero, para que
  * quien lo eligió no lo vea desaparecer.
  */

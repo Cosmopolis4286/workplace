@@ -39,7 +39,7 @@ export class QueryCatalogDto {
   @IsEnum(CatalogKind)
   kind?: CatalogKind;
 
-  // Ramo del comercio (comida, bodega, ferretería…): agrupa las tiendas en /search.
+  // Ramo del comercio (comida, bodega, ferretería…): agrupa las tiendas en /s.
   @IsOptional()
   @IsEnum(CommerceSector)
   sector?: CommerceSector;

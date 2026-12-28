@@ -1,4 +1,4 @@
-// Carrito de /search guardado en el navegador. Aquí solo la lectura segura:
+// Carrito de /s guardado en el navegador. Aquí solo la lectura segura:
 // el contenido de localStorage puede estar viejo, corrupto o manipulado, así que
 // se valida cada línea y se descarta lo que no cuadre en vez de romper la página.
 

@@ -11,7 +11,7 @@
         <div class="text-5xl mb-4">🛠️</div>
         <h2 class="text-2xl font-bold text-gray-800 mb-2">Servicio no disponible</h2>
         <p class="text-gray-500 mb-6">Este servicio ya no está publicado o el link no es correcto.</p>
-        <NuxtLink to="/search" class="inline-flex items-center gap-2 px-5 py-2.5 bg-workplace-red text-white rounded-xl font-semibold">
+        <NuxtLink to="/s" class="inline-flex items-center gap-2 px-5 py-2.5 bg-workplace-red text-white rounded-xl font-semibold">
           Buscar servicios
         </NuxtLink>
       </div>

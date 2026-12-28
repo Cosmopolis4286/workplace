@@ -51,7 +51,7 @@ describe('buildDigestMessage', () => {
       '• <b>Pan &lt;dulce&gt; &amp; más</b> — La Granja: $8.00 (antes $10.00, −20%)'
     );
     expect(text).not.toContain('📦');
-    expect(text).toContain(`${URL}/search`);
+    expect(text).toContain(`${URL}/s`);
   });
 
   it('ordena por mayor descuento, limita a 8 y muestra «hasta» en la oferta con fin', () => {

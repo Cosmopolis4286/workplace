@@ -28,7 +28,7 @@ import {
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
- * Productos patrocinados de /search. El vendedor elige un producto y cuántos
+ * Productos patrocinados de /s. El vendedor elige un producto y cuántos
  * días; se paga con créditos de uso o, si su plan incluye la función
  * "search_sponsor", sale sin costo. Aquí solo se compra y se lista: dónde
  * aparece el puesto lo decide la búsqueda del catálogo.

@@ -343,7 +343,7 @@ export class CatalogService {
     return { data: [...merged.values()] };
   }
 
-  /** Cuántos productos en venta hay por tipo de compra (para el selector de /search). */
+  /** Cuántos productos en venta hay por tipo de compra (para el selector de /s). */
   async getKindCounts() {
     const [prepared, grocery] = await Promise.all([
       this.prisma.product.count({
@@ -358,7 +358,7 @@ export class CatalogService {
 
   /**
    * Cuántos productos en venta hay por ramo del comercio, para el selector de
-   * /search. Solo se cuentan ramos con algo para mostrar; `all` es el total.
+   * /s. Solo se cuentan ramos con algo para mostrar; `all` es el total.
    */
   async getSectorCounts() {
     const sectors = Object.values(CommerceSector);

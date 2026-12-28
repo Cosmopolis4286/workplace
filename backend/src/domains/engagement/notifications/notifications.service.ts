@@ -644,7 +644,7 @@ export class NotificationsService {
       type: NotificationType.SERVICE_REQUEST,
       title: 'Consulta sin respuesta',
       message: `El prestador no respondió tu consulta sobre "${serviceName}" y se cerró. Puedes consultar a otro prestador.`,
-      link: '/search?tab=servicios',
+      link: '/s?tab=servicios',
       metadata: { inquiryId },
     });
   }
@@ -750,7 +750,7 @@ export class NotificationsService {
       message: isApproved
         ? `Tu categoría "${categoryName}" fue aprobada y ya aparece en los filtros de búsqueda`
         : `Tu categoría "${categoryName}" fue rechazada`,
-      link: '/search',
+      link: '/s',
       metadata: { categoryName, status },
     });
   }
@@ -1570,7 +1570,7 @@ export class NotificationsService {
         color: 'green',
         title: NotificationsService.WEEKLY_DIGEST_TITLE,
         message: `Ofertas en lo que sigues:\n${lines.join('\n')}${more}`,
-        link: '/search',
+        link: '/s',
         metadata: { weeklyDigest: true },
       },
       { push: false, telegram: true }

@@ -16,6 +16,9 @@ export const PUBLIC_ROUTES: string[] = [
   // Buscar es de lectura: un visitante (por ejemplo desde un QR o un enlace de
   // WhatsApp) debe ver resultados sin registrarse. Pedir, postularse o guardar
   // sí piden sesión en el momento de actuar.
+  '/s',
+  // Ruta anterior de Descubrir: 00.redirects.global la lleva a /s antes de que
+  // el middleware de sesión la evalúe; se deja pública por si acaso.
   '/search',
 ]
 

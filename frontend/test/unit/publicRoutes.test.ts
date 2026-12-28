@@ -9,7 +9,9 @@ describe('isPublicRoute', () => {
   })
 
   it('allows the search page for guests (read-only)', () => {
-    expect(isPublicRoute('/search')).toBe(true)
+    expect(isPublicRoute('/s')).toBe(true)
+    expect(isPublicRoute('/search')).toBe(true) // enlaces viejos, antes del redirect
+    expect(isPublicRoute('/settings')).toBe(false)
   })
 
   it('allows the food network directory for guests', () => {

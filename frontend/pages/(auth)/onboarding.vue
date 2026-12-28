@@ -249,7 +249,7 @@ async function next() {
     saving.value = true
     try {
       if (businessName.value.trim()) {
-        // El ramo decide en qué grupo de /search aparece la tienda; las cuentas
+        // El ramo decide en qué grupo de /s aparece la tienda; las cuentas
         // profesionales no tienen tienda y no lo piden.
         if (user.value?.accountType !== 'FREELANCER' && !businessSector.value) {
           businessError.value = 'Elige el ramo de tu negocio para que te encuentren al buscar'

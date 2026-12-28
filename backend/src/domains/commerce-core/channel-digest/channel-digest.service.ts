@@ -75,7 +75,7 @@ export function buildDigestMessage(
     );
     parts.push(`📦 <b>Lotes abiertos</b>\n${lines.join('\n')}`);
   }
-  parts.push(`👉 Ver y pedir: ${webUrl}/search\nLotes: ${webUrl}/lotes`);
+  parts.push(`👉 Ver y pedir: ${webUrl}/s\nLotes: ${webUrl}/lotes`);
   const text = parts.join('\n\n');
   return text.length > MAX_MESSAGE
     ? `${text.slice(0, MAX_MESSAGE - 1)}…`
