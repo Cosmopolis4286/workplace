@@ -1,4 +1,18 @@
-import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  Param,
+  Post,
+  UploadedFile,
+  UseGuards,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { memoryStorage } from 'multer';
+import { VerifyUploadContentInterceptor } from '../../../common/interceptors/verify-upload-content.interceptor';
+import { PROOF_EXTENSIONS, PROOF_MAX_BYTES } from './delivery-proof.util';
 import { DriverSettlementsService } from './driver-settlements.service';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
@@ -24,6 +38,41 @@ export class DriverDeliveriesController {
   @Get('driver/cash-summary')
   cashSummary(@CurrentUser() user: { id: string }) {
     return this.settlements.driverSummary(user.id);
+  }
+
+  // Foto de prueba de entrega (opcional): solo el repartidor asignado.
+  @Post('driver/:id/proof')
+  @RateLimit({
+    windowMs: 10 * 60_000,
+    maxRequests: 10,
+    keyGenerator: (req) => `delivery:driver:proof:${(req as any).user?.id}`,
+  })
+  @UseInterceptors(
+    FileInterceptor('photo', {
+      // En memoria: solo se escribe a disco tras comprobar que la entrega es suya.
+      storage: memoryStorage(),
+      fileFilter: (_req, file, cb) => {
+        if (!PROOF_EXTENSIONS[file.mimetype]) {
+          return cb(
+            new BadRequestException(
+              'Solo se permiten imágenes (jpeg, png, webp)'
+            ),
+            false
+          );
+        }
+        cb(null, true);
+      },
+      limits: { fileSize: PROOF_MAX_BYTES },
+    }),
+    VerifyUploadContentInterceptor
+  )
+  uploadProof(
+    @CurrentUser() user: { id: string },
+    @Param('id') id: string,
+    @UploadedFile() file: Express.Multer.File
+  ) {
+    if (!file) throw new BadRequestException('No se recibió ninguna foto');
+    return this.deliveries.uploadProof(user.id, id, file);
   }
 
   @Post('driver/:id/status')

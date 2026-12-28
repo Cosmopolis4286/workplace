@@ -41,6 +41,7 @@ export interface DeliveryTrackingSnapshot {
   deliveryCode?: string | null
   // Quién mira: decide qué se muestra (código, calificación, chat).
   viewerRole?: 'CUSTOMER' | 'COMMERCE' | 'DRIVER'
+  hasProof?: boolean
   // El chat de la entrega existe solo si el cliente tiene cuenta.
   chatAvailable?: boolean
 }
