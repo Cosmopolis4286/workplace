@@ -26,6 +26,22 @@ export class DriverDeliveriesController {
     return this.settlements.driverSummary(user.id);
   }
 
+  // Entregas de mi comercio que nadie ha tomado.
+  @Get('driver/available')
+  available(@CurrentUser() user: { id: string }) {
+    return this.deliveries.listClaimable(user.id);
+  }
+
+  @Post('driver/:id/claim')
+  @RateLimit({
+    windowMs: 60_000,
+    maxRequests: 20,
+    keyGenerator: (req) => `delivery:driver:claim:${(req as any).user?.id}`,
+  })
+  claim(@CurrentUser() user: { id: string }, @Param('id') id: string) {
+    return this.deliveries.claimDelivery(user.id, id);
+  }
+
   @Post('driver/:id/status')
   @RateLimit({
     // El código de entrega es de 4 dígitos: sin tope por entrega un repartidor

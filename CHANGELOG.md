@@ -4,6 +4,15 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### El repartidor toma las entregas pendientes de su comercio (2026-12-28)
+- **Antes:** una entrega nueva sin repartidor esperaba a que el comercio se la asignara a mano, uno por uno.
+- **Ahora, en «Mis Entregas»:** bloque «Entregas por tomar» con las entregas pendientes de su comercio (dirección, zona, envío, cuánto llevan esperando) y un botón **Tomar**. La primera persona que la toma se la queda; si otra se adelantó, se lo dice.
+- **Aviso al crear la entrega:** los repartidores del comercio que estén libres, activos y con identidad verificada reciben «Entrega disponible» (campana y Telegram) con el envío.
+- **Reglas para que nadie acapare:** una a la vez (con una en curso o fuera de servicio no puede tomar otra) y la misma verificación de identidad (KYC) que al asignarle desde el comercio. Solo ve entregas de su propio comercio.
+- **Privacidad:** antes de tomarla no ve el nombre ni el teléfono del cliente, solo la dirección y el envío.
+- Al tomarla, el comercio y el cliente reciben el aviso de «asignada» (el repartidor no se avisa a sí mismo) y el seguimiento arranca como si el comercio la hubiera asignado.
+- Sin migración.
+
 ### El pedido pasa a «entregado» solo cuando el repartidor completa la entrega (2026-12-28)
 - **Antes:** cuando el repartidor entregaba un pedido de catálogo, el pedido seguía «en curso» hasta que el comercio se acordara de marcarlo entregado; mientras tanto el comprador no recibía aviso y el plazo para confirmar no empezaba.
 - **Ahora:** cada 10 minutos se revisan los pedidos en curso cuya entrega ya fue completada: se marcan entregados (con la hora real de la entrega) y el comprador recibe «Tu pedido fue entregado» con el plazo de 72 h para confirmar o reportar un problema.

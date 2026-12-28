@@ -190,7 +190,8 @@ export class DeliveryService implements DeliveryFacade {
       customerUserId: string | null;
     },
     driverId: string,
-    commerceId: string
+    commerceId: string,
+    notifyDriver = true
   ) {
     void (async () => {
       const [driver, commerce] = await Promise.all([
@@ -204,7 +205,7 @@ export class DeliveryService implements DeliveryFacade {
         }),
       ]);
       const commerceName = commerce?.name ?? 'el comercio';
-      if (driver?.userId) {
+      if (notifyDriver && driver?.userId) {
         await this.notifications.notifyDriverAssigned(driver.userId, {
           deliveryId: delivery.id,
           orderNumber: delivery.orderNumber,
@@ -901,6 +902,8 @@ export class DeliveryService implements DeliveryFacade {
         trackingActive
       );
       this.notifyAssignment(delivery, dto.driverId, commerceId);
+    } else if (status === DeliveryStatus.PENDING && !dto.driverId) {
+      this.notifyAvailableDrivers(delivery, commerceId);
     }
 
     return delivery;
@@ -1380,6 +1383,176 @@ export class DeliveryService implements DeliveryFacade {
     );
     this.notifyAssignment(delivery, driverId, commerceId);
 
+    return delivery;
+  }
+
+  // ─── El repartidor toma entregas pendientes ───────────────────────────────
+
+  /** Máximo de repartidores avisados por entrega nueva. */
+  private static readonly MAX_DRIVERS_NOTIFIED = 20;
+  private static readonly MAX_CLAIMABLE_LISTED = 20;
+
+  /**
+   * Avisa a los repartidores del comercio que estén libres y verificados que
+   * hay una entrega por tomar. Nunca lanza: un fallo de avisos no tumba la
+   * creación de la entrega.
+   */
+  private notifyAvailableDrivers(
+    delivery: {
+      id: string;
+      orderNumber: string;
+      deliveryAddress: string;
+      deliveryFee: unknown;
+    },
+    commerceId: string
+  ) {
+    void (async () => {
+      const [drivers, commerce] = await Promise.all([
+        this.prisma.driver.findMany({
+          where: {
+            commerceId,
+            isActive: true,
+            status: DriverStatus.AVAILABLE,
+            userId: { not: null },
+            user: { is: { kycStatus: KycStatus.APPROVED } },
+          },
+          select: { userId: true },
+          take: DeliveryService.MAX_DRIVERS_NOTIFIED,
+        }),
+        this.prisma.commerce.findUnique({
+          where: { id: commerceId },
+          select: { name: true },
+        }),
+      ]);
+      await Promise.allSettled(
+        drivers.map((d) =>
+          this.notifications.notifyDeliveryAvailable(d.userId as string, {
+            deliveryId: delivery.id,
+            orderNumber: delivery.orderNumber,
+            commerceName: commerce?.name ?? 'el comercio',
+            address: delivery.deliveryAddress,
+            fee: Number(delivery.deliveryFee ?? 0),
+          })
+        )
+      );
+    })().catch(() => null);
+  }
+
+  /** El Driver de esta cuenta, listo para tomar entregas (si no, dice por qué). */
+  private async driverForClaiming(userId: string) {
+    const driver = await this.prisma.driver.findUnique({ where: { userId } });
+    if (!driver) {
+      throw new ForbiddenException(
+        'Tu cuenta no está vinculada como repartidor de un comercio'
+      );
+    }
+    if (!driver.isActive) {
+      throw new BadRequestException(this.i18n.t('delivery.driver.not_active'));
+    }
+    await this.assertDriverAssignable(driver.id);
+    return driver;
+  }
+
+  /**
+   * Entregas de su comercio que nadie ha tomado. Solo lo necesario para decidir
+   * (zona, tarifa): el nombre y teléfono del cliente se ven al tomarla.
+   */
+  async listClaimable(userId: string) {
+    const driver = await this.driverForClaiming(userId);
+    const rows = await this.prisma.delivery.findMany({
+      where: {
+        commerceId: driver.commerceId,
+        status: DeliveryStatus.PENDING,
+        driverId: null,
+      },
+      orderBy: { createdAt: 'asc' },
+      take: DeliveryService.MAX_CLAIMABLE_LISTED,
+      select: {
+        id: true,
+        orderNumber: true,
+        deliveryAddress: true,
+        deliveryFee: true,
+        estimatedTime: true,
+        createdAt: true,
+        commerce: { select: { name: true } },
+      },
+    });
+    return {
+      data: rows.map(({ commerce, ...r }) => ({
+        ...r,
+        commerceName: commerce.name,
+      })),
+    };
+  }
+
+  /**
+   * El repartidor toma una entrega pendiente de su comercio (sin esperar a que
+   * el comercio se la asigne). Una a la vez: con una en curso o fuera de
+   * servicio no puede tomar otra, para que nadie acapare. La toma es atómica:
+   * si dos la piden a la vez, solo una gana.
+   */
+  async claimDelivery(userId: string, deliveryId: string) {
+    const driver = await this.driverForClaiming(userId);
+    if (driver.status !== DriverStatus.AVAILABLE) {
+      throw new BadRequestException(
+        driver.status === DriverStatus.ON_DELIVERY
+          ? 'Termina tu entrega en curso antes de tomar otra'
+          : 'Ponte disponible para poder tomar entregas'
+      );
+    }
+
+    const claimed = await this.prisma.delivery.updateMany({
+      where: {
+        id: deliveryId,
+        commerceId: driver.commerceId,
+        status: DeliveryStatus.PENDING,
+        driverId: null,
+      },
+      data: { driverId: driver.id, status: DeliveryStatus.ASSIGNED },
+    });
+    if (claimed.count !== 1) {
+      throw new ConflictException(
+        'Otro repartidor ya tomó esta entrega o ya no está disponible'
+      );
+    }
+    await this.prisma.driver.update({
+      where: { id: driver.id },
+      data: { status: DriverStatus.ON_DELIVERY },
+    });
+
+    const delivery = await this.prisma.delivery.findUniqueOrThrow({
+      where: { id: deliveryId },
+      include: {
+        driver: {
+          select: {
+            id: true,
+            name: true,
+            vehicleType: true,
+            vehicleModel: true,
+            phone: true,
+            status: true,
+          },
+        },
+      },
+    });
+    const trackingActive = await this.tracking.syncTrackingActive(
+      deliveryId,
+      DeliveryStatus.ASSIGNED
+    );
+    this.trackingGateway.emitStatusUpdate(
+      deliveryId,
+      DeliveryStatus.ASSIGNED,
+      trackingActive
+    );
+    // Al comercio y al cliente; al repartidor no (la tomó él).
+    this.notifications
+      .notifyDeliveryStatusChange(
+        delivery.commerceId,
+        delivery.orderNumber,
+        DeliveryStatus.ASSIGNED
+      )
+      .catch(() => null);
+    this.notifyAssignment(delivery, driver.id, delivery.commerceId, false);
     return delivery;
   }
 }
