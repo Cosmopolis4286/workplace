@@ -22,7 +22,10 @@
     </template>
 
     <div v-if="alerts.length" :class="text ? 'mt-4 border-t border-emerald-100 pt-3' : ''">
-      <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-500">Tus alertas ({{ alerts.length }}/{{ max }})</p>
+      <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-500">
+        Tus alertas ({{ alerts.length }}/{{ max }}) ·
+        <NuxtLink to="/job-alerts" class="normal-case text-emerald-700 underline underline-offset-2">Administrar</NuxtLink>
+      </p>
       <ul class="mt-1.5 flex flex-wrap gap-1.5">
         <li v-for="a in alerts" :key="a.id" class="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-xs font-medium text-gray-700 shadow-sm">
           {{ a.query }}
@@ -34,56 +37,21 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
-import { useApi } from '~/composables/core/useApi'
+import { computed, onMounted } from 'vue'
 import { useAuth } from '~/composables/auth/useAuth'
-import { getApiErrorMessage } from '~/composables/core/useApiErrors'
+import { useJobAlerts } from '~/composables/jobs/useJobAlerts'
 import { jobAlertText, hasJobAlert, type JobAlertRow } from '~/utils/jobAlerts'
 
 const props = defineProps<{ term: string }>()
 
-const api = useApi()
 const { isAuthenticated } = useAuth()
-
-const alerts = ref<JobAlertRow[]>([])
-const max = ref(5)
-const saving = ref(false)
-const error = ref('')
+const { alerts, max, saving, error, load, save: saveAlert, remove: removeAlert } = useJobAlerts()
 
 const text = computed(() => jobAlertText(props.term))
 const alreadySaved = computed(() => !!text.value && hasJobAlert(alerts.value, text.value))
 
-async function load() {
-  if (!isAuthenticated.value) return
-  try {
-    const res = await api.get<{ data: JobAlertRow[]; max: number }>('/jobs/alerts/mine')
-    alerts.value = res.data
-    max.value = res.max
-  } catch { /* es un extra: sin lista, la tarjeta sigue ofreciendo guardar */ }
-}
+function save() { if (text.value) saveAlert(text.value) }
+function remove(a: JobAlertRow) { removeAlert(a) }
 
-async function save() {
-  if (!text.value || saving.value) return
-  saving.value = true
-  error.value = ''
-  try {
-    await api.post('/jobs/alerts', { query: text.value })
-    await load()
-  } catch (e: unknown) {
-    error.value = getApiErrorMessage(e, 'No se pudo guardar la alerta. Intenta de nuevo.')
-  } finally {
-    saving.value = false
-  }
-}
-
-async function remove(a: JobAlertRow) {
-  try {
-    await api.del(`/jobs/alerts/${a.id}`)
-    alerts.value = alerts.value.filter(x => x.id !== a.id)
-  } catch (e: unknown) {
-    error.value = getApiErrorMessage(e, 'No se pudo quitar la alerta.')
-  }
-}
-
-onMounted(load)
+onMounted(() => { if (isAuthenticated.value) load() })
 </script>

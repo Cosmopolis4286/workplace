@@ -4,6 +4,15 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Empleos: página «Mis alertas» (2026-12-28)
+- Nueva página `/job-alerts` para administrar tus alertas de empleo: ves todas (con cuándo las creaste), guardas una nueva con su propio campo, entras a **Ver empleos** con esa búsqueda y las quitas con confirmación. Avisa cuando llegas a las 5 y no deja repetir una alerta.
+- Se llega desde el botón **Mis alertas** de la pestaña Empleos de Descubrir y desde el enlace «Administrar» de la tarjeta de alertas.
+- Solo frontend: usa la API de alertas que ya existía.
+
+### Comentarios, reseñas y respuestas a reseñas pasan por el filtro de contenido (2026-12-29)
+- Los **comentarios en publicaciones**, las **reseñas** (y su edición) y las **respuestas del negocio a una reseña** ya no admiten groserías, política, religión, enlaces ni teléfonos: se rechazan al enviarlas con un aviso claro y no se guardan.
+- Usa el mismo filtro que «Se busca» y Nexo Comunidad. No hay cola de aprobación: el texto limpio se publica al instante, como antes.
+
 ### Denunciar publicaciones y comentarios (2026-12-29)
 - Cualquier persona con sesión puede **denunciar una publicación** (botón «Denunciar» en el visor) o **un comentario** ajeno (botón «Denunciar» al pasar el cursor). No se puede denunciar lo propio.
 - Las denuncias llegan a `/reports-admin`. Al marcar una como **Resuelta** se elimina la publicación o el comentario (y se recalcula el contador de comentarios); **Descartada** lo deja como está.
