@@ -4,6 +4,11 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Los textos que escriben los negocios rechazan groserías (2026-12-29)
+- Productos y packs, servicios, empleos, compras grupales, lotes de preventa, publicaciones, y nombre y anuncio de la tienda ya no se guardan si traen groserías o contenido sexual explícito; se avisa a quien los escribe.
+- A propósito **solo groserías**: en un negocio, política y religión darían falsos positivos («tacos al pastor», «Ferretería Machado», «frente a la iglesia»), y los teléfonos o enlaces son normales en una tienda.
+- Corrección: una «x» suelta («2 x 1», «talla X») ya no se toma por contenido sexual en el filtro de «Se busca», Nexo y comentarios.
+
 ### Descubrir: resultados vacíos de servicios y empleos que llevan a algo (2026-12-28)
 - **Servicios sin resultado:** igual que en productos, aparece **«¿No encuentras quién lo haga? Que te respondan los prestadores»** con un botón para publicar lo que buscas en «Se busca» (les llega a prestadores y comercios de tu zona). Además, la búsqueda de servicios sin resultado cuenta como demanda en Oportunidades (anónima, una vez por texto y visita).
 - **Empleos sin resultado:** nueva tarjeta **«¿Todavía no hay? Que te avisemos»** con **Avísame cuando haya**. Guardas la búsqueda («cajero», «chef en Caracas») y, cuando alguien publica un empleo que incluye todas esas palabras (en título, descripción, etiquetas o lugar, sin importar tildes), te llega una notificación que abre la búsqueda. Hasta 5 alertas por persona; se ven y se quitan desde la misma tarjeta. Una persona recibe un solo aviso por empleo, nunca el empleador por su propio empleo, y un fallo al avisar no frena la publicación.

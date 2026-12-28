@@ -6,6 +6,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { assertBusinessText } from '../../../common/utils/business-text.util';
 import { NotificationType, PreorderLotStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
 import {
@@ -169,6 +170,7 @@ export class PreorderLotsService {
   // ── Lotes ────────────────────────────────────────────────────────────────────
 
   async createLot(organizerId: string, dto: CreateLotDto) {
+    assertBusinessText(dto.title, dto.description);
     const now = Date.now();
     const cutoffAt = new Date(dto.cutoffAt);
     const deliveryAt = new Date(dto.deliveryAt);

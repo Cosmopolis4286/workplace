@@ -6,6 +6,7 @@ import {
   ConflictException,
   BadRequestException,
 } from '@nestjs/common';
+import { assertBusinessText } from '../../../common/utils/business-text.util';
 import {
   NotificationType,
   Prisma,
@@ -236,6 +237,7 @@ export class JobsService {
   // ─── Jobs CRUD ──────────────────────────────────────────────────────────────
 
   async createJob(userId: string, dto: CreateJobDto): Promise<Job> {
+    assertBusinessText(dto.title, dto.description);
     this.assertSalaryRange(dto.salaryMin, dto.salaryMax);
     await this.planLimits.assertJobLimit(userId);
     const job = await this.prisma.job.create({
@@ -340,6 +342,7 @@ export class JobsService {
     userId: string,
     dto: UpdateJobDto
   ): Promise<Job> {
+    assertBusinessText(dto.title, dto.description);
     const job = await this.prisma.job.findUnique({ where: { id: jobId } });
     if (!job) throw new NotFoundException('Empleo no encontrado');
     if (job.employerId !== userId)

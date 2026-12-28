@@ -5,6 +5,7 @@ import {
   ForbiddenException,
   Inject,
 } from '@nestjs/common';
+import { assertBusinessText } from '../../../common/utils/business-text.util';
 import { PrismaService } from '../../../prisma/prisma.service';
 import {
   PLATFORM_FEES_FACADE,
@@ -54,6 +55,7 @@ export class GroupBuyingService {
   // ── Campañas ─────────────────────────────────────────────────────────────────
 
   async createCampaign(organizerId: string, dto: CreateCampaignDto) {
+    assertBusinessText(dto.title, dto.description);
     const sortedTiers = [...dto.priceTiers].sort(
       (a, b) => a.minQuantity - b.minQuantity
     );

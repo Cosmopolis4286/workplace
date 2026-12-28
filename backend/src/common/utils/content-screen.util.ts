@@ -124,12 +124,14 @@ const PROFANITY = [
   'estupida',
   'porno',
   'pornografia',
-  'xxx',
 ].map(collapse);
 
 /** Palabra malsonante que contiene el texto, o null. */
 export function profanityIn(text: string): string | null {
-  return containsAny(collapse(normalizeText(text)), PROFANITY);
+  const norm = normalizeText(text);
+  // «xxx» va aparte: al colapsar letras repetidas quedaría «x» y marcaría «2 x 1».
+  if (/(^| )x{3,}( |$)/.test(norm)) return 'xxx';
+  return containsAny(collapse(norm), PROFANITY);
 }
 
 /** Motivo de política o religión (o null). */

@@ -7,6 +7,7 @@ import {
   ConflictException,
   Logger,
 } from '@nestjs/common';
+import { assertBusinessText } from '../../../common/utils/business-text.util';
 import {
   CARACAS_TIME_ZONE,
   caracasDateTime,
@@ -680,6 +681,7 @@ export class ServicesService {
   }
 
   async createService(userId: string, dto: CreateServiceDto) {
+    assertBusinessText(dto.name, dto.description);
     await this.assertCategoryChosen(userId, dto.categoryId);
     const modalities = await this.normalizeModalities(dto.modalities);
     if (
@@ -700,6 +702,7 @@ export class ServicesService {
   }
 
   async updateService(id: string, userId: string, dto: UpdateServiceDto) {
+    assertBusinessText(dto.name, dto.description);
     const current = await this.assertOwner(id, userId);
     const modalities = await this.normalizeModalities(dto.modalities);
     // Reactivar por edición también consume cupo del plan (igual que toggle).
