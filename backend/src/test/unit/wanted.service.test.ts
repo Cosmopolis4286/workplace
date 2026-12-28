@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   HttpException,
@@ -28,6 +29,7 @@ function build() {
         .fn()
         .mockResolvedValue({ municipality: 'Casacoima', parish: 'El Triunfo' }),
     },
+    service: { findMany: jest.fn().mockResolvedValue([]) },
     commerce: {
       findMany: jest
         .fn()
@@ -65,7 +67,101 @@ describe('wantedKeywords', () => {
   });
 });
 
+describe('WantedService — filtro de contenido', () => {
+  const bad: Array<[string, string]> = [
+    ['Busco a ese hijueputa que me estafó', 'palabras que no se permiten'],
+    ['Necesito mierda de gallina para abono', 'palabras que no se permiten'],
+    ['Puuuta madre dónde hay cemento', 'palabras que no se permiten'],
+    ['Alguien que vote por el candidato', 'políticos o religiosos'],
+    ['Busco pastor para la iglesia', 'políticos o religiosos'],
+    ['Cemento, escríbeme a 0414 123 4567', 'teléfonos'],
+    ['Cemento https://oferta.example', 'enlaces'],
+    ['Cemento, correo juan@example.com', 'correos'],
+  ];
+
+  it.each(bad)('rechaza «%s» sin publicar ni avisar', async (text, hint) => {
+    const { service, prisma, notifications } = build();
+    const err: any = await service.create('buyer', { text }).catch((e) => e);
+    expect(err).toBeInstanceOf(BadRequestException);
+    expect(String(err.message)).toContain(hint);
+    expect(prisma.wantedPost.create).not.toHaveBeenCalled();
+    expect(notifications.createForUser).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    'Cilindro de gas de 10 kg',
+    'Alguien que arregle neveras',
+    'Repuesto para moto 150cc',
+    'Necesito 2 sacos de cemento y 3 pegas',
+    'Cono de helado grande',
+    'Perra cachorro raza pequeña',
+    'Clases de matemáticas para sexto grado',
+  ])('acepta una necesidad normal: «%s»', async (text) => {
+    const { service } = build();
+    await expect(service.create('buyer', { text })).resolves.toBeDefined();
+  });
+
+  it('el mensaje con el que un comercio responde también se filtra', async () => {
+    const { service, prisma } = build();
+    prisma.wantedPost.findUnique.mockResolvedValue({
+      id: 'p1',
+      userId: 'buyer',
+      text: 'Cemento',
+      status: 'OPEN',
+      expiresAt: new Date(Date.now() + 86_400_000),
+    });
+    await expect(
+      service.respond('seller1', 'p1', 'Tengo, pero eres un idiota')
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.wantedResponse.create).not.toHaveBeenCalled();
+  });
+});
+
 describe('WantedService', () => {
+  it('también avisa a prestadores con un servicio parecido en el municipio', async () => {
+    const { service, prisma, notifications } = build();
+    prisma.commerce.findMany.mockResolvedValue([]);
+    prisma.service.findMany.mockResolvedValue([
+      { userId: 'plomero1', user: { commerce: null } },
+      { userId: 'tienda2', user: { commerce: { id: 'c2' } } },
+    ]);
+    await service.create('buyer', { text: 'Alguien que arregle neveras' });
+    const where = prisma.service.findMany.mock.calls[0][0].where;
+    expect(where.status).toBe('ACTIVE');
+    expect(where.userId).toEqual({ not: 'buyer' });
+    expect(where.user).toEqual({
+      isActive: true,
+      municipality: { equals: 'Casacoima', mode: 'insensitive' },
+    });
+    expect(where.OR).toEqual(
+      expect.arrayContaining([
+        { name: { contains: 'neveras', mode: 'insensitive' } },
+        { tags: { has: 'neveras' } },
+      ])
+    );
+    const calls = notifications.createForUser.mock.calls;
+    expect(calls).toHaveLength(2);
+    expect(calls[0][0]).toBe('plomero1');
+    expect(calls[0][1]).toMatchObject({
+      title: '🔎 Alguien busca un servicio como el tuyo',
+      link: '/service-requests',
+      message: 'Alguien que arregle neveras',
+    });
+    expect(calls[1][1].link).toBe('/my-store');
+  });
+
+  it('quien coincide como comercio y como prestador recibe un solo aviso', async () => {
+    const { service, prisma, notifications } = build();
+    prisma.service.findMany.mockResolvedValue([
+      { userId: 'seller1', user: { commerce: { id: 'c1' } } },
+    ]);
+    await service.create('buyer', { text: 'Cilindro de gas 10 kg' });
+    expect(notifications.createForUser).toHaveBeenCalledTimes(1);
+    expect(notifications.createForUser.mock.calls[0][1].title).toBe(
+      '🔎 Alguien busca algo que vendes'
+    );
+  });
+
   it('publica con el municipio del perfil y avisa a comercios con productos parecidos', async () => {
     const { service, prisma, notifications } = build();
     const res = await service.create('buyer', {

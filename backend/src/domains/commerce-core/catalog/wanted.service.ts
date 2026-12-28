@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   HttpException,
@@ -14,6 +15,7 @@ import {
   NOTIFICATIONS_FACADE,
   type NotificationsFacade,
 } from '../../engagement/notifications/notifications.facade';
+import { publicTextProblem } from '../../../common/utils/content-screen.util';
 import { wantedKeywords } from './wanted.util';
 
 export const WANTED_OPEN_PER_USER = 3;
@@ -39,6 +41,11 @@ export class WantedService {
     userId: string,
     dto: { text: string; municipality?: string; parish?: string }
   ) {
+    // El texto se difunde a comercios y prestadores: sin groserías, política,
+    // religión, enlaces ni datos de contacto.
+    const problem = publicTextProblem(dto.text);
+    if (problem) throw new BadRequestException(problem);
+
     const open = await this.prisma.wantedPost.count({
       where: { userId, status: 'OPEN', expiresAt: { gt: new Date() } },
     });
@@ -76,7 +83,12 @@ export class WantedService {
     return { data: post };
   }
 
-  /** Avisa a comercios del municipio que tienen un producto parecido. */
+  /**
+   * Avisa a quienes ofrecen algo parecido en el municipio: comercios con un
+   * producto de nombre parecido y prestadores con un servicio activo cuyo
+   * nombre, descripción o etiquetas coinciden. Una persona recibe un solo aviso
+   * aunque coincida por las dos vías, y el total se limita a WANTED_MAX_ALERTS.
+   */
   private async alertCommerces(
     postId: string,
     text: string,
@@ -85,29 +97,68 @@ export class WantedService {
   ) {
     const words = wantedKeywords(text);
     if (!words.length) return;
-    const commerces = await this.prisma.commerce.findMany({
-      where: {
-        isPublic: true,
-        municipality: { equals: municipality, mode: 'insensitive' },
-        userId: { not: buyerId },
-        products: {
-          some: {
-            OR: words.map((w) => ({
-              name: { contains: w, mode: 'insensitive' as const },
-            })),
+    const [commerces, services] = await Promise.all([
+      this.prisma.commerce.findMany({
+        where: {
+          isPublic: true,
+          municipality: { equals: municipality, mode: 'insensitive' },
+          userId: { not: buyerId },
+          products: {
+            some: {
+              OR: words.map((w) => ({
+                name: { contains: w, mode: 'insensitive' as const },
+              })),
+            },
           },
         },
-      },
-      select: { userId: true, name: true },
-      take: WANTED_MAX_ALERTS,
-    });
+        select: { userId: true, name: true },
+        take: WANTED_MAX_ALERTS,
+      }),
+      this.prisma.service.findMany({
+        where: {
+          status: 'ACTIVE',
+          userId: { not: buyerId },
+          user: {
+            isActive: true,
+            municipality: { equals: municipality, mode: 'insensitive' },
+          },
+          OR: words.flatMap((w) => [
+            { name: { contains: w, mode: 'insensitive' as const } },
+            { description: { contains: w, mode: 'insensitive' as const } },
+            { tags: { has: w } },
+          ]),
+        },
+        select: {
+          userId: true,
+          user: { select: { commerce: { select: { id: true } } } },
+        },
+        take: WANTED_MAX_ALERTS,
+      }),
+    ]);
+
+    const alerts = new Map<string, { title: string; link: string }>();
+    for (const c of commerces) {
+      alerts.set(c.userId, {
+        title: '🔎 Alguien busca algo que vendes',
+        link: '/my-store',
+      });
+    }
+    for (const sv of services) {
+      if (alerts.has(sv.userId)) continue;
+      alerts.set(sv.userId, {
+        title: '🔎 Alguien busca un servicio como el tuyo',
+        // Solo quien tiene comercio puede responder desde «Mi tienda».
+        link: sv.user.commerce ? '/my-store' : '/service-requests',
+      });
+    }
+
     await Promise.allSettled(
-      commerces.map((c) =>
-        this.notifications.createForUser(c.userId, {
+      [...alerts.entries()].slice(0, WANTED_MAX_ALERTS).map(([userId, a]) =>
+        this.notifications.createForUser(userId, {
           type: NotificationType.ACTIVITY,
-          title: '🔎 Alguien busca algo que vendes',
+          title: a.title,
           message: text,
-          link: '/my-store',
+          link: a.link,
           metadata: { wantedPostId: postId },
         })
       )
@@ -194,6 +245,8 @@ export class WantedService {
   }
 
   async respond(userId: string, postId: string, message?: string) {
+    const problem = message ? publicTextProblem(message) : null;
+    if (problem) throw new BadRequestException(problem);
     const commerceId = await this.commerceResolver.resolve(userId);
     const [commerce, post] = await Promise.all([
       this.prisma.commerce.findUnique({
