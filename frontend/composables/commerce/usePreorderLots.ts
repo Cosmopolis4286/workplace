@@ -2,7 +2,7 @@ import { ref } from 'vue'
 import { useApi } from '../core/useApi'
 import { getApiErrorMessage } from '../core/useApiErrors'
 import type {
-  ClaimReason, ColdStage, LotStatus, OrderStatus, Presentation,
+  ClaimReason, ColdStage, LotStatus, LotOrderStatus, Presentation,
 } from '../../utils/preorderLots'
 
 // ─── Tipos (forma de las respuestas de /preorder-lots) ───────────────────────
@@ -26,7 +26,7 @@ export interface LotReading {
   recordedAt: string
 }
 
-export interface OrderItem {
+export interface LotOrderItem {
   id: string
   productId: string
   name: string
@@ -52,10 +52,10 @@ export interface LotOrder {
   // null = reservó sin cuenta (por enlace): se le contacta por su teléfono.
   buyerId: string | null
   isGuest?: boolean
-  status: OrderStatus
+  status: LotOrderStatus
   notes: string | null
   depositConfirmed: boolean
-  items: OrderItem[]
+  items: LotOrderItem[]
   total: number
   depositDue: number
   createdAt: string
@@ -83,7 +83,7 @@ export interface Lot {
   arrivedAt: string | null
   organizer: { id: string; firstName: string; lastName: string }
   products: LotProduct[]
-  myOrderStatus?: OrderStatus | null
+  myOrderStatus?: LotOrderStatus | null
   readings?: LotReading[]
   myOrder?: LotOrder | null
   orders?: LotOrder[]

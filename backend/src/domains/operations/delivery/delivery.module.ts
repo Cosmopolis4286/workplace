@@ -8,6 +8,7 @@ import { DriverSettlementsService } from './driver-settlements.service';
 import { DeliveryFeedbackService } from './delivery-feedback.service';
 import { CustomerDeliveriesController } from './customer-deliveries.controller';
 import { DriverGraceReminderScheduler } from './driver-grace-reminder.scheduler';
+import { LateDeliveryScheduler } from './late-delivery.scheduler';
 import { PrismaModule } from '../../../prisma/prisma.module';
 import { NotificationsModule } from '../../engagement/notifications/notifications.module';
 import { TelegramModule } from '../../engagement/telegram/telegram.module';
@@ -38,6 +39,7 @@ import { PlansModule } from '../../money/plans/plans.module';
     DeliveryFeedbackService,
     DriverSettlementsService,
     DriverGraceReminderScheduler,
+    LateDeliveryScheduler,
   ],
   exports: [DELIVERY_FACADE],
 })

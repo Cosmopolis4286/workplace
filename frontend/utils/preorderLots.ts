@@ -2,7 +2,7 @@
 // pantalla necesita. Sin red ni estado, para probarlos sin navegador.
 
 export type LotStatus = 'OPEN' | 'CONFIRMED' | 'IN_TRANSIT' | 'ARRIVED' | 'DELIVERED' | 'CANCELLED'
-export type OrderStatus = 'RESERVED' | 'CONFIRMED' | 'ADJUSTED' | 'RESCHEDULED' | 'DELIVERED' | 'CANCELLED'
+export type LotOrderStatus = 'RESERVED' | 'CONFIRMED' | 'ADJUSTED' | 'RESCHEDULED' | 'DELIVERED' | 'CANCELLED'
 export type Presentation = 'WHOLE' | 'SHELL_ON' | 'PEELED' | 'FILLET' | 'OTHER'
 export type ColdStage = 'ORIGIN' | 'LOADED' | 'TRANSIT' | 'ARRIVAL'
 export type ClaimReason = 'TEMPERATURE' | 'WEIGHT' | 'SPOILED' | 'SIZE' | 'OTHER'
@@ -16,7 +16,7 @@ export const LOT_STATUS_LABEL: Record<LotStatus, string> = {
   CANCELLED: 'Cancelado',
 }
 
-export const ORDER_STATUS_LABEL: Record<OrderStatus, string> = {
+export const ORDER_STATUS_LABEL: Record<LotOrderStatus, string> = {
   RESERVED: 'Reservado',
   CONFIRMED: 'Confirmado',
   ADJUSTED: 'Ajustado',
@@ -49,7 +49,7 @@ export const CLAIM_REASON_LABEL: Record<ClaimReason, string> = {
 }
 
 /** Clases de color (badge) por estado; los pedidos y lotes comparten paleta. */
-export function statusTone(status: LotStatus | OrderStatus): string {
+export function statusTone(status: LotStatus | LotOrderStatus): string {
   switch (status) {
     case 'OPEN':
     case 'RESERVED':

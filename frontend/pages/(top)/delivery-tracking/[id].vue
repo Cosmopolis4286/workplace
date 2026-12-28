@@ -75,6 +75,13 @@
         </ClientOnly>
       </div>
 
+      <!-- Foto que tomó el repartidor al entregar -->
+      <div v-if="snapshot.hasProof && snapshot.viewerRole !== 'DRIVER'" class="card p-4 mb-4 flex items-center justify-between gap-3">
+        <p class="text-sm text-gray-700">El repartidor adjuntó una foto de la entrega.</p>
+        <button type="button" class="btn-secondary text-sm" @click="showProof">📷 Ver foto</button>
+      </div>
+      <p v-if="proofError" class="text-sm text-red-600 mb-2">{{ proofError }}</p>
+
       <!-- Calificación al repartidor (cliente, una vez entregado) -->
       <div v-if="snapshot.viewerRole === 'CUSTOMER' && feedback" class="card p-4 mb-4">
         <template v-if="feedback.rating">
@@ -141,6 +148,7 @@ import ConversationChat from '~/components/conversations/ConversationChat.vue'
 import ReportProblemModal from '~/components/modals/ReportProblemModal.vue'
 import { useAuth } from '~/composables/auth/useAuth'
 import { useApi } from '~/composables/core/useApi'
+import { useDeliveryProof } from '~/composables/delivery/useDeliveryProof'
 import { getApiErrorMessage } from '~/composables/core/useApiErrors'
 
 definePageMeta({ middleware: 'auth' })
@@ -151,6 +159,12 @@ const deliveryId = route.params.id as string
 const { snapshot, loading, error, isTrackable, trail, init } = useDeliveryTracking(deliveryId)
 const { user } = useAuth()
 const { get, post } = useApi()
+const { openProof } = useDeliveryProof()
+const proofError = ref('')
+async function showProof() {
+  proofError.value = ''
+  try { await openProof(deliveryId) } catch { proofError.value = 'No se pudo abrir la foto' }
+}
 const showReport = ref(false)
 
 const STEPS = [

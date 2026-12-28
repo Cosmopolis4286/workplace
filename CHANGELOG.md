@@ -13,6 +13,25 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 - Al tomarla, el comercio y el cliente reciben el aviso de «asignada» (el repartidor no se avisa a sí mismo) y el seguimiento arranca como si el comercio la hubiera asignado.
 - Sin migración.
 
+### Se quitan los avisos de «Duplicated imports» al arrancar el frontend (2026-12-28)
+- Nuxt avisaba de 8 nombres repetidos entre `utils/` y `composables/` (`formatMoney`, `daysLeft`, `expiryLabel`, `linesTotal`, `restockMessage`, `OrderStatus`, `OrderItem`, `TokenPair`) y elegía uno al azar para la importación automática. Se renombró la copia menos usada de cada uno (`formatSaleMoney`, `linkDaysLeft`, `linkExpiryLabel`, `quoteLinesTotal`, `restockCalcMessage`, `LotOrderStatus`, `LotOrderItem`) y se quitó la reexportación de `TokenPair`. Sin cambios de comportamiento: todas las pantallas ya importaban cada función de forma explícita.
+
+### Foto de prueba de entrega (2026-12-29)
+- **El repartidor puede adjuntar una foto al entregar** (botón «📷 Foto de la entrega», abre la cámara del celular). Es opcional y la protege a él si el cliente dice que no llegó, y al cliente y al comercio si hay un reclamo.
+- **Quién la ve:** el cliente (en el seguimiento de su entrega), el comercio (en la lista de entregas) y el propio repartidor. Nadie más: la foto es privada, no tiene enlace público y se sirve solo con sesión iniciada.
+- Solo JPG, PNG o WebP de hasta 5 MB; se verifica el contenido real del archivo, no solo su extensión. Se puede reemplazar mientras la entrega siga en curso o recién entregada; en una cancelada o fallida no.
+- Migración: una columna nueva en `deliveries` (`proofPhoto`).
+
+### Datos demo para Nexo Comunidad (2026-12-28)
+- El seed demo ahora carga Nexo de Casacoima: 9 publicaciones de todos los tipos (una resuelta y una en revisión para probar la moderación), comentarios con un «me ayudó», vecinos que se siguen, un capitán de zona y un aviso de existencias de la bodega. Así «Hoy en Casacoima» y la cola del capitán no salen vacíos.
+- Es idempotente y no pisa nada: si ya está la publicación demo de referencia no repite, y Nexo solo se enciende si nadie había definido el ajuste.
+
+### Avisos de entregas demoradas o sin repartidor (2026-12-28)
+- **Sin repartidor:** si una entrega lleva 15 min pendiente sin que nadie la tome, el comercio recibe «Entrega sin repartidor» para que la asigne o llame a alguien.
+- **Demorada:** si una entrega ya en curso pasa su tiempo previsto (45 min si no se indicó) más 15 min de margen, el comercio recibe «Entrega demorada» y el cliente con cuenta un aviso (campana y Telegram) con el enlace al seguimiento, para que no tenga que adivinar si su pedido se perdió.
+- **Un solo aviso de cada tipo por entrega** (compuerta atómica en la base de datos, sin duplicados aunque haya dos instancias). No avisa de entregas entregadas, canceladas o falladas, ni de las abiertas hace más de 12 h (datos olvidados).
+- Revisión cada 5 minutos. Migración: dos columnas nuevas en `deliveries` (`unassignedAlertSentAt`, `lateAlertSentAt`), sin riesgo para los datos existentes.
+
 ### El pedido pasa a «entregado» solo cuando el repartidor completa la entrega (2026-12-28)
 - **Antes:** cuando el repartidor entregaba un pedido de catálogo, el pedido seguía «en curso» hasta que el comercio se acordara de marcarlo entregado; mientras tanto el comprador no recibía aviso y el plazo para confirmar no empezaba.
 - **Ahora:** cada 10 minutos se revisan los pedidos en curso cuya entrega ya fue completada: se marcan entregados (con la hora real de la entrega) y el comprador recibe «Tu pedido fue entregado» con el plazo de 72 h para confirmar o reportar un problema.

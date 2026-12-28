@@ -41,6 +41,14 @@ import {
 } from '../../reputation/reputation.facade';
 import { TrackingService } from './tracking/tracking.service';
 import { TrackingGateway } from './tracking/tracking.gateway';
+import { promises as fsp } from 'fs';
+import { join } from 'path';
+import {
+  PROOF_DIR,
+  PROOF_EXTENSIONS,
+  deleteProofFile,
+  ensureProofDir,
+} from './delivery-proof.util';
 
 const DRIVER_INVITATION_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 días
 const LEGACY_DRIVER_GRACE_MS = 30 * 24 * 60 * 60 * 1000; // 30 días
@@ -1384,6 +1392,55 @@ export class DeliveryService implements DeliveryFacade {
     this.notifyAssignment(delivery, driverId, commerceId);
 
     return delivery;
+  }
+
+  // ─── Foto de prueba de entrega ────────────────────────────────────────────
+
+  /**
+   * El repartidor asignado adjunta (o reemplaza) la foto de la entrega, desde
+   * que la tiene hasta que se entrega. Una cancelada o fallida no la admite.
+   */
+  async uploadProof(
+    userId: string,
+    deliveryId: string,
+    file: { mimetype: string; buffer: Buffer }
+  ) {
+    const ext = PROOF_EXTENSIONS[file.mimetype];
+    if (!ext) {
+      throw new BadRequestException(
+        'Solo se permiten imágenes (jpeg, png, webp)'
+      );
+    }
+    const driver = await this.prisma.driver.findUnique({ where: { userId } });
+    const delivery = await this.prisma.delivery.findUnique({
+      where: { id: deliveryId },
+      select: { id: true, driverId: true, status: true, proofPhoto: true },
+    });
+    if (!delivery || !driver || delivery.driverId !== driver.id) {
+      throw new NotFoundException('Entrega no encontrada');
+    }
+    const allowed: DeliveryStatus[] = [
+      ...DeliveryService.ACTIVE_STATUSES,
+      DeliveryStatus.DELIVERED,
+    ];
+    if (!allowed.includes(delivery.status)) {
+      throw new BadRequestException('Esta entrega ya no admite foto de prueba');
+    }
+
+    ensureProofDir();
+    const filename = `${Date.now()}-${Math.round(Math.random() * 1e9)}${ext}`;
+    await fsp.writeFile(join(PROOF_DIR, filename), file.buffer);
+    try {
+      await this.prisma.delivery.update({
+        where: { id: deliveryId },
+        data: { proofPhoto: filename },
+      });
+    } catch (e) {
+      await deleteProofFile(filename);
+      throw e;
+    }
+    await deleteProofFile(delivery.proofPhoto);
+    return { hasProof: true };
   }
 
   // ─── El repartidor toma entregas pendientes ───────────────────────────────

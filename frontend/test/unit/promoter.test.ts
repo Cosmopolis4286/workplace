@@ -1,21 +1,21 @@
 import { describe, it, expect } from 'vitest'
-import { activityState, alertHint, daysLeft, expiryLabel, isStrongPassword, isValidConsentCode, linkStatusInfo, linkSummary, linkSummaryText, parsePrice, sortLinksByAttention } from '../../utils/promoter'
+import { activityState, alertHint, linkDaysLeft, linkExpiryLabel, isStrongPassword, isValidConsentCode, linkStatusInfo, linkSummary, linkSummaryText, parsePrice, sortLinksByAttention } from '../../utils/promoter'
 
 const NOW = new Date('2026-12-15T12:00:00Z').getTime()
 const inDays = (d: number) => new Date(NOW + d * 24 * 60 * 60 * 1000).toISOString()
 
 describe('promoter utils', () => {
   it('cuenta los días que le quedan a la autorización', () => {
-    expect(daysLeft(inDays(90), NOW)).toBe(90)
-    expect(daysLeft(inDays(-3), NOW)).toBe(0)
-    expect(daysLeft(null, NOW)).toBeNull()
+    expect(linkDaysLeft(inDays(90), NOW)).toBe(90)
+    expect(linkDaysLeft(inDays(-3), NOW)).toBe(0)
+    expect(linkDaysLeft(null, NOW)).toBeNull()
   })
 
   it('describe el vencimiento en palabras', () => {
-    expect(expiryLabel(inDays(0.2), NOW)).toBe('vence mañana')
-    expect(expiryLabel(inDays(-1), NOW)).toBe('vence hoy')
-    expect(expiryLabel(inDays(30), NOW)).toBe('vence en 30 días')
-    expect(expiryLabel(undefined, NOW)).toBe('')
+    expect(linkExpiryLabel(inDays(0.2), NOW)).toBe('vence mañana')
+    expect(linkExpiryLabel(inDays(-1), NOW)).toBe('vence hoy')
+    expect(linkExpiryLabel(inDays(30), NOW)).toBe('vence en 30 días')
+    expect(linkExpiryLabel(undefined, NOW)).toBe('')
   })
 
   it('el estado pendiente avisa que no se puede cambiar nada', () => {

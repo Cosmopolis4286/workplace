@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatMoney, newClientId, parseDecimal, paymentLabel, pendingSales, rejectedSales, saleTotal } from '../../utils/counterSale'
+import { formatSaleMoney, newClientId, parseDecimal, paymentLabel, pendingSales, rejectedSales, saleTotal } from '../../utils/counterSale'
 
 describe('counterSale utils', () => {
   it('saleTotal no arrastra errores de punto flotante', () => {
@@ -17,9 +17,9 @@ describe('counterSale utils', () => {
     expect(parseDecimal(null)).toBeNull()
   })
 
-  it('formatMoney distingue dólares y bolívares', () => {
-    expect(formatMoney(5, 'USD').startsWith('$')).toBe(true)
-    expect(formatMoney(5, 'VES').startsWith('Bs ')).toBe(true)
+  it('formatSaleMoney distingue dólares y bolívares', () => {
+    expect(formatSaleMoney(5, 'USD').startsWith('$')).toBe(true)
+    expect(formatSaleMoney(5, 'VES').startsWith('Bs ')).toBe(true)
   })
 
   it('paymentLabel traduce y deja pasar valores desconocidos', () => {

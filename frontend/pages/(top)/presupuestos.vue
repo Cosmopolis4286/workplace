@@ -101,7 +101,7 @@ import { useToast } from '~/composables/ui/useToast'
 import { useConfirm } from '~/composables/ui/useConfirm'
 import { useAuth } from '~/composables/auth/useAuth'
 import { getApiErrorMessage } from '~/composables/core/useApiErrors'
-import { STATUS_LABEL, daysLeft, linesTotal, quoteShareText, quoteUrl, type Quote, type QuoteView } from '~/utils/quotes'
+import { STATUS_LABEL, daysLeft, quoteLinesTotal, quoteShareText, quoteUrl, type Quote, type QuoteView } from '~/utils/quotes'
 
 const { get, post, put } = useApi()
 const toast = useToast()
@@ -124,7 +124,7 @@ const num = (v: string) => Number(String(v).replace(',', '.'))
 const parsedItems = computed(() =>
   form.items.filter(i => i.name.trim()).map(i => ({ name: i.name.trim(), quantity: num(i.quantity), unitPrice: num(i.unitPrice) })),
 )
-const previewTotal = computed(() => linesTotal(parsedItems.value.filter(i => Number.isFinite(i.quantity) && Number.isFinite(i.unitPrice))))
+const previewTotal = computed(() => quoteLinesTotal(parsedItems.value.filter(i => Number.isFinite(i.quantity) && Number.isFinite(i.unitPrice))))
 const canCreate = computed(() =>
   form.title.trim().length > 0 && parsedItems.value.length > 0 &&
   parsedItems.value.every(i => i.quantity > 0 && Number.isFinite(i.unitPrice) && i.unitPrice >= 0) && previewTotal.value > 0,

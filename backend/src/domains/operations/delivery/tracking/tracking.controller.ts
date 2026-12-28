@@ -1,4 +1,15 @@
-import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  NotFoundException,
+  Param,
+  Post,
+  Res,
+  UseGuards,
+} from '@nestjs/common';
+import type { Response } from 'express';
+import { PROOF_DIR, isSafeProofName } from '../delivery-proof.util';
 import { JwtAuthGuard } from '../../../../common/guards/jwt-auth.guard';
 import { CurrentUser } from '../../../../common/decorators/current-user.decorator';
 import { TrackingService } from './tracking.service';
@@ -44,14 +55,31 @@ export class TrackingController {
           : 'DRIVER';
     // El chat de la entrega solo existe si el cliente tiene cuenta.
     const chatAvailable = !!delivery.customerUserId;
+    const hasProof = isSafeProofName(delivery.proofPhoto);
     return viewerRole === 'DRIVER'
-      ? { ...snapshot, viewerRole, chatAvailable }
+      ? { ...snapshot, viewerRole, chatAvailable, hasProof }
       : {
           ...snapshot,
           viewerRole,
           chatAvailable,
+          hasProof,
           deliveryCode: delivery.deliveryCode,
         };
+  }
+
+  // Foto de prueba de entrega: privada, la ve quien puede ver la entrega.
+  @Get(':id/proof-image')
+  async proofImage(
+    @CurrentUser() user: { id: string },
+    @Param('id') id: string,
+    @Res() res: Response
+  ) {
+    const delivery = await this.trackingService.assertCanView(id, user.id);
+    if (!isSafeProofName(delivery.proofPhoto)) {
+      throw new NotFoundException('Esta entrega no tiene foto de prueba');
+    }
+    res.setHeader('Cache-Control', 'private, no-store');
+    return res.sendFile(delivery.proofPhoto, { root: PROOF_DIR });
   }
 
   // Alternativa HTTP a el evento WS driver:location — mismo throttling y

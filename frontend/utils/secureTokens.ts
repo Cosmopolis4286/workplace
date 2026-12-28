@@ -33,4 +33,3 @@ export function getTokenVault() {
 
 export const isNativeSession = (): boolean => import.meta.client && Capacitor.isNativePlatform()
 
-export type { TokenPair }
