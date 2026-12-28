@@ -144,13 +144,17 @@ export function politicsOrReligionIn(text: string): string | null {
  * Para textos que se difunden a otros (p. ej. «Se busca»): devuelve el mensaje
  * que se le muestra a quien lo escribió si no se puede publicar, o null si está
  * bien. Rechaza groserías, política, religión, enlaces y datos de contacto.
+ * `topicMessage` adapta el aviso de política/religión al lugar donde se escribe.
  */
-export function publicTextProblem(text: string): string | null {
+export function publicTextProblem(
+  text: string,
+  topicMessage = 'Aquí solo se publican necesidades de productos o servicios: evita temas políticos o religiosos.'
+): string | null {
   if (profanityIn(text)) {
     return 'Tu texto tiene palabras que no se permiten en WorkPlace. Reescríbelo de forma respetuosa.';
   }
   if (politicsOrReligionIn(text)) {
-    return 'Aquí solo se publican necesidades de productos o servicios: evita temas políticos o religiosos.';
+    return topicMessage;
   }
   if (/https?:\/\/|www\./i.test(text) || detectContactInfo(text).length) {
     return CONTACT_INFO_NOT_ALLOWED_MESSAGE;

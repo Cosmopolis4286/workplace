@@ -4,6 +4,10 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Comentarios, reseñas y respuestas a reseñas pasan por el filtro de contenido (2026-12-29)
+- Los **comentarios en publicaciones**, las **reseñas** (y su edición) y las **respuestas del negocio a una reseña** ya no admiten groserías, política, religión, enlaces ni teléfonos: se rechazan al enviarlas con un aviso claro y no se guardan.
+- Usa el mismo filtro que «Se busca» y Nexo Comunidad. No hay cola de aprobación: el texto limpio se publica al instante, como antes.
+
 ### Descubrir: resultados vacíos de servicios y empleos que llevan a algo (2026-12-28)
 - **Servicios sin resultado:** igual que en productos, aparece **«¿No encuentras quién lo haga? Que te respondan los prestadores»** con un botón para publicar lo que buscas en «Se busca» (les llega a prestadores y comercios de tu zona). Además, la búsqueda de servicios sin resultado cuenta como demanda en Oportunidades (anónima, una vez por texto y visita).
 - **Empleos sin resultado:** nueva tarjeta **«¿Todavía no hay? Que te avisemos»** con **Avísame cuando haya**. Guardas la búsqueda («cajero», «chef en Caracas») y, cuando alguien publica un empleo que incluye todas esas palabras (en título, descripción, etiquetas o lugar, sin importar tildes), te llega una notificación que abre la búsqueda. Hasta 5 alertas por persona; se ven y se quitan desde la misma tarjeta. Una persona recibe un solo aviso por empleo, nunca el empleador por su propio empleo, y un fallo al avisar no frena la publicación.
