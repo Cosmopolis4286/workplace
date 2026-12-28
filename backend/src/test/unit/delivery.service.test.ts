@@ -99,6 +99,7 @@ describe('DeliveryService — driver invitations & assignability', () => {
       },
       driver: {
         findUnique: jest.fn().mockResolvedValue(null),
+        findMany: jest.fn().mockResolvedValue([]),
         update: jest.fn(),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
         create: jest.fn(),
@@ -136,6 +137,7 @@ describe('DeliveryService — driver invitations & assignability', () => {
       notifyDeliveryStatusChange: jest.fn().mockResolvedValue(undefined),
       notifyCustomerDeliveryStatus: jest.fn().mockResolvedValue(undefined),
       notifyDriverAssigned: jest.fn().mockResolvedValue(undefined),
+      notifyDeliveryAvailable: jest.fn().mockResolvedValue(undefined),
       notifyDriverUnassigned: jest.fn().mockResolvedValue(undefined),
       notifyDriverSettlement: jest.fn().mockResolvedValue(undefined),
     } as any;
@@ -1247,6 +1249,170 @@ describe('DeliveryService — driver invitations & assignability', () => {
         service.uploadProof('u-drv', 'del-1', photo())
       ).rejects.toThrow('db');
       expect(proofUtil.deleteProofFile).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('el repartidor toma entregas pendientes', () => {
+    const flush = () => new Promise((r) => setImmediate(r));
+    const myDriver = (over: Partial<any> = {}) =>
+      baseDriver({
+        userId: 'u-drv',
+        status: 'AVAILABLE',
+        user: { kycStatus: 'APPROVED' },
+        ...over,
+      });
+    const claimedDelivery = {
+      id: 'del-1',
+      orderNumber: 'E-1',
+      deliveryAddress: 'Curiapo, calle 3',
+      customerUserId: 'u-cli',
+      commerceId: 'commerce-1',
+    };
+
+    it('una cuenta que no es repartidor no puede tomar nada', async () => {
+      mockPrismaService.driver.findUnique.mockResolvedValue(null);
+      await expect(service.claimDelivery('u1', 'del-1')).rejects.toThrow(
+        'no está vinculada como repartidor'
+      );
+      expect(mockPrismaService.delivery.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('sin KYC aprobado tampoco (misma regla que al asignarle)', async () => {
+      mockPrismaService.driver.findUnique.mockResolvedValue(
+        myDriver({ user: { kycStatus: 'PENDING' } })
+      );
+      await expect(service.claimDelivery('u-drv', 'del-1')).rejects.toThrow(
+        'verificar su identidad'
+      );
+      expect(mockPrismaService.delivery.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('con una entrega en curso o fuera de servicio no acapara otra', async () => {
+      mockPrismaService.driver.findUnique.mockResolvedValue(
+        myDriver({ status: 'ON_DELIVERY' })
+      );
+      await expect(service.claimDelivery('u-drv', 'del-1')).rejects.toThrow(
+        'Termina tu entrega en curso'
+      );
+      mockPrismaService.driver.findUnique.mockResolvedValue(
+        myDriver({ status: 'ON_BREAK' })
+      );
+      await expect(service.claimDelivery('u-drv', 'del-1')).rejects.toThrow(
+        'Ponte disponible'
+      );
+      expect(mockPrismaService.delivery.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('toma solo una pendiente y sin repartidor de SU comercio, y queda ocupado', async () => {
+      mockPrismaService.driver.findUnique.mockResolvedValue(myDriver());
+      mockPrismaService.delivery.findUniqueOrThrow.mockResolvedValue({
+        ...claimedDelivery,
+        status: 'ASSIGNED',
+        driver: { id: 'driver-1' },
+      });
+      const res = await service.claimDelivery('u-drv', 'del-1');
+      expect(mockPrismaService.delivery.updateMany).toHaveBeenCalledWith({
+        where: {
+          id: 'del-1',
+          commerceId: 'commerce-1',
+          status: 'PENDING',
+          driverId: null,
+        },
+        data: { driverId: 'driver-1', status: 'ASSIGNED' },
+      });
+      expect(mockPrismaService.driver.update).toHaveBeenCalledWith({
+        where: { id: 'driver-1' },
+        data: { status: 'ON_DELIVERY' },
+      });
+      expect(res.id).toBe('del-1');
+    });
+
+    it('avisa al comercio y al cliente, pero no al repartidor que la tomó', async () => {
+      mockPrismaService.driver.findUnique.mockResolvedValue(myDriver());
+      mockPrismaService.delivery.findUniqueOrThrow.mockResolvedValue({
+        ...claimedDelivery,
+        status: 'ASSIGNED',
+        driver: { id: 'driver-1' },
+      });
+      await service.claimDelivery('u-drv', 'del-1');
+      await flush();
+      expect(
+        (mockNotificationsService as any).notifyDeliveryStatusChange
+      ).toHaveBeenCalledWith('commerce-1', 'E-1', 'ASSIGNED');
+      expect(
+        (mockNotificationsService as any).notifyCustomerDeliveryStatus
+      ).toHaveBeenCalledWith(
+        'u-cli',
+        expect.objectContaining({ status: 'ASSIGNED' })
+      );
+      expect(
+        (mockNotificationsService as any).notifyDriverAssigned
+      ).not.toHaveBeenCalled();
+    });
+
+    it('si otro repartidor (o el comercio) la ganó, 409 y no queda ocupado', async () => {
+      mockPrismaService.driver.findUnique.mockResolvedValue(myDriver());
+      mockPrismaService.delivery.updateMany.mockResolvedValue({ count: 0 });
+      await expect(service.claimDelivery('u-drv', 'del-1')).rejects.toThrow(
+        'Otro repartidor ya tomó esta entrega'
+      );
+      expect(mockPrismaService.driver.update).not.toHaveBeenCalled();
+    });
+
+    it('la lista trae las pendientes sin repartidor de su comercio y sin datos del cliente', async () => {
+      mockPrismaService.driver.findUnique.mockResolvedValue(myDriver());
+      mockPrismaService.delivery.findMany.mockResolvedValue([
+        {
+          id: 'del-1',
+          orderNumber: 'E-1',
+          deliveryAddress: 'Curiapo',
+          deliveryFee: 2,
+          estimatedTime: 20,
+          createdAt: new Date(),
+          commerce: { name: 'Comercio Uno' },
+        },
+      ]);
+      const res = await service.listClaimable('u-drv');
+      const arg = mockPrismaService.delivery.findMany.mock.calls[0][0];
+      expect(arg.where).toEqual({
+        commerceId: 'commerce-1',
+        status: 'PENDING',
+        driverId: null,
+      });
+      expect(arg.select).not.toHaveProperty('customerName');
+      expect(arg.select).not.toHaveProperty('customerPhone');
+      expect(res.data[0]).toMatchObject({
+        id: 'del-1',
+        commerceName: 'Comercio Uno',
+      });
+    });
+
+    it('una entrega nueva sin repartidor avisa a los libres y verificados del comercio', async () => {
+      mockPrismaService.driver.findMany.mockResolvedValue([
+        { userId: 'u-a' },
+        { userId: 'u-b' },
+      ]);
+      (service as any).notifyAvailableDrivers(
+        { ...claimedDelivery, deliveryFee: 2.5 },
+        'commerce-1'
+      );
+      await flush();
+      expect(mockPrismaService.driver.findMany.mock.calls[0][0].where).toEqual({
+        commerceId: 'commerce-1',
+        isActive: true,
+        status: 'AVAILABLE',
+        userId: { not: null },
+        user: { is: { kycStatus: 'APPROVED' } },
+      });
+      expect(
+        (mockNotificationsService as any).notifyDeliveryAvailable
+      ).toHaveBeenCalledTimes(2);
+      expect(
+        (mockNotificationsService as any).notifyDeliveryAvailable
+      ).toHaveBeenCalledWith(
+        'u-a',
+        expect.objectContaining({ orderNumber: 'E-1', fee: 2.5 })
+      );
     });
   });
 

@@ -10,6 +10,15 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 - **Crear un presupuesto** por la API también exige ese perfil (antes cualquier cuenta podía): responde 403 con un mensaje claro.
 - Sin cambios para comercios y profesionales; probado con la bodega y el independiente demo.
 
+### El repartidor toma las entregas pendientes de su comercio (2026-12-28)
+- **Antes:** una entrega nueva sin repartidor esperaba a que el comercio se la asignara a mano, uno por uno.
+- **Ahora, en «Mis Entregas»:** bloque «Entregas por tomar» con las entregas pendientes de su comercio (dirección, zona, envío, cuánto llevan esperando) y un botón **Tomar**. La primera persona que la toma se la queda; si otra se adelantó, se lo dice.
+- **Aviso al crear la entrega:** los repartidores del comercio que estén libres, activos y con identidad verificada reciben «Entrega disponible» (campana y Telegram) con el envío.
+- **Reglas para que nadie acapare:** una a la vez (con una en curso o fuera de servicio no puede tomar otra) y la misma verificación de identidad (KYC) que al asignarle desde el comercio. Solo ve entregas de su propio comercio.
+- **Privacidad:** antes de tomarla no ve el nombre ni el teléfono del cliente, solo la dirección y el envío.
+- Al tomarla, el comercio y el cliente reciben el aviso de «asignada» (el repartidor no se avisa a sí mismo) y el seguimiento arranca como si el comercio la hubiera asignado.
+- Sin migración.
+
 ### Se quitan los avisos de «Duplicated imports» al arrancar el frontend (2026-12-28)
 - Nuxt avisaba de 8 nombres repetidos entre `utils/` y `composables/` (`formatMoney`, `daysLeft`, `expiryLabel`, `linesTotal`, `restockMessage`, `OrderStatus`, `OrderItem`, `TokenPair`) y elegía uno al azar para la importación automática. Se renombró la copia menos usada de cada uno (`formatSaleMoney`, `linkDaysLeft`, `linkExpiryLabel`, `quoteLinesTotal`, `restockCalcMessage`, `LotOrderStatus`, `LotOrderItem`) y se quitó la reexportación de `TokenPair`. Sin cambios de comportamiento: todas las pantallas ya importaban cada función de forma explícita.
 
