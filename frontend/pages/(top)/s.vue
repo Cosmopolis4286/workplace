@@ -95,6 +95,7 @@
         :active-commerce-id="pActiveCommerceId"
         @select="pFilterByCommerce"
       />
+      <ShareSearchBar v-if="canShareSearch" :state="shareState" />
       <div class="flex gap-6 items-start">
 
         <ProductsSidebar
@@ -410,6 +411,8 @@ import JobsSidebar from '~/components/search/JobsSidebar.vue'
 import ProductsResults from '~/components/search/ProductsResults.vue'
 import NearbyStoresStrip from '~/components/search/NearbyStoresStrip.vue'
 import ReorderStrip from '~/components/search/ReorderStrip.vue'
+import ShareSearchBar from '~/components/search/ShareSearchBar.vue'
+import { hasSearchToShare } from '~/utils/searchShare'
 import { useReorderSuggestions } from '~/composables/catalog/useReorderSuggestions'
 import { useNearbyStores } from '~/composables/catalog/useNearbyStores'
 import { useUnmetSearchReport } from '~/composables/search/useUnmetSearchReport'
@@ -1057,6 +1060,10 @@ const showNearbyStores = computed(() =>
 const { suggestions: reorderSuggestions, reorderingId, load: loadReorder, reorder: reorderFromSuggestion } = useReorderSuggestions()
 const showReorder = computed(() => showNearbyStores.value && isAuthenticated.value && reorderSuggestions.value.length > 0)
 
+// Compartir la búsqueda actual por WhatsApp (texto y ramo; pestaña si no es productos).
+const shareState = computed(() => ({ tab: activeTab.value, q: searchInput.value, sector: pQuery.value.sector }))
+const canShareSearch = computed(() => hasSearchToShare(shareState.value) && !pShowFavoritesOnly.value)
+
 // Búsquedas de productos sin resultado → demanda para Oportunidades (anónimo).
 useUnmetSearchReport({
   term: searchInput,
@@ -1071,7 +1078,7 @@ useUnmetSearchReport({
 onMounted(async () => {
   if (isAuthenticated.value) loadReorder()
   window.addEventListener('scroll', handleScroll, { passive: true })
-  pRestoreSector()
+  pRestoreSector(typeof route.query.sector === 'string' ? route.query.sector : undefined)
   pSyncFavorites()
   await Promise.all([
     loadSearchTabs(),

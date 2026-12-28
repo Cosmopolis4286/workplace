@@ -307,8 +307,10 @@ export const useCatalog = () => {
     return Promise.all([loadCategories(), loadCommerces(), loadProducts()])
   }
 
-  function restoreSector() {
+  /** Un enlace compartido (`?sector=`) manda sobre el ramo guardado, sin guardarlo. */
+  function restoreSector(fromLink?: string) {
     if (!process.client) return
+    if (isCommerceSector(fromLink)) { query.value.sector = fromLink; return }
     try {
       const saved = localStorage.getItem(SECTOR_STORAGE_KEY)
       if (isCommerceSector(saved)) query.value.sector = saved
