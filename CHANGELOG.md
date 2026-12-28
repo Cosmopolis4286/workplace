@@ -4,6 +4,11 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Nexo Comunidad también revisa groserías (2026-12-29)
+- Las publicaciones y comentarios con groserías o insultos ahora quedan **en revisión** (igual que ya pasaba con política, religión o enlaces): no se muestran a los vecinos hasta que un capitán de zona o un administrador los apruebe, y el capitán ve el motivo «posible lenguaje inapropiado». Un comentario con groserías queda oculto y no avisa a nadie.
+- Reconoce tildes, mayúsculas y letras repetidas («puuuta») y solo palabras completas, así que «cono de helado» o «perra cachorro» no se marcan. La lista es la misma que usa «Se busca».
+- Sin migración.
+
 ### El cliente deja de traer permisos de vendedor y de empleador (2026-12-28)
 - **Permisos por defecto del cliente (rol NORMAL):** ya no incluyen publicar/editar/borrar vacantes (`jobs:create/edit/delete`), ver Oportunidades (`opportunities:view`) ni gestionar pedidos de un comercio (`orders:view`). Esos permisos llegan con el perfil de negocio o profesional, así que al activarlo no se pierde nada. `jobs:view` se queda para poder postularse. Migración `20261229130000_cliente_sin_permisos_de_negocio`: solo apaga esas cinco claves para el rol cliente y respeta cualquier otro ajuste de la matriz.
 - **Oportunidades en la API:** `GET /services/opportunities` ya no es público: pide sesión y un perfil de negocio o profesional (la administración la sigue viendo).

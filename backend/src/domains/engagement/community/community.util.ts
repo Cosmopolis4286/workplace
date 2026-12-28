@@ -5,6 +5,7 @@ import { CommunityPostType } from '@prisma/client';
 import {
   normalizeText,
   politicsOrReligionIn,
+  profanityIn,
 } from '../../../common/utils/content-screen.util';
 
 export const POSTS_PER_DAY = 5;
@@ -34,12 +35,13 @@ export { normalizeText };
 
 /**
  * Motivo por el que un texto debe revisarse antes de mostrarse (o null si
- * puede publicarse). Es un filtro grueso: los falsos positivos solo cuestan una
+ * puede publicarse): enlaces, groserías, política o religión. Es un filtro grueso: los falsos positivos solo cuestan una
  * revisión; los falsos negativos los cubren los reportes.
  */
 export function reviewReasonFor(text: string): string | null {
   if (/https?:\/\/|www\.|\bwa\.me\b|\bt\.me\b|\.(com|net|org)\b/i.test(text))
     return 'contiene un enlace';
+  if (profanityIn(text)) return 'posible lenguaje inapropiado';
   return politicsOrReligionIn(text);
 }
 
