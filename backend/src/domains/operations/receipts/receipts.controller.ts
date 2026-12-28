@@ -33,8 +33,9 @@ export class ReceiptsController {
     return this.commerceResolver.resolve(userId);
   }
 
+  // Crea un recibo: es una escritura, no una consulta.
   @Post()
-  @RequirePermission('orders:view')
+  @RequirePermission('orders:edit')
   async create(@CurrentUser() user: any, @Body() dto: CreateReceiptDto) {
     const commerceId = await this.getCommerceId(user.id);
     return this.receiptsService.create(commerceId, dto.orderId);

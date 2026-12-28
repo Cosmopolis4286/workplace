@@ -4,6 +4,11 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Permisos de comercio y profesional: auditoría y ajustes (2026-12-28)
+- **Recibos:** `POST /receipts` crea un recibo y ahora exige `orders:edit` en vez de `orders:view` (ambos perfiles ya lo tienen, no cambia nada para ellos).
+- **Oportunidades y Mis servicios:** `GET /services/opportunities` exige `opportunities:view` y `GET /services/mine` y `mine/stats` exigen `services:view`; antes desmarcar esas casillas en la matriz solo ocultaba el menú y la API seguía respondiendo.
+- **Contrato:** un test comprueba que cada permiso de la matriz se use en el código; los tres que hoy no se comprueban en ninguna parte (`catalog:view`, `notifications:view`, `search:view`) quedan listados a propósito y el test falla si aparece uno nuevo sin usar.
+
 ### Nexo Comunidad también revisa groserías (2026-12-29)
 - Las publicaciones y comentarios con groserías o insultos ahora quedan **en revisión** (igual que ya pasaba con política, religión o enlaces): no se muestran a los vecinos hasta que un capitán de zona o un administrador los apruebe, y el capitán ve el motivo «posible lenguaje inapropiado». Un comentario con groserías queda oculto y no avisa a nadie.
 - Reconoce tildes, mayúsculas y letras repetidas («puuuta») y solo palabras completas, así que «cono de helado» o «perra cachorro» no se marcan. La lista es la misma que usa «Se busca».

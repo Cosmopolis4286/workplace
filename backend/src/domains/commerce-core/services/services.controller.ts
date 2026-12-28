@@ -144,14 +144,16 @@ export class ServicesController {
   // ─── My Services ──────────────────────────────────────────────────────────
 
   @Get('mine')
-  @UseGuards(JwtAuthGuard, ProfileContextGuard)
+  @RequirePermission('services:view')
+  @UseGuards(JwtAuthGuard, ProfileContextGuard, PermissionsGuard)
   @RequireProfileContext(ProfileType.PROFESSIONAL, ProfileType.BUSINESS)
   getMine(@CurrentUser() user: any, @Query() dto: QueryServicesDto) {
     return this.servicesService.getMyServices(user.id, dto);
   }
 
   @Get('mine/stats')
-  @UseGuards(JwtAuthGuard, ProfileContextGuard)
+  @RequirePermission('services:view')
+  @UseGuards(JwtAuthGuard, ProfileContextGuard, PermissionsGuard)
   @RequireProfileContext(ProfileType.PROFESSIONAL, ProfileType.BUSINESS)
   getMineStats(@CurrentUser() user: any) {
     return this.servicesService.getMyServicesStats(user.id);
@@ -326,7 +328,8 @@ export class ServicesController {
   // Demanda por categoría para decidir qué ofrecer: es de quien vende o presta
   // un servicio (o de la administración), no un dato público.
   @Get('opportunities')
-  @UseGuards(JwtAuthGuard)
+  @RequirePermission('opportunities:view')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
   async getOpportunities(
     @CurrentUser() user: { id: string; role: Role },
     @Query('city') city?: string
