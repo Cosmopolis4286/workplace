@@ -38,7 +38,7 @@ export function parseDecimal(raw: string | number | null | undefined): number | 
   return Number(text)
 }
 
-export function formatMoney(amount: number, currency: string): string {
+export function formatSaleMoney(amount: number, currency: string): string {
   const n = amount.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
   return currency === 'VES' ? `Bs ${n}` : `$${n}`
 }

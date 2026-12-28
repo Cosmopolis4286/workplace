@@ -68,7 +68,7 @@
       <input v-model="note" class="input-field" maxlength="200" placeholder="Nota (opcional)">
 
       <div class="flex items-center justify-between gap-3">
-        <p class="text-lg font-black text-gray-900">Total: {{ formatMoney(total, currency) }}</p>
+        <p class="text-lg font-black text-gray-900">Total: {{ formatSaleMoney(total, currency) }}</p>
         <button class="btn-primary !py-2 !px-6" :disabled="saving || !canSubmit">
           {{ saving ? 'Guardando…' : 'Registrar venta' }}
         </button>
@@ -85,7 +85,7 @@
       <ul class="divide-y divide-amber-100">
         <li v-for="p in pending" :key="p.clientId" class="py-2 flex items-center justify-between text-sm">
           <span class="text-amber-900">{{ timeOf(p.soldAt) }} · {{ paymentLabel(p.paymentMethod) }}</span>
-          <span class="font-bold text-amber-900">{{ formatMoney(p.total, p.currency) }}</span>
+          <span class="font-bold text-amber-900">{{ formatSaleMoney(p.total, p.currency) }}</span>
         </li>
       </ul>
     </section>
@@ -100,7 +100,7 @@
         <li v-for="r in rejected" :key="r.id" class="py-2 space-y-1">
           <div class="flex items-center justify-between text-sm">
             <span class="text-red-900">{{ dateTimeOf(r.soldAt) }} · {{ paymentLabel(r.paymentMethod) }}</span>
-            <span class="font-bold text-red-900">{{ formatMoney(r.total, r.currency) }}</span>
+            <span class="font-bold text-red-900">{{ formatSaleMoney(r.total, r.currency) }}</span>
           </div>
           <p class="text-xs text-red-700">{{ r.reason }}</p>
           <div class="flex gap-4 text-xs font-semibold">
@@ -127,9 +127,9 @@
       <div v-if="data && data.totals.length" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div v-for="t in data.totals" :key="t.currency" class="rounded-xl bg-gray-50 p-3">
           <p class="text-xs font-semibold text-gray-500">{{ t.count }} {{ t.count === 1 ? 'venta' : 'ventas' }} en {{ t.currency === 'VES' ? 'bolívares' : 'dólares' }}</p>
-          <p class="text-2xl font-black text-gray-900">{{ formatMoney(t.total, t.currency) }}</p>
+          <p class="text-2xl font-black text-gray-900">{{ formatSaleMoney(t.total, t.currency) }}</p>
           <p class="text-xs text-gray-500">
-            <span v-for="(amount, method) in t.byMethod" :key="method" class="mr-2">{{ paymentLabel(String(method)) }} {{ formatMoney(amount, t.currency) }}</span>
+            <span v-for="(amount, method) in t.byMethod" :key="method" class="mr-2">{{ paymentLabel(String(method)) }} {{ formatSaleMoney(amount, t.currency) }}</span>
           </p>
         </div>
       </div>
@@ -140,7 +140,7 @@
             <p class="text-sm font-semibold text-gray-900 truncate">{{ summaryOf(s.items) }}</p>
             <p class="text-xs text-gray-500">{{ timeOf(s.soldAt) }} · {{ paymentLabel(s.paymentMethod) }}<template v-if="s.note"> · {{ s.note }}</template></p>
           </div>
-          <p class="text-sm font-bold text-gray-900 whitespace-nowrap">{{ formatMoney(s.total, s.currency) }}</p>
+          <p class="text-sm font-bold text-gray-900 whitespace-nowrap">{{ formatSaleMoney(s.total, s.currency) }}</p>
         </li>
       </ul>
     </section>
@@ -162,7 +162,7 @@ import { useConfirm } from '~/composables/ui/useConfirm'
 import { loadOutbox, loadRejected, removeRejected } from '~/utils/offlineCache'
 import {
   PAYMENT_OPTIONS,
-  formatMoney,
+  formatSaleMoney,
   newClientId,
   parseDecimal,
   paymentLabel,
@@ -287,9 +287,9 @@ async function submit() {
         paymentMethod: paymentMethod.value,
         note: note.value.trim() || undefined,
       },
-      { queueIfOffline: `Venta de ${formatMoney(total.value, currency.value)}` },
+      { queueIfOffline: `Venta de ${formatSaleMoney(total.value, currency.value)}` },
     )
-    toast.success('Venta registrada', formatMoney(total.value, currency.value))
+    toast.success('Venta registrada', formatSaleMoney(total.value, currency.value))
     reset()
     await load()
     // El inventario cambió con la venta: se refresca lo que quedan.
@@ -337,7 +337,7 @@ async function retryRejected(id: string) {
 async function discardRejected(sale: RejectedSale) {
   const ok = await confirm({
     title: 'Descartar venta',
-    message: `Se borrará del teléfono la venta de ${formatMoney(sale.total, sale.currency)}. No se registrará.`,
+    message: `Se borrará del teléfono la venta de ${formatSaleMoney(sale.total, sale.currency)}. No se registrará.`,
     confirmText: 'Descartar',
     variant: 'danger',
   })

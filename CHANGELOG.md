@@ -4,6 +4,9 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Se quitan los avisos de «Duplicated imports» al arrancar el frontend (2026-12-28)
+- Nuxt avisaba de 8 nombres repetidos entre `utils/` y `composables/` (`formatMoney`, `daysLeft`, `expiryLabel`, `linesTotal`, `restockMessage`, `OrderStatus`, `OrderItem`, `TokenPair`) y elegía uno al azar para la importación automática. Se renombró la copia menos usada de cada uno (`formatSaleMoney`, `linkDaysLeft`, `linkExpiryLabel`, `quoteLinesTotal`, `restockCalcMessage`, `LotOrderStatus`, `LotOrderItem`) y se quitó la reexportación de `TokenPair`. Sin cambios de comportamiento: todas las pantallas ya importaban cada función de forma explícita.
+
 ### Foto de prueba de entrega (2026-12-29)
 - **El repartidor puede adjuntar una foto al entregar** (botón «📷 Foto de la entrega», abre la cámara del celular). Es opcional y la protege a él si el cliente dice que no llegó, y al cliente y al comercio si hay un reclamo.
 - **Quién la ve:** el cliente (en el seguimiento de su entrega), el comercio (en la lista de entregas) y el propio repartidor. Nadie más: la foto es privada, no tiene enlace público y se sirve solo con sesión iniciada.

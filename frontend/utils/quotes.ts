@@ -50,7 +50,7 @@ const money = (n: number) =>
   '$' + n.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
 /** Total de líneas (cantidad × precio) sin ruido de punto flotante. */
-export function linesTotal(items: readonly { quantity: number; unitPrice: number }[]): number {
+export function quoteLinesTotal(items: readonly { quantity: number; unitPrice: number }[]): number {
   const cents = items.reduce((acc, i) => acc + Math.round(i.quantity * i.unitPrice * 100), 0)
   return cents / 100
 }

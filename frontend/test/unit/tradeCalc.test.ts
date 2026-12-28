@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  computeQuote, computeRestock, computeTrip, parseNum, quoteMessage, restockMessage,
+  computeQuote, computeRestock, computeTrip, parseNum, quoteMessage, restockCalcMessage,
   type TripInput,
 } from '../../utils/tradeCalc'
 
@@ -181,11 +181,11 @@ describe('computeRestock', () => {
     const a = computeRestock(base)
     const b = computeRestock({ ...base, name: 'Arroz', stock: 500 })
     if (!a.ok || !b.ok) throw new Error('inválido')
-    const text = restockMessage([a, b], { supplier: 'Don Luis', money })
+    const text = restockCalcMessage([a, b], { supplier: 'Don Luis', money })
     expect(text).toContain('Hola Don Luis')
     expect(text).toContain('• Harina: 88')
     expect(text).not.toContain('Arroz')
     expect(text).toContain('Total estimado: $132.00')
-    expect(restockMessage([b], { money })).toBe('')
+    expect(restockCalcMessage([b], { money })).toBe('')
   })
 })

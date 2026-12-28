@@ -283,7 +283,7 @@ export function computeRestock(i: RestockInput): Result<RestockOutput> {
 }
 
 /** Texto del pedido al proveedor, listo para WhatsApp. */
-export function restockMessage(rows: RestockOutput[], opts: { supplier?: string; money: (n: number) => string }): string {
+export function restockCalcMessage(rows: RestockOutput[], opts: { supplier?: string; money: (n: number) => string }): string {
   const todo = rows.filter(r => r.orderQty > 0)
   if (todo.length === 0) return ''
   const total = round2(todo.reduce((n, r) => n + r.orderCost, 0))

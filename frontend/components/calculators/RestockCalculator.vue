@@ -95,7 +95,7 @@ import { usePurchases } from '~/composables/commerce/usePurchases'
 import { usePersistedForm } from '~/composables/ui/usePersistedForm'
 import { useToast } from '~/composables/ui/useToast'
 import { bsOf, usd } from '~/utils/calcFormat'
-import { computeRestock, parseNum, restockMessage, type RestockOutput } from '~/utils/tradeCalc'
+import { computeRestock, parseNum, restockCalcMessage, type RestockOutput } from '~/utils/tradeCalc'
 
 interface Row { name: string; stock: string; dailySales: string; unitCost: string; packSize: string }
 const rowFields: { key: keyof Row; label: string; hint: string; cls?: string }[] = [
@@ -135,7 +135,7 @@ const computed_ = computed(() => form.rows
 
 const okRows = computed(() => computed_.value.flatMap(r => (r.res.ok ? [r.res as RestockOutput] : [])))
 const total = computed(() => Math.round(okRows.value.reduce((n, r) => n + r.orderCost, 0) * 100) / 100)
-const message = computed(() => restockMessage(okRows.value, { supplier: form.supplier, money: usd }))
+const message = computed(() => restockCalcMessage(okRows.value, { supplier: form.supplier, money: usd }))
 const whatsappUrl = computed(() => `https://wa.me/?text=${encodeURIComponent(message.value)}`)
 
 // Trae los productos que ya están en o bajo su mínimo (con su último costo en dólares).
