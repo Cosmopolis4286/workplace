@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Inject,
   Injectable,
   NotFoundException,
@@ -12,6 +13,7 @@ import {
   type NotificationsFacade,
 } from '../../engagement/notifications/notifications.facade';
 import { toNumber } from '../../../common/money/money';
+import { CapabilitiesService } from '../../../common/capabilities/capabilities.service';
 import { CreateQuoteDto, RespondQuoteDto } from './dto/quote.dto';
 import {
   MAX_OPEN_PER_USER,
@@ -28,7 +30,8 @@ export class QuotesService {
   constructor(
     private readonly prisma: PrismaService,
     @Inject(NOTIFICATIONS_FACADE)
-    private readonly notifications: NotificationsFacade
+    private readonly notifications: NotificationsFacade,
+    private readonly capabilities: CapabilitiesService
   ) {}
 
   private present(q: {
@@ -66,6 +69,17 @@ export class QuotesService {
   }
 
   async create(userId: string, dto: CreateQuoteDto) {
+    // Armar presupuestos es de quien vende o presta un servicio: un cliente
+    // sin perfil de negocio ni profesional no los necesita.
+    const caps = await this.capabilities.resolve(userId);
+    if (
+      !caps.HAS_COMMERCE &&
+      !caps.HAS_BUSINESS_PROFILE &&
+      !caps.HAS_PROFESSIONAL_PROFILE
+    )
+      throw new ForbiddenException(
+        'Los presupuestos son para negocios y profesionales. Activa tu perfil de negocio o profesional para usarlos.'
+      );
     const items: QuoteItem[] = dto.items.map((i) => ({
       name: i.name,
       quantity: i.quantity,

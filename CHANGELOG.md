@@ -4,6 +4,12 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Auditoría de accesos de un usuario normal (2026-12-28)
+- **Oportunidades** (demanda de servicios por zona) y **Presupuestos** ya no aparecen en el menú de un cliente sin perfil: son herramientas de quien vende o presta un servicio. Se muestran si la cuenta tiene un comercio, un perfil de negocio o uno profesional.
+- **`/jobs` («Mis Empleos», publicar vacantes) se abría escribiendo la dirección** aunque el menú la escondía, porque el filtro de módulos del frontend deja pasar a los clientes. Ahora la ruta también exige un perfil y un cliente vuelve al inicio. Lo mismo para `/opportunities` y `/presupuestos`.
+- **Crear un presupuesto** por la API también exige ese perfil (antes cualquier cuenta podía): responde 403 con un mensaje claro.
+- Sin cambios para comercios y profesionales; probado con la bodega y el independiente demo.
+
 ### Se quitan los avisos de «Duplicated imports» al arrancar el frontend (2026-12-28)
 - Nuxt avisaba de 8 nombres repetidos entre `utils/` y `composables/` (`formatMoney`, `daysLeft`, `expiryLabel`, `linesTotal`, `restockMessage`, `OrderStatus`, `OrderItem`, `TokenPair`) y elegía uno al azar para la importación automática. Se renombró la copia menos usada de cada uno (`formatSaleMoney`, `linkDaysLeft`, `linkExpiryLabel`, `quoteLinesTotal`, `restockCalcMessage`, `LotOrderStatus`, `LotOrderItem`) y se quitó la reexportación de `TokenPair`. Sin cambios de comportamiento: todas las pantallas ya importaban cada función de forma explícita.
 

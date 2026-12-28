@@ -159,9 +159,16 @@ export const NAVIGATION_TREE: NavSectionDef[] = [
         label: 'Oportunidades',
         icon: 'opportunities',
         order: 3,
+        // Es inteligencia de demanda para quien OFRECE (qué piden en su zona):
+        // un cliente sin perfil de negocio ni profesional no la usa.
         condition: {
           permission: 'opportunities:view',
           excludeRoles: [Role.SUPERADMIN, Role.ADMIN],
+          requiresAnyCapability: [
+            'HAS_COMMERCE',
+            'HAS_BUSINESS_PROFILE',
+            'HAS_PROFESSIONAL_PROFILE',
+          ],
         },
       },
       {
@@ -205,8 +212,9 @@ export const NAVIGATION_TREE: NavSectionDef[] = [
           excludeRoles: [Role.SUPERADMIN, Role.ADMIN],
         },
       },
-      // Presupuestos con enlace: cualquiera con sesión arma uno y lo comparte;
-      // el cliente responde sin cuenta. No mueve dinero.
+      // Presupuestos con enlace: lo arma quien vende o presta un servicio
+      // (comercio, negocio o profesional) y lo comparte; el cliente responde
+      // sin cuenta. No mueve dinero. Un cliente sin perfil no lo ve.
       {
         id: 'quotes',
         to: '/presupuestos',
@@ -216,6 +224,11 @@ export const NAVIGATION_TREE: NavSectionDef[] = [
         condition: {
           permission: null,
           excludeRoles: [Role.SUPERADMIN, Role.ADMIN],
+          requiresAnyCapability: [
+            'HAS_COMMERCE',
+            'HAS_BUSINESS_PROFILE',
+            'HAS_PROFESSIONAL_PROFILE',
+          ],
         },
       },
       // Lo que la persona debe en los comercios que le fiaron (solo lectura).
@@ -593,6 +606,13 @@ export const NAVIGATION_TREE: NavSectionDef[] = [
           permission: 'jobs:view',
           requiresModule: true,
           requiresAnyModule: ['employees'],
+          // Publicar vacantes es de negocios: el cliente (NORMAL) no pasa el
+          // filtro de módulos del frontend, así que sin esto /jobs le abría.
+          requiresAnyCapability: [
+            'HAS_COMMERCE',
+            'HAS_BUSINESS_PROFILE',
+            'HAS_PROFESSIONAL_PROFILE',
+          ],
         },
       },
       {
