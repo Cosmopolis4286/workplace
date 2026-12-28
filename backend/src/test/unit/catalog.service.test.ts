@@ -1735,6 +1735,63 @@ describe('CatalogService', () => {
       ).rejects.toBeInstanceOf(NotFoundException);
     });
 
+    describe('getReorderSuggestions', () => {
+      it('solo ofrece tiendas activas y no entrega slug de tiendas no públicas', async () => {
+        mockPrismaService.catalogOrder = {
+          findMany: jest.fn().mockResolvedValue([
+            {
+              id: 'o1',
+              commerceId: 'activa',
+              createdAt: new Date('2026-12-10'),
+              status: 'CLOSED',
+              items: [{ productName: 'Pan', quantity: 2 }],
+            },
+            {
+              id: 'o2',
+              commerceId: 'suspendida',
+              createdAt: new Date('2026-12-09'),
+              status: 'CLOSED',
+              items: [{ productName: 'Queso', quantity: 1 }],
+            },
+          ]),
+        };
+        mockPrismaService.commerce.findMany = jest.fn().mockResolvedValue([
+          {
+            id: 'activa',
+            name: 'Panadería',
+            slug: 'panaderia',
+            isPublic: false,
+            storeLogo: null,
+            businessHours: null,
+          },
+        ]);
+
+        const res = await service.getReorderSuggestions('buyer-1');
+
+        expect(mockPrismaService.catalogOrder.findMany).toHaveBeenCalledWith(
+          expect.objectContaining({ where: { requesterId: 'buyer-1' } })
+        );
+        expect(mockPrismaService.commerce.findMany).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: expect.objectContaining({ user: { isActive: true } }),
+          })
+        );
+        expect(res.data.map((d: any) => d.commerceId)).toEqual(['activa']);
+        expect(res.data[0].slug).toBeNull();
+        expect(res.data[0].commerceName).toBe('Panadería');
+      });
+
+      it('sin pedidos anteriores no consulta tiendas', async () => {
+        mockPrismaService.catalogOrder = {
+          findMany: jest.fn().mockResolvedValue([]),
+        };
+        mockPrismaService.commerce.findMany = jest.fn();
+        const res = await service.getReorderSuggestions('buyer-1');
+        expect(res.data).toEqual([]);
+        expect(mockPrismaService.commerce.findMany).not.toHaveBeenCalled();
+      });
+    });
+
     describe('getNearbyCommerces', () => {
       const store = (id: string, extra: Partial<any> = {}) => ({
         id,

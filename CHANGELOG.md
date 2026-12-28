@@ -4,6 +4,11 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Descubrir: «Volver a pedir» y tiendas de siempre (2026-12-28)
+- Con sesión, sobre las tiendas cercanas aparece una tira **«Volver a pedir»**: una tarjeta por tienda donde ya pediste, con lo del último pedido («Queso blanco duro y 2 más»), cuándo fue y un botón **Pedir de nuevo** que llena el carrito con el precio y la disponibilidad de hoy (avisa de lo que ya no está o cambió de precio). Los pedidos cancelados no cuentan.
+- La tienda a la que ya le pediste **dos o más veces** se marca **♥ De siempre** y va primero. No hay que marcar nada: sale de tu historial.
+- Solo se ofrecen tiendas activas; la tira se oculta al escribir una búsqueda o ver favoritos. API nueva `GET /catalog/reorder-suggestions` (solo el comprador ve sus pedidos; no entrega el enlace de tiendas no públicas).
+
 ### Descubrir: «Tiendas cerca de ti» (2026-12-28)
 - Sobre los productos aparece una tira de tiendas con su **distancia** («a 1,6 km»), si están abiertas, cómo reparten y cuánto cuesta (reparto desde $0.50 · ~50 min), su valoración y cuántos productos tienen. Abiertas primero y, dentro de cada grupo, la más cercana. Tocar una tarjeta filtra los productos por esa tienda; «Ver tienda» abre su página.
 - La distancia sale de la **ubicación que el comprador guardó** en Configuración. Sin ella (o sin sesión) no se inventa nada: la tira se muestra sin distancias y, con sesión, invita a guardarla. Se respeta el ramo elegido y la tira se oculta al escribir una búsqueda o ver favoritos.

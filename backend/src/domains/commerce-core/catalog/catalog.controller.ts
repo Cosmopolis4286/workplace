@@ -481,6 +481,14 @@ export class CatalogController {
     return this.loyalty.getStoreCard(user.id, commerceId);
   }
 
+  // Tarjetas «Volver a pedir» de Descubrir (una por tienda, favoritas primero).
+  @Get('reorder-suggestions')
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @UseGuards(JwtAuthGuard)
+  getReorderSuggestions(@CurrentUser() user: any) {
+    return this.catalogService.getReorderSuggestions(user.id);
+  }
+
   // «Pedir de nuevo»: lo de un pedido anterior con el precio y la
   // disponibilidad de hoy (el pedido viejo no se toca).
   @Get('orders/:id/reorder')
