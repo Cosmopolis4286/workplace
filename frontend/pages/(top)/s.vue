@@ -412,6 +412,7 @@ import NearbyStoresStrip from '~/components/search/NearbyStoresStrip.vue'
 import ReorderStrip from '~/components/search/ReorderStrip.vue'
 import { useReorderSuggestions } from '~/composables/catalog/useReorderSuggestions'
 import { useNearbyStores } from '~/composables/catalog/useNearbyStores'
+import { useUnmetSearchReport } from '~/composables/search/useUnmetSearchReport'
 import ServicesResults from '~/components/search/ServicesResults.vue'
 import JobsResults from '~/components/search/JobsResults.vue'
 import ProductDetailModal from '~/components/search/ProductDetailModal.vue'
@@ -1055,6 +1056,16 @@ const showNearbyStores = computed(() =>
 
 const { suggestions: reorderSuggestions, reorderingId, load: loadReorder, reorder: reorderFromSuggestion } = useReorderSuggestions()
 const showReorder = computed(() => showNearbyStores.value && isAuthenticated.value && reorderSuggestions.value.length > 0)
+
+// Búsquedas de productos sin resultado → demanda para Oportunidades (anónimo).
+useUnmetSearchReport({
+  term: searchInput,
+  total: pTotal,
+  loading: pLoading,
+  filterCount: computed(() => pActiveChips.value.length),
+  favoritesOnly: pShowFavoritesOnly,
+  active: computed(() => activeTab.value === 'productos'),
+})
 
 // ─── Lifecycle ────────────────────────────────────────────────────────────────
 onMounted(async () => {

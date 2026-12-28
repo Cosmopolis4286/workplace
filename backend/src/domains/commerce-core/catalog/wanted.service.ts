@@ -37,6 +37,34 @@ export class WantedService {
     private readonly notifications: NotificationsFacade
   ) {}
 
+  /**
+   * Una búsqueda de productos que no dio resultados, para la demanda de
+   * Oportunidades. Anónima: solo guarda el texto y la ciudad de la cuenta (si
+   * hay sesión), nunca quién buscó. Lo que no se puede mostrar a comercios
+   * (groserías, enlaces, datos de contacto) se descarta en silencio.
+   */
+  async recordUnmetSearch(rawQuery: string, viewerId?: string) {
+    const query = rawQuery.replace(/\s+/g, ' ').trim().toLowerCase();
+    if (query.length < 4 || query.length > 80) return;
+    if (publicTextProblem(query)) return;
+    // La búsqueda global (/search/suggest) ya registra lo que no da nada en
+    // ninguna pestaña: si es el mismo texto de hace un momento, no se cuenta dos veces.
+    const recent = await this.prisma.unmetSearch.findFirst({
+      where: { query, createdAt: { gte: new Date(Date.now() - 2 * 60_000) } },
+      select: { id: true },
+    });
+    if (recent) return;
+    const viewer = viewerId
+      ? await this.prisma.user.findUnique({
+          where: { id: viewerId },
+          select: { city: true },
+        })
+      : null;
+    await this.prisma.unmetSearch.create({
+      data: { query, city: viewer?.city ?? null },
+    });
+  }
+
   async create(
     userId: string,
     dto: { text: string; municipality?: string; parish?: string }

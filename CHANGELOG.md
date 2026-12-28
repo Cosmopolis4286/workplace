@@ -4,6 +4,11 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Oportunidades: la demanda de productos cierra el ciclo con Descubrir (2026-12-28)
+- **Nueva sección «Lo que piden en “Se busca”»** en Oportunidades: lo que los compradores publicaron a propósito, agrupado (iguales aunque cambien mayúsculas, tildes o espacios) y con cuántas personas lo piden, con enlace a **Ver y responder**. Respeta el filtro de ciudad (compara con municipio y parroquia). Nunca muestra quién lo pidió.
+- **Las búsquedas de productos sin resultado en Descubrir ahora cuentan como demanda.** Cuando la persona deja de escribir y la búsqueda sigue sin resultados (y el único filtro es el texto), la página avisa una sola vez por visita a `POST /catalog/unmet-search`. Es anónimo: guarda solo el texto y la ciudad de la cuenta; descarta textos con groserías, política, enlaces o datos de contacto, y no cuenta dos veces lo que la búsqueda global ya registró.
+- Antes solo se registraba la búsqueda global cuando no había nada en ninguna pestaña; un producto que faltaba pero con servicios o empleos parecidos nunca aparecía como oportunidad. Oportunidades también deja de decir que es solo de servicios.
+
 ### Descubrir: resultados vacíos que llevan a algo (2026-12-28)
 - Cuando una búsqueda de productos no da resultados, aparece una tarjeta **«¿No lo encuentras? Que te respondan los comercios»** con un botón **Publicar lo que busco**: publica la búsqueda en «Se busca» con un toque (antes era un enlace pequeño que llevaba a otra página), avisa a los comercios de tu zona y confirma «Publicamos tu búsqueda… te avisamos cuando uno responda».
 - Si no hay sesión invita a iniciarla; si falta el municipio del perfil o ya tienes el máximo de búsquedas abiertas, lo dice y enlaza a Configuración. Otra búsqueda sin resultados vuelve a ofrecer publicar; con menos de 4 letras no aparece.

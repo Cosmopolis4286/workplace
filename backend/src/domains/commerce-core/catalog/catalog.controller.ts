@@ -14,6 +14,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
+import { RateLimit } from '../../../common/guards/rate-limit.guard';
 import { CatalogService } from './catalog.service';
 import { FavoritesService } from './favorites.service';
 import { LoyaltyService } from './loyalty.service';
@@ -22,7 +23,11 @@ import { SponsoredPlacementsService } from './sponsored-placements.service';
 import { StockNoticesService } from './stock-notices.service';
 import { WantedService } from './wanted.service';
 import { PlatformDeliveryService } from './platform-delivery.service';
-import { CreateWantedDto, RespondWantedDto } from './dto/wanted.dto';
+import {
+  CreateWantedDto,
+  RespondWantedDto,
+  UnmetSearchDto,
+} from './dto/wanted.dto';
 import { CreateStockNoticeDto } from './dto/create-stock-notice.dto';
 import { PurchaseSponsoredPlacementDto } from './dto/purchase-sponsored-placement.dto';
 import { RequireKycOperation } from '../../../common/decorators/require-kyc-operation.decorator';
@@ -230,6 +235,22 @@ export class CatalogController {
     @CurrentUser() user: any
   ) {
     return this.stockNotices.create(user.id, dto.text);
+  }
+
+  // Búsqueda de productos sin resultados → demanda para Oportunidades. Pública
+  // y anónima, con límite por IP; el cliente la envía cuando la persona dejó de
+  // escribir y sigue sin resultados (no por cada tecla).
+  @Post('unmet-search')
+  @HttpCode(204)
+  @UseGuards(OptionalJwtAuthGuard)
+  @RateLimit({
+    windowMs: 60_000,
+    maxRequests: 20,
+    keyGenerator: (req) => `catalog:unmet-search:${req.ip}`,
+  })
+  recordUnmetSearch(@Body() dto: UnmetSearchDto, @CurrentUser() user?: any) {
+    // fire-and-forget: es una señal estadística, nunca debe frenar ni romper la búsqueda.
+    this.wanted.recordUnmetSearch(dto.query, user?.id).catch(() => {});
   }
 
   // «Se busca»: el comprador publica lo que necesita y los comercios responden.
