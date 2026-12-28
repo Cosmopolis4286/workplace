@@ -29,7 +29,7 @@ export function buildBottomNav(role: string, available: Iterable<string>): Botto
   const items: BottomNavItem[] = []
 
   if (has.has('/dashboard')) items.push({ id: 'home', label: 'Inicio', icon: 'home', to: '/dashboard' })
-  items.push({ id: 'search', label: 'Buscar', icon: 'search', to: '/search' })
+  items.push({ id: 'search', label: 'Descubrir', icon: 'search', to: '/search' })
 
   const ordersTo = role === 'NORMAL' ? '/my-orders' : '/orders'
   if (has.has(ordersTo)) items.push({ id: 'orders', label: 'Pedidos', icon: 'orders', to: ordersTo })

@@ -4,7 +4,7 @@ import { activeBottomNavId, bottomNavHiddenOn, buildBottomNav } from '../../util
 const ids = (items: ReturnType<typeof buildBottomNav>) => items.map((i) => i.id)
 
 describe('buildBottomNav', () => {
-  it('un comprador ve Buscar, Pedidos (sus compras), Perfil y Más', () => {
+  it('un comprador ve Descubrir, Pedidos (sus compras), Perfil y Más', () => {
     const items = buildBottomNav('NORMAL', ['/my-orders'])
     expect(ids(items)).toEqual(['search', 'orders', 'profile', 'menu'])
     expect(items.find((i) => i.id === 'orders')?.to).toBe('/my-orders')

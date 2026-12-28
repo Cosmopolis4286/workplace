@@ -227,6 +227,7 @@ import {
   MoonIcon,
   WalletIcon,
   ArrowTopRightOnSquareIcon,
+  GlobeAltIcon,
 } from '@heroicons/vue/24/outline'
 import { useFeatures } from '~/composables/core/useFeatures'
 import { useAuth } from '~/composables/auth/useAuth'
@@ -286,7 +287,7 @@ const roleLabel = computed(() => ROLE_LABELS[user.value?.role] ?? user.value?.ro
 
 // ── Page title / icon ──────────────────────────────────────────────────────
 const PAGE_MAP = {
-  '/search':           { title: 'Búsqueda',         icon: HomeIcon },
+  '/search':           { title: 'Descubrir',        icon: GlobeAltIcon },
   '/dashboard':        { title: 'Dashboard',       icon: HomeIcon },
   '/menu':             { title: 'Menú',             icon: Squares2X2Icon },
   '/customers':        { title: 'Clientes',         icon: UsersIcon },

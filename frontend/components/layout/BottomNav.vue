@@ -40,8 +40,8 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import {
   Bars3Icon,
+  GlobeAltIcon,
   HomeIcon,
-  MagnifyingGlassIcon,
   ShoppingBagIcon,
   UserCircleIcon,
 } from '@heroicons/vue/24/outline'
@@ -60,7 +60,7 @@ function onMenu() {
 
 const ICONS: Record<BottomNavIcon, unknown> = {
   home: HomeIcon,
-  search: MagnifyingGlassIcon,
+  search: GlobeAltIcon,
   orders: ShoppingBagIcon,
   profile: UserCircleIcon,
   menu: Bars3Icon,

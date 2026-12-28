@@ -4,6 +4,10 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### «Búsqueda» pasa a llamarse «Descubrir» (2026-12-28)
+- En el menú lateral había dos lupas seguidas: el campo «Buscar en el menú…» y el ítem «Búsqueda» (`/search`). El ítem ahora se llama **Descubrir** y usa un icono de globo; el campo del menú conserva la lupa. Cambia igual en la barra inferior del móvil y en el título de la cabecera. La ruta sigue siendo `/search` (los enlaces compartidos no se rompen).
+- Se renombró `waitingLabel` de `utils/driverAvailable.ts` a `deliveryWaitingLabel`: chocaba con el de `useWorkQueue` y Nuxt avisaba de importaciones duplicadas.
+
 ### Permisos de comercio y profesional: auditoría y ajustes (2026-12-28)
 - **Recibos:** `POST /receipts` crea un recibo y ahora exige `orders:edit` en vez de `orders:view` (ambos perfiles ya lo tienen, no cambia nada para ellos).
 - **Oportunidades y Mis servicios:** `GET /services/opportunities` exige `opportunities:view` y `GET /services/mine` y `mine/stats` exigen `services:view`; antes desmarcar esas casillas en la matriz solo ocultaba el menú y la API seguía respondiendo.
