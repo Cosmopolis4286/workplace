@@ -20,6 +20,8 @@
           :class="modelValue === opt.value ? 'bg-white/20 text-white' : 'bg-gray-100 text-gray-500'"
         >{{ countFor(opt.value) }}</span>
       </button>
+      <!-- Filtros rápidos al final de la misma fila (ej. «Abierto ahora») -->
+      <slot />
     </div>
   </div>
 </template>

@@ -1,6 +1,6 @@
 <template>
   <div
-    class="relative overflow-hidden px-4 py-8 sm:py-14 transition-colors duration-500"
+    class="relative overflow-hidden px-4 py-4 sm:py-5 transition-colors duration-500"
     :style="activeTabData ? `background: linear-gradient(to bottom right, ${darken(activeTabData.color, 30)}, ${activeTabData.color})` : ''"
     :class="!activeTabData ? 'bg-gradient-to-br from-red-700 via-red-600 to-red-500' : ''"
   >
@@ -8,15 +8,12 @@
     <div class="absolute -bottom-20 -left-10 w-80 h-80 rounded-full bg-white/5 pointer-events-none" />
 
     <div class="relative max-w-2xl mx-auto text-center">
-      <p class="text-white/80 text-xs sm:text-sm font-medium mb-1">
-        {{ greeting }}, <strong class="text-white">{{ firstName }}</strong> {{ greetingEmoji }}
-      </p>
-      <h1 class="text-2xl sm:text-4xl font-black text-white mb-4 sm:mb-5 leading-tight px-2">
+      <h1 class="text-lg sm:text-2xl font-black text-white mb-2.5 sm:mb-3 leading-tight px-2">
         {{ heroTitle }}
       </h1>
 
       <!-- Tabs (dynamic from API) -->
-      <div class="inline-flex bg-white/15 backdrop-blur-sm rounded-2xl p-1 mb-4 sm:mb-5 max-w-full overflow-x-auto scrollbar-none">
+      <div class="inline-flex bg-white/15 backdrop-blur-sm rounded-2xl p-1 mb-3 max-w-full overflow-x-auto scrollbar-none">
         <template v-if="searchTabs.length > 0">
           <button
             v-for="tab in searchTabs"
@@ -42,38 +39,6 @@
         </template>
       </div>
 
-      <!-- Stats -->
-      <div class="flex items-center justify-center gap-2 sm:gap-3 mb-4 sm:mb-5">
-        <div class="flex items-center gap-2 bg-white/15 backdrop-blur-sm rounded-2xl px-3 sm:px-4 py-2 sm:py-2.5">
-          <div class="w-6 h-6 sm:w-7 sm:h-7 rounded-xl bg-white/20 flex items-center justify-center flex-shrink-0">
-            <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/>
-            </svg>
-          </div>
-          <div class="text-left">
-            <p class="text-white font-black text-base sm:text-xl leading-none">{{ displayCount }}</p>
-            <p class="text-white/70 text-[10px] sm:text-[11px] leading-none mt-0.5">
-              {{ activeTab === 'productos' ? 'productos' : activeTab === 'servicios' ? 'servicios' : 'empleos' }}
-            </p>
-          </div>
-        </div>
-        <div class="flex items-center gap-2 bg-white/15 backdrop-blur-sm rounded-2xl px-3 sm:px-4 py-2 sm:py-2.5">
-          <div class="w-6 h-6 sm:w-7 sm:h-7 rounded-xl bg-white/20 flex items-center justify-center flex-shrink-0">
-            <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5"/>
-            </svg>
-          </div>
-          <div class="text-left">
-            <p class="text-white font-black text-base sm:text-xl leading-none">{{ displayGroups }}</p>
-            <p class="text-white/70 text-[10px] sm:text-[11px] leading-none mt-0.5">
-              {{ activeTab === 'productos' ? 'comercios' : activeTab === 'servicios' ? 'proveedores' : 'empleadores' }}
-            </p>
-          </div>
-        </div>
-      </div>
-
       <!-- Buscador -->
       <div class="relative max-w-xl mx-auto">
         <div class="absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none">
@@ -85,7 +50,7 @@
           :value="searchInput"
           type="text"
           :placeholder="activeTab === 'productos' ? 'Busca productos, comercios, categorías...' : activeTab === 'servicios' ? 'Busca servicios, categorías, proveedores...' : 'Busca empleos, categorías, empresas...'"
-          class="w-full pl-12 pr-10 py-3.5 sm:py-4 rounded-2xl text-sm text-gray-900 bg-white shadow-lg placeholder-gray-400 outline-none focus:ring-4 focus:ring-white/30 transition-all duration-200"
+          class="w-full pl-12 pr-10 py-3 rounded-2xl text-sm text-gray-900 bg-white shadow-lg placeholder-gray-400 outline-none focus:ring-4 focus:ring-white/30 transition-all duration-200"
           @input="$emit('update:search-input', ($event.target as HTMLInputElement).value)"
           @focus="$emit('focus')"
           @blur="$emit('blur')"
@@ -128,6 +93,15 @@
           </button>
         </div>
       </div>
+
+      <!-- Resumen: saludo y cuánto hay, en una línea (antes eran dos tarjetas grandes) -->
+      <p class="mt-2.5 text-white/80 text-xs">
+        {{ greeting }}, <strong class="text-white">{{ firstName }}</strong> {{ greetingEmoji }}
+        · <strong class="text-white">{{ displayCount }}</strong>
+        {{ activeTab === 'productos' ? 'productos' : activeTab === 'servicios' ? 'servicios' : 'empleos' }}
+        en <strong class="text-white">{{ displayGroups }}</strong>
+        {{ activeTab === 'productos' ? 'comercios' : activeTab === 'servicios' ? 'proveedores' : 'empleadores' }}
+      </p>
     </div>
   </div>
 </template>
