@@ -4,6 +4,11 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Empleos: página «Mis alertas» (2026-12-28)
+- Nueva página `/job-alerts` para administrar tus alertas de empleo: ves todas (con cuándo las creaste), guardas una nueva con su propio campo, entras a **Ver empleos** con esa búsqueda y las quitas con confirmación. Avisa cuando llegas a las 5 y no deja repetir una alerta.
+- Se llega desde el botón **Mis alertas** de la pestaña Empleos de Descubrir y desde el enlace «Administrar» de la tarjeta de alertas.
+- Solo frontend: usa la API de alertas que ya existía.
+
 ### Descubrir: resultados vacíos de servicios y empleos que llevan a algo (2026-12-28)
 - **Servicios sin resultado:** igual que en productos, aparece **«¿No encuentras quién lo haga? Que te respondan los prestadores»** con un botón para publicar lo que buscas en «Se busca» (les llega a prestadores y comercios de tu zona). Además, la búsqueda de servicios sin resultado cuenta como demanda en Oportunidades (anónima, una vez por texto y visita).
 - **Empleos sin resultado:** nueva tarjeta **«¿Todavía no hay? Que te avisemos»** con **Avísame cuando haya**. Guardas la búsqueda («cajero», «chef en Caracas») y, cuando alguien publica un empleo que incluye todas esas palabras (en título, descripción, etiquetas o lugar, sin importar tildes), te llega una notificación que abre la búsqueda. Hasta 5 alertas por persona; se ven y se quitan desde la misma tarjeta. Una persona recibe un solo aviso por empleo, nunca el empleador por su propio empleo, y un fallo al avisar no frena la publicación.

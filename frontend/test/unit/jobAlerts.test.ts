@@ -21,3 +21,15 @@ describe('hasJobAlert', () => {
     expect(hasJobAlert([], 'cajero')).toBe(false)
   })
 })
+
+import { alertCreatedLabel } from '../../utils/jobAlerts'
+
+describe('alertCreatedLabel', () => {
+  const now = new Date('2026-12-28T12:00:00Z')
+  it('dice hoy, ayer o hace N días', () => {
+    expect(alertCreatedLabel('2026-12-28T08:00:00Z', now)).toBe('hoy')
+    expect(alertCreatedLabel('2026-12-27T08:00:00Z', now)).toBe('ayer')
+    expect(alertCreatedLabel('2026-12-20T08:00:00Z', now)).toBe('hace 8 días')
+    expect(alertCreatedLabel('basura', now)).toBe('hoy')
+  })
+})
