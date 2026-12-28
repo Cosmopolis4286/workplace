@@ -4,6 +4,14 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Los prestadores de servicios sin tienda ya pueden responder en «Se busca» (2026-12-29)
+- **Antes** el aviso de «Se busca» llegaba a prestadores de servicios, pero solo quien tenía comercio podía responder.
+- **Ahora** cualquier persona con al menos un servicio activo ve «Lo que buscan en tu zona» en la página **Se busca** (las búsquedas abiertas de su municipio, la de su parroquia primero) y puede responder con «Lo tengo» y un mensaje opcional.
+- Quien buscó recibe «✅ Luis ofrece lo que buscas» con un enlace al servicio que mejor coincide con lo pedido (si ninguno coincide, el primero del prestador), y en «Mis búsquedas» ve su respuesta con «Ver servicio». Una respuesta por búsqueda; no se puede responder la propia ni una cerrada.
+- El mensaje pasa por el mismo filtro de contenido (sin groserías, política, religión, enlaces ni contactos).
+- Quien no tiene comercio ni servicio activo no ve el bloque. Los comercios siguen respondiendo desde «Mi tienda» y también desde esta página.
+- Migración: `wanted_responses` admite una respuesta de un prestador (`providerId` y `serviceId`); `commerceId` pasa a ser opcional con la garantía de que siempre hay uno de los dos. Las respuestas existentes no cambian.
+
 ### El cliente deja de traer permisos de vendedor y de empleador (2026-12-28)
 - **Permisos por defecto del cliente (rol NORMAL):** ya no incluyen publicar/editar/borrar vacantes (`jobs:create/edit/delete`), ver Oportunidades (`opportunities:view`) ni gestionar pedidos de un comercio (`orders:view`). Esos permisos llegan con el perfil de negocio o profesional, así que al activarlo no se pierde nada. `jobs:view` se queda para poder postularse. Migración `20261229130000_cliente_sin_permisos_de_negocio`: solo apaga esas cinco claves para el rol cliente y respeta cualquier otro ajuste de la matriz.
 - **Oportunidades en la API:** `GET /services/opportunities` ya no es público: pide sesión y un perfil de negocio o profesional (la administración la sigue viendo).

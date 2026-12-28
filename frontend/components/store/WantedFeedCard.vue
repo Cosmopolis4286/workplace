@@ -1,9 +1,9 @@
 <template>
-  <section class="card-premium p-5">
+  <section v-if="eligible" class="card-premium p-5">
     <h2 class="text-lg font-bold text-gray-900">Lo que buscan en tu zona</h2>
-    <p class="mb-3 mt-1 text-sm text-gray-500">Compradores de tu municipio que necesitan algo. Si lo tienes, avísales.</p>
+    <p class="mb-3 mt-1 text-sm text-gray-500">Vecinos de tu municipio que necesitan algo. Si lo tienes o lo ofreces, avísales.</p>
 
-    <p v-if="needsLocation" class="text-sm text-amber-700">Completa el municipio de tu comercio para ver lo que buscan cerca.</p>
+    <p v-if="needsLocation" class="text-sm text-amber-700">Completa el municipio de tu perfil o comercio para ver lo que buscan cerca.</p>
     <p v-else-if="!rows.length" class="text-sm text-gray-400">Por ahora no hay búsquedas abiertas.</p>
 
     <ul v-else class="divide-y divide-gray-100">
@@ -39,6 +39,8 @@ const toast = useToast()
 
 const rows = ref<WantedFeedRow[]>([])
 const needsLocation = ref(false)
+// Solo ven este bloque quienes pueden responder (comercio o servicio activo).
+const eligible = ref(true)
 const messages = reactive<Record<string, string>>({})
 const busy = ref<string | null>(null)
 const error = ref('')
@@ -49,7 +51,8 @@ async function load() {
     rows.value = res.data
     needsLocation.value = res.meta.needsLocation
   } catch {
-    // Es un extra: si falla, la página de la tienda sigue funcionando.
+    // Sin comercio ni servicio activo (403) o error de red: el bloque no se muestra.
+    eligible.value = false
   }
 }
 

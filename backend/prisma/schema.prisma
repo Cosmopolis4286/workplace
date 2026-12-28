@@ -11,6 +11,7 @@ model User {
   id                String                   @id @default(uuid())
   catalogBlocksReceived CatalogBuyerBlock[] @relation("BlockedBuyer")
   wantedPosts           WantedPost[]
+  wantedResponses       WantedResponse[] @relation("WantedResponseProvider")
   productFavorites      ProductFavorite[]
   communityPosts        CommunityPost[]    @relation("CommunityPostAuthor")
   communityComments     CommunityComment[] @relation("CommunityCommentAuthor")
@@ -2970,6 +2971,7 @@ model Service {
   serviceRequests  ServiceRequest[]
   serviceInquiries ServiceInquiry[]
   serviceEvents    ServiceEvent[]
+  wantedResponses  WantedResponse[]
 
   @@index([userId])
   @@index([categoryId])
@@ -5179,13 +5181,22 @@ model WantedResponse {
   id         String     @id @default(uuid())
   postId     String
   post       WantedPost @relation(fields: [postId], references: [id], onDelete: Cascade)
-  commerceId String
-  commerce   Commerce   @relation(fields: [commerceId], references: [id], onDelete: Cascade)
+  // Responde un comercio (commerceId) o, si no tiene tienda, un prestador de
+  // servicios (providerId + el servicio que ofrece). Siempre uno de los dos.
+  commerceId String?
+  commerce   Commerce?  @relation(fields: [commerceId], references: [id], onDelete: Cascade)
+  providerId String?
+  provider   User?      @relation("WantedResponseProvider", fields: [providerId], references: [id], onDelete: Cascade)
+  serviceId  String?
+  service    Service?   @relation(fields: [serviceId], references: [id], onDelete: SetNull)
   message    String?    @db.VarChar(200)
   createdAt  DateTime   @default(now())
 
   @@unique([postId, commerceId])
+  @@unique([postId, providerId])
   @@index([commerceId])
+  @@index([providerId])
+  @@index([serviceId])
   @@map("wanted_responses")
 }
 
