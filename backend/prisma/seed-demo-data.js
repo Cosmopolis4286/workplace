@@ -10,6 +10,7 @@
 const { Prisma } = require('@prisma/client')
 const media = require('./data/demo-media.js')
 const { seedDemoProfiles } = require('./seed-demo-profiles.js')
+const { seedDemoCommunity } = require('./seed-demo-community.js')
 
 const D = (n) => new Prisma.Decimal(Number(n).toFixed(2))
 const r2 = (n) => Math.round(n * 100) / 100
@@ -1006,6 +1007,7 @@ async function seedDemoData(prisma) {
   console.log('   ⭐ Reseñas')
 
   await seedDemoProfiles(prisma)
+  await seedDemoCommunity(prisma)
 }
 
 module.exports = { seedDemoData }

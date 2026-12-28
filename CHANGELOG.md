@@ -4,6 +4,10 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Datos demo para Nexo Comunidad (2026-12-28)
+- El seed demo ahora carga Nexo de Casacoima: 9 publicaciones de todos los tipos (una resuelta y una en revisión para probar la moderación), comentarios con un «me ayudó», vecinos que se siguen, un capitán de zona y un aviso de existencias de la bodega. Así «Hoy en Casacoima» y la cola del capitán no salen vacíos.
+- Es idempotente y no pisa nada: si ya está la publicación demo de referencia no repite, y Nexo solo se enciende si nadie había definido el ajuste.
+
 ### Avisos de entregas demoradas o sin repartidor (2026-12-28)
 - **Sin repartidor:** si una entrega lleva 15 min pendiente sin que nadie la tome, el comercio recibe «Entrega sin repartidor» para que la asigne o llame a alguien.
 - **Demorada:** si una entrega ya en curso pasa su tiempo previsto (45 min si no se indicó) más 15 min de margen, el comercio recibe «Entrega demorada» y el cliente con cuenta un aviso (campana y Telegram) con el enlace al seguimiento, para que no tenga que adivinar si su pedido se perdió.
