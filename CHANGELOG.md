@@ -4,6 +4,12 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### «Se busca» avisa a prestadores de servicios y filtra el contenido (2026-12-29)
+- **Prestadores:** además de los comercios con un producto parecido, ahora se avisa a quienes tienen un servicio activo del mismo municipio cuyo nombre, descripción o etiquetas coinciden (por ejemplo, «Alguien que arregle neveras»). Quien coincide por las dos vías recibe un solo aviso; el total sigue limitado a 30. Si el prestador tiene tienda, el aviso lo lleva a «Mi tienda» para responder; si no, a sus solicitudes de servicio.
+- **Filtro de contenido:** una búsqueda (y el mensaje con que un comercio responde) ya no se publica si contiene groserías o insultos, temas políticos o religiosos, enlaces, teléfonos o correos; en vez de publicarse se le explica a la persona qué cambiar. Reconoce tildes, mayúsculas y letras repetidas («puuuta»), y solo palabras completas, para no marcar palabras inocentes («cono de helado», «perra cachorro»).
+- La lista de política y religión que ya usaba Nexo Comunidad pasó a un lugar común (`content-screen.util`) para usar la misma en ambos sitios; Nexo se comporta igual que antes.
+- Sin migración.
+
 ### Solicitar un servicio desde Telegram (2026-12-29)
 - **En el bot de búsqueda,** cada servicio que aparece en los resultados trae un botón «🛠️ nombre del servicio». Al tocarlo, el bot pregunta paso a paso: **día** (botones Hoy / Mañana / Pasado mañana, o escribes «25/12»), **dirección** (solo si el servicio es presencial) y **detalles** (opcional), muestra un resumen y envía la solicitud con «✅ Enviar solicitud».
 - **Mismas reglas que en la web:** cuenta vinculada con correo verificado y teléfono, la política de verificación de «solicitar servicio», no puedes pedirte tu propio servicio, una solicitud abierta por servicio y tope de solicitudes seguidas. Si algo lo impide, el bot lo explica en lugar de fallar.

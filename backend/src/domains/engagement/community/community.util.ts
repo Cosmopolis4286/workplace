@@ -2,6 +2,10 @@ import { existsSync } from 'fs';
 import { unlink } from 'fs/promises';
 import { join } from 'path';
 import { CommunityPostType } from '@prisma/client';
+import {
+  normalizeText,
+  politicsOrReligionIn,
+} from '../../../common/utils/content-screen.util';
 
 export const POSTS_PER_DAY = 5;
 export const COMMENTS_PER_DAY = 20;
@@ -26,77 +30,7 @@ export function expiryFor(type: CommunityPostType, from = new Date()): Date {
   return new Date(from.getTime() + POST_TTL_DAYS[type] * DAY_MS);
 }
 
-/** Minúsculas, sin tildes y con espacios simples, para comparar texto. */
-export function normalizeText(text: string): string {
-  return text
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-z0-9ñ\s]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-// Temas que no son de la red: política y religión. La lista es corta a
-// propósito (palabras que casi solo aparecen en esos temas): una coincidencia
-// NO borra la publicación, la deja en revisión hasta que alguien la apruebe.
-const POLITICS = [
-  'maduro',
-  'chavez',
-  'chavismo',
-  'chavista',
-  'psuv',
-  'oposicion',
-  'opositor',
-  'elecciones',
-  'candidato',
-  'candidata',
-  'dictadura',
-  'dictador',
-  'revolucion',
-  'socialismo',
-  'comunismo',
-  'fascista',
-  'guaido',
-  'machado',
-  'capriles',
-  'diosdado',
-  'cne',
-  'partido politico',
-  'votar por',
-  'voto por',
-];
-const RELIGION = [
-  'biblia',
-  'iglesia',
-  'pastor',
-  'pastores',
-  'evangelio',
-  'evangelico',
-  'evangelica',
-  'catolico',
-  'catolica',
-  'sermon',
-  'oracion',
-  'orar',
-  'profeta',
-  'culto',
-  'misa',
-  'santeria',
-  'brujeria',
-  'jehova',
-  'cristianismo',
-  'ateo',
-  'ateos',
-  'islam',
-  'rosario',
-];
-
-function containsAny(haystack: string, terms: string[]): string | null {
-  const padded = ` ${haystack} `;
-  for (const t of terms) if (padded.includes(` ${t} `)) return t;
-  return null;
-}
+export { normalizeText };
 
 /**
  * Motivo por el que un texto debe revisarse antes de mostrarse (o null si
@@ -106,10 +40,7 @@ function containsAny(haystack: string, terms: string[]): string | null {
 export function reviewReasonFor(text: string): string | null {
   if (/https?:\/\/|www\.|\bwa\.me\b|\bt\.me\b|\.(com|net|org)\b/i.test(text))
     return 'contiene un enlace';
-  const norm = normalizeText(text);
-  if (containsAny(norm, POLITICS)) return 'posible tema político';
-  if (containsAny(norm, RELIGION)) return 'posible tema religioso';
-  return null;
+  return politicsOrReligionIn(text);
 }
 
 /** Número para wa.me (solo dígitos, con 58 si es local venezolano) o null. */
