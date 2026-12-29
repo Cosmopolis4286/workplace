@@ -4,6 +4,12 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Directorio útil: carga masiva desde una hoja de cálculo (2026-12-29)
+- En **Directorio útil** (administración) hay un bloque nuevo, «Cargar muchos lugares desde una hoja de cálculo»: se pegan las celdas copiadas de Excel o Google Sheets (o se sube un .csv) y se importan de una vez, en vez de lugar por lugar. Hay una plantilla para descargar.
+- Obligatorias: **nombre** y **categoría** (acepta «farmacias», «salud», «policía», «bancos»…, con o sin tildes). Opcionales: teléfono, whatsapp, zona, dirección, horario, notas. Detecta solo si va separado por tabulador, «;» o «,».
+- Antes de importar muestra cuántos lugares están listos y qué filas tienen problemas (sin nombre, categoría no reconocida), con su número de fila de la hoja. Las filas malas no impiden importar las buenas.
+- **Repetir la carga no duplica**: un lugar con el mismo nombre y teléfono se salta. Máximo 200 filas por carga y 300 lugares en total.
+
 ### Los textos que escriben los negocios rechazan groserías (2026-12-29)
 - Productos y packs, servicios, empleos, compras grupales, lotes de preventa, publicaciones, y nombre y anuncio de la tienda ya no se guardan si traen groserías o contenido sexual explícito; se avisa a quien los escribe.
 - A propósito **solo groserías**: en un negocio, política y religión darían falsos positivos («tacos al pastor», «Ferretería Machado», «frente a la iglesia»), y los teléfonos o enlaces son normales en una tienda.

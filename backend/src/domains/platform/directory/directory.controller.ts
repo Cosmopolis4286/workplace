@@ -18,6 +18,7 @@ import { RequirePermission } from '../../../common/decorators/require-permission
 import { DirectoryService } from './directory.service';
 import {
   CreateUsefulPlaceDto,
+  ImportPlacesDto,
   QueryDirectoryDto,
   UpdateUsefulPlaceDto,
 } from './dto/directory.dto';
@@ -40,6 +41,15 @@ export class DirectoryController {
   @RequirePermission('directory:manage')
   listAll() {
     return this.directory.listAll();
+  }
+
+  // Carga masiva desde una hoja de cálculo (el navegador manda las filas ya leídas).
+  @Post('admin/import')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermission('directory:manage')
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
+  importPlaces(@Body() dto: ImportPlacesDto) {
+    return this.directory.importPlaces(dto.rows);
   }
 
   @Post()

@@ -9,6 +9,50 @@
 
     <p v-if="error" class="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">{{ error }}</p>
 
+    <!-- Carga masiva: pegar desde Excel/Sheets o subir un .csv -->
+    <section class="card p-5 mb-5">
+      <button type="button" class="w-full flex items-center justify-between text-left" @click="showImport = !showImport">
+        <span class="text-sm font-semibold text-gray-800">Cargar muchos lugares desde una hoja de cálculo</span>
+        <span class="text-xs text-blue-600">{{ showImport ? 'Cerrar' : 'Abrir' }}</span>
+      </button>
+      <div v-if="showImport" class="mt-3 space-y-3">
+        <p class="text-xs text-gray-500">
+          En Excel o Google Sheets, selecciona las celdas (con la fila de títulos) y pégalas aquí; o sube un archivo .csv.
+          Columnas: <strong>nombre</strong> y <strong>categoría</strong> son obligatorias; opcionales: teléfono, whatsapp, zona, dirección, horario, notas.
+          Si un lugar ya existe (mismo nombre y teléfono) se salta, así puedes repetir la carga sin duplicar.
+        </p>
+        <div class="flex flex-wrap gap-2">
+          <label class="rounded-lg border border-gray-300 text-xs font-semibold px-3 py-1.5 cursor-pointer">
+            Subir .csv
+            <input type="file" accept=".csv,.txt,text/csv,text/plain" class="hidden" @change="onFile" />
+          </label>
+          <button type="button" class="rounded-lg border border-gray-300 text-xs font-semibold px-3 py-1.5" @click="downloadTemplate">Descargar plantilla</button>
+        </div>
+        <textarea v-model="importText" rows="6" placeholder="nombre;categoria;telefono;zona…" class="input-field w-full font-mono text-xs" />
+
+        <div v-if="parsed" class="text-sm space-y-1">
+          <p v-if="parsed.fatal" class="text-red-700">{{ parsed.fatal }}</p>
+          <template v-else>
+            <p class="text-gray-800"><strong>{{ parsed.rows.length }}</strong> lugares listos para importar<template v-if="parsed.problems.length"> · <span class="text-amber-700">{{ parsed.problems.length }} con problemas</span></template>.</p>
+            <ul v-if="parsed.problems.length" class="text-xs text-amber-800 list-disc pl-5 max-h-32 overflow-y-auto">
+              <li v-for="p in parsed.problems" :key="p.source">Fila {{ p.source }}: {{ p.message }}</li>
+            </ul>
+          </template>
+        </div>
+
+        <p v-if="importReport" class="text-sm text-green-700 bg-green-50 border border-green-200 rounded-lg p-3">
+          Se agregaron {{ importReport.created }} lugares<template v-if="importReport.skipped"> · {{ importReport.skipped }} ya existían</template><template v-if="importReport.errors.length"> · {{ importReport.errors.length }} no se pudieron agregar: {{ importReport.errors.join('; ') }}</template>.
+        </p>
+
+        <button
+          type="button"
+          :disabled="importing || !parsed || !!parsed.fatal || !parsed.rows.length"
+          class="rounded-lg bg-red-600 text-white text-sm font-semibold px-4 py-2 disabled:opacity-50"
+          @click="runImport"
+        >{{ importing ? 'Importando…' : `Importar ${parsed?.rows.length ?? 0} lugares` }}</button>
+      </div>
+    </section>
+
     <form class="card p-5 mb-5 grid grid-cols-1 sm:grid-cols-2 gap-3" @submit.prevent="save">
       <p class="sm:col-span-2 text-sm font-semibold text-gray-800">{{ editingId ? 'Editar lugar' : 'Nuevo lugar' }}</p>
       <input v-model="form.name" required minlength="2" maxlength="120" placeholder="Nombre *" class="input-field" />
@@ -61,11 +105,12 @@
 <script setup lang="ts">
 definePageMeta({ middleware: 'auth' })
 
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { PhoneIcon } from '@heroicons/vue/24/outline'
 import PageHeader from '~/components/ui/PageHeader.vue'
 import { useApi } from '~/composables/core/useApi'
 import { getApiErrorMessage } from '~/composables/core/useApiErrors'
+import { parseDirectoryImport, IMPORT_TEMPLATE } from '~/utils/directoryImport'
 import { PLACE_CATEGORIES, caracasInputToIso, categoryLabel, isoToCaracasInput, onDutyLabel, type PlaceCategory, type UsefulPlace } from '~/utils/directory'
 
 const { get, post, patch, del } = useApi()
@@ -162,6 +207,56 @@ async function remove(p: UsefulPlace) {
     await load()
   } catch (e) {
     error.value = getApiErrorMessage(e, 'No pudimos borrar el lugar')
+  }
+}
+
+// ─── Carga masiva ───
+const showImport = ref(false)
+const importText = ref('')
+const importing = ref(false)
+const importReport = ref<{ created: number; skipped: number; errors: string[] } | null>(null)
+const parsed = computed(() => (importText.value.trim() ? parseDirectoryImport(importText.value) : null))
+
+async function onFile(e: Event) {
+  const file = (e.target as HTMLInputElement).files?.[0]
+  if (!file) return
+  importText.value = await file.text()
+  importReport.value = null
+  ;(e.target as HTMLInputElement).value = ''
+}
+
+function downloadTemplate() {
+  const url = URL.createObjectURL(new Blob(['\uFEFF' + IMPORT_TEMPLATE], { type: 'text/csv;charset=utf-8' }))
+  const a = document.createElement('a')
+  a.href = url
+  a.download = 'plantilla-directorio.csv'
+  a.click()
+  URL.revokeObjectURL(url)
+}
+
+async function runImport() {
+  if (!parsed.value || parsed.value.fatal || !parsed.value.rows.length) return
+  importing.value = true
+  error.value = null
+  importReport.value = null
+  const sent = parsed.value.rows
+  try {
+    const res = await post<{ created: number; skipped: number; errors: { row: number; message: string }[] }>(
+      '/directory/admin/import',
+      { rows: sent.map((r) => r.row) },
+    )
+    // El servidor numera las filas enviadas; se vuelve al número de la hoja.
+    importReport.value = {
+      created: res.created,
+      skipped: res.skipped,
+      errors: res.errors.map((er) => `fila ${sent[er.row - 1]?.source ?? er.row}: ${er.message}`),
+    }
+    if (res.created) await load()
+    if (!res.errors.length) importText.value = ''
+  } catch (e) {
+    error.value = getApiErrorMessage(e, 'No pudimos importar los lugares')
+  } finally {
+    importing.value = false
   }
 }
 
