@@ -1,4 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { plainToInstance } from 'class-transformer';
+import { validate } from 'class-validator';
 import { Prisma, UsefulPlace } from '@prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
 import {
@@ -52,6 +54,23 @@ export function sortPlaces<T extends UsefulPlace>(
     );
 }
 
+/** Clave para detectar repetidos: nombre sin tildes/mayúsculas + solo dígitos del teléfono. */
+export function placeKey(name: string, phone?: string | null): string {
+  const n = name
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9ñ]+/g, ' ')
+    .trim();
+  return `${n}|${(phone ?? '').replace(/\D/g, '')}`;
+}
+
+export interface ImportResult {
+  created: number;
+  skipped: number;
+  errors: { row: number; message: string }[];
+}
+
 @Injectable()
 export class DirectoryService {
   constructor(private readonly prisma: PrismaService) {}
@@ -89,22 +108,84 @@ export class DirectoryService {
     return { data: sortPlaces(rows, now) };
   }
 
+  private toCreateData(dto: CreateUsefulPlaceDto) {
+    return {
+      name: dto.name.trim(),
+      category: dto.category,
+      phone: clean(dto.phone),
+      whatsapp: clean(dto.whatsapp),
+      address: clean(dto.address),
+      area: clean(dto.area),
+      hours: clean(dto.hours),
+      notes: clean(dto.notes),
+      onDutyUntil: dto.onDutyUntil ? new Date(dto.onDutyUntil) : null,
+      isActive: dto.isActive ?? true,
+      sortOrder: dto.sortOrder ?? 0,
+    };
+  }
+
   create(dto: CreateUsefulPlaceDto) {
-    return this.prisma.usefulPlace.create({
-      data: {
-        name: dto.name.trim(),
-        category: dto.category,
-        phone: clean(dto.phone),
-        whatsapp: clean(dto.whatsapp),
-        address: clean(dto.address),
-        area: clean(dto.area),
-        hours: clean(dto.hours),
-        notes: clean(dto.notes),
-        onDutyUntil: dto.onDutyUntil ? new Date(dto.onDutyUntil) : null,
-        isActive: dto.isActive ?? true,
-        sortOrder: dto.sortOrder ?? 0,
-      },
+    return this.prisma.usefulPlace.create({ data: this.toCreateData(dto) });
+  }
+
+  /**
+   * Carga masiva (desde una hoja de cálculo). Cada fila se valida como un lugar
+   * nuevo; las malas se reportan con su número y las que ya existen (mismo
+   * nombre y teléfono) se saltan, así repetir la carga no duplica nada.
+   */
+  async importPlaces(rows: unknown[]): Promise<ImportResult> {
+    const existing = await this.prisma.usefulPlace.findMany({
+      select: { name: true, phone: true },
+      take: MAX_PLACES,
     });
+    const seen = new Set(existing.map((p) => placeKey(p.name, p.phone)));
+    let room = MAX_PLACES - existing.length;
+
+    const toCreate: ReturnType<DirectoryService['toCreateData']>[] = [];
+    const result: ImportResult = { created: 0, skipped: 0, errors: [] };
+
+    for (let i = 0; i < rows.length; i++) {
+      const row = i + 1;
+      const raw = rows[i];
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+        result.errors.push({ row, message: 'La fila no es válida' });
+        continue;
+      }
+      const dto = plainToInstance(CreateUsefulPlaceDto, raw);
+      const problems = await validate(dto, {
+        whitelist: true,
+        forbidNonWhitelisted: false,
+      });
+      if (problems.length) {
+        const first = Object.values(problems[0].constraints ?? {})[0];
+        result.errors.push({
+          row,
+          message: `${problems[0].property}: ${first ?? 'valor no válido'}`,
+        });
+        continue;
+      }
+      const key = placeKey(dto.name, dto.phone);
+      if (seen.has(key)) {
+        result.skipped++;
+        continue;
+      }
+      if (room <= 0) {
+        result.errors.push({
+          row,
+          message: `El directorio admite ${MAX_PLACES} lugares`,
+        });
+        continue;
+      }
+      seen.add(key);
+      room--;
+      toCreate.push(this.toCreateData(dto));
+    }
+
+    if (toCreate.length) {
+      await this.prisma.usefulPlace.createMany({ data: toCreate });
+    }
+    result.created = toCreate.length;
+    return result;
   }
 
   async update(id: string, dto: UpdateUsefulPlaceDto) {
