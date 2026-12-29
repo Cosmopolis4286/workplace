@@ -22,7 +22,11 @@ export const PUBLIC_ROUTES: string[] = [
   '/search',
 ]
 
+// Dentro de un prefijo público, estas rutas sí piden sesión.
+const PRIVATE_ROUTES: string[] = ['/nexo/alertas']
+
 export function isPublicRoute(path: string): boolean {
+  if (PRIVATE_ROUTES.includes(path.replace(/\/+$/, ''))) return false
   return (
     PUBLIC_ROUTES.some(r => path === r) ||
     path.startsWith('/p/') ||
