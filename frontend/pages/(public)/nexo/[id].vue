@@ -41,10 +41,12 @@
             En revisión{{ post.reviewReason ? ` (${post.reviewReason})` : '' }}: todavía no la ven los demás.
           </p>
 
+          <p v-if="post.isAuthor && post.expiresAt" class="mt-3 text-xs font-semibold text-gray-500">{{ lifecycle(post).label }}</p>
           <div class="mt-4 flex flex-wrap gap-2">
             <a v-if="post.whatsapp && !post.isAuthor" :href="contactLink(post.whatsapp, post.title)" target="_blank" rel="noopener" class="rounded-xl bg-green-600 px-4 py-2 text-sm font-semibold text-white hover:bg-green-700">Escribir por WhatsApp</a>
             <a :href="shareLink" target="_blank" rel="noopener" class="rounded-xl border border-gray-200 bg-white px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50">Compartir por WhatsApp</a>
             <template v-if="post.isAuthor && post.status !== 'RESOLVED'">
+              <button v-if="post.canRenew" class="rounded-xl bg-workplace-red px-4 py-2 text-sm font-semibold text-white hover:bg-red-700" @click="renew">Renovar publicación</button>
               <button class="rounded-xl border border-gray-200 bg-white px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50" @click="resolve">Ya está resuelto</button>
               <button class="rounded-xl px-4 py-2 text-sm font-semibold text-red-600 hover:bg-red-50" @click="removePost">Borrar</button>
             </template>
@@ -106,7 +108,7 @@ import { useConfirm } from '~/composables/ui/useConfirm'
 import { getApiErrorMessage } from '~/composables/core/useApiErrors'
 import { useAssetUrl } from '~/composables/core/useAssetUrl'
 import { useNotificationPreferences } from '~/composables/notifications/useNotificationPreferences'
-import { REPORT_REASONS, contactLink, postShareText, postUrl, priceLabel, tierLabel, timeAgo, typeMeta, type HelpfulTier, type PostType } from '~/utils/community'
+import { REPORT_REASONS, lifecycle, contactLink, postShareText, postUrl, priceLabel, tierLabel, timeAgo, typeMeta, type HelpfulTier, type PostType } from '~/utils/community'
 
 definePageMeta({ layout: false })
 
@@ -114,6 +116,7 @@ interface PostDetail {
   id: string; type: PostType; title: string; body: string | null; priceUsd: number | null
   municipality: string; parish: string | null; status: string; createdAt: string; authorName: string
   isAuthor: boolean; reviewReason: string | null; whatsapp: string | null
+  expiresAt?: string | null; canRenew?: boolean
   authorId: string; authorTier: HelpfulTier; following: boolean; photos: string[]
   comments: { id: string; body: string; createdAt: string; authorId: string; authorName: string; authorTier: HelpfulTier; helpful: boolean; mine: boolean }[]
 }
@@ -216,6 +219,16 @@ async function markHelpful(c: { id: string; helpful: boolean }) {
     await load()
   } catch (e) {
     msg.value = getApiErrorMessage(e, 'No se pudo marcar.')
+  }
+}
+
+async function renew() {
+  try {
+    await put(`/community/posts/${id}/renew`, {})
+    msg.value = 'Listo: tu publicación sigue vigente.'
+    await load()
+  } catch (e) {
+    msg.value = getApiErrorMessage(e, 'No se pudo renovar.')
   }
 }
 

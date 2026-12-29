@@ -55,8 +55,8 @@
         <div v-if="isAuthenticated" class="flex gap-2 mb-2" role="group" aria-label="Qué ver">
           <button
             class="px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors"
-            :class="!followingOnly ? 'bg-workplace-red text-white border-workplace-red' : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'"
-            :aria-pressed="!followingOnly"
+            :class="!followingOnly && !mineOnly ? 'bg-workplace-red text-white border-workplace-red' : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'"
+            :aria-pressed="!followingOnly && !mineOnly"
             @click="setScope(false)"
           >Mi zona</button>
           <button
@@ -65,9 +65,27 @@
             :aria-pressed="followingOnly"
             @click="setScope(true)"
           >Vecinos que sigo</button>
+          <button
+            class="px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors"
+            :class="mineOnly ? 'bg-workplace-red text-white border-workplace-red' : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'"
+            :aria-pressed="mineOnly"
+            @click="setMine"
+          >Mis publicaciones</button>
         </div>
 
-        <div v-if="!followingOnly" class="flex flex-wrap gap-2 mb-4" role="group" aria-label="Tipo de publicación">
+        <form v-if="!followingOnly && !mineOnly" class="mb-3 flex gap-2" role="search" @submit.prevent="applySearch">
+          <input
+            v-model="searchInput"
+            type="search"
+            maxlength="80"
+            :placeholder="`Buscar en ${zone}: gas, plomero, bicicleta…`"
+            aria-label="Buscar en Nexo"
+            class="min-w-0 flex-1 rounded-xl border border-gray-200 px-3 py-2 text-sm outline-none focus:border-workplace-red"
+          />
+          <button class="rounded-xl bg-gray-900 px-4 py-2 text-sm font-semibold text-white">Buscar</button>
+        </form>
+
+        <div v-if="!followingOnly && !mineOnly" class="flex flex-wrap gap-2 mb-4" role="group" aria-label="Tipo de publicación">
           <button
             class="px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors"
             :class="!type ? 'bg-gray-900 text-white border-gray-900' : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'"
@@ -92,7 +110,12 @@
         </div>
 
         <p v-else-if="!loading && !items.length && !error" class="rounded-2xl bg-white border border-dashed border-gray-300 p-8 text-center text-sm text-gray-500">
-          <template v-if="followingOnly">Todavía no sigues a nadie o no han publicado. Entra a una publicación y toca «Seguir» en el vecino que te sirva.</template>
+          <template v-if="mineOnly">Todavía no has publicado nada. Toca «Publicar en Nexo» y cuéntale a tu zona.</template>
+          <template v-else-if="q">
+            No encontramos «{{ q }}» en {{ zone }}.
+            <button class="underline font-semibold" @click="clearSearch">Quitar búsqueda</button> o publícalo tú para que te respondan.
+          </template>
+          <template v-else-if="followingOnly">Todavía no sigues a nadie o no han publicado. Entra a una publicación y toca «Seguir» en el vecino que te sirva.</template>
           <template v-else>Todavía no hay publicaciones{{ type ? ' de este tipo' : '' }} en {{ zone }}. ¡Sé el primero en publicar algo útil!</template>
         </p>
 
@@ -113,6 +136,11 @@
               </p>
               </div>
             </NuxtLink>
+            <div v-if="mineOnly" class="mt-1.5 flex flex-wrap items-center gap-2 px-1">
+              <span class="rounded-full px-2 py-0.5 text-xs font-semibold" :class="TONE_CLASS[lifecycle(p).tone]">{{ lifecycle(p).label }}</span>
+              <button v-if="p.canRenew" class="rounded-lg bg-workplace-red px-3 py-1 text-xs font-semibold text-white hover:bg-red-700" @click="renewPost(p)">Renovar</button>
+              <button v-if="p.status === 'OPEN'" class="rounded-lg border border-gray-200 bg-white px-3 py-1 text-xs font-semibold text-gray-700 hover:bg-gray-50" @click="resolvePost(p)">Ya está resuelto</button>
+            </div>
           </li>
         </ul>
 
@@ -133,7 +161,8 @@ import { computed, onMounted, ref } from 'vue'
 import { useApi } from '~/composables/core/useApi'
 import { useAuth } from '~/composables/auth/useAuth'
 import { useAssetUrl } from '~/composables/core/useAssetUrl'
-import { POST_TYPES, PILOT_MUNICIPALITY, priceLabel, timeAgo, typeMeta, type PostType } from '~/utils/community'
+import { POST_TYPES, PILOT_MUNICIPALITY, lifecycle, priceLabel, timeAgo, typeMeta, type PostType } from '~/utils/community'
+import { getApiErrorMessage } from '~/composables/core/useApiErrors'
 
 definePageMeta({ layout: false })
 useHead({
@@ -145,7 +174,15 @@ interface Post {
   id: string; type: PostType; title: string; body: string | null; priceUsd: number | null
   municipality: string; parish: string | null; createdAt: string; authorName: string; commentCount: number
   photos?: string[]
+  status?: string; expiresAt?: string | null; canRenew?: boolean
 }
+
+const TONE_CLASS = {
+  green: 'bg-green-50 text-green-700',
+  amber: 'bg-amber-50 text-amber-700',
+  red: 'bg-red-50 text-red-700',
+  gray: 'bg-gray-100 text-gray-600',
+} as const
 interface Today {
   enabled: boolean
   posts: Post[]
@@ -154,12 +191,15 @@ interface Today {
   vtpUrl?: string | null
 }
 
-const { get } = useApi()
+const { get, put } = useApi()
 const { isAuthenticated, user } = useAuth()
 const layout = computed(() => (isAuthenticated.value ? 'default' : 'public'))
 const { getAssetUrl } = useAssetUrl()
 const assetSrc = (p: string) => getAssetUrl(p, { width: 160 }) ?? ''
 const followingOnly = ref(false)
+const mineOnly = ref(false)
+const searchInput = ref('')
+const q = ref('')
 const isCaptain = ref(false)
 
 const ZONE_KEY = 'nexo_zone'
@@ -184,8 +224,16 @@ async function load(reset: boolean) {
   loading.value = true
   error.value = false
   try {
+    if (mineOnly.value) {
+      const mine = await get<{ data: Post[] }>('/community/mine')
+      if (id !== requestId) return
+      items.value = mine.data
+      nextCursor.value = null
+      return
+    }
     const params = new URLSearchParams(followingOnly.value ? {} : { municipality: zone.value })
     if (type.value && !followingOnly.value) params.set('type', type.value)
+    if (q.value && !followingOnly.value) params.set('q', q.value)
     if (!reset && nextCursor.value) params.set('cursor', nextCursor.value)
     const path = followingOnly.value ? '/community/following' : '/public/community/feed'
     const res = await get<{ enabled: boolean; data: Post[]; nextCursor: string | null }>(`${path}?${params}`)
@@ -209,7 +257,29 @@ async function loadToday() {
 }
 
 function setType(t: PostType | '') { type.value = t; load(true) }
-function setScope(onlyFollowing: boolean) { followingOnly.value = onlyFollowing; load(true) }
+function setScope(onlyFollowing: boolean) { followingOnly.value = onlyFollowing; mineOnly.value = false; load(true) }
+function setMine() { mineOnly.value = true; followingOnly.value = false; load(true) }
+function applySearch() { q.value = searchInput.value.trim(); load(true) }
+function clearSearch() { q.value = ''; searchInput.value = ''; load(true) }
+
+async function renewPost(p: Post) {
+  try {
+    await put(`/community/posts/${p.id}/renew`, {})
+    notice.value = 'Listo: tu publicación sigue vigente.'
+    await load(true)
+  } catch (e) {
+    notice.value = getApiErrorMessage(e, 'No se pudo renovar.')
+  }
+}
+
+async function resolvePost(p: Post) {
+  try {
+    await put(`/community/posts/${p.id}/resolve`, {})
+    await load(true)
+  } catch (e) {
+    notice.value = getApiErrorMessage(e, 'No se pudo actualizar.')
+  }
+}
 function applyZone() {
   const z = zoneInput.value.trim()
   if (!z) return

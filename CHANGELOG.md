@@ -4,6 +4,13 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Nexo Comunidad: buscar, «Mis publicaciones» y publicaciones que no se vuelven viejas (2026-12-29)
+- **Buscar en Nexo:** caja de búsqueda sobre el feed de la zona («gas», «plomero», «bicicleta»). Cada palabra debe estar en el título o el detalle, en cualquier orden y con o sin tilde; funciona también sin sesión. Si no hay nada, lo dice y invita a publicarlo.
+- **Mis publicaciones:** nueva pestaña junto a «Mi zona» y «Vecinos que sigo». Hasta ahora el autor no tenía dónde ver lo que publicó. Cada una muestra su estado («Activa · vence en 2 días», «Vence mañana», «Venció», «En revisión», «Resuelta») con los botones **Renovar** y **Ya está resuelto**.
+- **Renovar:** alarga la publicación por otro período completo de su tipo (14 días pedidos y ofertas, 30 ventas y perdidos). Se puede cuando faltan 3 días o menos para que venza, o hasta 14 días después de vencida: no se extiende de golpe ni se revive lo resuelto, retirado o en revisión. También está en el detalle para el autor.
+- **Recordatorio de vencimiento:** cada día a las 9:00 (Caracas) se avisa al autor de lo que vence en las próximas 24 horas (pedidos, ofertas, ventas y perdidos) con «¿Todavía te sirve tu publicación?» y el enlace para renovarla o cerrarla. Un candado por publicación evita avisar dos veces. Así Nexo no se llena de cosas viejas.
+- API: `GET /public/community/feed?q=`, `PUT /community/posts/:id/renew`; `GET /community/mine` y el detalle del autor traen `expiresAt` y `canRenew`. Sin migraciones.
+
 ### Los textos que escriben los negocios rechazan groserías (2026-12-29)
 - Productos y packs, servicios, empleos, compras grupales, lotes de preventa, publicaciones, y nombre y anuncio de la tienda ya no se guardan si traen groserías o contenido sexual explícito; se avisa a quien los escribe.
 - A propósito **solo groserías**: en un negocio, política y religión darían falsos positivos («tacos al pastor», «Ferretería Machado», «frente a la iglesia»), y los teléfonos o enlaces son normales en una tienda.
