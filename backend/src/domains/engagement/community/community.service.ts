@@ -187,6 +187,7 @@ export class CommunityService {
         title: post.title,
         body: post.body,
         municipality,
+        parish,
         authorId: userId,
       });
     } else this.notifyCaptains(municipality, parish, reviewReason);
@@ -1197,6 +1198,7 @@ export class CommunityService {
           title: post.title,
           body: post.body,
           municipality: post.municipality,
+          parish: post.parish,
           authorId: post.authorId,
         });
     }

@@ -294,7 +294,12 @@ export class CommunityController {
     @CurrentUser() user: { id: string },
     @Body() dto: CommunityAlertDto
   ) {
-    return this.alertsService.create(user.id, dto.query, dto.municipality);
+    return this.alertsService.create(
+      user.id,
+      dto.query,
+      dto.municipality,
+      dto.parish
+    );
   }
 
   @Delete('alerts/:id')

@@ -5314,11 +5314,13 @@ model CommunityAlert {
   userId         String
   user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   municipality   String    @db.VarChar(80)
+  // Vacío = todo el municipio. Se guarda como "" (no null) para que la unicidad funcione.
+  parish         String    @default("") @db.VarChar(80)
   query          String    @db.VarChar(80)
   lastNotifiedAt DateTime?
   createdAt      DateTime  @default(now())
 
-  @@unique([userId, municipality, query])
+  @@unique([userId, municipality, parish, query])
   @@index([municipality])
   @@map("community_alerts")
 }

@@ -5,7 +5,7 @@
       <header>
         <h1 class="text-2xl font-bold text-gray-900">Mis alertas de Nexo 🔔</h1>
         <p class="mt-1 text-sm text-gray-600">
-          Guarda lo que buscas y te avisamos cuando un vecino publique algo que lo incluya en esa zona. Puedes tener hasta {{ max }}.
+          Guarda lo que buscas y te avisamos cuando un vecino publique algo que lo incluya en esa zona (o solo en una parroquia). Puedes tener hasta {{ max }}.
         </p>
       </header>
 
@@ -19,15 +19,28 @@
           placeholder="Ej: gas, plomero, bicicleta"
           class="w-full rounded-xl border border-gray-200 px-3 py-2 text-sm outline-none focus:border-workplace-red"
         />
-        <div>
-          <label for="zone-alert-zone" class="block text-xs font-semibold text-gray-600">Zona (municipio)</label>
-          <input
-            id="zone-alert-zone"
-            v-model="zone"
-            type="text"
-            maxlength="80"
-            class="mt-1 w-full rounded-xl border border-gray-200 px-3 py-2 text-sm outline-none focus:border-workplace-red"
-          />
+        <div class="grid gap-3 sm:grid-cols-2">
+          <div>
+            <label for="zone-alert-zone" class="block text-xs font-semibold text-gray-600">Zona (municipio)</label>
+            <input
+              id="zone-alert-zone"
+              v-model="zone"
+              type="text"
+              maxlength="80"
+              class="mt-1 w-full rounded-xl border border-gray-200 px-3 py-2 text-sm outline-none focus:border-workplace-red"
+            />
+          </div>
+          <div>
+            <label for="zone-alert-parish" class="block text-xs font-semibold text-gray-600">Parroquia (opcional)</label>
+            <input
+              id="zone-alert-parish"
+              v-model="parish"
+              type="text"
+              maxlength="80"
+              placeholder="Ej: El Triunfo — vacío = todo el municipio"
+              class="mt-1 w-full rounded-xl border border-gray-200 px-3 py-2 text-sm outline-none focus:border-workplace-red"
+            />
+          </div>
         </div>
         <div class="flex items-center justify-between gap-3">
           <span class="text-xs text-gray-400">{{ alerts.length }}/{{ max }} alertas · 3 a 80 caracteres</span>
@@ -48,7 +61,7 @@
         <li v-for="a in alerts" :key="a.id" class="flex items-center justify-between gap-3 rounded-2xl border border-gray-100 bg-white p-4 shadow-sm">
           <div class="min-w-0">
             <p class="truncate font-semibold text-gray-900">🔔 {{ a.query }}</p>
-            <p class="mt-0.5 text-xs text-gray-500">{{ a.municipality }} · creada {{ alertCreatedLabel(a.createdAt) }}</p>
+            <p class="mt-0.5 text-xs text-gray-500">{{ zoneAlertPlace(a) }} · creada {{ alertCreatedLabel(a.createdAt) }}</p>
           </div>
           <div class="flex flex-shrink-0 items-center gap-3">
             <NuxtLink :to="{ path: '/nexo', query: { q: a.query, zona: a.municipality } }" class="text-xs font-bold text-workplace-red hover:underline">Ver en Nexo</NuxtLink>
@@ -68,7 +81,7 @@ import { useZoneAlerts } from '~/composables/community/useZoneAlerts'
 import { useConfirm } from '~/composables/ui/useConfirm'
 import { useAuth } from '~/composables/auth/useAuth'
 import { alertCreatedLabel } from '~/utils/jobAlerts'
-import { hasZoneAlert, zoneAlertText, type ZoneAlertRow } from '~/utils/zoneAlerts'
+import { hasZoneAlert, zoneAlertPlace, zoneAlertText, type ZoneAlertRow } from '~/utils/zoneAlerts'
 
 useHead({ title: 'Mis alertas de Nexo · WorkPlace', meta: [{ name: 'robots', content: 'noindex' }] })
 
@@ -79,21 +92,22 @@ const { user } = useAuth()
 const loading = ref(true)
 const query = ref('')
 const zone = ref('')
+const parish = ref('')
 
 const text = computed(() => zoneAlertText(query.value))
 const zoneText = computed(() => zone.value.trim())
 const full = computed(() => alerts.value.length >= max.value)
-const duplicate = computed(() => !!text.value && !!zoneText.value && hasZoneAlert(alerts.value, text.value, zoneText.value))
+const duplicate = computed(() => !!text.value && !!zoneText.value && hasZoneAlert(alerts.value, text.value, zoneText.value, parish.value))
 
 async function add() {
   if (!text.value || !zoneText.value || full.value || duplicate.value) return
-  if (await save(text.value, zoneText.value)) query.value = ''
+  if (await save(text.value, zoneText.value, parish.value)) query.value = ''
 }
 
 function askRemove(a: ZoneAlertRow) {
   return confirm({
     title: 'Quitar alerta',
-    message: `Dejarás de recibir avisos de «${a.query}» en ${a.municipality}.`,
+    message: `Dejarás de recibir avisos de «${a.query}» en ${zoneAlertPlace(a)}.`,
     confirmText: 'Quitar',
     cancelText: 'Cancelar',
     variant: 'danger',
