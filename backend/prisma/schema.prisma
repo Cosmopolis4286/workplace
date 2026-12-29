@@ -14,6 +14,7 @@ model User {
   wantedResponses       WantedResponse[] @relation("WantedResponseProvider")
   productFavorites      ProductFavorite[]
   jobAlerts             JobAlert[]
+  communityAlerts       CommunityAlert[]
   communityPosts        CommunityPost[]    @relation("CommunityPostAuthor")
   communityComments     CommunityComment[] @relation("CommunityCommentAuthor")
   communityReports      CommunityReport[]  @relation("CommunityReporter")
@@ -5289,6 +5290,22 @@ model CommunityComment {
 // Seguir a un vecino en Nexo. Aparte del seguimiento social (Follow) a propósito:
 // aquel muestra nombres completos en listas públicas y Nexo solo muestra el
 // primer nombre.
+/// «Avísame cuando publiquen X en mi zona»: búsqueda guardada de un vecino.
+/// Al publicarse algo abierto en ese municipio con todas sus palabras se le avisa.
+model CommunityAlert {
+  id             String    @id @default(uuid())
+  userId         String
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  municipality   String    @db.VarChar(80)
+  query          String    @db.VarChar(80)
+  lastNotifiedAt DateTime?
+  createdAt      DateTime  @default(now())
+
+  @@unique([userId, municipality, query])
+  @@index([municipality])
+  @@map("community_alerts")
+}
+
 model CommunityFollow {
   id         String   @id @default(uuid())
   followerId String

@@ -59,11 +59,13 @@ function build(opts: { enabled?: boolean; phoneVerified?: boolean } = {}) {
   };
   const notifications: any = { createForUser: jest.fn().mockResolvedValue({}) };
   const audit: any = { log: jest.fn().mockResolvedValue(undefined) };
+  const alerts: any = { notifyNewPost: jest.fn() };
   return {
-    service: new CommunityService(prisma, notifications, audit),
+    service: new CommunityService(prisma, notifications, audit, alerts),
     prisma,
     notifications,
     audit,
+    alerts,
   };
 }
 
@@ -105,6 +107,21 @@ describe('CommunityService', () => {
       parish: 'El Triunfo',
     });
     expect(data.expiresAt.getTime()).toBeGreaterThan(Date.now());
+  });
+
+  it('al publicar avisa a las alertas de la zona; en revisión no, hasta que la aprueben', async () => {
+    const { service, alerts } = build();
+    await service.create('u1', NEED);
+    expect(alerts.notifyNewPost).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: 'p1',
+        municipality: 'Casacoima',
+        authorId: 'u1',
+      })
+    );
+    alerts.notifyNewPost.mockClear();
+    await service.create('u1', { ...NEED, title: 'Eres un idiota' });
+    expect(alerts.notifyNewPost).not.toHaveBeenCalled();
   });
 
   it('manda a revisión una publicación con groserías, con el motivo para el capitán', async () => {
@@ -335,6 +352,7 @@ describe('CommunityService', () => {
       parish: null,
       status: 'OPEN',
       createdAt: new Date(),
+      expiresAt: new Date(Date.now() + 86_400_000),
       authorId: 'u9',
       allowWhatsapp: true,
       reviewReason: null,
@@ -345,6 +363,17 @@ describe('CommunityService', () => {
       },
       _count: { comments: 0 },
       ...extra,
+    });
+
+    it('solo el autor ve cuándo vence y si puede renovarla', async () => {
+      const { service, prisma } = build();
+      prisma.communityPost.findUnique.mockResolvedValue(post());
+      const mine = await service.detail('p1', { id: 'u9' });
+      expect(mine.data.expiresAt).toBeInstanceOf(Date);
+      expect(mine.data.canRenew).toBe(true);
+      const other = await service.detail('p1', { id: 'u2' });
+      expect(other.data.expiresAt).toBeNull();
+      expect(other.data.canRenew).toBe(false);
     });
 
     it('oculta el WhatsApp a quien no tiene sesión', async () => {
@@ -424,6 +453,29 @@ describe('CommunityService', () => {
       expect(prisma.communityReport.deleteMany).toHaveBeenCalledWith({
         where: { postId: 'p1' },
       });
+    });
+
+    it('al aprobar lo que estaba en revisión avisa a las alertas; aprobar algo ya abierto no', async () => {
+      const { service, prisma, alerts } = build();
+      const base = {
+        id: 'p1',
+        authorId: 'u9',
+        title: 'Vendo bici',
+        body: null,
+        municipality: 'Casacoima',
+      };
+      prisma.communityPost.findUnique.mockResolvedValue({
+        ...base,
+        status: 'REVIEW',
+      });
+      await service.moderatePost('a1', 'p1', 'APPROVE');
+      expect(alerts.notifyNewPost).toHaveBeenCalledTimes(1);
+      prisma.communityPost.findUnique.mockResolvedValue({
+        ...base,
+        status: 'OPEN',
+      });
+      await service.moderatePost('a1', 'p1', 'APPROVE');
+      expect(alerts.notifyNewPost).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -820,5 +872,153 @@ describe('CommunityService', () => {
       b.prisma.preorderLot = { findMany: jest.fn().mockResolvedValue([]) };
       expect(((await b.service.today('Casacoima')) as any).vtpUrl).toBeNull();
     });
+  });
+
+  describe('buscar en el feed', () => {
+    it('cada palabra debe estar en el título o el detalle, con o sin tilde', async () => {
+      const { service, prisma } = build();
+      await service.feed({ municipality: 'Casacoima', q: 'cilindro gas' });
+      const where = prisma.communityPost.findMany.mock.calls[0][0].where;
+      expect(where.AND).toHaveLength(2);
+      const flat = JSON.stringify(where.AND[0]);
+      expect(flat).toContain('"title"');
+      expect(flat).toContain('"body"');
+      expect(flat).toContain('insensitive');
+      const tilde = JSON.stringify(
+        await (async () => {
+          await service.feed({ q: 'reparación' });
+          return prisma.communityPost.findMany.mock.calls[1][0].where.AND;
+        })()
+      );
+      expect(tilde).toContain('reparacion');
+      expect(tilde).toContain('reparación');
+    });
+
+    it('sin texto no agrega condiciones de búsqueda', async () => {
+      const { service, prisma } = build();
+      await service.feed({ q: '  ' });
+      expect(
+        prisma.communityPost.findMany.mock.calls[0][0].where.AND
+      ).toBeUndefined();
+    });
+  });
+
+  describe('renovar', () => {
+    const inDays = (d: number) => new Date(Date.now() + d * 86_400_000);
+    const own = (over: any = {}) => ({
+      id: 'p1',
+      authorId: 'u1',
+      type: 'NEED',
+      status: 'OPEN',
+      expiresAt: inDays(1),
+      ...over,
+    });
+
+    it('extiende por el período completo de su tipo', async () => {
+      const { service, prisma } = build();
+      prisma.communityPost.findUnique.mockResolvedValue(own());
+      const res = await service.renew('u1', 'p1');
+      const days = (res.data.expiresAt.getTime() - Date.now()) / 86_400_000;
+      expect(days).toBeGreaterThan(13.9);
+      expect(days).toBeLessThan(14.1);
+      expect(prisma.communityPost.update).toHaveBeenCalledWith({
+        where: { id: 'p1' },
+        data: { expiresAt: res.data.expiresAt },
+      });
+    });
+
+    it('también una que venció hace poco', async () => {
+      const { service, prisma } = build();
+      prisma.communityPost.findUnique.mockResolvedValue(
+        own({ expiresAt: inDays(-5) })
+      );
+      await expect(service.renew('u1', 'p1')).resolves.toBeDefined();
+    });
+
+    it('no si todavía le queda tiempo, ni si venció hace mucho', async () => {
+      const { service, prisma } = build();
+      prisma.communityPost.findUnique.mockResolvedValue(
+        own({ expiresAt: inDays(10) })
+      );
+      await expect(service.renew('u1', 'p1')).rejects.toThrow(
+        /Todavía le queda tiempo/
+      );
+      prisma.communityPost.findUnique.mockResolvedValue(
+        own({ expiresAt: inDays(-30) })
+      );
+      await expect(service.renew('u1', 'p1')).rejects.toThrow(
+        /venció hace mucho/
+      );
+      expect(prisma.communityPost.update).not.toHaveBeenCalled();
+    });
+
+    it('solo el autor, y solo si sigue activa', async () => {
+      const { service, prisma } = build();
+      prisma.communityPost.findUnique.mockResolvedValue(
+        own({ authorId: 'otro' })
+      );
+      await expect(service.renew('u1', 'p1')).rejects.toBeInstanceOf(
+        ForbiddenException
+      );
+      for (const status of ['REVIEW', 'RESOLVED', 'REMOVED']) {
+        prisma.communityPost.findUnique.mockResolvedValue(own({ status }));
+        await expect(service.renew('u1', 'p1')).rejects.toBeInstanceOf(
+          BadRequestException
+        );
+      }
+      prisma.communityPost.findUnique.mockResolvedValue(null);
+      await expect(service.renew('u1', 'p1')).rejects.toBeInstanceOf(
+        NotFoundException
+      );
+    });
+
+    it('con Nexo apagado no renueva', async () => {
+      const { service } = build({ enabled: false });
+      await expect(service.renew('u1', 'p1')).rejects.toBeInstanceOf(
+        ForbiddenException
+      );
+    });
+  });
+
+  it('mis publicaciones traen cuándo vencen y si se pueden renovar', async () => {
+    const { service, prisma } = build();
+    const soon = new Date(Date.now() + 86_400_000);
+    prisma.communityPost.findMany.mockResolvedValue([
+      {
+        id: 'a',
+        type: 'NEED',
+        title: 't',
+        body: null,
+        priceUsd: null,
+        municipality: 'C',
+        parish: null,
+        status: 'OPEN',
+        photos: [],
+        createdAt: new Date(),
+        author: { firstName: 'Ana' },
+        _count: { comments: 0 },
+        reviewReason: null,
+        expiresAt: soon,
+      },
+      {
+        id: 'b',
+        type: 'NEED',
+        title: 't',
+        body: null,
+        priceUsd: null,
+        municipality: 'C',
+        parish: null,
+        status: 'RESOLVED',
+        photos: [],
+        createdAt: new Date(),
+        author: { firstName: 'Ana' },
+        _count: { comments: 0 },
+        reviewReason: null,
+        expiresAt: soon,
+      },
+    ]);
+    const { data } = await service.mine('u1');
+    expect(data[0]).toMatchObject({ expiresAt: soon, canRenew: true });
+    expect(data[1].canRenew).toBe(false);
   });
 });

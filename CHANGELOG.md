@@ -11,6 +11,25 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 - **Sin abuso ni datos personales:** máximo 5 avisos por minuto por IP, el mismo aviso de la misma persona no se repite, tope de 30 abiertos por lugar, y no se guarda la IP (solo un hash corto).
 - Migración `20261229160000_directory_verification` (columna `lastVerifiedAt` y tabla `useful_place_reports`).
 
+### Nexo Comunidad: alertas de zona «Avísame cuando publiquen…» (2026-12-29)
+- Al buscar en Nexo aparece **🔔 Avísame**: guardas la búsqueda («bombona», «plomero») para la zona que estás viendo y, cuando un vecino publica algo que incluye todas esas palabras (en título o detalle, sin importar tildes ni mayúsculas), te llega una notificación que abre la publicación. Hasta 5 alertas por persona; se ven y se quitan desde la misma pantalla.
+- Un vecino recibe un solo aviso por publicación aunque varias alertas coincidan, nunca el autor por lo suyo, con tope de 100 avisos por publicación. Solo avisa de lo que ya es visible: lo que queda en revisión avisa cuando se aprueba. Un fallo al avisar no frena la publicación.
+- API: `GET/POST /community/alerts` (idempotente) y `DELETE /community/alerts/:id`; cada persona ve y borra solo las suyas. Migración `20261229160000_community_alerts`.
+- Las reglas de texto de las alertas (normalizar, palabras, coincidencia) pasaron a un lugar común, `alert-match.util`, que usan también las alertas de empleo.
+
+### Nexo Comunidad: buscar, «Mis publicaciones» y publicaciones que no se vuelven viejas (2026-12-29)
+- **Buscar en Nexo:** caja de búsqueda sobre el feed de la zona («gas», «plomero», «bicicleta»). Cada palabra debe estar en el título o el detalle, en cualquier orden y con o sin tilde; funciona también sin sesión. Si no hay nada, lo dice y invita a publicarlo.
+- **Mis publicaciones:** nueva pestaña junto a «Mi zona» y «Vecinos que sigo». Hasta ahora el autor no tenía dónde ver lo que publicó. Cada una muestra su estado («Activa · vence en 2 días», «Vence mañana», «Venció», «En revisión», «Resuelta») con los botones **Renovar** y **Ya está resuelto**.
+- **Renovar:** alarga la publicación por otro período completo de su tipo (14 días pedidos y ofertas, 30 ventas y perdidos). Se puede cuando faltan 3 días o menos para que venza, o hasta 14 días después de vencida: no se extiende de golpe ni se revive lo resuelto, retirado o en revisión. También está en el detalle para el autor.
+- **Recordatorio de vencimiento:** cada día a las 9:00 (Caracas) se avisa al autor de lo que vence en las próximas 24 horas (pedidos, ofertas, ventas y perdidos) con «¿Todavía te sirve tu publicación?» y el enlace para renovarla o cerrarla. Un candado por publicación evita avisar dos veces. Así Nexo no se llena de cosas viejas.
+- API: `GET /public/community/feed?q=`, `PUT /community/posts/:id/renew`; `GET /community/mine` y el detalle del autor traen `expiresAt` y `canRenew`. Sin migraciones.
+
+### Directorio útil: carga masiva desde una hoja de cálculo (2026-12-29)
+- En **Directorio útil** (administración) hay un bloque nuevo, «Cargar muchos lugares desde una hoja de cálculo»: se pegan las celdas copiadas de Excel o Google Sheets (o se sube un .csv) y se importan de una vez, en vez de lugar por lugar. Hay una plantilla para descargar.
+- Obligatorias: **nombre** y **categoría** (acepta «farmacias», «salud», «policía», «bancos»…, con o sin tildes). Opcionales: teléfono, whatsapp, zona, dirección, horario, notas. Detecta solo si va separado por tabulador, «;» o «,».
+- Antes de importar muestra cuántos lugares están listos y qué filas tienen problemas (sin nombre, categoría no reconocida), con su número de fila de la hoja. Las filas malas no impiden importar las buenas.
+- **Repetir la carga no duplica**: un lugar con el mismo nombre y teléfono se salta. Máximo 200 filas por carga y 300 lugares en total.
+
 ### Los textos que escriben los negocios rechazan groserías (2026-12-29)
 - Productos y packs, servicios, empleos, compras grupales, lotes de preventa, publicaciones, y nombre y anuncio de la tienda ya no se guardan si traen groserías o contenido sexual explícito; se avisa a quien los escribe.
 - A propósito **solo groserías**: en un negocio, política y religión darían falsos positivos («tacos al pastor», «Ferretería Machado», «frente a la iglesia»), y los teléfonos o enlaces son normales en una tienda.

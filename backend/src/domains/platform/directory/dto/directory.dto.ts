@@ -1,5 +1,8 @@
 import { UsefulPlaceCategory, UsefulPlaceReportReason } from '@prisma/client';
 import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
   IsBoolean,
   IsDateString,
   IsEnum,
@@ -153,4 +156,16 @@ export class ReportUsefulPlaceDto {
   @IsString()
   @MaxLength(200)
   comment?: string;
+}
+
+/** Máximo de filas por importación (el directorio entero admite 300). */
+export const MAX_IMPORT_ROWS = 200;
+
+export class ImportPlacesDto {
+  // Cada fila se valida por separado en el servicio: una fila mala no tumba
+  // las demás, y se le dice al equipo cuál falló y por qué.
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(MAX_IMPORT_ROWS)
+  rows!: unknown[];
 }
