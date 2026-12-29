@@ -142,13 +142,6 @@
     </div>
   </div>
 
-  <ReportProblemModal
-    :model-value="!!reportingCommentId"
-    entity-type="POST_COMMENT"
-    :entity-id="reportingCommentId ?? undefined"
-    @update:model-value="reportingCommentId = null"
-  />
-
   <!-- Not logged in nudge -->
   <div v-else class="px-5 py-4 border-t border-gray-100 flex-shrink-0">
     <p class="text-xs text-gray-400 text-center">
@@ -156,6 +149,13 @@
       para dar like y comentar
     </p>
   </div>
+
+  <ReportProblemModal
+    :model-value="!!reportingCommentId"
+    entity-type="POST_COMMENT"
+    :entity-id="reportingCommentId ?? undefined"
+    @update:model-value="reportingCommentId = null"
+  />
 </template>
 
 <script setup lang="ts">
