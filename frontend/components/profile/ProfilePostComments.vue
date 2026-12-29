@@ -71,6 +71,14 @@
         </template>
       </div>
 
+      <!-- Denunciar: comentarios de otras personas -->
+      <button
+        v-if="isAuthenticated && currentUser?.id !== comment.user.id"
+        class="h-7 px-2 rounded-lg text-[11px] text-gray-300 hover:text-workplace-red hover:bg-red-50 opacity-0 group-hover/comment:opacity-100 focus:opacity-100 transition-opacity flex-shrink-0 self-start mt-1"
+        title="Denunciar comentario"
+        @click="reportingCommentId = comment.id"
+      >Denunciar</button>
+
       <!-- Actions -->
       <div
         v-if="currentUser?.id === comment.user.id && editingCommentId !== comment.id"
@@ -141,6 +149,13 @@
       para dar like y comentar
     </p>
   </div>
+
+  <ReportProblemModal
+    :model-value="!!reportingCommentId"
+    entity-type="POST_COMMENT"
+    :entity-id="reportingCommentId ?? undefined"
+    @update:model-value="reportingCommentId = null"
+  />
 </template>
 
 <script setup lang="ts">
@@ -150,6 +165,7 @@ import { getApiErrorMessage } from '~/composables/core/useApiErrors'
 import { useProfiles, type PostComment } from '~/composables/users/useProfiles'
 import { useAuth } from '~/composables/auth/useAuth'
 import { useAssetUrl } from '~/composables/core/useAssetUrl'
+import ReportProblemModal from '~/components/modals/ReportProblemModal.vue'
 
 // Comentarios de una publicación: lista paginada (30 en 30), crear, editar y
 // borrar. Se muestra como dos bloques hermanos (lista con scroll + caja de
@@ -174,6 +190,7 @@ function formatDate(iso: string) {
   return new Intl.DateTimeFormat('es', { year: 'numeric', month: 'short', day: 'numeric' }).format(new Date(iso))
 }
 
+const reportingCommentId = ref<string | null>(null)
 const postComments = ref<PostComment[]>([])
 const loadingComments = ref(false)
 const commentInput = ref('')
