@@ -4,6 +4,12 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Nexo Comunidad: alertas de zona «Avísame cuando publiquen…» (2026-12-29)
+- Al buscar en Nexo aparece **🔔 Avísame**: guardas la búsqueda («bombona», «plomero») para la zona que estás viendo y, cuando un vecino publica algo que incluye todas esas palabras (en título o detalle, sin importar tildes ni mayúsculas), te llega una notificación que abre la publicación. Hasta 5 alertas por persona; se ven y se quitan desde la misma pantalla.
+- Un vecino recibe un solo aviso por publicación aunque varias alertas coincidan, nunca el autor por lo suyo, con tope de 100 avisos por publicación. Solo avisa de lo que ya es visible: lo que queda en revisión avisa cuando se aprueba. Un fallo al avisar no frena la publicación.
+- API: `GET/POST /community/alerts` (idempotente) y `DELETE /community/alerts/:id`; cada persona ve y borra solo las suyas. Migración `20261229160000_community_alerts`.
+- Las reglas de texto de las alertas (normalizar, palabras, coincidencia) pasaron a un lugar común, `alert-match.util`, que usan también las alertas de empleo.
+
 ### Nexo Comunidad: buscar, «Mis publicaciones» y publicaciones que no se vuelven viejas (2026-12-29)
 - **Buscar en Nexo:** caja de búsqueda sobre el feed de la zona («gas», «plomero», «bicicleta»). Cada palabra debe estar en el título o el detalle, en cualquier orden y con o sin tilde; funciona también sin sesión. Si no hay nada, lo dice y invita a publicarlo.
 - **Mis publicaciones:** nueva pestaña junto a «Mi zona» y «Vecinos que sigo». Hasta ahora el autor no tenía dónde ver lo que publicó. Cada una muestra su estado («Activa · vence en 2 días», «Vence mañana», «Venció», «En revisión», «Resuelta») con los botones **Renovar** y **Ya está resuelto**.

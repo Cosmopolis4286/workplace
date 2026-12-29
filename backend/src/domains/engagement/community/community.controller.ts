@@ -4,6 +4,7 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
   Param,
   ParseUUIDPipe,
   Post,
@@ -19,9 +20,11 @@ import { existsSync, mkdirSync } from 'fs';
 import { join } from 'path';
 import { CommunityPostType, Role } from '@prisma/client';
 import { CommunityService } from './community.service';
+import { CommunityAlertsService } from './community-alerts.service';
 import {
   AddCaptainDto,
   CommentDto,
+  CommunityAlertDto,
   CreatePostDto,
   HelpfulDto,
   ModerateDto,
@@ -121,7 +124,10 @@ export class PublicCommunityController {
 @UseGuards(JwtAuthGuard, RateLimitGuard)
 @Controller('community')
 export class CommunityController {
-  constructor(private readonly community: CommunityService) {}
+  constructor(
+    private readonly community: CommunityService,
+    private readonly alertsService: CommunityAlertsService
+  ) {}
 
   @Get('mine')
   mine(@CurrentUser() user: { id: string }) {
@@ -269,6 +275,30 @@ export class CommunityController {
     @Param('id', ParseUUIDPipe) id: string
   ) {
     return this.community.resolve(user.id, id);
+  }
+
+  // Alertas de zona: cada vecino ve y borra solo las suyas.
+  @Get('alerts')
+  alerts(@CurrentUser() user: { id: string }) {
+    return this.alertsService.list(user.id);
+  }
+
+  @Post('alerts')
+  @writeLimit('alert')
+  createAlert(
+    @CurrentUser() user: { id: string },
+    @Body() dto: CommunityAlertDto
+  ) {
+    return this.alertsService.create(user.id, dto.query, dto.municipality);
+  }
+
+  @Delete('alerts/:id')
+  @HttpCode(204)
+  async removeAlert(
+    @CurrentUser() user: { id: string },
+    @Param('id', ParseUUIDPipe) id: string
+  ) {
+    await this.alertsService.remove(user.id, id);
   }
 
   @Put('posts/:id/renew')

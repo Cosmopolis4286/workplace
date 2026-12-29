@@ -85,6 +85,8 @@
           <button class="rounded-xl bg-gray-900 px-4 py-2 text-sm font-semibold text-white">Buscar</button>
         </form>
 
+        <ZoneAlerts v-if="!followingOnly && !mineOnly" :term="q" :zone="zone" />
+
         <div v-if="!followingOnly && !mineOnly" class="flex flex-wrap gap-2 mb-4" role="group" aria-label="Tipo de publicación">
           <button
             class="px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors"
@@ -163,6 +165,7 @@ import { useAuth } from '~/composables/auth/useAuth'
 import { useAssetUrl } from '~/composables/core/useAssetUrl'
 import { POST_TYPES, PILOT_MUNICIPALITY, lifecycle, priceLabel, timeAgo, typeMeta, type PostType } from '~/utils/community'
 import { getApiErrorMessage } from '~/composables/core/useApiErrors'
+import ZoneAlerts from '~/components/community/ZoneAlerts.vue'
 
 definePageMeta({ layout: false })
 useHead({

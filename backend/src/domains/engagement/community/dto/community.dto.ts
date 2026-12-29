@@ -135,3 +135,17 @@ export class AddCaptainDto {
   @MaxLength(80)
   parish?: string;
 }
+
+export class CommunityAlertDto {
+  /** Lo que quiere que le avisen: «gas», «plomero», «bicicleta». */
+  @IsString()
+  @MinLength(3)
+  @MaxLength(80)
+  query: string;
+
+  /** Zona de la alerta (el municipio que está viendo). */
+  @IsString()
+  @MinLength(2)
+  @MaxLength(80)
+  municipality: string;
+}

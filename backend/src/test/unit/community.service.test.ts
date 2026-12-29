@@ -59,11 +59,13 @@ function build(opts: { enabled?: boolean; phoneVerified?: boolean } = {}) {
   };
   const notifications: any = { createForUser: jest.fn().mockResolvedValue({}) };
   const audit: any = { log: jest.fn().mockResolvedValue(undefined) };
+  const alerts: any = { notifyNewPost: jest.fn() };
   return {
-    service: new CommunityService(prisma, notifications, audit),
+    service: new CommunityService(prisma, notifications, audit, alerts),
     prisma,
     notifications,
     audit,
+    alerts,
   };
 }
 
@@ -105,6 +107,21 @@ describe('CommunityService', () => {
       parish: 'El Triunfo',
     });
     expect(data.expiresAt.getTime()).toBeGreaterThan(Date.now());
+  });
+
+  it('al publicar avisa a las alertas de la zona; en revisión no, hasta que la aprueben', async () => {
+    const { service, alerts } = build();
+    await service.create('u1', NEED);
+    expect(alerts.notifyNewPost).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: 'p1',
+        municipality: 'Casacoima',
+        authorId: 'u1',
+      })
+    );
+    alerts.notifyNewPost.mockClear();
+    await service.create('u1', { ...NEED, title: 'Eres un idiota' });
+    expect(alerts.notifyNewPost).not.toHaveBeenCalled();
   });
 
   it('manda a revisión una publicación con groserías, con el motivo para el capitán', async () => {
@@ -436,6 +453,29 @@ describe('CommunityService', () => {
       expect(prisma.communityReport.deleteMany).toHaveBeenCalledWith({
         where: { postId: 'p1' },
       });
+    });
+
+    it('al aprobar lo que estaba en revisión avisa a las alertas; aprobar algo ya abierto no', async () => {
+      const { service, prisma, alerts } = build();
+      const base = {
+        id: 'p1',
+        authorId: 'u9',
+        title: 'Vendo bici',
+        body: null,
+        municipality: 'Casacoima',
+      };
+      prisma.communityPost.findUnique.mockResolvedValue({
+        ...base,
+        status: 'REVIEW',
+      });
+      await service.moderatePost('a1', 'p1', 'APPROVE');
+      expect(alerts.notifyNewPost).toHaveBeenCalledTimes(1);
+      prisma.communityPost.findUnique.mockResolvedValue({
+        ...base,
+        status: 'OPEN',
+      });
+      await service.moderatePost('a1', 'p1', 'APPROVE');
+      expect(alerts.notifyNewPost).toHaveBeenCalledTimes(1);
     });
   });
 
