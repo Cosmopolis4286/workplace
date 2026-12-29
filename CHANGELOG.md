@@ -11,6 +11,12 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 - **Sin abuso ni datos personales:** máximo 5 avisos por minuto por IP, el mismo aviso de la misma persona no se repite, tope de 30 abiertos por lugar, y no se guarda la IP (solo un hash corto).
 - Migración `20261229160000_directory_verification` (columna `lastVerifiedAt` y tabla `useful_place_reports`).
 
+### Nexo Comunidad: cerrar una publicación agradeciendo a quien ayudó (2026-12-29)
+- Al tocar **Ya está resuelto** en una publicación con respuestas aparece **«¿Quién te ayudó?»**: marcas las respuestas que te sirvieron (hasta 5) y eliges **Cerrar y agradecer** o **Cerrar sin agradecer**. Si nadie respondió, se cierra directo como siempre.
+- Las respuestas marcadas quedan como **«me ayudó»** (base del vecino útil) y cada vecino recibe un solo aviso: «¡Te dieron las gracias!», con el nombre de quien cerró y el enlace a la publicación. Lo que ya estaba marcado no se repite. Antes había que volver y marcar respuesta por respuesta.
+- Desde **Mis publicaciones**, «Ya está resuelto» abre el detalle directamente con el panel de gracias si ya hay respuestas.
+- API: `PUT /community/posts/:id/resolve` acepta `thanksCommentIds` (opcional, máx. 5; solo respuestas visibles de esa publicación y que no sean del autor: si alguna no corresponde no se cierra nada). Un fallo al avisar no frena el cierre. Sin migraciones.
+
 ### Nexo Comunidad: alertas de zona «Avísame cuando publiquen…» (2026-12-29)
 - Al buscar en Nexo aparece **🔔 Avísame**: guardas la búsqueda («bombona», «plomero») para la zona que estás viendo y, cuando un vecino publica algo que incluye todas esas palabras (en título o detalle, sin importar tildes ni mayúsculas), te llega una notificación que abre la publicación. Hasta 5 alertas por persona; se ven y se quitan desde la misma pantalla.
 - Un vecino recibe un solo aviso por publicación aunque varias alertas coincidan, nunca el autor por lo suyo, con tope de 100 avisos por publicación. Solo avisa de lo que ya es visible: lo que queda en revisión avisa cuando se aprueba. Un fallo al avisar no frena la publicación.

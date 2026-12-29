@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { PLACE_CATEGORIES, REPORT_REASONS, caracasInputToIso, categoryLabel, isoToCaracasInput, onDutyLabel, reportReasonLabel, telHref, verifiedLabel, whatsappHref } from '../../utils/directory'
+import { PLACE_CATEGORIES, PLACE_REPORT_REASONS, caracasInputToIso, categoryLabel, isoToCaracasInput, onDutyLabel, reportReasonLabel, telHref, verifiedLabel, whatsappHref } from '../../utils/directory'
 
 describe('telHref', () => {
   it('deja solo dígitos y +', () => {
@@ -64,6 +64,6 @@ describe('verifiedLabel y motivos de aviso', () => {
 
   it('cada motivo tiene su texto', () => {
     expect(reportReasonLabel('CLOSED')).toBe('Ya cerró o no existe')
-    expect(REPORT_REASONS.map((r) => r.value)).toEqual(['WRONG_PHONE', 'CLOSED', 'WRONG_ADDRESS', 'WRONG_HOURS', 'OTHER'])
+    expect(PLACE_REPORT_REASONS.map((r) => r.value)).toEqual(['WRONG_PHONE', 'CLOSED', 'WRONG_ADDRESS', 'WRONG_HOURS', 'OTHER'])
   })
 })

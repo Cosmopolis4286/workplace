@@ -10,7 +10,7 @@ export type PlaceCategory =
 
 export type ReportReason = 'WRONG_PHONE' | 'CLOSED' | 'WRONG_ADDRESS' | 'WRONG_HOURS' | 'OTHER'
 
-export const REPORT_REASONS: { value: ReportReason; label: string }[] = [
+export const PLACE_REPORT_REASONS: { value: ReportReason; label: string }[] = [
   { value: 'WRONG_PHONE', label: 'El teléfono no funciona o es otro' },
   { value: 'CLOSED', label: 'Ya cerró o no existe' },
   { value: 'WRONG_ADDRESS', label: 'La dirección está mal' },
@@ -19,7 +19,7 @@ export const REPORT_REASONS: { value: ReportReason; label: string }[] = [
 ]
 
 export function reportReasonLabel(r: ReportReason): string {
-  return REPORT_REASONS.find((x) => x.value === r)?.label ?? r
+  return PLACE_REPORT_REASONS.find((x) => x.value === r)?.label ?? r
 }
 
 export interface UsefulPlaceReport {

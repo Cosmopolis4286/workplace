@@ -29,6 +29,7 @@ import {
   HelpfulDto,
   ModerateDto,
   ReportDto,
+  ResolveDto,
 } from './dto/community.dto';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
 import { OptionalJwtAuthGuard } from '../../../common/guards/optional-jwt-auth.guard';
@@ -272,9 +273,10 @@ export class CommunityController {
   @writeLimit('resolve')
   resolve(
     @CurrentUser() user: { id: string },
-    @Param('id', ParseUUIDPipe) id: string
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ResolveDto
   ) {
-    return this.community.resolve(user.id, id);
+    return this.community.resolve(user.id, id, dto?.thanksCommentIds);
   }
 
   // Alertas de zona: cada vecino ve y borra solo las suyas.

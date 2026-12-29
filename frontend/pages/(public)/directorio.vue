@@ -69,7 +69,7 @@
 
           <form v-if="reportingId === p.id" class="mt-2 rounded-lg bg-gray-50 border border-gray-200 p-3 space-y-2" @submit.prevent="sendReport(p.id)">
             <select v-model="reportReason" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs">
-              <option v-for="r in REPORT_REASONS" :key="r.value" :value="r.value">{{ r.label }}</option>
+              <option v-for="r in PLACE_REPORT_REASONS" :key="r.value" :value="r.value">{{ r.label }}</option>
             </select>
             <input v-model="reportComment" maxlength="200" placeholder="Detalle (opcional): el número correcto, desde cuándo…" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs" />
             <p v-if="reportError" class="text-xs text-red-600">{{ reportError }}</p>
@@ -90,7 +90,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useApi } from '~/composables/core/useApi'
 import { useAuth } from '~/composables/auth/useAuth'
 import { getApiErrorMessage } from '~/composables/core/useApiErrors'
-import { PLACE_CATEGORIES, REPORT_REASONS, categoryLabel, onDutyLabel, telHref, verifiedLabel, whatsappHref, type PlaceCategory, type ReportReason, type UsefulPlace } from '~/utils/directory'
+import { PLACE_CATEGORIES, PLACE_REPORT_REASONS, categoryLabel, onDutyLabel, telHref, verifiedLabel, whatsappHref, type PlaceCategory, type ReportReason, type UsefulPlace } from '~/utils/directory'
 
 definePageMeta({ layout: false })
 useHead({
