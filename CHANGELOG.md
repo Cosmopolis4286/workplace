@@ -4,6 +4,11 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Nexo Comunidad: página «Mis alertas» (2026-12-29)
+- Nueva página **`/nexo/alertas`** («Mis alertas de Nexo 🔔») con todas las alertas de zona de la persona en un solo lugar: crear una (texto + zona, con la zona de Nexo ya puesta), ver cuándo se creó, **Ver en Nexo** (abre la lista con esa búsqueda y esa zona) y **Quitar** con la confirmación propia de la app. Avisa si ya existe la misma alerta y si se llegó al máximo de 5.
+- En la cabecera de Nexo, quien tiene sesión ve el enlace **🔔 Mis alertas**. Nexo ahora entiende `?q=` y `?zona=` en la dirección.
+- `/nexo/alertas` pide sesión aunque el resto de `/nexo/` se lea sin cuenta (`PRIVATE_ROUTES`). Sin cambios en el backend ni migración.
+
 ### Nexo Comunidad: «Se busca» para pedidos sin respuesta (2026-12-29)
 - Un **pedido** abierto que lleva **más de 48 horas sin ninguna respuesta** muestra la marca **👀 Se busca** en la lista y en su detalle, y aparece en un filtro nuevo **«Se busca»** («Pedidos de tu zona que llevan más de 2 días sin respuesta») para que los vecinos que puedan ayudar lo encuentren rápido. Es un estado derivado: en cuanto alguien responde, la marca desaparece sola.
 - **Empujón único** (cada día a las 9:00 de Caracas): al autor se le avisa «Tu pedido sigue sin respuesta» (con Telegram) para que agregue un detalle o lo comparta por WhatsApp, y a los **capitanes de su zona** (hasta 10) que lo muevan entre los vecinos. Una sola vez por pedido (candado en Redis), solo entre las 48 horas y los 10 días, y no se insiste en lo cerrado, vencido o en revisión.

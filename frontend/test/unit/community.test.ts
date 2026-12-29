@@ -125,3 +125,12 @@ describe('yo también', () => {
     expect(interestCountLabel(4)).toBe('4 vecinos más')
   })
 })
+
+describe('Mis alertas de Nexo', () => {
+  it('pide sesión aunque /nexo/ sea público; el resto de Nexo se lee sin cuenta', () => {
+    expect(isPublicRoute('/nexo/alertas')).toBe(false)
+    expect(isPublicRoute('/nexo/alertas/')).toBe(false)
+    expect(isPublicRoute('/nexo')).toBe(true)
+    expect(isPublicRoute('/nexo/a1b4fb86-6660-40ed-8636-8ba6e3b76951')).toBe(true)
+  })
+})

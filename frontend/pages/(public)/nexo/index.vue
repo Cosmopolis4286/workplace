@@ -6,6 +6,7 @@
         <p class="text-sm text-gray-500 mt-1">
           Lo útil de {{ zone }}: pide ayuda, ofrece o vende, avisa algo importante y encuentra lo perdido.
           <button class="underline font-semibold" @click="editZone = !editZone">Cambiar zona</button>
+          <template v-if="isAuthenticated"> · <NuxtLink to="/nexo/alertas" class="underline font-semibold">🔔 Mis alertas</NuxtLink></template>
         </p>
         <form v-if="editZone" class="mt-2 flex gap-2" @submit.prevent="applyZone">
           <input v-model="zoneInput" type="text" maxlength="80" placeholder="Municipio" aria-label="Municipio" class="min-w-0 flex-1 rounded-xl border border-gray-200 px-3 py-2 text-sm outline-none focus:border-workplace-red" />
@@ -206,6 +207,7 @@ interface Today {
 }
 
 const { get, put } = useApi()
+const route = useRoute()
 const { isAuthenticated, user } = useAuth()
 const layout = computed(() => (isAuthenticated.value ? 'default' : 'public'))
 const { getAssetUrl } = useAssetUrl()
@@ -327,8 +329,14 @@ function onCreated(res: { id: string; inReview: boolean }) {
 
 onMounted(() => {
   const saved = localStorage.getItem(ZONE_KEY)
-  zone.value = saved || user.value?.municipality || PILOT_MUNICIPALITY
+  const fromLink = typeof route.query.zona === 'string' ? route.query.zona.trim().slice(0, 80) : ''
+  zone.value = fromLink || saved || user.value?.municipality || PILOT_MUNICIPALITY
   zoneInput.value = zone.value
+  // Desde «Mis alertas» se llega con la búsqueda y la zona de la alerta ya puestas.
+  if (typeof route.query.q === 'string') {
+    q.value = route.query.q.trim().slice(0, 80)
+    searchInput.value = q.value
+  }
   load(true)
   loadToday()
   if (isAuthenticated.value) {
