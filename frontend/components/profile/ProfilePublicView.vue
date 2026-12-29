@@ -489,8 +489,14 @@
                   <div class="w-px h-5 bg-gray-200 mx-1" />
                 </div>
                 <button
-                  class="ml-auto h-8 w-8 rounded-xl text-gray-400 hover:text-gray-700 hover:bg-gray-100 flex items-center justify-center transition-colors flex-shrink-0"
-                  :class="{ 'ml-0': isOwnProfile && !editingCaption }"
+                  v-if="isAuthenticated && !isOwnProfile"
+                  class="ml-auto text-xs font-medium text-gray-400 hover:text-workplace-red px-2 py-1 rounded-lg hover:bg-red-50 transition-colors flex-shrink-0"
+                  title="Denunciar publicación"
+                  @click="reportingPostId = selectedPost.id"
+                >Denunciar</button>
+                <button
+                  class="h-8 w-8 rounded-xl text-gray-400 hover:text-gray-700 hover:bg-gray-100 flex items-center justify-center transition-colors flex-shrink-0"
+                  :class="isAuthenticated && !isOwnProfile ? 'ml-1' : 'ml-auto'"
                   @click="selectedPost = null"
                 >
                   <XMarkIcon class="h-5 w-5" />
@@ -569,6 +575,12 @@
                 :post-id="selectedPost.id"
                 @close="selectedPost = null"
                 @count-change="(d: number) => selectedPost && (selectedPost = { ...selectedPost, commentsCount: Math.max(0, selectedPost.commentsCount + d) })"
+              />
+              <ReportProblemModal
+                :model-value="!!reportingPostId"
+                entity-type="POST"
+                :entity-id="reportingPostId ?? undefined"
+                @update:model-value="reportingPostId = null"
               />
 
             </div>
@@ -758,6 +770,7 @@ import { useAuth } from '~/composables/auth/useAuth'
 import { useConfirm } from '~/composables/ui/useConfirm'
 import { useCheckoutResume } from '~/composables/catalog/useCheckoutResume'
 import { PROFILE_KIND_LABELS } from '~/config/roles.config'
+import ReportProblemModal from '~/components/modals/ReportProblemModal.vue'
 import ProfilePostComments from '~/components/profile/ProfilePostComments.vue'
 import ProfileReviewsTab from '~/components/profile/ProfileReviewsTab.vue'
 import StoreCatalog from '~/components/catalog/StoreCatalog.vue'
@@ -944,6 +957,7 @@ const showPostModal = ref(false)
 
 // Post viewer
 const selectedPost = ref<ProfilePost | null>(null)
+const reportingPostId = ref<string | null>(null)
 const currentMediaIdx = ref(0)
 
 // Follow modal

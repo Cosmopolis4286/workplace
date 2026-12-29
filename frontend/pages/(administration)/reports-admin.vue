@@ -95,6 +95,10 @@
           </button>
         </div>
 
+        <p v-if="(item.entityType === 'POST' || item.entityType === 'POST_COMMENT') && (item.status === 'PENDING' || item.status === 'IN_REVIEW')" class="px-6 pb-3 text-xs text-gray-500">
+          Al marcarlo como «Resuelto» se elimina el contenido denunciado; «Descartado» lo deja como está.
+        </p>
+
         <div v-if="item.status === 'PENDING' || item.status === 'IN_REVIEW'" class="px-6 py-4 bg-gray-50 flex flex-wrap items-center justify-end gap-3">
           <button
             v-if="item.status === 'PENDING'"
@@ -179,6 +183,7 @@ const STATUS_CLASSES: Record<ReportStatus, string> = {
 const ENTITY_LABELS: Record<ReportEntityType, string> = {
   CATALOG_ORDER: 'Pedido de catálogo', SERVICE_REQUEST: 'Solicitud de servicio', SERVICE: 'Servicio publicado', ORDER: 'Pedido', GENERAL: 'General',
   PRODUCT: 'Producto del catálogo', COMMERCE: 'Comercio', DELIVERY: 'Entrega',
+  POST: 'Publicación', POST_COMMENT: 'Comentario',
 }
 
 const headerStats = computed(() => [

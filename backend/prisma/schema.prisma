@@ -3337,6 +3337,8 @@ enum ReportEntityType {
   PRODUCT // producto publicado en el catálogo de un comercio
   COMMERCE // el comercio en sí (su tienda pública)
   DELIVERY // una entrega (cliente, repartidor o comercio)
+  POST // publicación de un perfil
+  POST_COMMENT // comentario en una publicación
 }
 
 enum ReportStatus {

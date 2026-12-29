@@ -18,6 +18,8 @@ const PUBLIC_ENTITY_TYPES: ReportEntityType[] = [
   'SERVICE',
   'PRODUCT',
   'COMMERCE',
+  'POST',
+  'POST_COMMENT',
 ];
 
 @Injectable()
@@ -101,6 +103,12 @@ export class ReportsService {
     const report = await this.prisma.report.findUnique({ where: { id } });
     if (!report) throw new NotFoundException('Reporte no encontrado');
 
+    // Resolver la denuncia de una publicación o comentario = quitarlo. Se hace
+    // antes de cerrar la denuncia para que, si falla, siga abierta.
+    if (dto.status === 'RESOLVED' && report.entityId) {
+      await this.removeReportedContent(report.entityType, report.entityId);
+    }
+
     const updated = await this.prisma.report.update({
       where: { id },
       data: {
@@ -123,6 +131,27 @@ export class ReportsService {
     }
 
     return updated;
+  }
+
+  /** Borra la publicación o el comentario denunciado (si ya no existe, no hace nada). */
+  private async removeReportedContent(entityType: string, entityId: string) {
+    if (entityType === 'POST') {
+      await this.prisma.post.deleteMany({ where: { id: entityId } });
+    } else if (entityType === 'POST_COMMENT') {
+      const comment = await this.prisma.postComment.findUnique({
+        where: { id: entityId },
+        select: { postId: true },
+      });
+      if (!comment) return;
+      await this.prisma.postComment.delete({ where: { id: entityId } });
+      const count = await this.prisma.postComment.count({
+        where: { postId: comment.postId },
+      });
+      await this.prisma.post.update({
+        where: { id: comment.postId },
+        data: { commentsCount: count },
+      });
+    }
   }
 
   private async recalculateReputationForReport(
@@ -186,6 +215,25 @@ export class ReportsService {
         where: { id: entityId },
       });
       if (!service) throw new NotFoundException('Servicio no encontrado');
+      return;
+    }
+
+    // Publicaciones y comentarios: los reporta cualquiera menos su autor.
+    if (entityType === 'POST' || entityType === 'POST_COMMENT') {
+      const author =
+        entityType === 'POST'
+          ? await this.prisma.post.findUnique({
+              where: { id: entityId },
+              select: { userId: true },
+            })
+          : await this.prisma.postComment.findUnique({
+              where: { id: entityId },
+              select: { userId: true },
+            });
+      if (!author) throw new NotFoundException('Contenido no encontrado');
+      if (author.userId === userId) {
+        throw new ForbiddenException('No puedes reportar tu propio contenido');
+      }
       return;
     }
 
