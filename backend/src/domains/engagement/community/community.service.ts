@@ -577,15 +577,88 @@ export class CommunityService {
     );
   }
 
-  async resolve(userId: string, postId: string) {
+  /**
+   * Cierra la publicación. Al cerrarla el autor puede agradecer a quienes le
+   * ayudaron (`thanksCommentIds`): sus respuestas quedan como «me ayudó» y se
+   * les avisa. Es opcional: sin eso se cierra igual que siempre.
+   */
+  async resolve(
+    userId: string,
+    postId: string,
+    thanksCommentIds: string[] = []
+  ) {
     const post = await this.ownPost(userId, postId);
     if (post.status === CommunityPostStatus.REMOVED)
       throw new NotFoundException('Esta publicación ya no existe.');
+    const ids = [...new Set(thanksCommentIds)];
+    // Se valida antes de cerrar: si algo no cuadra no queda cerrada a medias.
+    const helpers = ids.length
+      ? await this.prisma.communityComment.findMany({
+          where: {
+            id: { in: ids },
+            postId,
+            hidden: false,
+            authorId: { not: userId },
+          },
+          select: { id: true, authorId: true, helpful: true },
+        })
+      : [];
+    if (helpers.length !== ids.length)
+      throw new BadRequestException(
+        'Solo puedes agradecer respuestas de esta publicación que no sean tuyas.'
+      );
     await this.prisma.communityPost.update({
       where: { id: postId },
       data: { status: CommunityPostStatus.RESOLVED },
     });
-    return { data: { id: postId, status: CommunityPostStatus.RESOLVED } };
+    const fresh = helpers.filter((h) => !h.helpful);
+    if (fresh.length) {
+      await this.prisma.communityComment.updateMany({
+        where: { id: { in: fresh.map((h) => h.id) } },
+        data: { helpful: true },
+      });
+      this.thankHelpers(userId, post, [
+        ...new Set(fresh.map((h) => h.authorId)),
+      ]);
+    }
+    return {
+      data: {
+        id: postId,
+        status: CommunityPostStatus.RESOLVED,
+        thanked: new Set(helpers.map((h) => h.authorId)).size,
+      },
+    };
+  }
+
+  /** Avisa a quienes ayudaron que el vecino cerró su publicación agradeciéndoles. Nunca bloquea. */
+  private thankHelpers(
+    authorId: string,
+    post: { id: string; title: string },
+    helperIds: string[]
+  ) {
+    Promise.resolve()
+      .then(async () => {
+        const author = await this.prisma.user.findUnique({
+          where: { id: authorId },
+          select: { firstName: true },
+        });
+        await Promise.allSettled(
+          helperIds.map((id) =>
+            this.notifications.createForUser(
+              id,
+              {
+                type: NotificationType.ACTIVITY,
+                title: '¡Te dieron las gracias!',
+                message: `${publicName(author?.firstName)} resolvió «${post.title}» y dijo que le ayudaste. ¡Gracias, vecino!`,
+                color: 'green',
+                link: `/nexo/${post.id}`,
+              },
+              { telegram: true }
+            )
+          )
+        );
+      })
+      .catch(() => undefined);
   }
 
   async removeOwn(userId: string, postId: string) {
@@ -608,7 +681,7 @@ export class CommunityService {
   private async ownPost(userId: string, postId: string) {
     const post = await this.prisma.communityPost.findUnique({
       where: { id: postId },
-      select: { id: true, authorId: true, status: true },
+      select: { id: true, authorId: true, status: true, title: true },
     });
     if (!post) throw new NotFoundException('Esta publicación no existe.');
     if (post.authorId !== userId)

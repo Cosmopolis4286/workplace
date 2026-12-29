@@ -276,6 +276,8 @@ async function renewPost(p: Post) {
 }
 
 async function resolvePost(p: Post) {
+  // Si ya le respondieron, se cierra en el detalle para poder agradecer a quien ayudó.
+  if (p.commentCount > 0) return navigateTo({ path: `/nexo/${p.id}`, query: { resolver: '1' } })
   try {
     await put(`/community/posts/${p.id}/resolve`, {})
     await load(true)
