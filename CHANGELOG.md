@@ -4,6 +4,11 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Nexo Comunidad: «Se busca» para pedidos sin respuesta (2026-12-29)
+- Un **pedido** abierto que lleva **más de 48 horas sin ninguna respuesta** muestra la marca **👀 Se busca** en la lista y en su detalle, y aparece en un filtro nuevo **«Se busca»** («Pedidos de tu zona que llevan más de 2 días sin respuesta») para que los vecinos que puedan ayudar lo encuentren rápido. Es un estado derivado: en cuanto alguien responde, la marca desaparece sola.
+- **Empujón único** (cada día a las 9:00 de Caracas): al autor se le avisa «Tu pedido sigue sin respuesta» (con Telegram) para que agregue un detalle o lo comparta por WhatsApp, y a los **capitanes de su zona** (hasta 10) que lo muevan entre los vecinos. Una sola vez por pedido (candado en Redis), solo entre las 48 horas y los 10 días, y no se insiste en lo cerrado, vencido o en revisión.
+- API: `GET /community/feed?seeking=1`; las publicaciones traen `seeking`. Sin migración.
+
 ### Nexo Comunidad: «Yo también» en pedidos y avisos (2026-12-29)
 - En un **pedido** («Necesito…») aparece **🙋 Yo también lo necesito** y en un **aviso** **A mí también me afecta**: un toque suma tu interés sin escribir un comentario, y otro lo quita. Se ve cuántos vecinos se sumaron («3 vecinos más») en el detalle y en la lista de Nexo. Sin sesión, el botón lleva a iniciar sesión.
 - Una vez por persona y publicación; no se puede en lo propio, en otros tipos (ofertas, ventas, perdidos, recomendaciones), ni en lo cerrado, vencido o en revisión.

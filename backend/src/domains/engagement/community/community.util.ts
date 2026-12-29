@@ -27,6 +27,29 @@ export const POST_TTL_DAYS: Record<CommunityPostType, number> = {
   RECOMMEND: 90,
 };
 
+/** Un pedido abierto que lleva este tiempo sin ninguna respuesta pasa a «Se busca». */
+export const SEEKING_AFTER_HOURS = 48;
+/** Después de esto ya no se insiste (el pedido está por vencer o quedó olvidado). */
+export const SEEKING_MAX_DAYS = 10;
+
+/** ¿Es un «Se busca»? Derivado: pedido abierto, sin respuestas, de más de 48 h. */
+export function isSeeking(
+  p: {
+    type: CommunityPostType;
+    status: string;
+    createdAt: Date;
+    commentCount?: number;
+  },
+  now = new Date()
+): boolean {
+  return (
+    p.type === CommunityPostType.NEED &&
+    p.status === 'OPEN' &&
+    (p.commentCount ?? 0) === 0 &&
+    now.getTime() - p.createdAt.getTime() >= SEEKING_AFTER_HOURS * 3_600_000
+  );
+}
+
 /** Tipos donde tiene sentido «yo también» (a mí también me pasa o lo necesito). */
 export const INTEREST_TYPES: CommunityPostType[] = [
   CommunityPostType.NEED,
