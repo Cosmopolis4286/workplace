@@ -158,3 +158,8 @@ export class ResolveDto {
   @IsUUID('all', { each: true })
   thanksCommentIds?: string[];
 }
+
+export class InterestDto {
+  @IsBoolean()
+  on: boolean;
+}

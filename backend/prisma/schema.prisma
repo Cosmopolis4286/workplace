@@ -15,6 +15,7 @@ model User {
   productFavorites      ProductFavorite[]
   jobAlerts             JobAlert[]
   communityAlerts       CommunityAlert[]
+  communityInterests    CommunityPostInterest[]
   communityPosts        CommunityPost[]    @relation("CommunityPostAuthor")
   communityComments     CommunityComment[] @relation("CommunityCommentAuthor")
   communityReports      CommunityReport[]  @relation("CommunityReporter")
@@ -5264,6 +5265,7 @@ model CommunityPost {
   updatedAt    DateTime            @updatedAt
   comments     CommunityComment[]
   reports      CommunityReport[]
+  interests    CommunityPostInterest[]
 
   @@index([status, municipality, createdAt])
   @@index([authorId, createdAt])
@@ -5290,6 +5292,21 @@ model CommunityComment {
 // Seguir a un vecino en Nexo. Aparte del seguimiento social (Follow) a propósito:
 // aquel muestra nombres completos en listas públicas y Nexo solo muestra el
 // primer nombre.
+/// «Yo también»: un vecino suma su interés a un pedido o aviso de Nexo sin
+/// escribir un comentario. Una vez por persona y publicación.
+model CommunityPostInterest {
+  id        String        @id @default(uuid())
+  postId    String
+  post      CommunityPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime      @default(now())
+
+  @@unique([postId, userId])
+  @@index([userId])
+  @@map("community_post_interests")
+}
+
 /// «Avísame cuando publiquen X en mi zona»: búsqueda guardada de un vecino.
 /// Al publicarse algo abierto en ese municipio con todas sus palabras se le avisa.
 model CommunityAlert {

@@ -135,6 +135,7 @@
               <p class="mt-1.5 text-xs text-gray-500">
                 <span v-if="p.priceUsd != null" class="mr-2 font-bold text-gray-800">{{ priceLabel(p.priceUsd) }}</span>
                 💬 {{ p.commentCount }} {{ p.commentCount === 1 ? 'respuesta' : 'respuestas' }}
+                <span v-if="p.interestCount" class="ml-2">🙋 {{ interestCountLabel(p.interestCount) }}</span>
               </p>
               </div>
             </NuxtLink>
@@ -163,7 +164,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useApi } from '~/composables/core/useApi'
 import { useAuth } from '~/composables/auth/useAuth'
 import { useAssetUrl } from '~/composables/core/useAssetUrl'
-import { POST_TYPES, PILOT_MUNICIPALITY, lifecycle, priceLabel, timeAgo, typeMeta, type PostType } from '~/utils/community'
+import { POST_TYPES, PILOT_MUNICIPALITY, interestCountLabel, lifecycle, priceLabel, timeAgo, typeMeta, type PostType } from '~/utils/community'
 import { getApiErrorMessage } from '~/composables/core/useApiErrors'
 import ZoneAlerts from '~/components/community/ZoneAlerts.vue'
 
@@ -177,7 +178,7 @@ interface Post {
   id: string; type: PostType; title: string; body: string | null; priceUsd: number | null
   municipality: string; parish: string | null; createdAt: string; authorName: string; commentCount: number
   photos?: string[]
-  status?: string; expiresAt?: string | null; canRenew?: boolean
+  status?: string; expiresAt?: string | null; canRenew?: boolean; interestCount?: number
 }
 
 const TONE_CLASS = {

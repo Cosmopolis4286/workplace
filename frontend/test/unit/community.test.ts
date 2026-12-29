@@ -109,3 +109,19 @@ describe('lifecycle', () => {
     expect(lifecycle({ status: 'OPEN' }, now).label).toBe('Activa')
   })
 })
+
+import { interestCountLabel, interestLabel } from '../../utils/community'
+
+describe('yo también', () => {
+  it('solo pedidos y avisos lo admiten', () => {
+    expect(interestLabel('NEED')).toBe('Yo también lo necesito')
+    expect(interestLabel('NOTICE')).toBe('A mí también me afecta')
+    expect(interestLabel('SELL')).toBeNull()
+    expect(interestLabel('OFFER')).toBeNull()
+  })
+  it('cuenta en singular y plural, y calla si es cero', () => {
+    expect(interestCountLabel(0)).toBe('')
+    expect(interestCountLabel(1)).toBe('1 vecino más')
+    expect(interestCountLabel(4)).toBe('4 vecinos más')
+  })
+})

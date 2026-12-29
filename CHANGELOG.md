@@ -4,6 +4,12 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Nexo Comunidad: «Yo también» en pedidos y avisos (2026-12-29)
+- En un **pedido** («Necesito…») aparece **🙋 Yo también lo necesito** y en un **aviso** **A mí también me afecta**: un toque suma tu interés sin escribir un comentario, y otro lo quita. Se ve cuántos vecinos se sumaron («3 vecinos más») en el detalle y en la lista de Nexo. Sin sesión, el botón lleva a iniciar sesión.
+- Una vez por persona y publicación; no se puede en lo propio, en otros tipos (ofertas, ventas, perdidos, recomendaciones), ni en lo cerrado, vencido o en revisión.
+- Al autor se le avisa solo en hitos (1, 5, 10, 25 y 50 vecinos) para no llenarlo de notificaciones, y sumar, quitar y volver a sumar no repite el aviso.
+- API: `PUT /community/posts/:id/interest` con `{ on }`; el detalle trae `interested` e `interestCount` y la lista `interestCount`. Migración `20261229170000_community_interest`.
+
 ### Directorio útil: aviso de datos viejos y «Reportar un dato malo» (2026-12-29)
 - **Fecha de verificación:** cada lugar guarda cuándo el equipo confirmó por última vez que su dato sigue vigente (al cargarlo, al corregir un dato, o con el botón nuevo «Marcar verificado»). Cambiar solo el turno o el orden no cuenta.
 - **Datos viejos:** un lugar sin verificar nunca, o hace más de **90 días** (farmacias, salud, emergencias) o **180 días** (el resto), queda «Por revisar». El público ve «⚠️ Este dato lleva tiempo sin revisarse: confirma antes de ir» y «Verificado hace 3 semanas»; el equipo ve la etiqueta y un filtro «Solo lo que hay que revisar».
