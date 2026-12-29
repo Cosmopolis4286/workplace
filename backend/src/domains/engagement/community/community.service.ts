@@ -32,6 +32,8 @@ import {
   existingCommunityPhotos,
   expiryFor,
   INTEREST_MILESTONES,
+  isSeeking,
+  SEEKING_AFTER_HOURS,
   INTEREST_TYPES,
   renewableNow,
   RENEW_BEFORE_DAYS,
@@ -230,6 +232,12 @@ export class CommunityService {
       authorName: publicName(p.author.firstName),
       commentCount: p._count?.comments ?? 0,
       interestCount: p._count?.interests ?? 0,
+      seeking: isSeeking({
+        type: p.type,
+        status: p.status,
+        createdAt: p.createdAt,
+        commentCount: p._count?.comments ?? 0,
+      }),
     };
   }
 
@@ -239,6 +247,7 @@ export class CommunityService {
     type?: CommunityPostType;
     cursor?: string;
     q?: string;
+    seeking?: boolean;
   }) {
     if (!(await this.isEnabled()))
       return { enabled: false, data: [], nextCursor: null };
@@ -259,6 +268,15 @@ export class CommunityService {
       ...(query.municipality ? { municipality: query.municipality } : {}),
       ...(query.parish ? { parish: query.parish } : {}),
       ...(query.type ? { type: query.type } : {}),
+      ...(query.seeking
+        ? {
+            type: CommunityPostType.NEED,
+            createdAt: {
+              lte: new Date(Date.now() - SEEKING_AFTER_HOURS * 3_600_000),
+            },
+            comments: { none: { hidden: false } },
+          }
+        : {}),
     };
     const rows = await this.prisma.communityPost.findMany({
       where,

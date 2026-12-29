@@ -19,6 +19,7 @@
         <div class="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
           <div class="flex flex-wrap items-center gap-2 text-xs text-gray-500">
             <span class="rounded-full bg-gray-100 px-2 py-0.5 font-semibold text-gray-700">{{ typeMeta(post.type).emoji }} {{ typeMeta(post.type).label }}</span>
+            <span v-if="post.seeking" class="rounded-full bg-amber-100 px-2 py-0.5 font-semibold text-amber-800">👀 Se busca</span>
             <span>
               <NuxtLink :to="`/nexo/vecino/${post.authorId}`" class="font-semibold underline">{{ post.authorName }}</NuxtLink>
               <span v-if="tierLabel(post.authorTier)" class="ml-1 rounded-full bg-green-50 px-1.5 py-0.5 text-[10px] font-semibold text-green-700">{{ tierLabel(post.authorTier) }}</span>
@@ -135,7 +136,7 @@ interface PostDetail {
   municipality: string; parish: string | null; status: string; createdAt: string; authorName: string
   isAuthor: boolean; reviewReason: string | null; whatsapp: string | null
   expiresAt?: string | null; canRenew?: boolean
-  interested?: boolean; interestCount?: number
+  interested?: boolean; interestCount?: number; seeking?: boolean
   authorId: string; authorTier: HelpfulTier; following: boolean; photos: string[]
   comments: { id: string; body: string; createdAt: string; authorId: string; authorName: string; authorTier: HelpfulTier; helpful: boolean; mine: boolean }[]
 }

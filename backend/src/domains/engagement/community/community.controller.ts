@@ -70,9 +70,11 @@ export class PublicCommunityController {
     @Query('parish') parish?: string,
     @Query('type') type?: string,
     @Query('cursor') cursor?: string,
-    @Query('q') q?: string
+    @Query('q') q?: string,
+    @Query('seeking') seeking?: string
   ) {
     return this.community.feed({
+      seeking: seeking === '1' || seeking === 'true',
       q: q?.trim().slice(0, 80) || undefined,
       municipality: municipality?.slice(0, 80) || undefined,
       parish: parish?.slice(0, 80) || undefined,

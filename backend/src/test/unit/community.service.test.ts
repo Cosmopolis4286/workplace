@@ -881,6 +881,55 @@ describe('CommunityService', () => {
     });
   });
 
+  describe('«Se busca»', () => {
+    const old = new Date(Date.now() - 49 * 3_600_000);
+    const fresh = new Date(Date.now() - 5 * 3_600_000);
+    const row = (over: any = {}) => ({
+      id: 'p1',
+      type: 'NEED',
+      title: 't',
+      body: null,
+      priceUsd: null,
+      municipality: 'C',
+      parish: null,
+      status: 'OPEN',
+      photos: [],
+      createdAt: old,
+      author: { firstName: 'Ana' },
+      _count: { comments: 0, interests: 0 },
+      ...over,
+    });
+
+    it('marca como «se busca» el pedido de más de 48 h sin respuestas', async () => {
+      const { service, prisma } = build();
+      prisma.communityPost.findMany.mockResolvedValue([
+        row(),
+        row({ id: 'p2', createdAt: fresh }),
+        row({ id: 'p3', _count: { comments: 2, interests: 0 } }),
+        row({ id: 'p4', type: 'OFFER' }),
+      ]);
+      const res = await service.feed({});
+      expect(res.data.map((p: any) => p.seeking)).toEqual([
+        true,
+        false,
+        false,
+        false,
+      ]);
+    });
+
+    it('el filtro pide pedidos viejos sin respuestas visibles', async () => {
+      const { service, prisma } = build();
+      prisma.communityPost.findMany.mockResolvedValue([]);
+      await service.feed({ seeking: true, type: 'SELL' as any });
+      const where = prisma.communityPost.findMany.mock.calls[0][0].where;
+      expect(where.type).toBe('NEED');
+      expect(where.comments).toEqual({ none: { hidden: false } });
+      expect(where.createdAt.lte.getTime()).toBeLessThan(
+        Date.now() - 47 * 3_600_000
+      );
+    });
+  });
+
   describe('buscar en el feed', () => {
     it('cada palabra debe estar en el título o el detalle, con o sin tilde', async () => {
       const { service, prisma } = build();

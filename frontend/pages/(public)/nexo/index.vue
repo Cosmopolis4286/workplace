@@ -90,7 +90,7 @@
         <div v-if="!followingOnly && !mineOnly" class="flex flex-wrap gap-2 mb-4" role="group" aria-label="Tipo de publicación">
           <button
             class="px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors"
-            :class="!type ? 'bg-gray-900 text-white border-gray-900' : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'"
+            :class="!type && !seeking ? 'bg-gray-900 text-white border-gray-900' : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'"
             @click="setType('')"
           >Todo</button>
           <button
@@ -100,7 +100,15 @@
             :aria-pressed="type === t.value"
             @click="setType(t.value)"
           >{{ t.emoji }} {{ t.label }}</button>
+          <button
+            class="px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors"
+            :class="seeking ? 'bg-amber-500 text-white border-amber-500' : 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100'"
+            :aria-pressed="seeking"
+            title="Pedidos que llevan más de 2 días sin respuesta"
+            @click="setSeeking"
+          >👀 Se busca</button>
         </div>
+        <p v-if="seeking" class="-mt-2 mb-4 text-xs text-gray-500">Pedidos de {{ zone }} que llevan más de 2 días sin respuesta. Si puedes ayudar, entra y responde.</p>
 
         <div v-if="error" class="rounded-xl bg-amber-50 border border-amber-100 p-4 text-sm text-amber-800 mb-4">
           No pudimos cargar las publicaciones. Revisa tu conexión.
@@ -118,6 +126,7 @@
             <button class="underline font-semibold" @click="clearSearch">Quitar búsqueda</button> o publícalo tú para que te respondan.
           </template>
           <template v-else-if="followingOnly">Todavía no sigues a nadie o no han publicado. Entra a una publicación y toca «Seguir» en el vecino que te sirva.</template>
+          <template v-else-if="seeking">No hay pedidos sin respuesta en {{ zone }}. ¡Buena señal!</template>
           <template v-else>Todavía no hay publicaciones{{ type ? ' de este tipo' : '' }} en {{ zone }}. ¡Sé el primero en publicar algo útil!</template>
         </p>
 
@@ -128,6 +137,7 @@
               <div class="min-w-0 flex-1">
               <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-gray-500">
                 <span class="flex-shrink-0 whitespace-nowrap rounded-full bg-gray-100 px-2 py-0.5 font-semibold text-gray-700">{{ typeMeta(p.type).emoji }} {{ typeMeta(p.type).label }}</span>
+                <span v-if="p.seeking" class="flex-shrink-0 whitespace-nowrap rounded-full bg-amber-100 px-2 py-0.5 font-semibold text-amber-800">👀 Se busca</span>
                 <span>{{ p.authorName }} · {{ [p.parish, p.municipality].filter(Boolean).join(', ') }} · {{ timeAgo(p.createdAt) }}</span>
               </div>
               <h2 class="mt-1.5 font-bold text-gray-900">{{ p.title }}</h2>
@@ -178,7 +188,7 @@ interface Post {
   id: string; type: PostType; title: string; body: string | null; priceUsd: number | null
   municipality: string; parish: string | null; createdAt: string; authorName: string; commentCount: number
   photos?: string[]
-  status?: string; expiresAt?: string | null; canRenew?: boolean; interestCount?: number
+  status?: string; expiresAt?: string | null; canRenew?: boolean; interestCount?: number; seeking?: boolean
 }
 
 const TONE_CLASS = {
@@ -211,6 +221,7 @@ const zone = ref(PILOT_MUNICIPALITY)
 const zoneInput = ref('')
 const editZone = ref(false)
 const type = ref<PostType | ''>('')
+const seeking = ref(false)
 const items = ref<Post[]>([])
 const nextCursor = ref<string | null>(null)
 const today = ref<Today | null>(null)
@@ -237,6 +248,7 @@ async function load(reset: boolean) {
     }
     const params = new URLSearchParams(followingOnly.value ? {} : { municipality: zone.value })
     if (type.value && !followingOnly.value) params.set('type', type.value)
+    if (seeking.value && !followingOnly.value) params.set('seeking', '1')
     if (q.value && !followingOnly.value) params.set('q', q.value)
     if (!reset && nextCursor.value) params.set('cursor', nextCursor.value)
     const path = followingOnly.value ? '/community/following' : '/public/community/feed'
@@ -260,7 +272,8 @@ async function loadToday() {
   }
 }
 
-function setType(t: PostType | '') { type.value = t; load(true) }
+function setType(t: PostType | '') { type.value = t; seeking.value = false; load(true) }
+function setSeeking() { seeking.value = !seeking.value; type.value = ''; load(true) }
 function setScope(onlyFollowing: boolean) { followingOnly.value = onlyFollowing; mineOnly.value = false; load(true) }
 function setMine() { mineOnly.value = true; followingOnly.value = false; load(true) }
 function applySearch() { q.value = searchInput.value.trim(); load(true) }

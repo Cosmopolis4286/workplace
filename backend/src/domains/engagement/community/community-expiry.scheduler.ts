@@ -18,5 +18,11 @@ export class CommunityExpiryScheduler {
     } catch (error) {
       this.logger.error('Falló el recordatorio de vencimiento de Nexo', error);
     }
+    try {
+      const nudged = await this.expiry.nudgeSeeking();
+      if (nudged) this.logger.log(`Pedidos «Se busca» avisados: ${nudged}`);
+    } catch (error) {
+      this.logger.error('Falló el aviso de «Se busca» de Nexo', error);
+    }
   }
 }
