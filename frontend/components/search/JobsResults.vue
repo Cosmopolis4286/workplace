@@ -29,8 +29,15 @@
       </div>
     </div>
 
-    <div v-if="canViewApplications" class="flex justify-end mb-3">
+    <div class="flex justify-end gap-2 mb-3">
+      <NuxtLink
+        to="/job-alerts"
+        class="text-xs font-bold text-emerald-700 border border-emerald-200 bg-white hover:bg-emerald-50 rounded-xl px-3 py-2 transition-colors"
+      >
+        Mis alertas
+      </NuxtLink>
       <button
+        v-if="canViewApplications"
         type="button"
         class="text-xs font-bold text-emerald-700 border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 rounded-xl px-3 py-2 transition-colors"
         @click="$emit('open-my-applications')"

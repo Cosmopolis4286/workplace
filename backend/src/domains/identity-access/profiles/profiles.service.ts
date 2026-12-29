@@ -16,6 +16,7 @@ import {
   removeReviewPhotos,
 } from '../../../common/utils/review-photos.util';
 import { assertBusinessText } from '../../../common/utils/business-text.util';
+import { publicTextProblem } from '../../../common/utils/content-screen.util';
 import { CreatePostDto } from './dto/create-post.dto';
 import { CreateReviewDto } from './dto/create-review.dto';
 import { CreateCommentDto } from './dto/create-comment.dto';
@@ -31,6 +32,17 @@ const avgResponseCacheKey = (providerId: string) =>
 
 @Injectable()
 export class ProfilesService {
+  /** Rechaza el texto público (reseñas, respuestas, comentarios) que no cumple las normas. */
+  private assertCleanText(text: string | null | undefined) {
+    const problem = text
+      ? publicTextProblem(
+          text,
+          'Evita temas políticos o religiosos: aquí se habla de productos, servicios y atención.'
+        )
+      : null;
+    if (problem) throw new BadRequestException(problem);
+  }
+
   constructor(
     private prisma: PrismaService,
     private notifications: NotificationsService,
@@ -508,6 +520,7 @@ export class ProfilesService {
   }
 
   async createReview(authorId: string, dto: CreateReviewDto) {
+    this.assertCleanText(dto.comment);
     if (authorId === dto.targetId) {
       throw new BadRequestException('No puedes reseñarte a ti mismo');
     }
@@ -682,6 +695,7 @@ export class ProfilesService {
     reviewId: string,
     dto: RespondReviewDto
   ) {
+    this.assertCleanText(dto.response);
     const review = await this.prisma.review.findUnique({
       where: { id: reviewId },
     });
@@ -901,6 +915,7 @@ export class ProfilesService {
   }
 
   async createComment(postId: string, userId: string, dto: CreateCommentDto) {
+    this.assertCleanText(dto.content);
     const post = await this.prisma.post.findUnique({ where: { id: postId } });
     if (!post) throw new NotFoundException('Publicación no encontrada');
 
