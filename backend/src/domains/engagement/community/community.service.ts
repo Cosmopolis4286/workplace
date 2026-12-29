@@ -15,6 +15,7 @@ import {
   Prisma,
 } from '@prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { CommunityAlertsService } from './community-alerts.service';
 import {
   accentVariants,
   searchTokens,
@@ -69,7 +70,8 @@ export class CommunityService {
     private readonly prisma: PrismaService,
     @Inject(NOTIFICATIONS_FACADE)
     private readonly notifications: NotificationsFacade,
-    @Inject('AUDIT_SERVICE') private readonly audit: AuditLogger
+    @Inject('AUDIT_SERVICE') private readonly audit: AuditLogger,
+    private readonly alerts: CommunityAlertsService
   ) {}
 
   // ── Interruptor ──────────────────────────────────────────────────────────
@@ -169,8 +171,16 @@ export class CommunityService {
         expiresAt: expiryFor(dto.type),
       },
     });
-    if (!reviewReason) this.notifyFollowers(userId, post.id, post.title);
-    else this.notifyCaptains(municipality, parish, reviewReason);
+    if (!reviewReason) {
+      this.notifyFollowers(userId, post.id, post.title);
+      this.alerts.notifyNewPost({
+        id: post.id,
+        title: post.title,
+        body: post.body,
+        municipality,
+        authorId: userId,
+      });
+    } else this.notifyCaptains(municipality, parish, reviewReason);
     return {
       data: { id: post.id, status: post.status, inReview: !!reviewReason },
     };
@@ -977,6 +987,7 @@ export class CommunityService {
         status: true,
         authorId: true,
         title: true,
+        body: true,
         photos: true,
         municipality: true,
         parish: true,
@@ -1003,6 +1014,15 @@ export class CommunityService {
     if (approve) {
       // Quitar los reportes viejos evita que vuelva a revisión por los mismos.
       await this.prisma.communityReport.deleteMany({ where: { postId } });
+      // Recién ahora se hace visible: ahí es cuando les sirve a quienes guardaron una alerta.
+      if (post.status === CommunityPostStatus.REVIEW)
+        this.alerts.notifyNewPost({
+          id: post.id,
+          title: post.title,
+          body: post.body,
+          municipality: post.municipality,
+          authorId: post.authorId,
+        });
     }
     await this.audit.log({
       userId: adminId,
