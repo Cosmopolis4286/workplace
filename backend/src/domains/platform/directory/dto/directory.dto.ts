@@ -1,4 +1,4 @@
-import { UsefulPlaceCategory } from '@prisma/client';
+import { UsefulPlaceCategory, UsefulPlaceReportReason } from '@prisma/client';
 import {
   ArrayMaxSize,
   ArrayMinSize,
@@ -145,6 +145,17 @@ export class QueryDirectoryDto {
   @IsOptional()
   @IsString()
   onDuty?: string;
+}
+
+export class ReportUsefulPlaceDto {
+  @IsEnum(UsefulPlaceReportReason)
+  reason!: UsefulPlaceReportReason;
+
+  // Detalle opcional para el equipo («ahora es 0287-…», «cerró en noviembre»).
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  comment?: string;
 }
 
 /** Máximo de filas por importación (el directorio entero admite 300). */

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { PLACE_CATEGORIES, caracasInputToIso, categoryLabel, isoToCaracasInput, onDutyLabel, telHref, whatsappHref } from '../../utils/directory'
+import { PLACE_CATEGORIES, PLACE_REPORT_REASONS, caracasInputToIso, categoryLabel, isoToCaracasInput, onDutyLabel, reportReasonLabel, telHref, verifiedLabel, whatsappHref } from '../../utils/directory'
 
 describe('telHref', () => {
   it('deja solo dígitos y +', () => {
@@ -45,5 +45,25 @@ describe('hora de Caracas en el formulario', () => {
     expect(caracasInputToIso('')).toBeNull()
     expect(caracasInputToIso('basura')).toBeNull()
     expect(isoToCaracasInput(null)).toBe('')
+  })
+})
+
+describe('verifiedLabel y motivos de aviso', () => {
+  const now = new Date('2026-12-29T12:00:00Z').getTime()
+  const ago = (d: number) => new Date(now - d * 86400000).toISOString()
+
+  it('dice hace cuánto se verificó, en la unidad que se entiende', () => {
+    expect(verifiedLabel(null, now)).toBe('Sin verificar')
+    expect(verifiedLabel(ago(0), now)).toBe('Verificado hoy')
+    expect(verifiedLabel(ago(1), now)).toBe('Verificado hace 1 día')
+    expect(verifiedLabel(ago(4), now)).toBe('Verificado hace 4 días')
+    expect(verifiedLabel(ago(7), now)).toBe('Verificado hace 1 semana')
+    expect(verifiedLabel(ago(21), now)).toBe('Verificado hace 3 semanas')
+    expect(verifiedLabel(ago(95), now)).toBe('Verificado hace 3 meses')
+  })
+
+  it('cada motivo tiene su texto', () => {
+    expect(reportReasonLabel('CLOSED')).toBe('Ya cerró o no existe')
+    expect(PLACE_REPORT_REASONS.map((r) => r.value)).toEqual(['WRONG_PHONE', 'CLOSED', 'WRONG_ADDRESS', 'WRONG_HOURS', 'OTHER'])
   })
 })

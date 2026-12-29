@@ -53,6 +53,7 @@ describe('DirectoryService.importPlaces', () => {
       isActive: true,
       sortOrder: 0,
     });
+    expect(data[0].lastVerifiedAt).toBeInstanceOf(Date);
   });
 
   it('sin filas nuevas no toca la base', async () => {

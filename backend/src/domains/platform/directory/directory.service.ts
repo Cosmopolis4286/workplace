@@ -1,3 +1,4 @@
+import { createHash } from 'crypto';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
@@ -6,6 +7,7 @@ import { PrismaService } from '../../../prisma/prisma.service';
 import {
   CreateUsefulPlaceDto,
   QueryDirectoryDto,
+  ReportUsefulPlaceDto,
   UpdateUsefulPlaceDto,
 } from './dto/directory.dto';
 
@@ -21,6 +23,41 @@ const CATEGORY_ORDER: string[] = [
   'BANK',
   'OTHER',
 ];
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+// Plazo para volver a verificar un dato: lo que puede costar caro si está mal
+// (farmacias, salud, emergencias) se revisa más seguido.
+const STALE_DAYS: Record<string, number> = {
+  PHARMACY: 90,
+  HEALTH: 90,
+  EMERGENCY: 90,
+};
+const STALE_DAYS_DEFAULT = 180;
+// Con tantos avisos abiertos en un mismo lugar ya no se guardan más.
+const MAX_OPEN_REPORTS_PER_PLACE = 30;
+const MAX_OPEN_REPORTS_LISTED = 5;
+
+/** «Por revisar»: nunca verificado o verificado hace más del plazo de su categoría. */
+export function isStale(
+  place: Pick<UsefulPlace, 'category' | 'lastVerifiedAt'>,
+  now: Date
+): boolean {
+  if (!place.lastVerifiedAt) return true;
+  const limit = STALE_DAYS[place.category] ?? STALE_DAYS_DEFAULT;
+  return now.getTime() - place.lastVerifiedAt.getTime() > limit * DAY_MS;
+}
+
+// Campos que, si el equipo los edita, cuentan como haber revisado el dato.
+const VERIFYING_FIELDS = [
+  'name',
+  'category',
+  'phone',
+  'whatsapp',
+  'address',
+  'area',
+  'hours',
+  'notes',
+] as const;
 
 /** Texto limpio: recorta y deja null lo vacío (así «borrar» un campo lo quita). */
 function clean(value: string | null | undefined): string | null | undefined {
@@ -95,17 +132,114 @@ export class DirectoryService {
       where,
       take: MAX_PLACES,
     });
-    let data = sortPlaces(rows, now);
+    let data = sortPlaces(rows, now).map((p) => ({
+      ...p,
+      stale: isStale(p, now),
+    }));
     if (query.onDuty === '1' || query.onDuty === 'true') {
       data = data.filter((p) => p.onDuty);
     }
     return { data };
   }
 
-  /** Para el equipo: incluye lo desactivado. */
+  /** Para el equipo: incluye lo desactivado, con «por revisar» y los avisos abiertos. */
   async listAll(now = new Date()) {
-    const rows = await this.prisma.usefulPlace.findMany({ take: MAX_PLACES });
-    return { data: sortPlaces(rows, now) };
+    const [rows, open] = await Promise.all([
+      this.prisma.usefulPlace.findMany({ take: MAX_PLACES }),
+      this.prisma.usefulPlaceReport.findMany({
+        where: { resolvedAt: null },
+        orderBy: { createdAt: 'desc' },
+        select: {
+          id: true,
+          placeId: true,
+          reason: true,
+          comment: true,
+          createdAt: true,
+        },
+        take: 1000,
+      }),
+    ]);
+    const byPlace = new Map<string, typeof open>();
+    for (const r of open) {
+      byPlace.set(r.placeId, [...(byPlace.get(r.placeId) ?? []), r]);
+    }
+    const data = sortPlaces(rows, now)
+      .map((p) => {
+        const reports = byPlace.get(p.id) ?? [];
+        return {
+          ...p,
+          stale: isStale(p, now),
+          openReportsCount: reports.length,
+          openReports: reports.slice(0, MAX_OPEN_REPORTS_LISTED),
+        };
+      })
+      // Lo que tiene avisos abiertos primero (sort estable: conserva el resto del orden).
+      .sort((a, b) => b.openReportsCount - a.openReportsCount);
+    return { data };
+  }
+
+  /** El equipo confirma que el dato sigue vigente: sella la fecha y cierra los avisos abiertos. */
+  async verify(id: string, now = new Date()) {
+    const exists = await this.prisma.usefulPlace.findUnique({
+      where: { id },
+      select: { id: true },
+    });
+    if (!exists) throw new NotFoundException('Lugar no encontrado');
+    const [place] = await this.prisma.$transaction([
+      this.prisma.usefulPlace.update({
+        where: { id },
+        data: { lastVerifiedAt: now },
+      }),
+      this.prisma.usefulPlaceReport.updateMany({
+        where: { placeId: id, resolvedAt: null },
+        data: { resolvedAt: now },
+      }),
+    ]);
+    return place;
+  }
+
+  /**
+   * Aviso de un visitante (sin cuenta). No se guarda la IP, solo un hash para
+   * no contar dos veces el mismo aviso de la misma persona; el resultado es
+   * siempre «ok» para no revelar si ya había uno.
+   */
+  async report(id: string, dto: ReportUsefulPlaceDto, ip: string) {
+    const place = await this.prisma.usefulPlace.findFirst({
+      where: { id, isActive: true },
+      select: { id: true },
+    });
+    if (!place) throw new NotFoundException('Lugar no encontrado');
+
+    const reporterKey = createHash('sha256')
+      .update(`directory-report:${ip}`)
+      .digest('hex')
+      .slice(0, 24);
+
+    const [same, total] = await Promise.all([
+      this.prisma.usefulPlaceReport.findFirst({
+        where: {
+          placeId: id,
+          reporterKey,
+          reason: dto.reason,
+          resolvedAt: null,
+        },
+        select: { id: true },
+      }),
+      this.prisma.usefulPlaceReport.count({
+        where: { placeId: id, resolvedAt: null },
+      }),
+    ]);
+    if (!same && total < MAX_OPEN_REPORTS_PER_PLACE) {
+      await this.prisma.usefulPlaceReport.create({
+        data: {
+          placeId: id,
+          reason: dto.reason,
+          comment: clean(dto.comment) ?? null,
+          reporterKey,
+        },
+      });
+    }
+    return { ok: true };
   }
 
   private toCreateData(dto: CreateUsefulPlaceDto) {
@@ -121,6 +255,8 @@ export class DirectoryService {
       onDutyUntil: dto.onDutyUntil ? new Date(dto.onDutyUntil) : null,
       isActive: dto.isActive ?? true,
       sortOrder: dto.sortOrder ?? 0,
+      // Quien lo carga (a mano o desde una hoja) lo está dando por bueno ese día.
+      lastVerifiedAt: new Date(),
     };
   }
 
@@ -213,6 +349,10 @@ export class DirectoryService {
               : null,
         isActive: dto.isActive,
         sortOrder: dto.sortOrder,
+        // Corregir un dato es haberlo revisado; cambiar solo el turno u el orden, no.
+        ...(VERIFYING_FIELDS.some((f) => dto[f] !== undefined)
+          ? { lastVerifiedAt: new Date() }
+          : {}),
       },
     });
   }

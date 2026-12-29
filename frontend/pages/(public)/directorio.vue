@@ -49,6 +49,9 @@
           <p v-if="p.address" class="text-sm text-gray-700 mt-2">📍 {{ p.address }}</p>
           <p v-if="p.hours" class="text-sm text-gray-700 mt-1">🕒 {{ p.hours }}</p>
           <p v-if="p.notes" class="text-xs text-gray-500 mt-1">{{ p.notes }}</p>
+          <p class="text-[11px] mt-2" :class="p.stale ? 'text-amber-700' : 'text-gray-400'">
+            <template v-if="p.stale">⚠️ Este dato lleva tiempo sin revisarse: confirma antes de ir. · </template>{{ verifiedLabel(p.lastVerifiedAt) }}
+          </p>
           <div v-if="p.phone || p.whatsapp" class="flex flex-wrap gap-2 mt-3">
             <a v-if="p.phone" :href="telHref(p.phone)" class="rounded-lg bg-gray-900 text-white text-xs font-semibold px-3 py-2">📞 Llamar {{ p.phone }}</a>
             <a
@@ -56,9 +59,28 @@
               class="rounded-lg bg-green-600 text-white text-xs font-semibold px-3 py-2"
             >💬 WhatsApp</a>
           </div>
+
+          <button
+            v-if="reportedId !== p.id"
+            class="mt-3 text-[11px] text-gray-400 hover:text-workplace-red underline"
+            @click="openReport(p.id)"
+          >Reportar un dato malo</button>
+          <p v-else-if="reportDone" class="mt-3 text-xs text-green-700">¡Gracias! Avisamos al equipo para que lo revise.</p>
+
+          <form v-if="reportingId === p.id" class="mt-2 rounded-lg bg-gray-50 border border-gray-200 p-3 space-y-2" @submit.prevent="sendReport(p.id)">
+            <select v-model="reportReason" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs">
+              <option v-for="r in PLACE_REPORT_REASONS" :key="r.value" :value="r.value">{{ r.label }}</option>
+            </select>
+            <input v-model="reportComment" maxlength="200" placeholder="Detalle (opcional): el número correcto, desde cuándo…" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs" />
+            <p v-if="reportError" class="text-xs text-red-600">{{ reportError }}</p>
+            <div class="flex gap-2">
+              <button type="submit" :disabled="reporting" class="rounded-lg bg-gray-900 text-white text-xs font-semibold px-3 py-1.5 disabled:opacity-50">{{ reporting ? 'Enviando…' : 'Enviar aviso' }}</button>
+              <button type="button" class="rounded-lg border border-gray-300 text-xs px-3 py-1.5" @click="reportingId = null">Cancelar</button>
+            </div>
+          </form>
         </li>
       </ul>
-      <p class="text-xs text-gray-400 mt-6">Los datos los mantiene el equipo de WorkPlace. Si algo cambió, avísanos desde el botón de reportar.</p>
+      <p class="text-xs text-gray-400 mt-6">Los datos los mantiene el equipo de WorkPlace. Si algo cambió, avísanos con «Reportar un dato malo».</p>
     </div>
   </NuxtLayout>
 </template>
@@ -68,7 +90,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useApi } from '~/composables/core/useApi'
 import { useAuth } from '~/composables/auth/useAuth'
 import { getApiErrorMessage } from '~/composables/core/useApiErrors'
-import { PLACE_CATEGORIES, categoryLabel, onDutyLabel, telHref, whatsappHref, type PlaceCategory, type UsefulPlace } from '~/utils/directory'
+import { PLACE_CATEGORIES, PLACE_REPORT_REASONS, categoryLabel, onDutyLabel, telHref, verifiedLabel, whatsappHref, type PlaceCategory, type ReportReason, type UsefulPlace } from '~/utils/directory'
 
 definePageMeta({ layout: false })
 useHead({
@@ -76,7 +98,7 @@ useHead({
   meta: [{ name: 'description', content: 'Farmacias de turno, emergencias, servicios y oficinas de tu zona con teléfono y horario.' }],
 })
 
-const { get } = useApi()
+const { get, post } = useApi()
 const { isAuthenticated } = useAuth()
 const layout = computed(() => (isAuthenticated.value ? 'default' : 'public'))
 
@@ -117,6 +139,37 @@ function setCategory(c: PlaceCategory | null) {
 function toggleOnDuty() {
   onDutyOnly.value = !onDutyOnly.value
   load()
+}
+
+// ─── Reportar un dato malo ───
+const reportingId = ref<string | null>(null)
+const reportedId = ref<string | null>(null)
+const reportDone = ref(false)
+const reportReason = ref<ReportReason>('WRONG_PHONE')
+const reportComment = ref('')
+const reporting = ref(false)
+const reportError = ref<string | null>(null)
+
+function openReport(id: string) {
+  reportingId.value = id
+  reportReason.value = 'WRONG_PHONE'
+  reportComment.value = ''
+  reportError.value = null
+}
+
+async function sendReport(id: string) {
+  reporting.value = true
+  reportError.value = null
+  try {
+    await post(`/directory/${id}/report`, { reason: reportReason.value, comment: reportComment.value.trim() || undefined })
+    reportedId.value = id
+    reportDone.value = true
+    reportingId.value = null
+  } catch (e) {
+    reportError.value = getApiErrorMessage(e, 'No pudimos enviar el aviso. Inténtalo de nuevo.')
+  } finally {
+    reporting.value = false
+  }
 }
 
 onMounted(load)

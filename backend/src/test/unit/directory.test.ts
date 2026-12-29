@@ -74,6 +74,7 @@ describe('DirectoryService', () => {
       update: jest.fn().mockResolvedValue({}),
       delete: jest.fn().mockResolvedValue({}),
     },
+    usefulPlaceReport: { findMany: jest.fn().mockResolvedValue([]) },
   };
   const service = new DirectoryService(prisma);
   beforeEach(() => {
