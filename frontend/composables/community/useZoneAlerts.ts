@@ -19,12 +19,12 @@ export function useZoneAlerts() {
     } catch { /* es un extra: sin lista, Nexo sigue funcionando */ }
   }
 
-  async function save(query: string, municipality: string): Promise<boolean> {
+  async function save(query: string, municipality: string, parish = ''): Promise<boolean> {
     if (saving.value) return false
     saving.value = true
     error.value = ''
     try {
-      await api.post('/community/alerts', { query, municipality })
+      await api.post('/community/alerts', { query, municipality, ...(parish.trim() ? { parish: parish.trim() } : {}) })
       await load()
       return true
     } catch (e: unknown) {

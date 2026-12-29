@@ -28,6 +28,7 @@ export interface AlertablePost {
   title: string;
   body: string | null;
   municipality: string;
+  parish?: string | null;
   authorId: string;
 }
 
@@ -54,6 +55,7 @@ const alertSelect = {
   id: true,
   query: true,
   municipality: true,
+  parish: true,
   createdAt: true,
 } as const;
 
@@ -76,7 +78,12 @@ export class CommunityAlertsService {
   }
 
   /** Idempotente: guardar dos veces la misma búsqueda en la misma zona devuelve la que ya existe. */
-  async create(userId: string, rawQuery: string, rawMunicipality: string) {
+  async create(
+    userId: string,
+    rawQuery: string,
+    rawMunicipality: string,
+    rawParish = ''
+  ) {
     const query = normalizeAlertQuery(rawQuery);
     const municipality = rawMunicipality.replace(/\s+/g, ' ').trim();
     if (
@@ -88,8 +95,19 @@ export class CommunityAlertsService {
       );
     if (!municipality || municipality.length > COMMUNITY_ALERT_MAX)
       throw new BadRequestException('Indica la zona de la alerta.');
+    // Vacío = todo el municipio.
+    const parish = (rawParish ?? '').replace(/\s+/g, ' ').trim();
+    if (parish.length > COMMUNITY_ALERT_MAX)
+      throw new BadRequestException('La parroquia es demasiado larga.');
     const existing = await this.prisma.communityAlert.findUnique({
-      where: { userId_municipality_query: { userId, municipality, query } },
+      where: {
+        userId_municipality_parish_query: {
+          userId,
+          municipality,
+          parish,
+          query,
+        },
+      },
       select: alertSelect,
     });
     if (existing) return { data: existing };
@@ -99,7 +117,7 @@ export class CommunityAlertsService {
         `Ya tienes ${COMMUNITY_ALERTS_PER_USER} alertas. Quita una para guardar otra.`
       );
     const data = await this.prisma.communityAlert.create({
-      data: { userId, municipality, query },
+      data: { userId, municipality, parish, query },
       select: alertSelect,
     });
     return { data };
@@ -120,6 +138,20 @@ export class CommunityAlertsService {
           where: {
             municipality: { equals: post.municipality, mode: 'insensitive' },
             userId: { not: post.authorId },
+            // Sin parroquia = todo el municipio; con parroquia, solo si es la de la publicación.
+            OR: [
+              { parish: '' },
+              ...(post.parish?.trim()
+                ? [
+                    {
+                      parish: {
+                        equals: post.parish.trim(),
+                        mode: 'insensitive' as const,
+                      },
+                    },
+                  ]
+                : []),
+            ],
           },
           take: ALERT_CANDIDATES,
           select: { id: true, userId: true, query: true },

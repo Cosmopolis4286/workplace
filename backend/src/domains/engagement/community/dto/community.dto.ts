@@ -148,6 +148,12 @@ export class CommunityAlertDto {
   @MinLength(2)
   @MaxLength(80)
   municipality: string;
+
+  /** Parroquia (opcional): vacío o ausente = todo el municipio. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  parish?: string;
 }
 
 export class ResolveDto {

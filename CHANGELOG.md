@@ -4,6 +4,11 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Nexo Comunidad: alertas por parroquia (2026-12-29)
+- Al crear una alerta en **Mis alertas** se puede indicar una **parroquia** (opcional): «avísame de *plomero* solo en El Triunfo». Sin parroquia, la alerta sigue siendo de todo el municipio, como antes. La lista muestra «El Triunfo, Casacoima».
+- Al publicarse algo, avisa a las alertas del municipio **sin parroquia** y a las de **esa parroquia** (sin importar mayúsculas); una publicación sin parroquia solo avisa a las de todo el municipio. Cada vecino sigue recibiendo un solo aviso por publicación. La misma búsqueda en otra parroquia ya no cuenta como repetida.
+- API: `POST /community/alerts` acepta `parish` (opcional, hasta 80); la lista y las alertas traen `parish`. Migración `20261229180000_community_alert_parish` (columna `parish` con `''` por defecto, así las alertas existentes siguen valiendo para todo el municipio).
+
 ### Nexo Comunidad: página «Mis alertas» (2026-12-29)
 - Nueva página **`/nexo/alertas`** («Mis alertas de Nexo 🔔») con todas las alertas de zona de la persona en un solo lugar: crear una (texto + zona, con la zona de Nexo ya puesta), ver cuándo se creó, **Ver en Nexo** (abre la lista con esa búsqueda y esa zona) y **Quitar** con la confirmación propia de la app. Avisa si ya existe la misma alerta y si se llegó al máximo de 5.
 - En la cabecera de Nexo, quien tiene sesión ve el enlace **🔔 Mis alertas**. Nexo ahora entiende `?q=` y `?zona=` en la dirección.

@@ -61,7 +61,59 @@ describe('CommunityAlertsService', () => {
     await service.create('u1', '  Bombona  GAS ', ' Casacoima ');
     expect(prisma.communityAlert.create).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: { userId: 'u1', municipality: 'Casacoima', query: 'bombona gas' },
+        data: {
+          userId: 'u1',
+          municipality: 'Casacoima',
+          parish: '',
+          query: 'bombona gas',
+        },
+      })
+    );
+  });
+
+  it('guarda la parroquia limpia y la usa para no duplicar', async () => {
+    const { service, prisma } = build();
+    await service.create('u1', 'gas', 'Casacoima', '  El   Triunfo ');
+    expect(prisma.communityAlert.findUnique).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          userId_municipality_parish_query: {
+            userId: 'u1',
+            municipality: 'Casacoima',
+            parish: 'El Triunfo',
+            query: 'gas',
+          },
+        },
+      })
+    );
+    expect(prisma.communityAlert.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: {
+          userId: 'u1',
+          municipality: 'Casacoima',
+          parish: 'El Triunfo',
+          query: 'gas',
+        },
+      })
+    );
+    await expect(
+      service.create('u1', 'gas', 'Casacoima', 'x'.repeat(81))
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('una publicación con parroquia avisa a las del municipio y a las de esa parroquia', async () => {
+    const { service, prisma } = build();
+    prisma.communityAlert.findMany.mockResolvedValue([]);
+    service.notifyNewPost({ ...post, parish: ' El Triunfo ' });
+    await flush();
+    expect(prisma.communityAlert.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          OR: [
+            { parish: '' },
+            { parish: { equals: 'El Triunfo', mode: 'insensitive' } },
+          ],
+        }),
       })
     );
   });
@@ -110,6 +162,7 @@ describe('CommunityAlertsService', () => {
         where: {
           municipality: { equals: 'Casacoima', mode: 'insensitive' },
           userId: { not: 'autor' },
+          OR: [{ parish: '' }],
         },
       })
     );
