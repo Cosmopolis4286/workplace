@@ -9,6 +9,7 @@ import {
   Patch,
   Post,
   Query,
+  Req,
   UseGuards,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
@@ -19,6 +20,7 @@ import { DirectoryService } from './directory.service';
 import {
   CreateUsefulPlaceDto,
   QueryDirectoryDto,
+  ReportUsefulPlaceDto,
   UpdateUsefulPlaceDto,
 } from './dto/directory.dto';
 
@@ -31,6 +33,18 @@ export class DirectoryController {
   @Throttle({ default: { limit: 60, ttl: 60000 } })
   list(@Query() query: QueryDirectoryDto) {
     return this.directory.list(query);
+  }
+
+  // Público, sin cuenta: «este dato está mal». Tope bajo por IP contra abuso.
+  @Post(':id/report')
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
+  report(
+    @Param('id') id: string,
+    @Body() dto: ReportUsefulPlaceDto,
+    @Req() req: { ip?: string }
+  ) {
+    return this.directory.report(id, dto, req.ip ?? 'unknown');
   }
 
   // ─── Equipo de la plataforma ───────────────────────────────────────────────
@@ -47,6 +61,15 @@ export class DirectoryController {
   @RequirePermission('directory:manage')
   create(@Body() dto: CreateUsefulPlaceDto) {
     return this.directory.create(dto);
+  }
+
+  // El equipo confirma que el dato sigue vigente (cierra los avisos abiertos).
+  @Post(':id/verify')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermission('directory:manage')
+  verify(@Param('id') id: string) {
+    return this.directory.verify(id);
   }
 
   @Patch(':id')

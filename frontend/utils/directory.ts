@@ -8,6 +8,27 @@ export type PlaceCategory =
   | 'BANK'
   | 'OTHER'
 
+export type ReportReason = 'WRONG_PHONE' | 'CLOSED' | 'WRONG_ADDRESS' | 'WRONG_HOURS' | 'OTHER'
+
+export const REPORT_REASONS: { value: ReportReason; label: string }[] = [
+  { value: 'WRONG_PHONE', label: 'El teléfono no funciona o es otro' },
+  { value: 'CLOSED', label: 'Ya cerró o no existe' },
+  { value: 'WRONG_ADDRESS', label: 'La dirección está mal' },
+  { value: 'WRONG_HOURS', label: 'El horario cambió' },
+  { value: 'OTHER', label: 'Otro problema' },
+]
+
+export function reportReasonLabel(r: ReportReason): string {
+  return REPORT_REASONS.find((x) => x.value === r)?.label ?? r
+}
+
+export interface UsefulPlaceReport {
+  id: string
+  reason: ReportReason
+  comment: string | null
+  createdAt: string
+}
+
 export interface UsefulPlace {
   id: string
   name: string
@@ -22,6 +43,13 @@ export interface UsefulPlace {
   isActive: boolean
   sortOrder: number
   onDuty: boolean
+  /** Última vez que el equipo confirmó el dato; null = nunca verificado. */
+  lastVerifiedAt: string | null
+  /** Nunca verificado o verificado hace más del plazo de su categoría. */
+  stale: boolean
+  /** Solo en la lista del equipo. */
+  openReportsCount?: number
+  openReports?: UsefulPlaceReport[]
 }
 
 export const PLACE_CATEGORIES: { value: PlaceCategory; label: string; emoji: string }[] = [
@@ -80,4 +108,18 @@ export function caracasInputToIso(value: string): string | null {
 /** ISO UTC al valor de un datetime-local en hora de Caracas. */
 export function isoToCaracasInput(iso: string | null): string {
   return iso ? new Date(new Date(iso).getTime() - CARACAS_MS).toISOString().slice(0, 16) : ''
+}
+
+/** «Verificado hace 3 semanas» / «Sin verificar», para mostrar junto al dato. */
+export function verifiedLabel(iso: string | null, now = Date.now()): string {
+  if (!iso) return 'Sin verificar'
+  const days = Math.floor((now - new Date(iso).getTime()) / 86400000)
+  if (days < 1) return 'Verificado hoy'
+  if (days < 7) return `Verificado hace ${days} ${days === 1 ? 'día' : 'días'}`
+  if (days < 60) {
+    const w = Math.floor(days / 7)
+    return `Verificado hace ${w} ${w === 1 ? 'semana' : 'semanas'}`
+  }
+  const m = Math.floor(days / 30)
+  return `Verificado hace ${m} meses`
 }

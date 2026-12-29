@@ -5489,9 +5489,39 @@ model UsefulPlace {
   onDutyUntil DateTime?
   isActive    Boolean             @default(true)
   sortOrder   Int                 @default(0)
+  // Última vez que el equipo confirmó que el dato sigue vigente. Sin fecha =
+  // nunca verificado. Pasado el plazo de su categoría se marca «por revisar».
+  lastVerifiedAt DateTime?
   createdAt   DateTime            @default(now())
   updatedAt   DateTime            @updatedAt
+  reports     UsefulPlaceReport[]
 
   @@index([isActive, category])
   @@map("useful_places")
+}
+
+enum UsefulPlaceReportReason {
+  WRONG_PHONE
+  CLOSED
+  WRONG_ADDRESS
+  WRONG_HOURS
+  OTHER
+}
+
+// Aviso de un visitante (sin cuenta) de que un dato del directorio está mal.
+// No se guarda la IP: solo un hash corto para no contar dos veces lo mismo.
+model UsefulPlaceReport {
+  id          String                  @id @default(uuid())
+  placeId     String
+  place       UsefulPlace             @relation(fields: [placeId], references: [id], onDelete: Cascade)
+  reason      UsefulPlaceReportReason
+  comment     String?
+  reporterKey String
+  // Se llena cuando el equipo verifica el lugar (o descarta el aviso).
+  resolvedAt  DateTime?
+  createdAt   DateTime                @default(now())
+
+  @@index([placeId, resolvedAt])
+  @@index([resolvedAt])
+  @@map("useful_place_reports")
 }

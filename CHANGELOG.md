@@ -4,6 +4,13 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Directorio útil: aviso de datos viejos y «Reportar un dato malo» (2026-12-29)
+- **Fecha de verificación:** cada lugar guarda cuándo el equipo confirmó por última vez que su dato sigue vigente (al cargarlo, al corregir un dato, o con el botón nuevo «Marcar verificado»). Cambiar solo el turno o el orden no cuenta.
+- **Datos viejos:** un lugar sin verificar nunca, o hace más de **90 días** (farmacias, salud, emergencias) o **180 días** (el resto), queda «Por revisar». El público ve «⚠️ Este dato lleva tiempo sin revisarse: confirma antes de ir» y «Verificado hace 3 semanas»; el equipo ve la etiqueta y un filtro «Solo lo que hay que revisar».
+- **Reportar un dato malo:** en cada lugar de `/directorio`, sin cuenta: teléfono que no funciona, ya cerró, dirección o horario mal, otro, con un detalle opcional. Llega al equipo como «N avisos» en ese lugar (con los motivos), y los lugares con avisos salen primero. «Marcar verificado» cierra los avisos.
+- **Sin abuso ni datos personales:** máximo 5 avisos por minuto por IP, el mismo aviso de la misma persona no se repite, tope de 30 abiertos por lugar, y no se guarda la IP (solo un hash corto).
+- Migración `20261229160000_directory_verification` (columna `lastVerifiedAt` y tabla `useful_place_reports`).
+
 ### Los textos que escriben los negocios rechazan groserías (2026-12-29)
 - Productos y packs, servicios, empleos, compras grupales, lotes de preventa, publicaciones, y nombre y anuncio de la tienda ya no se guardan si traen groserías o contenido sexual explícito; se avisa a quien los escribe.
 - A propósito **solo groserías**: en un negocio, política y religión darían falsos positivos («tacos al pastor», «Ferretería Machado», «frente a la iglesia»), y los teléfonos o enlaces son normales en una tienda.

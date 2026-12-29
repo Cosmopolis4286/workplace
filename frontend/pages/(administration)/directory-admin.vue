@@ -38,17 +38,28 @@
       </div>
     </form>
 
+    <label v-if="places.length" class="mb-3 flex items-center gap-2 text-sm text-gray-700">
+      <input v-model="onlyToReview" type="checkbox" class="rounded border-gray-300" />
+      Solo lo que hay que revisar ({{ toReviewCount }})
+    </label>
+
     <p v-if="loading" class="text-sm text-gray-500">Cargando…</p>
     <ul v-else class="space-y-2">
-      <li v-for="p in places" :key="p.id" class="card p-3 flex items-center justify-between gap-3" :class="p.isActive ? '' : 'opacity-60'">
+      <li v-for="p in shownPlaces" :key="p.id" class="card p-3 flex items-center justify-between gap-3" :class="p.isActive ? '' : 'opacity-60'">
         <div class="min-w-0">
           <p class="text-sm font-semibold text-gray-900 truncate">{{ p.name }}
             <span v-if="p.onDuty" class="ml-1 text-[11px] text-green-700 bg-green-50 rounded-full px-2 py-0.5">{{ onDutyLabel(p.onDutyUntil) }}</span>
             <span v-if="!p.isActive" class="ml-1 text-[11px] text-gray-500 bg-gray-100 rounded-full px-2 py-0.5">Oculto</span>
+            <span v-if="p.stale" class="ml-1 text-[11px] text-amber-700 bg-amber-50 rounded-full px-2 py-0.5">Por revisar</span>
+            <span v-if="p.openReportsCount" class="ml-1 text-[11px] text-red-700 bg-red-50 rounded-full px-2 py-0.5">{{ p.openReportsCount }} {{ p.openReportsCount === 1 ? 'aviso' : 'avisos' }}</span>
           </p>
-          <p class="text-xs text-gray-500 truncate">{{ categoryLabel(p.category) }}<template v-if="p.phone"> · {{ p.phone }}</template><template v-if="p.area"> · {{ p.area }}</template></p>
+          <p class="text-xs text-gray-500 truncate">{{ categoryLabel(p.category) }}<template v-if="p.phone"> · {{ p.phone }}</template><template v-if="p.area"> · {{ p.area }}</template> · {{ verifiedLabel(p.lastVerifiedAt) }}</p>
+          <ul v-if="p.openReports?.length" class="mt-1 text-xs text-red-700 list-disc pl-4">
+            <li v-for="r in p.openReports" :key="r.id">{{ reportReasonLabel(r.reason) }}<template v-if="r.comment"> — «{{ r.comment }}»</template></li>
+          </ul>
         </div>
         <div class="flex gap-2 flex-shrink-0">
+          <button v-if="p.stale || p.openReportsCount" class="text-xs font-semibold text-green-700" @click="verify(p)">Marcar verificado</button>
           <button class="text-xs font-semibold text-blue-600" @click="edit(p)">Editar</button>
           <button class="text-xs font-semibold text-red-600" @click="remove(p)">Borrar</button>
         </div>
@@ -61,12 +72,12 @@
 <script setup lang="ts">
 definePageMeta({ middleware: 'auth' })
 
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { PhoneIcon } from '@heroicons/vue/24/outline'
 import PageHeader from '~/components/ui/PageHeader.vue'
 import { useApi } from '~/composables/core/useApi'
 import { getApiErrorMessage } from '~/composables/core/useApiErrors'
-import { PLACE_CATEGORIES, caracasInputToIso, categoryLabel, isoToCaracasInput, onDutyLabel, type PlaceCategory, type UsefulPlace } from '~/utils/directory'
+import { PLACE_CATEGORIES, caracasInputToIso, categoryLabel, isoToCaracasInput, onDutyLabel, reportReasonLabel, verifiedLabel, type PlaceCategory, type UsefulPlace } from '~/utils/directory'
 
 const { get, post, patch, del } = useApi()
 const places = ref<UsefulPlace[]>([])
@@ -162,6 +173,21 @@ async function remove(p: UsefulPlace) {
     await load()
   } catch (e) {
     error.value = getApiErrorMessage(e, 'No pudimos borrar el lugar')
+  }
+}
+
+// ─── Verificación ───
+const onlyToReview = ref(false)
+const needsReview = (p: UsefulPlace) => p.stale || !!p.openReportsCount
+const toReviewCount = computed(() => places.value.filter(needsReview).length)
+const shownPlaces = computed(() => (onlyToReview.value ? places.value.filter(needsReview) : places.value))
+
+async function verify(p: UsefulPlace) {
+  try {
+    await post(`/directory/${p.id}/verify`, {})
+    await load()
+  } catch (e) {
+    error.value = getApiErrorMessage(e, 'No pudimos marcar el lugar como verificado')
   }
 }
 
