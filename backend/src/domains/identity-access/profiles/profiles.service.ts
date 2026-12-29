@@ -15,6 +15,7 @@ import {
   existingReviewPhotos,
   removeReviewPhotos,
 } from '../../../common/utils/review-photos.util';
+import { assertBusinessText } from '../../../common/utils/business-text.util';
 import { publicTextProblem } from '../../../common/utils/content-screen.util';
 import { CreatePostDto } from './dto/create-post.dto';
 import { CreateReviewDto } from './dto/create-review.dto';
@@ -302,6 +303,7 @@ export class ProfilesService {
   }
 
   async createPost(userId: string, dto: CreatePostDto) {
+    assertBusinessText(dto.caption);
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!user || !(await this.hasSocialProfile(user))) {
       throw new ForbiddenException(

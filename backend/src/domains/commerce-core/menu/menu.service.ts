@@ -7,6 +7,7 @@ import {
   ConflictException,
   ForbiddenException,
 } from '@nestjs/common';
+import { assertBusinessText } from '../../../common/utils/business-text.util';
 import { I18nService } from 'nestjs-i18n';
 import { Prisma, ProductStatus } from '@prisma/client';
 import {
@@ -413,6 +414,7 @@ export class MenuService {
   }
 
   async createProduct(userId: string, dto: CreateProductDto) {
+    assertBusinessText(dto.name, dto.description);
     const commerceId = await this.getCommerceId(userId);
     await this.planLimits.assertProductLimit(userId, commerceId);
     await this.assertCategoryOwnership(dto.categoryId, commerceId);
@@ -562,6 +564,7 @@ export class MenuService {
     productId: string,
     dto: UpdateProductDto
   ) {
+    assertBusinessText(dto.name, dto.description);
     const commerceId = await this.getCommerceId(userId);
     const current = await this.assertProductOwnership(productId, commerceId);
 
@@ -931,6 +934,7 @@ export class MenuService {
   // ─── Bundles (packs) ────────────────────────────────────────────────────────
 
   async createBundle(userId: string, dto: CreateBundleDto) {
+    assertBusinessText(dto.name, dto.description);
     const commerceId = await this.getCommerceId(userId);
     await this.planLimits.assertProductLimit(userId, commerceId);
     await this.assertCategoryOwnership(dto.categoryId, commerceId);

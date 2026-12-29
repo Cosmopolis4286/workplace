@@ -4,6 +4,11 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Los textos que escriben los negocios rechazan groserías (2026-12-29)
+- Productos y packs, servicios, empleos, compras grupales, lotes de preventa, publicaciones, y nombre y anuncio de la tienda ya no se guardan si traen groserías o contenido sexual explícito; se avisa a quien los escribe.
+- A propósito **solo groserías**: en un negocio, política y religión darían falsos positivos («tacos al pastor», «Ferretería Machado», «frente a la iglesia»), y los teléfonos o enlaces son normales en una tienda.
+- Corrección: una «x» suelta («2 x 1», «talla X») ya no se toma por contenido sexual en el filtro de «Se busca», Nexo y comentarios.
+
 ### Empleos: página «Mis alertas» (2026-12-28)
 - Nueva página `/job-alerts` para administrar tus alertas de empleo: ves todas (con cuándo las creaste), guardas una nueva con su propio campo, entras a **Ver empleos** con esa búsqueda y las quitas con confirmación. Avisa cuando llegas a las 5 y no deja repetir una alerta.
 - Se llega desde el botón **Mis alertas** de la pestaña Empleos de Descubrir y desde el enlace «Administrar» de la tarjeta de alertas.

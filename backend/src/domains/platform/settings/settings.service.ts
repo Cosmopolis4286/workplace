@@ -1,4 +1,5 @@
 import { Inject, Injectable, BadRequestException } from '@nestjs/common';
+import { assertBusinessText } from '../../../common/utils/business-text.util';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { RedisService } from '../../../redis/redis.service';
@@ -98,6 +99,7 @@ export class SettingsService {
   // ─── Commerce info (solo COMMERCE) ──────────────────────────────────────────
 
   async updateCommerceInfo(userId: string, dto: UpdateCommerceInfoDto) {
+    assertBusinessText(dto.name, dto.announcement);
     const commerce = await this.commerceStrategy.getCommerce(userId);
     // socialLinks llega como instancia de SocialLinksDto (class-transformer);
     // Prisma exige un plain object para un campo Json (InputJsonObject), no
