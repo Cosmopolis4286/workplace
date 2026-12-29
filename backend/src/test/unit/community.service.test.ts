@@ -46,6 +46,12 @@ function build(opts: { enabled?: boolean; phoneVerified?: boolean } = {}) {
       create: jest.fn().mockResolvedValue({}),
       deleteMany: jest.fn().mockResolvedValue({}),
     },
+    communityPostInterest: {
+      findUnique: jest.fn().mockResolvedValue(null),
+      createMany: jest.fn().mockResolvedValue({ count: 1 }),
+      deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
+      count: jest.fn().mockResolvedValue(1),
+    },
     communityCaptain: {
       findMany: jest.fn().mockResolvedValue([]),
       create: jest.fn().mockResolvedValue({ id: 'cap1' }),
@@ -989,6 +995,141 @@ describe('CommunityService', () => {
       notifications.createForUser.mockRejectedValue(new Error('caído'));
       await expect(service.resolve('u1', 'p1', ['c1'])).resolves.toBeDefined();
       await flush();
+    });
+  });
+
+  describe('yo también', () => {
+    const flush = () => new Promise((r) => setImmediate(r));
+    const open = (over: any = {}) => ({
+      id: 'p1',
+      authorId: 'autor',
+      type: 'NEED',
+      status: 'OPEN',
+      title: 'Necesito plomero',
+      expiresAt: new Date(Date.now() + 86_400_000),
+      ...over,
+    });
+
+    it('suma el interés y avisa al autor en el primer hito', async () => {
+      const { service, prisma, notifications } = build();
+      prisma.communityPost.findUnique.mockResolvedValue(open());
+      const res = await service.setInterest('u2', 'p1', true);
+      await flush();
+      expect(prisma.communityPostInterest.createMany).toHaveBeenCalledWith({
+        data: [{ postId: 'p1', userId: 'u2' }],
+        skipDuplicates: true,
+      });
+      expect(res.data).toEqual({ interested: true, count: 1 });
+      expect(notifications.createForUser).toHaveBeenCalledWith(
+        'autor',
+        expect.objectContaining({
+          link: '/nexo/p1',
+          message: expect.stringContaining('1 vecino dijo'),
+        })
+      );
+    });
+
+    it('solo avisa en hitos: ni entre medio ni al repetir', async () => {
+      const { service, prisma, notifications } = build();
+      prisma.communityPost.findUnique.mockResolvedValue(open());
+      prisma.communityPostInterest.count.mockResolvedValue(3);
+      await service.setInterest('u2', 'p1', true);
+      prisma.communityPostInterest.count.mockResolvedValue(5);
+      prisma.communityPostInterest.createMany.mockResolvedValue({ count: 0 });
+      await service.setInterest('u2', 'p1', true);
+      await flush();
+      expect(notifications.createForUser).not.toHaveBeenCalled();
+      prisma.communityPostInterest.createMany.mockResolvedValue({ count: 1 });
+      await service.setInterest('u3', 'p1', true);
+      await flush();
+      expect(notifications.createForUser).toHaveBeenCalledTimes(1);
+    });
+
+    it('sumar, quitar y volver a sumar no repite el aviso del mismo hito', async () => {
+      const { service, prisma, notifications } = build();
+      prisma.communityPost.findUnique.mockResolvedValue(open());
+      prisma.notification.findFirst.mockResolvedValue({ id: 'ya' });
+      await service.setInterest('u2', 'p1', true);
+      await flush();
+      expect(notifications.createForUser).not.toHaveBeenCalled();
+    });
+
+    it('quitarlo borra y no avisa', async () => {
+      const { service, prisma, notifications } = build();
+      prisma.communityPost.findUnique.mockResolvedValue(open());
+      prisma.communityPostInterest.count.mockResolvedValue(0);
+      const res = await service.setInterest('u2', 'p1', false);
+      await flush();
+      expect(prisma.communityPostInterest.deleteMany).toHaveBeenCalledWith({
+        where: { postId: 'p1', userId: 'u2' },
+      });
+      expect(res.data).toEqual({ interested: false, count: 0 });
+      expect(notifications.createForUser).not.toHaveBeenCalled();
+    });
+
+    it('no en lo propio, ni en otros tipos, ni en lo cerrado o vencido', async () => {
+      const { service, prisma } = build();
+      prisma.communityPost.findUnique.mockResolvedValue(
+        open({ authorId: 'u2' })
+      );
+      await expect(
+        service.setInterest('u2', 'p1', true)
+      ).rejects.toBeInstanceOf(BadRequestException);
+      prisma.communityPost.findUnique.mockResolvedValue(open({ type: 'SELL' }));
+      await expect(
+        service.setInterest('u2', 'p1', true)
+      ).rejects.toBeInstanceOf(BadRequestException);
+      prisma.communityPost.findUnique.mockResolvedValue(
+        open({ status: 'RESOLVED' })
+      );
+      await expect(
+        service.setInterest('u2', 'p1', true)
+      ).rejects.toBeInstanceOf(NotFoundException);
+      prisma.communityPost.findUnique.mockResolvedValue(
+        open({ expiresAt: new Date(Date.now() - 1000) })
+      );
+      await expect(
+        service.setInterest('u2', 'p1', true)
+      ).rejects.toBeInstanceOf(NotFoundException);
+      prisma.communityPost.findUnique.mockResolvedValue(null);
+      await expect(
+        service.setInterest('u2', 'p1', true)
+      ).rejects.toBeInstanceOf(NotFoundException);
+      expect(prisma.communityPostInterest.createMany).not.toHaveBeenCalled();
+    });
+
+    it('con Nexo apagado no suma', async () => {
+      const { service } = build({ enabled: false });
+      await expect(
+        service.setInterest('u2', 'p1', true)
+      ).rejects.toBeInstanceOf(ForbiddenException);
+    });
+
+    it('el detalle dice si ya dijiste «yo también» y cuántos fueron', async () => {
+      const { service, prisma } = build();
+      prisma.communityPost.findUnique.mockResolvedValue({
+        id: 'p1',
+        type: 'NEED',
+        title: 't',
+        body: null,
+        priceUsd: null,
+        municipality: 'C',
+        parish: null,
+        status: 'OPEN',
+        createdAt: new Date(),
+        expiresAt: new Date(Date.now() + 86_400_000),
+        authorId: 'autor',
+        allowWhatsapp: true,
+        reviewReason: null,
+        photos: [],
+        author: { firstName: 'Ana', phone: null, phoneVerifiedAt: null },
+        _count: { comments: 0, interests: 4 },
+      });
+      prisma.communityPostInterest.findUnique.mockResolvedValue({ id: 'i1' });
+      const mine = await service.detail('p1', { id: 'u2' });
+      expect(mine.data).toMatchObject({ interested: true, interestCount: 4 });
+      const anon = await service.detail('p1', null);
+      expect(anon.data.interested).toBe(false);
     });
   });
 

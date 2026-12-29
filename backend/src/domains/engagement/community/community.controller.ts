@@ -27,6 +27,7 @@ import {
   CommunityAlertDto,
   CreatePostDto,
   HelpfulDto,
+  InterestDto,
   ModerateDto,
   ReportDto,
   ResolveDto,
@@ -301,6 +302,17 @@ export class CommunityController {
     @Param('id', ParseUUIDPipe) id: string
   ) {
     await this.alertsService.remove(user.id, id);
+  }
+
+  // «Yo también»: sumar o quitar el interés propio en un pedido o aviso.
+  @Put('posts/:id/interest')
+  @writeLimit('interest')
+  interest(
+    @CurrentUser() user: { id: string },
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: InterestDto
+  ) {
+    return this.community.setInterest(user.id, id, dto.on);
   }
 
   @Put('posts/:id/renew')

@@ -27,6 +27,15 @@ export const POST_TTL_DAYS: Record<CommunityPostType, number> = {
   RECOMMEND: 90,
 };
 
+/** Tipos donde tiene sentido «yo también» (a mí también me pasa o lo necesito). */
+export const INTEREST_TYPES: CommunityPostType[] = [
+  CommunityPostType.NEED,
+  CommunityPostType.NOTICE,
+];
+
+/** Al autor se le avisa solo al llegar a estas cantidades, para no llenarlo de notificaciones. */
+export const INTEREST_MILESTONES = [1, 5, 10, 25, 50];
+
 /** Se puede renovar cuando faltan ≤3 días para que venza, o hasta 14 días después de vencida. */
 export const RENEW_BEFORE_DAYS = 3;
 export const RENEW_GRACE_DAYS = 14;

@@ -31,6 +31,8 @@ import {
   REPORTS_TO_REVIEW,
   existingCommunityPhotos,
   expiryFor,
+  INTEREST_MILESTONES,
+  INTEREST_TYPES,
   renewableNow,
   RENEW_BEFORE_DAYS,
   helpfulTier,
@@ -64,6 +66,11 @@ const MAX_CAPTAIN_ALERTS = 10;
  * hay muro libre); lo dudoso (política, religión, enlaces) queda en revisión y
  * los reportes de varios vecinos también la activan.
  */
+/** Lo que se cuenta de cada publicación: respuestas visibles y «yo también». */
+const POST_COUNTS = {
+  select: { comments: { where: { hidden: false } }, interests: true },
+} as const;
+
 @Injectable()
 export class CommunityService {
   constructor(
@@ -207,7 +214,7 @@ export class CommunityService {
     photos?: string[];
     createdAt: Date;
     author: { firstName: string };
-    _count?: { comments: number };
+    _count?: { comments: number; interests?: number };
   }) {
     return {
       id: p.id,
@@ -222,6 +229,7 @@ export class CommunityService {
       createdAt: p.createdAt,
       authorName: publicName(p.author.firstName),
       commentCount: p._count?.comments ?? 0,
+      interestCount: p._count?.interests ?? 0,
     };
   }
 
@@ -259,7 +267,7 @@ export class CommunityService {
       ...(query.cursor ? { cursor: { id: query.cursor }, skip: 1 } : {}),
       include: {
         author: { select: { firstName: true } },
-        _count: { select: { comments: { where: { hidden: false } } } },
+        _count: POST_COUNTS,
       },
     });
     const more = rows.length > FEED_PAGE;
@@ -286,7 +294,7 @@ export class CommunityService {
         take: 6,
         include: {
           author: { select: { firstName: true } },
-          _count: { select: { comments: { where: { hidden: false } } } },
+          _count: POST_COUNTS,
         },
       }),
       this.prisma.stockNotice.findMany({
@@ -336,7 +344,7 @@ export class CommunityService {
         author: {
           select: { firstName: true, phone: true, phoneVerifiedAt: true },
         },
-        _count: { select: { comments: { where: { hidden: false } } } },
+        _count: POST_COUNTS,
       },
     });
     const isStaff = viewer?.role === 'ADMIN' || viewer?.role === 'SUPERADMIN';
@@ -360,6 +368,12 @@ export class CommunityService {
       post.authorId,
       ...comments.map((c) => c.authorId),
     ]);
+    const interested = viewer
+      ? !!(await this.prisma.communityPostInterest.findUnique({
+          where: { postId_userId: { postId: id, userId: viewer.id } },
+          select: { id: true },
+        }))
+      : false;
     const following =
       viewer && !isAuthor
         ? !!(await this.prisma.communityFollow.findUnique({
@@ -384,6 +398,7 @@ export class CommunityService {
         authorId: post.authorId,
         authorTier: helpfulTier(helpful.get(post.authorId) ?? 0),
         following,
+        interested,
         reviewReason: isAuthor || isStaff ? post.reviewReason : null,
         // Solo el autor ve cuándo vence y si puede renovarla.
         expiresAt: isAuthor ? post.expiresAt : null,
@@ -413,7 +428,7 @@ export class CommunityService {
       take: 50,
       include: {
         author: { select: { firstName: true } },
-        _count: { select: { comments: { where: { hidden: false } } } },
+        _count: POST_COUNTS,
       },
     });
     return {
@@ -425,6 +440,76 @@ export class CommunityService {
           p.status === CommunityPostStatus.OPEN && renewableNow(p.expiresAt),
       })),
     };
+  }
+
+  /**
+   * «Yo también»: suma (o quita) el interés de un vecino en un pedido o aviso
+   * ajeno que sigue abierto. Se avisa al autor solo en hitos (1, 5, 10…).
+   */
+  async setInterest(userId: string, postId: string, on: boolean) {
+    await this.assertEnabled();
+    const post = await this.prisma.communityPost.findUnique({
+      where: { id: postId },
+      select: {
+        id: true,
+        authorId: true,
+        type: true,
+        status: true,
+        title: true,
+        expiresAt: true,
+      },
+    });
+    if (
+      !post ||
+      post.status !== CommunityPostStatus.OPEN ||
+      post.expiresAt <= new Date()
+    )
+      throw new NotFoundException('Esta publicación ya no está disponible.');
+    if (!INTEREST_TYPES.includes(post.type))
+      throw new BadRequestException(
+        'En este tipo de publicación no se puede sumar un «yo también».'
+      );
+    if (post.authorId === userId)
+      throw new BadRequestException('Es tu propia publicación.');
+
+    let created = false;
+    if (on) {
+      const res = await this.prisma.communityPostInterest.createMany({
+        data: [{ postId, userId }],
+        skipDuplicates: true,
+      });
+      created = res.count > 0;
+    } else {
+      await this.prisma.communityPostInterest.deleteMany({
+        where: { postId, userId },
+      });
+    }
+    const count = await this.prisma.communityPostInterest.count({
+      where: { postId },
+    });
+    if (created && INTEREST_MILESTONES.includes(count)) {
+      const title = 'Más vecinos dijeron «yo también»';
+      const message = `${count} ${count === 1 ? 'vecino dijo' : 'vecinos dijeron'} «yo también» en «${post.title}».`;
+      const link = `/nexo/${post.id}`;
+      Promise.resolve()
+        .then(async () => {
+          // Sumar, quitar y volver a sumar no repite el mismo aviso.
+          const already = await this.prisma.notification.findFirst({
+            where: { userId: post.authorId, link, title, message },
+            select: { id: true },
+          });
+          if (already) return;
+          await this.notifications.createForUser(post.authorId, {
+            type: NotificationType.ACTIVITY,
+            title,
+            message,
+            color: 'blue',
+            link,
+          });
+        })
+        .catch(() => undefined);
+    }
+    return { data: { interested: on, count } };
   }
 
   /**
@@ -858,7 +943,7 @@ export class CommunityService {
         take: 10,
         include: {
           author: { select: { firstName: true } },
-          _count: { select: { comments: { where: { hidden: false } } } },
+          _count: POST_COUNTS,
         },
       }),
       viewer && viewer.id !== id
@@ -934,7 +1019,7 @@ export class CommunityService {
       ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
       include: {
         author: { select: { firstName: true } },
-        _count: { select: { comments: { where: { hidden: false } } } },
+        _count: POST_COUNTS,
       },
     });
     const more = rows.length > FEED_PAGE;

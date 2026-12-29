@@ -41,6 +41,22 @@
             En revisión{{ post.reviewReason ? ` (${post.reviewReason})` : '' }}: todavía no la ven los demás.
           </p>
 
+          <div v-if="post.status === 'OPEN' && interestLabel(post.type)" class="mt-4 flex flex-wrap items-center gap-2">
+            <template v-if="!post.isAuthor">
+              <NuxtLink v-if="!isAuthenticated" :to="{ path: '/login', query: { redirect: `/nexo/${id}` } }" class="rounded-xl border border-gray-200 bg-white px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50">🙋 {{ interestLabel(post.type) }}</NuxtLink>
+              <button
+                v-else
+                type="button"
+                class="rounded-xl border px-4 py-2 text-sm font-semibold transition-colors disabled:opacity-60"
+                :class="post.interested ? 'border-green-200 bg-green-50 text-green-800' : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50'"
+                :aria-pressed="post.interested"
+                :disabled="interestBusy"
+                @click="toggleInterest"
+              >{{ post.interested ? '✓ ' : '🙋 ' }}{{ interestLabel(post.type) }}</button>
+            </template>
+            <span v-if="post.interestCount" class="text-xs font-semibold text-gray-500">{{ interestCountLabel(post.interestCount) }}</span>
+          </div>
+
           <ResolveThanks v-if="thanking" class="mt-4" :comments="thankable" :busy="closing" @done="resolve" @cancel="thanking = false" />
           <p v-if="post.isAuthor && post.expiresAt" class="mt-3 text-xs font-semibold text-gray-500">{{ lifecycle(post).label }}</p>
           <div class="mt-4 flex flex-wrap gap-2">
@@ -110,7 +126,7 @@ import { getApiErrorMessage } from '~/composables/core/useApiErrors'
 import { useAssetUrl } from '~/composables/core/useAssetUrl'
 import { useNotificationPreferences } from '~/composables/notifications/useNotificationPreferences'
 import ResolveThanks from '~/components/community/ResolveThanks.vue'
-import { REPORT_REASONS, lifecycle, contactLink, postShareText, postUrl, priceLabel, tierLabel, timeAgo, typeMeta, type HelpfulTier, type PostType } from '~/utils/community'
+import { REPORT_REASONS, interestCountLabel, interestLabel, lifecycle, contactLink, postShareText, postUrl, priceLabel, tierLabel, timeAgo, typeMeta, type HelpfulTier, type PostType } from '~/utils/community'
 
 definePageMeta({ layout: false })
 
@@ -119,6 +135,7 @@ interface PostDetail {
   municipality: string; parish: string | null; status: string; createdAt: string; authorName: string
   isAuthor: boolean; reviewReason: string | null; whatsapp: string | null
   expiresAt?: string | null; canRenew?: boolean
+  interested?: boolean; interestCount?: number
   authorId: string; authorTier: HelpfulTier; following: boolean; photos: string[]
   comments: { id: string; body: string; createdAt: string; authorId: string; authorName: string; authorTier: HelpfulTier; helpful: boolean; mine: boolean }[]
 }
@@ -231,6 +248,22 @@ async function renew() {
     await load()
   } catch (e) {
     msg.value = getApiErrorMessage(e, 'No se pudo renovar.')
+  }
+}
+
+const interestBusy = ref(false)
+
+async function toggleInterest() {
+  if (!post.value || interestBusy.value) return
+  interestBusy.value = true
+  try {
+    const res = await put<{ data: { interested: boolean; count: number } }>(`/community/posts/${id}/interest`, { on: !post.value.interested })
+    post.value.interested = res.data.interested
+    post.value.interestCount = res.data.count
+  } catch (e) {
+    msg.value = getApiErrorMessage(e, 'No se pudo sumar tu «yo también».')
+  } finally {
+    interestBusy.value = false
   }
 }
 

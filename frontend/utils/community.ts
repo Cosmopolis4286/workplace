@@ -123,3 +123,16 @@ export function lifecycle(p: LifecyclePost, now: number = Date.now()): Lifecycle
   if (days <= 1) return { label: 'Vence mañana', tone: 'amber' }
   return { label: `Activa · vence en ${days} días`, tone: days <= 3 ? 'amber' : 'green' }
 }
+
+/** Texto del botón «yo también» según el tipo; null si ese tipo no lo admite. */
+export function interestLabel(type: string): string | null {
+  if (type === 'NEED') return 'Yo también lo necesito'
+  if (type === 'NOTICE') return 'A mí también me afecta'
+  return null
+}
+
+/** «1 vecino más» / «4 vecinos más»; vacío si nadie se sumó. */
+export function interestCountLabel(count: number): string {
+  if (!count || count < 1) return ''
+  return count === 1 ? '1 vecino más' : `${count} vecinos más`
+}
