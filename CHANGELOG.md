@@ -4,6 +4,11 @@ Registro cronológico de cambios relevantes del proyecto. Formato inspirado en [
 
 ## [Unreleased]
 
+### Nexo Comunidad: vista previa al compartir una publicación por WhatsApp (2026-12-29)
+- Al pegar el enlace de una publicación de Nexo (`/nexo/:id`) en WhatsApp, Telegram, Facebook, etc., el chat ahora muestra una **tarjeta**: «🙋 Necesito: Necesito un plomero en El Triunfo», la zona, quién publicó y, si tiene, **la primera foto**. Antes salía un enlace pelado porque la app es SPA y esos servicios no ejecutan JavaScript.
+- Igual que perfiles, tiendas y servicios, el HTML con las metaetiquetas se sirve **solo a rastreadores**; las personas reciben la app de siempre. Solo para lo que se puede ver sin sesión (abierto o ya resuelto); lo retirado o en revisión sigue sin mostrarse. Lleva `noindex`: las publicaciones vencen y no deben aparecer en Google.
+- Sin cambios en el backend ni migración.
+
 ### Nexo Comunidad: alertas por parroquia (2026-12-29)
 - Al crear una alerta en **Mis alertas** se puede indicar una **parroquia** (opcional): «avísame de *plomero* solo en El Triunfo». Sin parroquia, la alerta sigue siendo de todo el municipio, como antes. La lista muestra «El Triunfo, Casacoima».
 - Al publicarse algo, avisa a las alertas del municipio **sin parroquia** y a las de **esa parroquia** (sin importar mayúsculas); una publicación sin parroquia solo avisa a las de todo el municipio. Cada vecino sigue recibiendo un solo aviso por publicación. La misma búsqueda en otra parroquia ya no cuenta como repetida.
