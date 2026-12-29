@@ -41,13 +41,14 @@
             En revisión{{ post.reviewReason ? ` (${post.reviewReason})` : '' }}: todavía no la ven los demás.
           </p>
 
+          <ResolveThanks v-if="thanking" class="mt-4" :comments="thankable" :busy="closing" @done="resolve" @cancel="thanking = false" />
           <p v-if="post.isAuthor && post.expiresAt" class="mt-3 text-xs font-semibold text-gray-500">{{ lifecycle(post).label }}</p>
           <div class="mt-4 flex flex-wrap gap-2">
             <a v-if="post.whatsapp && !post.isAuthor" :href="contactLink(post.whatsapp, post.title)" target="_blank" rel="noopener" class="rounded-xl bg-green-600 px-4 py-2 text-sm font-semibold text-white hover:bg-green-700">Escribir por WhatsApp</a>
             <a :href="shareLink" target="_blank" rel="noopener" class="rounded-xl border border-gray-200 bg-white px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50">Compartir por WhatsApp</a>
             <template v-if="post.isAuthor && post.status !== 'RESOLVED'">
               <button v-if="post.canRenew" class="rounded-xl bg-workplace-red px-4 py-2 text-sm font-semibold text-white hover:bg-red-700" @click="renew">Renovar publicación</button>
-              <button class="rounded-xl border border-gray-200 bg-white px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50" @click="resolve">Ya está resuelto</button>
+              <button class="rounded-xl border border-gray-200 bg-white px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50" @click="startResolve">Ya está resuelto</button>
               <button class="rounded-xl px-4 py-2 text-sm font-semibold text-red-600 hover:bg-red-50" @click="removePost">Borrar</button>
             </template>
             <template v-else-if="!post.isAuthor">
@@ -108,6 +109,7 @@ import { useConfirm } from '~/composables/ui/useConfirm'
 import { getApiErrorMessage } from '~/composables/core/useApiErrors'
 import { useAssetUrl } from '~/composables/core/useAssetUrl'
 import { useNotificationPreferences } from '~/composables/notifications/useNotificationPreferences'
+import ResolveThanks from '~/components/community/ResolveThanks.vue'
 import { REPORT_REASONS, lifecycle, contactLink, postShareText, postUrl, priceLabel, tierLabel, timeAgo, typeMeta, type HelpfulTier, type PostType } from '~/utils/community'
 
 definePageMeta({ layout: false })
@@ -232,12 +234,29 @@ async function renew() {
   }
 }
 
-async function resolve() {
+// Si alguien respondió, antes de cerrar se ofrece agradecer a quien ayudó.
+const thanking = ref(false)
+const closing = ref(false)
+const thankable = computed(() => (post.value?.comments ?? []).filter(c => !c.mine))
+
+function startResolve() {
+  if (thankable.value.length) thanking.value = true
+  else resolve([])
+}
+
+async function resolve(thanksCommentIds: string[]) {
+  closing.value = true
   try {
-    await put(`/community/posts/${id}/resolve`, {})
+    const res = await put<{ data: { thanked: number } }>(`/community/posts/${id}/resolve`, { thanksCommentIds })
+    thanking.value = false
+    msg.value = res.data.thanked
+      ? `¡Listo! Les avisamos a ${res.data.thanked} ${res.data.thanked === 1 ? 'vecino' : 'vecinos'} que les diste las gracias.`
+      : ''
     await load()
   } catch (e) {
     msg.value = getApiErrorMessage(e, 'No se pudo actualizar.')
+  } finally {
+    closing.value = false
   }
 }
 
@@ -260,6 +279,9 @@ async function removePost() {
 onMounted(() => {
   nudgeOff.value = localStorage.getItem(NUDGE_KEY) === '1'
   if (isAuthenticated.value && !nudgeOff.value) loadPrefs()
-  load()
+  // «Ya está resuelto» desde Mis publicaciones llega con ?resolver=1: abre directo el panel de gracias.
+  load().then(() => {
+    if (route.query.resolver === '1' && post.value?.isAuthor && post.value.status === 'OPEN' && thankable.value.length) thanking.value = true
+  })
 })
 </script>

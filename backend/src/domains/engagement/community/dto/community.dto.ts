@@ -149,3 +149,12 @@ export class CommunityAlertDto {
   @MaxLength(80)
   municipality: string;
 }
+
+export class ResolveDto {
+  /** Respuestas que le ayudaron: quedan como «me ayudó» y sus autores reciben las gracias. */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(5)
+  @IsUUID('all', { each: true })
+  thanksCommentIds?: string[];
+}

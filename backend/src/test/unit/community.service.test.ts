@@ -36,6 +36,7 @@ function build(opts: { enabled?: boolean; phoneVerified?: boolean } = {}) {
       create: jest.fn((a: any) => Promise.resolve({ id: 'c1', ...a.data })),
       findUnique: jest.fn(),
       update: jest.fn().mockResolvedValue({}),
+      updateMany: jest.fn().mockResolvedValue({ count: 0 }),
     },
     notification: { findFirst: jest.fn().mockResolvedValue(null) },
     communityFollow: {
@@ -900,6 +901,94 @@ describe('CommunityService', () => {
       expect(
         prisma.communityPost.findMany.mock.calls[0][0].where.AND
       ).toBeUndefined();
+    });
+  });
+
+  describe('cerrar con agradecimiento', () => {
+    const OWN = {
+      id: 'p1',
+      authorId: 'u1',
+      status: 'OPEN',
+      title: 'Necesito plomero',
+    };
+    const flush = () => new Promise((r) => setImmediate(r));
+
+    it('sin agradecer se cierra igual que siempre', async () => {
+      const { service, prisma, notifications } = build();
+      prisma.communityPost.findUnique.mockResolvedValue(OWN);
+      const res = await service.resolve('u1', 'p1');
+      expect(res.data).toEqual({ id: 'p1', status: 'RESOLVED', thanked: 0 });
+      expect(prisma.communityComment.findMany).not.toHaveBeenCalled();
+      expect(notifications.createForUser).not.toHaveBeenCalled();
+    });
+
+    it('marca «me ayudó» y avisa una vez a cada vecino que ayudó', async () => {
+      const { service, prisma, notifications } = build();
+      prisma.communityPost.findUnique.mockResolvedValue(OWN);
+      prisma.communityComment.findMany.mockResolvedValue([
+        { id: 'c1', authorId: 'u2', helpful: false },
+        { id: 'c2', authorId: 'u2', helpful: false },
+        { id: 'c3', authorId: 'u3', helpful: true },
+      ]);
+      const res = await service.resolve('u1', 'p1', ['c1', 'c2', 'c3', 'c1']);
+      await flush();
+      expect(prisma.communityComment.findMany.mock.calls[0][0].where).toEqual({
+        id: { in: ['c1', 'c2', 'c3'] },
+        postId: 'p1',
+        hidden: false,
+        authorId: { not: 'u1' },
+      });
+      expect(prisma.communityComment.update).not.toHaveBeenCalled();
+      expect(res.data.thanked).toBe(2);
+      // c3 ya estaba marcada: no se vuelve a marcar ni a avisar a su autor
+      expect(notifications.createForUser).toHaveBeenCalledTimes(1);
+      expect(notifications.createForUser).toHaveBeenCalledWith(
+        'u2',
+        expect.objectContaining({
+          title: '¡Te dieron las gracias!',
+          link: '/nexo/p1',
+        }),
+        expect.anything()
+      );
+    });
+
+    it('si alguna respuesta no corresponde, no cierra nada', async () => {
+      const { service, prisma } = build();
+      prisma.communityPost.findUnique.mockResolvedValue(OWN);
+      prisma.communityComment.findMany.mockResolvedValue([]);
+      await expect(
+        service.resolve('u1', 'p1', ['ajeno'])
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(prisma.communityPost.update).not.toHaveBeenCalled();
+    });
+
+    it('solo su autor la cierra y no se cierra lo retirado', async () => {
+      const { service, prisma } = build();
+      prisma.communityPost.findUnique.mockResolvedValue({
+        ...OWN,
+        authorId: 'otro',
+      });
+      await expect(service.resolve('u1', 'p1')).rejects.toBeInstanceOf(
+        ForbiddenException
+      );
+      prisma.communityPost.findUnique.mockResolvedValue({
+        ...OWN,
+        status: 'REMOVED',
+      });
+      await expect(service.resolve('u1', 'p1')).rejects.toBeInstanceOf(
+        NotFoundException
+      );
+    });
+
+    it('un fallo al avisar no rompe el cierre', async () => {
+      const { service, prisma, notifications } = build();
+      prisma.communityPost.findUnique.mockResolvedValue(OWN);
+      prisma.communityComment.findMany.mockResolvedValue([
+        { id: 'c1', authorId: 'u2', helpful: false },
+      ]);
+      notifications.createForUser.mockRejectedValue(new Error('caído'));
+      await expect(service.resolve('u1', 'p1', ['c1'])).resolves.toBeDefined();
+      await flush();
     });
   });
 
