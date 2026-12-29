@@ -183,3 +183,35 @@ describe('community.util', () => {
     });
   });
 });
+
+import {
+  EXPIRY_REMINDER_TYPES,
+  renewableNow,
+} from '../../domains/engagement/community/community.util';
+
+describe('renovar publicaciones', () => {
+  const now = new Date('2026-12-29T12:00:00Z');
+  const inDays = (d: number) => new Date(now.getTime() + d * 86_400_000);
+
+  it('se puede renovar cuando faltan 3 días o menos', () => {
+    expect(renewableNow(inDays(3), now)).toBe(true);
+    expect(renewableNow(inDays(1), now)).toBe(true);
+    expect(renewableNow(inDays(3.01), now)).toBe(false);
+    expect(renewableNow(inDays(10), now)).toBe(false);
+  });
+
+  it('y hasta 14 días después de vencida, no más', () => {
+    expect(renewableNow(inDays(-1), now)).toBe(true);
+    expect(renewableNow(inDays(-14), now)).toBe(true);
+    expect(renewableNow(inDays(-14.1), now)).toBe(false);
+  });
+
+  it('el recordatorio es para lo que alguien espera resolver, no avisos ni recomendaciones', () => {
+    expect(EXPIRY_REMINDER_TYPES).toEqual([
+      'NEED',
+      'OFFER',
+      'SELL',
+      'LOST_FOUND',
+    ]);
+  });
+});

@@ -27,6 +27,25 @@ export const POST_TTL_DAYS: Record<CommunityPostType, number> = {
   RECOMMEND: 90,
 };
 
+/** Se puede renovar cuando faltan ≤3 días para que venza, o hasta 14 días después de vencida. */
+export const RENEW_BEFORE_DAYS = 3;
+export const RENEW_GRACE_DAYS = 14;
+
+export function renewableNow(expiresAt: Date, now = new Date()): boolean {
+  const left = expiresAt.getTime() - now.getTime();
+  return (
+    left <= RENEW_BEFORE_DAYS * DAY_MS && left >= -RENEW_GRACE_DAYS * DAY_MS
+  );
+}
+
+/** Tipos a los que se recuerda que están por vencer (un aviso o una recomendación no necesitan «¿sigue vigente?»). */
+export const EXPIRY_REMINDER_TYPES: CommunityPostType[] = [
+  CommunityPostType.NEED,
+  CommunityPostType.OFFER,
+  CommunityPostType.SELL,
+  CommunityPostType.LOST_FOUND,
+];
+
 export function expiryFor(type: CommunityPostType, from = new Date()): Date {
   return new Date(from.getTime() + POST_TTL_DAYS[type] * DAY_MS);
 }

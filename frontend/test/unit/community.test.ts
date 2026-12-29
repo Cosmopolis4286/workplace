@@ -88,3 +88,24 @@ describe('zonas de capitán', () => {
     expect(isPublicRoute('/nexo/capitan')).toBe(true)
   })
 })
+
+import { lifecycle } from '../../utils/community'
+
+describe('lifecycle', () => {
+  const now = new Date('2026-12-29T12:00:00Z').getTime()
+  const inDays = (d: number) => new Date(now + d * 86_400_000).toISOString()
+
+  it('dice cuándo vence lo activo y avisa cuando se acerca', () => {
+    expect(lifecycle({ status: 'OPEN', expiresAt: inDays(9) }, now)).toEqual({ label: 'Activa · vence en 9 días', tone: 'green' })
+    expect(lifecycle({ status: 'OPEN', expiresAt: inDays(3) }, now).tone).toBe('amber')
+    expect(lifecycle({ status: 'OPEN', expiresAt: inDays(0.5) }, now).label).toBe('Vence mañana')
+    expect(lifecycle({ status: 'OPEN', expiresAt: inDays(-1) }, now)).toEqual({ label: 'Venció', tone: 'red' })
+  })
+
+  it('lo cerrado, en revisión o retirado se nombra por su estado', () => {
+    expect(lifecycle({ status: 'RESOLVED', expiresAt: inDays(5) }, now).label).toBe('Resuelta')
+    expect(lifecycle({ status: 'REVIEW' }, now).label).toBe('En revisión')
+    expect(lifecycle({ status: 'REMOVED' }, now).label).toBe('Retirada')
+    expect(lifecycle({ status: 'OPEN' }, now).label).toBe('Activa')
+  })
+})
