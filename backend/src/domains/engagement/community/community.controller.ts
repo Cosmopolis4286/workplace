@@ -64,9 +64,11 @@ export class PublicCommunityController {
     @Query('municipality') municipality?: string,
     @Query('parish') parish?: string,
     @Query('type') type?: string,
-    @Query('cursor') cursor?: string
+    @Query('cursor') cursor?: string,
+    @Query('q') q?: string
   ) {
     return this.community.feed({
+      q: q?.trim().slice(0, 80) || undefined,
       municipality: municipality?.slice(0, 80) || undefined,
       parish: parish?.slice(0, 80) || undefined,
       type: (Object.values(CommunityPostType) as string[]).includes(type ?? '')
@@ -267,6 +269,15 @@ export class CommunityController {
     @Param('id', ParseUUIDPipe) id: string
   ) {
     return this.community.resolve(user.id, id);
+  }
+
+  @Put('posts/:id/renew')
+  @writeLimit('renew')
+  renew(
+    @CurrentUser() user: { id: string },
+    @Param('id', ParseUUIDPipe) id: string
+  ) {
+    return this.community.renew(user.id, id);
   }
 
   @Delete('posts/:id')

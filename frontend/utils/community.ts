@@ -99,3 +99,27 @@ export interface Zone { municipality: string; parish: string }
 export function zoneLabel(z: Zone): string {
   return z.parish ? `${z.parish}, ${z.municipality}` : z.municipality
 }
+
+export interface LifecyclePost {
+  status?: string
+  expiresAt?: string | null
+  canRenew?: boolean
+}
+
+export interface Lifecycle {
+  label: string
+  tone: 'green' | 'amber' | 'red' | 'gray'
+}
+
+/** Estado de una publicación propia en palabras: «Activa · vence en 5 días», «Venció», «En revisión»… */
+export function lifecycle(p: LifecyclePost, now: number = Date.now()): Lifecycle {
+  if (p.status === 'RESOLVED') return { label: 'Resuelta', tone: 'gray' }
+  if (p.status === 'REVIEW') return { label: 'En revisión', tone: 'amber' }
+  if (p.status === 'REMOVED') return { label: 'Retirada', tone: 'gray' }
+  if (!p.expiresAt) return { label: 'Activa', tone: 'green' }
+  const ms = new Date(p.expiresAt).getTime() - now
+  if (ms <= 0) return { label: 'Venció', tone: 'red' }
+  const days = Math.ceil(ms / 86_400_000)
+  if (days <= 1) return { label: 'Vence mañana', tone: 'amber' }
+  return { label: `Activa · vence en ${days} días`, tone: days <= 3 ? 'amber' : 'green' }
+}

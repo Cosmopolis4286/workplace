@@ -16,6 +16,10 @@ import {
 } from '@prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
 import {
+  accentVariants,
+  searchTokens,
+} from '../../../common/utils/search-tokens.util';
+import {
   NOTIFICATIONS_FACADE,
   type NotificationsFacade,
 } from '../notifications/notifications.facade';
@@ -26,6 +30,8 @@ import {
   REPORTS_TO_REVIEW,
   existingCommunityPhotos,
   expiryFor,
+  renewableNow,
+  RENEW_BEFORE_DAYS,
   helpfulTier,
   inCaptainZone,
   median,
@@ -214,11 +220,24 @@ export class CommunityService {
     parish?: string;
     type?: CommunityPostType;
     cursor?: string;
+    q?: string;
   }) {
     if (!(await this.isEnabled()))
       return { enabled: false, data: [], nextCursor: null };
+    // Cada palabra debe estar en el título o el detalle, en cualquier orden y con o sin tilde.
+    const tokens = query.q ? searchTokens(query.q.slice(0, 80)) : [];
     const where: Prisma.CommunityPostWhereInput = {
       ...this.visibleWhere(),
+      ...(tokens.length
+        ? {
+            AND: tokens.map((t) => ({
+              OR: accentVariants(t).flatMap((v) => [
+                { title: { contains: v, mode: 'insensitive' as const } },
+                { body: { contains: v, mode: 'insensitive' as const } },
+              ]),
+            })),
+          }
+        : {}),
       ...(query.municipality ? { municipality: query.municipality } : {}),
       ...(query.parish ? { parish: query.parish } : {}),
       ...(query.type ? { type: query.type } : {}),
@@ -356,6 +375,12 @@ export class CommunityService {
         authorTier: helpfulTier(helpful.get(post.authorId) ?? 0),
         following,
         reviewReason: isAuthor || isStaff ? post.reviewReason : null,
+        // Solo el autor ve cuándo vence y si puede renovarla.
+        expiresAt: isAuthor ? post.expiresAt : null,
+        canRenew:
+          isAuthor &&
+          post.status === CommunityPostStatus.OPEN &&
+          renewableNow(post.expiresAt),
         whatsapp,
         comments: comments.map((c) => ({
           id: c.id,
@@ -385,8 +410,50 @@ export class CommunityService {
       data: rows.map((p) => ({
         ...this.shape(p),
         reviewReason: p.reviewReason,
+        expiresAt: p.expiresAt,
+        canRenew:
+          p.status === CommunityPostStatus.OPEN && renewableNow(p.expiresAt),
       })),
     };
+  }
+
+  /**
+   * Alarga una publicación que está por vencer (o venció hace poco) por otro
+   * período completo de su tipo. Solo si sigue activa: lo que está en revisión,
+   * resuelto o retirado no se revive. La ventana evita extenderla de golpe cada día.
+   */
+  async renew(userId: string, postId: string) {
+    await this.assertEnabled();
+    const post = await this.prisma.communityPost.findUnique({
+      where: { id: postId },
+      select: {
+        id: true,
+        authorId: true,
+        type: true,
+        status: true,
+        expiresAt: true,
+      },
+    });
+    if (!post) throw new NotFoundException('Esta publicación no existe.');
+    if (post.authorId !== userId)
+      throw new ForbiddenException('Solo su autor puede hacer esto.');
+    if (post.status !== CommunityPostStatus.OPEN)
+      throw new BadRequestException(
+        'Solo se pueden renovar publicaciones activas.'
+      );
+    if (!renewableNow(post.expiresAt)) {
+      throw new BadRequestException(
+        post.expiresAt.getTime() > Date.now()
+          ? `Todavía le queda tiempo: podrás renovarla cuando falten ${RENEW_BEFORE_DAYS} días o menos.`
+          : 'Esta publicación venció hace mucho: publícala de nuevo.'
+      );
+    }
+    const expiresAt = expiryFor(post.type);
+    await this.prisma.communityPost.update({
+      where: { id: postId },
+      data: { expiresAt },
+    });
+    return { data: { id: postId, expiresAt } };
   }
 
   // ── Interacción ──────────────────────────────────────────────────────────
